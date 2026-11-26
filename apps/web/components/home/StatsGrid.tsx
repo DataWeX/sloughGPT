@@ -39,7 +39,7 @@ export function StatsGrid({
       />
       <StatCard
         label={t('home.stats.models')}
-        value={loading ? '—' : (modelCount ?? '—')}
+        value={loading ? '—' : (modelCount ?? 'None')}
         icon={<IconModels className="h-4 w-4" />}
         loading={loading}
         numeric={!loading && modelCount !== null}
@@ -47,7 +47,7 @@ export function StatsGrid({
       />
       <StatCard
         label={t('home.stats.personality')}
-        value={loading ? '—' : (currentSoul?.name ?? '—')}
+        value={loading ? '—' : (currentSoul?.name ?? 'Not set')}
         icon={<IconBrain className="h-4 w-4" />}
         loading={loading}
         description={currentSoul?.traits?.[0]}

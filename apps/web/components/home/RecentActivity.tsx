@@ -65,6 +65,11 @@ export function RecentActivity({
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
             Recent activity
           </p>
+          {recentSessions.length === 0 && recentJobs.length === 0 ? (
+            <p className="text-xs text-muted-foreground px-2 py-1.5">
+              No activity yet — start a conversation and it will appear here.
+            </p>
+          ) : null}
           <div className="space-y-0.5">
             {recentSessions.slice(0, 3).map((s) => (
               <button
