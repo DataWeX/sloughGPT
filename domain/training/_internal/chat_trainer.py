@@ -91,18 +91,21 @@ class ChatTextDataset:
         return x.astype(np.int32), y.astype(np.int32)
 
 
-def _build_vocab(pairs: list[dict[str, str]]) -> tuple[dict[str, int], dict[int, str]]:
-    """Build character-level vocabulary from chat pairs."""
-    chars = set()
-    for pair in pairs:
-        chars.update(pair["user_msg"])
-        chars.update(pair["assistant_msg"])
-
-    sorted_chars = sorted(chars)
-    stoi = {c: i + 1 for i, c in enumerate(sorted_chars)}
+def _vocab_from_chars(chars: set[str]) -> tuple[dict[str, int], dict[int, str]]:
+    """Character-level vocabulary from a char set (pad token 0)."""
+    stoi = {c: i + 1 for i, c in enumerate(sorted(chars))}
     stoi["\x00"] = 0
     itos = {i: c for c, i in stoi.items()}
     return stoi, itos
+
+
+def _build_vocab(pairs: list[dict[str, str]]) -> tuple[dict[str, int], dict[int, str]]:
+    """Build character-level vocabulary from chat pairs."""
+    chars: set[str] = set()
+    for pair in pairs:
+        chars.update(pair["user_msg"])
+        chars.update(pair["assistant_msg"])
+    return _vocab_from_chars(chars)
 
 
 def _format_pairs_text(pairs: list[dict[str, str]]) -> str:
@@ -221,80 +224,51 @@ def _load_resume_state(
     return result
 
 
-def train_chat_model(
-    pairs: list[dict[str, str]],
-    config: ChatTrainConfig | None = None,
+def build_chat_model(config: ChatTrainConfig, vocab_size: int) -> SloTransformer:
+    """The single SloTransformer constructor — entries and callers share it.
+
+    One place so a caller building a second model from the same config (a
+    distillation student init'd from a teacher's weights) is guaranteed
+    architecture-identical: init-from-teacher copies zip parameter lists, and
+    a silent shape drift would truncate the copy instead of failing.
+    """
+    return SloTransformer(
+        vocab_size=vocab_size,
+        n_embed=config.n_embed,
+        n_layer=config.n_layer,
+        n_head=config.n_head,
+        block_size=config.block_size,
+        max_seq_len=config.block_size * 2,
+        dropout=config.dropout,
+        use_rope=True,
+        norm_type="rms_norm",
+        tie_weights=True,
+        soul_name=config.soul_name,
+    )
+
+
+def _fit_char_lm(
+    train_text: str,
+    val_text: str | None,
+    stoi: dict[str, int],
+    itos: dict[int, str],
+    dataset_signature: str,
+    config: ChatTrainConfig,
+    *,
+    counts: dict[str, int],
+    outcome_dataset: str,
     on_step: Callable | None = None,
     cancel_event=None,
 ) -> tuple[SloTransformer, dict[str, Any]]:
-    """Train a SloTransformer on chat pairs.
+    """Shared fit core — resume/model → datasets → loop → eval → checkpoint.
 
-    Args:
-        pairs: List of {"user_msg": "...", "assistant_msg": "..."} dicts.
-        config: Training configuration.
-        on_step: Callback(step, loss, epoch, total_steps=total_steps).
-        cancel_event: threading.Event() to cancel.
-
-    Returns:
-        (trained_model, metadata_dict)
+    ONE training loop with two thin entries: ``train_chat_model`` (chat pairs,
+    formatted with the User:/Assistant: template) and ``train_on_text`` (raw
+    text, no template). ``counts`` carries entry-specific metadata keys
+    (num_pairs/total_pairs for pairs; empty for raw text) and
+    ``outcome_dataset`` labels the outcome record.
     """
-    config = config or ChatTrainConfig()
-
-    if not pairs:
-        raise ValueError("No training pairs provided")
-
-    logger.info("SloChatTrainer: %d pairs, config=%s", len(pairs), config, extra={"tag": "TRAIN"})
-
-    # Filter low-quality pairs
-    scored = score_batch(pairs)
-    good_pairs = [p for p, s in zip(pairs, scored, strict=False) if s >= config.min_pair_quality]
-    logger.info(
-        "Quality filter: %d/%d pairs passed (threshold=%.1f)",
-        len(good_pairs),
-        len(pairs),
-        config.min_pair_quality,
-        extra={"tag": "TRAIN"},
-    )
-
-    if len(good_pairs) < 5:
-        logger.warning(
-            "Too few quality pairs (%d), using all", len(good_pairs), extra={"tag": "TRAIN"}
-        )
-        good_pairs = pairs[: max(5, len(pairs))]
-
-    if len(good_pairs) > config.max_pairs:
-        good_pairs = good_pairs[: config.max_pairs]
-
-    # Build vocab and text
-    stoi, itos = _build_vocab(good_pairs)
     vocab_size = len(stoi)
-    text = _format_pairs_text(good_pairs)
-    logger.info("Vocab: %d chars, text: %d chars", vocab_size, len(text), extra={"tag": "TRAIN"})
-
-    # Dataset identity over the corpus this run actually trained on — the
-    # whole ``text`` before the train/val split, mirroring SloughGPTTrainer
-    # (which hashes its full ``self.data``). Token ids, not raw bytes, so the
-    # hash covers the vocabulary too: same text under a different vocab is a
-    # different model. Computed once here, never inside the step loop.
-    #
-    # SCOPE (ruling 2026-11-17): recorded in the nested metadata + provenance
-    # sidecar for humans, deliberately NOT promoted to a top-level identity
-    # key. slonet.export_to_sou writes no top-level identity keys at all and
-    # this saves to checkpoint_dir (models/auto-training) while ModelLoader
-    # scans only models/slonet-native — so loader visibility needs the
-    # chat_trainer → SloughGPTTrainer consolidation, not a schema change here.
-    dataset_signature = fingerprint_array(
-        np.asarray([stoi.get(c, 0) for c in text], dtype=np.int64)
-    )
-
-    # Split train/val — pairs are newest-first from extractor, so validate
-    # on the oldest (tail) and train on the newer (head).
-    val_size = max(1, int(len(good_pairs) * config.val_split))
-    val_pairs = good_pairs[-val_size:]
-    train_pairs = good_pairs[:-val_size] if val_size < len(good_pairs) else good_pairs
-    val_text = _format_pairs_text(val_pairs)
-    train_text = _format_pairs_text(train_pairs) if train_pairs else text
-
     # Create or resume model
     start_epoch = config.resume_epoch
     start_step = config.resume_step
@@ -316,19 +290,7 @@ def train_chat_model(
             config.block_size,
             extra={"tag": "TRAIN"},
         )
-        model = SloTransformer(
-            vocab_size=vocab_size,
-            n_embed=config.n_embed,
-            n_layer=config.n_layer,
-            n_head=config.n_head,
-            block_size=config.block_size,
-            max_seq_len=config.block_size * 2,
-            dropout=config.dropout,
-            use_rope=True,
-            norm_type="rms_norm",
-            tie_weights=True,
-            soul_name=config.soul_name,
-        )
+        model = build_chat_model(config, vocab_size)
 
     # Datasets
     train_ds = ChatTextDataset(train_text, config.block_size, stoi)
@@ -476,8 +438,8 @@ def train_chat_model(
             "epochs": config.epochs,
             "final_loss": float(avg_epoch_loss),
             "best_loss": best_loss,
-            "num_pairs": len(good_pairs),
-            "num_chars": len(text),
+            "num_pairs": counts.get("num_pairs", 0),
+            "num_chars": len(train_text) + (len(val_text) if val_text else 0),
             "stoi": stoi,
             "itos": itos,
             "optimizer_state": optimizer.state_dict(params=list(model.parameters())),
@@ -490,8 +452,8 @@ def train_chat_model(
         "final_loss": float(avg_epoch_loss),
         "best_loss": best_loss,
         "val_loss": final_val if not np.isnan(final_val) else None,
-        "num_pairs": len(good_pairs),
-        "total_pairs": len(pairs),
+        **counts,
+        "num_chars": len(train_text) + (len(val_text) if val_text else 0),
         "vocab_size": vocab_size,
         "epochs_completed": last_epoch,
         "total_steps": step,
@@ -513,8 +475,10 @@ def train_chat_model(
         outcome = TrainingOutcome(
             run_id=f"chat_{int(_outcome_time.time() * 1000)}",
             timestamp=_outcome_time.time(),
-            dataset="chat_pairs",
-            dataset_size=len(pairs),
+            dataset=outcome_dataset,
+            dataset_size=counts.get(
+                "total_pairs", len(train_text) + (len(val_text) if val_text else 0)
+            ),
             model="slo_chat",
             method="finetune",
             epochs=last_epoch,
@@ -531,6 +495,153 @@ def train_chat_model(
         logger.debug("Failed to record chat training outcome: %s", exc)
 
     return model, metadata
+
+
+def train_chat_model(
+    pairs: list[dict[str, str]],
+    config: ChatTrainConfig | None = None,
+    on_step: Callable | None = None,
+    cancel_event=None,
+) -> tuple[SloTransformer, dict[str, Any]]:
+    """Train a SloTransformer on chat pairs.
+
+    Args:
+        pairs: List of {"user_msg": "...", "assistant_msg": "..."} dicts.
+        config: Training configuration.
+        on_step: Callback(step, loss, epoch, total_steps=total_steps).
+        cancel_event: threading.Event() to cancel.
+
+    Returns:
+        (trained_model, metadata_dict)
+    """
+    config = config or ChatTrainConfig()
+
+    if not pairs:
+        raise ValueError("No training pairs provided")
+
+    logger.info("SloChatTrainer: %d pairs, config=%s", len(pairs), config, extra={"tag": "TRAIN"})
+
+    # Filter low-quality pairs
+    scored = score_batch(pairs)
+    good_pairs = [p for p, s in zip(pairs, scored, strict=False) if s >= config.min_pair_quality]
+    logger.info(
+        "Quality filter: %d/%d pairs passed (threshold=%.1f)",
+        len(good_pairs),
+        len(pairs),
+        config.min_pair_quality,
+        extra={"tag": "TRAIN"},
+    )
+
+    if len(good_pairs) < 5:
+        logger.warning(
+            "Too few quality pairs (%d), using all", len(good_pairs), extra={"tag": "TRAIN"}
+        )
+        good_pairs = pairs[: max(5, len(pairs))]
+
+    if len(good_pairs) > config.max_pairs:
+        good_pairs = good_pairs[: config.max_pairs]
+
+    # Build vocab and text
+    stoi, itos = _build_vocab(good_pairs)
+    vocab_size = len(stoi)
+    text = _format_pairs_text(good_pairs)
+    logger.info("Vocab: %d chars, text: %d chars", vocab_size, len(text), extra={"tag": "TRAIN"})
+
+    # Dataset identity over the corpus this run actually trained on — the
+    # whole ``text`` before the train/val split, mirroring SloughGPTTrainer
+    # (which hashes its full ``self.data``). Token ids, not raw bytes, so the
+    # hash covers the vocabulary too: same text under a different vocab is a
+    # different model. Computed once here, never inside the step loop.
+    #
+    # SCOPE (ruling 2026-11-17): recorded in the nested metadata + provenance
+    # sidecar for humans, deliberately NOT promoted to a top-level identity
+    # key. slonet.export_to_sou writes no top-level identity keys at all and
+    # this saves to checkpoint_dir (models/auto-training) while ModelLoader
+    # scans only models/slonet-native — so loader visibility needs the
+    # chat_trainer → SloughGPTTrainer consolidation, not a schema change here.
+    dataset_signature = fingerprint_array(
+        np.asarray([stoi.get(c, 0) for c in text], dtype=np.int64)
+    )
+
+    # Split train/val — pairs are newest-first from extractor, so validate
+    # on the oldest (tail) and train on the newer (head).
+    val_size = max(1, int(len(good_pairs) * config.val_split))
+    val_pairs = good_pairs[-val_size:]
+    train_pairs = good_pairs[:-val_size] if val_size < len(good_pairs) else good_pairs
+    val_text = _format_pairs_text(val_pairs)
+    train_text = _format_pairs_text(train_pairs) if train_pairs else text
+
+    return _fit_char_lm(
+        train_text,
+        val_text,
+        stoi,
+        itos,
+        dataset_signature,
+        config,
+        counts={"num_pairs": len(good_pairs), "total_pairs": len(pairs)},
+        outcome_dataset="chat_pairs",
+        on_step=on_step,
+        cancel_event=cancel_event,
+    )
+
+
+def train_on_text(
+    text: str,
+    config: ChatTrainConfig | None = None,
+    on_step: Callable | None = None,
+    cancel_event=None,
+) -> tuple[SloTransformer, dict[str, Any]]:
+    """Train a SloTransformer on raw char text — same loop, no template.
+
+    Vocab is built from the text itself and nothing is prefixed: the corpus
+    spec filters template contamination out, so this entry (which pretrains
+    the in-domain distillation teacher, card 20261127_114009) must not add it
+    back. Train/val split takes the tail as val, mirroring the pair entry.
+
+    Args:
+        text: Raw training text.
+        config: Training configuration.
+        on_step: Callback(step, loss, epoch, total_steps=total_steps).
+        cancel_event: threading.Event() to cancel.
+
+    Returns:
+        (trained_model, metadata_dict)
+    """
+    config = config or ChatTrainConfig()
+
+    if not text:
+        raise ValueError("No training text provided")
+
+    logger.info(
+        "SloChatTrainer(text): %d chars, config=%s", len(text), config, extra={"tag": "TRAIN"}
+    )
+
+    stoi, itos = _vocab_from_chars(set(text))
+    logger.info("Vocab: %d chars, text: %d chars", len(stoi), len(text), extra={"tag": "TRAIN"})
+
+    dataset_signature = fingerprint_array(
+        np.asarray([stoi.get(c, 0) for c in text], dtype=np.int64)
+    )
+
+    val_chars = max(1, int(len(text) * config.val_split)) if config.val_split > 0 else 0
+    if 0 < val_chars < len(text):
+        val_text = text[-val_chars:]
+        train_text = text[:-val_chars]
+    else:
+        train_text, val_text = text, None
+
+    return _fit_char_lm(
+        train_text,
+        val_text,
+        stoi,
+        itos,
+        dataset_signature,
+        config,
+        counts={},
+        outcome_dataset="raw_text",
+        on_step=on_step,
+        cancel_event=cancel_event,
+    )
 
 
 def _eval_loss(

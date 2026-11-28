@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "db3b7ef2e5fee18b7e5d545b98e560663ac4abf2",
+    "recorded_commit": "3495cfd2a02c1be290c65d70ee63d63d9e1f6048",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -38,7 +38,7 @@
       ],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
-      "tree_hash": "478fa0b565ea9b48bdbb427030b8f07d91191321"
+      "tree_hash": "da458613e39585087a21178f3c60cfe01e96e96f"
     },
     "ai_personality": {
       "class": "feature",
@@ -550,7 +550,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "a88b36ec28522487679d0ad058459e648e16e159"
+      "tree_hash": "e1fed014fb3d595199d4ed72b7952d0b946554ec"
     },
     "voice": {
       "class": "core-capability",
