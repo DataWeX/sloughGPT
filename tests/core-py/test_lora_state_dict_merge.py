@@ -169,7 +169,8 @@ class TestSoulToSlncCarriesTheFineTune:
             "model_type": "sloughgpt",
             "use_rope": True,
             "norm_type": "rms_norm",
-            "max_seq_len": 16,
+            # Serving window deliberately wider than the training window.
+            "max_seq_len": 64,
             "intermediate_size": 16,
         }
         soul.metadata["vocab_size"] = 16
@@ -206,6 +207,22 @@ class TestSoulToSlncCarriesTheFineTune:
             rtol=0,
             atol=1e-6,
         )
+
+    def test_compiled_context_is_max_seq_len_not_training_block(self, tmp_path):
+        # A chat prompt (system prompt + history) is longer than one training
+        # window. Capping n_positions at block_size made every real request
+        # overflow: "could not broadcast (1,2636) into (1,128)".
+        from domain.infrastructure._internal.slnc.parser import SLNCParser
+        from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
+
+        _model, soul_path = self._soul_with_adapter(tmp_path)
+        out = tmp_path / "context.slnc"
+        soul_to_slnc(soul_path, out)
+
+        config = SLNCParser(str(out)).config
+        assert config["max_position_embeddings"] == 64
+        assert config["n_positions"] == 64
+        assert config["training_block_size"] == 16
 
     def test_from_soul_applies_the_adapter(self, tmp_path):
         from domain.inference._internal.slo_format import load_soul

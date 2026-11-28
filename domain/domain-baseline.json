@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "2ff9a3aa5114cdd788d0c1f2fb2852126eee6037",
+    "recorded_commit": "42f7f6aba69b126b7dc535b6f87642070c5adb8b",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -280,7 +280,7 @@
       ],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "8ccfcedc276d32635a0d65ed8f95220a99a86943"
+      "tree_hash": "45d25e185cb1cf797ee783c2841fffb38bec8e84"
     },
     "knowledge": {
       "class": "core-capability",
