@@ -418,6 +418,11 @@ class Watcher:
         # cost ~350k path strings / 100 MB RSS and ~12 s of CPU at startup;
         # events are rare, so asking only the path that changed is far cheaper.
         self.head_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
+        # The index is the cheap O(1) "is this path tracked?" filter. Without
+        # it, every generated file another session writes would cost a
+        # `git rev-parse` subprocess — ~15% of a core on a busy machine.
+        self.tracked: dict[str, set[str]] = {}
+        self.tracked_ts: dict[str, float] = {}
         self.watched: set[str] = set()
         for tree in trees:
             self._register(tree)
@@ -477,6 +482,17 @@ class Watcher:
                 continue
             self._watch_tree(root)
             self.watched.add(key)
+
+    def _tracked_for(self, tree: str) -> set[str]:
+        now = time.time()
+        paths = self.tracked.get(tree)
+        if paths is not None and now - self.tracked_ts.get(tree, 0.0) < 300:
+            return paths
+        res = git(self.roots[tree], "ls-files", "-z")
+        paths = {path for path in res.stdout.split("\0") if path}
+        self.tracked[tree] = paths
+        self.tracked_ts[tree] = now
+        return paths
 
     def _head_blob(self, tree: str, rel: str) -> str | None:
         """HEAD blob for one path, cached briefly (commits move HEAD under us)."""
@@ -548,10 +564,14 @@ class Watcher:
                     self.git_events.append((time.time(), rel))
                     while self.git_events and time.time() - self.git_events[0][0] > 10:
                         self.git_events.popleft()
-                    # HEAD may just have moved; a cached blob from the old HEAD
-                    # would make any checkout look like a rollback.
+                    # HEAD and the index may just have moved; cached answers
+                    # from before the write would make any checkout look like
+                    # a rollback.
                     for cache_key in [k for k in self.head_cache if k[0] == tree]:
                         del self.head_cache[cache_key]
+                    if rel == "index":
+                        self.tracked.pop(tree, None)
+                        self.tracked_ts.pop(tree, None)
                 return True
         return False
 
@@ -567,6 +587,8 @@ class Watcher:
         except ValueError:
             return
         ts = time.time()
+        if rel not in self._tracked_for(tree):
+            return
         head_blob = self._head_blob(tree, rel)
 
         if mask & (IN_DELETE | IN_MOVED_FROM) and not Path(full).exists():
