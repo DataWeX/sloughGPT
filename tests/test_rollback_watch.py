@@ -318,6 +318,22 @@ def test_watch_records_a_bulk_write(repo: Path, tmp_path: Path) -> None:
     assert {item["path"] for item in record["paths"]} == {"f0.py", "f1.py", "f2.py"}
 
 
+def test_watch_can_exclude_its_own_deploy_tree(repo: Path, tmp_path: Path) -> None:
+    """The watcher must not report its own deployment checkout as a rollback."""
+    commit(repo, {"a.py": "v1\n"}, "first")
+    commit(repo, {"a.py": "v2\n"}, "second")
+    log = tmp_path / "events.jsonl"
+    proc = _start_watcher(repo, log, "--exclude-tree", str(repo))
+    try:
+        time.sleep(0.3)
+        (repo / "a.py").write_text("v1\n")
+        time.sleep(1.0)
+    finally:
+        _stop(proc)
+
+    assert _records(log) == []
+
+
 def test_watch_ignores_ordinary_edits(repo: Path, tmp_path: Path) -> None:
     commit(repo, {"a.py": "v1\n"}, "first")
     log = tmp_path / "events.jsonl"

@@ -409,9 +409,11 @@ class Watcher:
         rescan: float = 60.0,
         worktrees_from: Path | None = None,
         git_event_log: Path | None = None,
+        exclude: list[Path] | None = None,
     ) -> None:
         self.roots: dict[str, Path] = {}
         self.gitdirs: dict[str, str] = {}
+        self.excluded = {str(repo_root(path) or path.resolve()) for path in (exclude or [])}
         # Lazy, per-path HEAD lookup. Preloading `git ls-tree -r` for 60+ trees
         # cost ~350k path strings / 100 MB RSS and ~12 s of CPU at startup;
         # events are rare, so asking only the path that changed is far cheaper.
@@ -437,7 +439,7 @@ class Watcher:
     def _register(self, tree: Path) -> None:
         root = repo_root(tree) or tree.resolve()
         key = str(root)
-        if key in self.roots:
+        if key in self.roots or key in self.excluded:
             return
         self.roots[key] = root
         found = git_dir(root)
@@ -533,13 +535,17 @@ class Watcher:
         return best
 
     def _git_event(self, full: str) -> bool:
-        for gdir in self.gitdirs:
+        for gdir, tree in self.gitdirs.items():
             if is_within(full, gdir):
                 rel = os.path.relpath(full, gdir)
                 if rel in {"index", "HEAD", "ORIG_HEAD", "logs/HEAD"}:
                     self.git_events.append((time.time(), rel))
                     while self.git_events and time.time() - self.git_events[0][0] > 10:
                         self.git_events.popleft()
+                    # HEAD may just have moved; a cached blob from the old HEAD
+                    # would make any checkout look like a rollback.
+                    for cache_key in [k for k in self.head_cache if k[0] == tree]:
+                        del self.head_cache[cache_key]
                 return True
         return False
 
@@ -705,6 +711,13 @@ def main(argv: list[str]) -> int:
     watch_cmd = sub.add_parser("watch", help="long-running: log rollbacks with evidence")
     watch_cmd.add_argument("--tree", action="append", default=[], type=Path)
     watch_cmd.add_argument(
+        "--exclude-tree",
+        action="append",
+        default=[],
+        type=Path,
+        help="never watch this tree (e.g. the watcher's own deploy worktree)",
+    )
+    watch_cmd.add_argument(
         "--worktrees-from",
         type=Path,
         help="a repo whose `git worktree list` is watched (re-expanded periodically)",
@@ -752,6 +765,7 @@ def main(argv: list[str]) -> int:
         worktrees_from=args.worktrees_from,
         git_event_log=args.git_event_log
         or _log_path(os.environ.get("SLO_GIT_EVENT_LOG", DEFAULT_GIT_EVENT_LOG)),
+        exclude=args.exclude_tree,
     )
     try:
         return watcher.run()

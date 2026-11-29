@@ -17,7 +17,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart="%h/.cache/rollback-watch-wt/scripts/python" "%h/.cache/rollback-watch-wt/scripts/rollback_watch.py" watch --worktrees-from "%h/Documents/Default Project/sloughGPT" --log "%h/.local/state/sloughgpt/rollback-watch.jsonl" --git-event-log "%h/.local/state/sloughgpt/git-events.jsonl"
+ExecStart="%h/.cache/rollback-watch-wt/scripts/python" "%h/.cache/rollback-watch-wt/scripts/rollback_watch.py" watch --worktrees-from "%h/Documents/Default Project/sloughGPT" --exclude-tree "%h/.cache/rollback-watch-wt" --log "%h/.local/state/sloughgpt/rollback-watch.jsonl" --git-event-log "%h/.local/state/sloughgpt/git-events.jsonl"
 # The only failure mode is a dead watcher, which would silently stop collecting
 # evidence — so restart it, and keep the restart visible in the journal.
 Restart=always
