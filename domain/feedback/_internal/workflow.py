@@ -393,8 +393,7 @@ class FeedbackWorkflowManager:
                     rejected = True
                     self._last_rollback_time = time.time()
                     logger.warning(
-                        "Auto-train rejected: PPL increased %+.1f%% "
-                        "(%.1f → %.1f)",
+                        "Auto-train rejected: PPL increased %+.1f%% (%.1f → %.1f)",
                         ppl_delta,
                         before_ppl,
                         after_ppl,
@@ -406,8 +405,7 @@ class FeedbackWorkflowManager:
                 self._stats.setdefault("auto_train_rejected", 0)
                 self._stats["auto_train_rejected"] += 1
                 logger.info(
-                    "Auto-train rolled back (quality guard): loss=%.4f, "
-                    "ppl_delta=%+.1f%%",
+                    "Auto-train rolled back (quality guard): loss=%.4f, ppl_delta=%+.1f%%",
                     avg_loss,
                     ppl_delta,
                     extra={"tag": "INFRA"},
@@ -420,8 +418,7 @@ class FeedbackWorkflowManager:
                 # handler turned into "Auto-train skipped". Success now logs.
                 if ppl_delta:
                     logger.info(
-                        "Auto-trained on feedback: %s steps, loss=%.4f, "
-                        "ppl=%s (%+.1f%% vs before)",
+                        "Auto-trained on feedback: %s steps, loss=%.4f, ppl=%s (%+.1f%% vs before)",
                         steps,
                         avg_loss,
                         f"{after_ppl:.1f}" if after_ppl else "?",

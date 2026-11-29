@@ -103,7 +103,8 @@ Definition of done — all four, each closing with a card ID + landed sha:
   into the frames), HTML viewer with toggleable boxes and an event timeline,
   capture targets full/rect/element via the existing avion element picker.
   No install: mp4 (H.264) export stays gated on approving `imageio-ffmpeg`
-  in the shared conda env. Card pending.
+  in the shared conda env. Implementation reference: commit `2211bf928`
+  (PR #165); board card `20261101_140447`.
 
 ### Platform
 

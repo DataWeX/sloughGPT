@@ -35,6 +35,13 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
     )
     n_head = int(cfg.get("n_head") or 4)
     block_size = int(cfg.get("block_size") or 128)
+    # Training block size is not the serving context. RoPE models carry no
+    # absolute position table, so their usable window is max_seq_len (the
+    # trainer's config), and capping n_positions at block_size made a compiled
+    # checkpoint reject any prompt longer than one training window — a chat
+    # system prompt alone overflows 128. Learned-position models are still
+    # pinned to their table's size.
+    max_positions = int(cfg.get("max_seq_len") or block_size)
     vocab_size = int(meta.get("vocab_size") or cfg.get("vocab_size") or 256)
 
     has_w3 = any(k.endswith(".ff.w3.weight") for k in state_dict)
@@ -46,6 +53,9 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
             n_inner = int(v.shape[0])
             break
 
+    use_rope = True if cfg.get("use_rope") is None else bool(cfg["use_rope"])
+    positions = max_positions if use_rope else block_size
+
     config: dict[str, Any] = {
         "architectures": ["SloTransformer"],
         "model_type": str(cfg.get("model_type") or "sloughgpt"),
@@ -55,8 +65,11 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
         "num_hidden_layers": n_layer,
         "n_head": n_head,
         "num_attention_heads": n_head,
-        "n_positions": block_size,
-        "max_position_embeddings": block_size,
+        "n_positions": positions,
+        "max_position_embeddings": positions,
+        # Provenance: the window the model was trained in, distinct from the
+        # window it can serve.
+        "training_block_size": block_size,
         "n_inner": n_inner,
         "intermediate_size": n_inner,
         "vocab_size": vocab_size,
@@ -67,7 +80,7 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
         "position_embedding_type": "rope",
         "rope_theta": 10000.0,
         # Explicit arch flags (also present in newer .soul config blocks).
-        "use_rope": True if cfg.get("use_rope") is None else bool(cfg["use_rope"]),
+        "use_rope": use_rope,
         "norm_type": cfg.get("norm_type") or "rms_norm",
         # SloughGPTModel / SloTransformer default norm is RMSNorm
         "rms_norm_eps": 1e-5,

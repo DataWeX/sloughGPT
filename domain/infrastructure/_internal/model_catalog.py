@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -23,11 +24,15 @@ _DEFAULT_DB_PATH = "data/model_catalog"
 def _params_from_config(weights_dir: Path) -> tuple[int, int]:
     """Approximate ``(parameters, vocab_size)`` from a HF ``config.json``.
 
-    Estimate only: the catalog records what the config implies, never a
-    weight-by-weight count.  Per layer: 4·h² attention (q, k, v, o) +
-    3·h·intermediate MLP, plus token embedding and lm_head.  Counting both
-    embedding tables over-estimates tied models — the safe direction: the
-    catalog never claims fewer parameters than the model can have.
+    Estimate only — the catalog records what the config implies, never a
+    weight-by-weight count. Per layer: 4·h² attention (q, k, v, o) plus
+    3·h·intermediate MLP, plus token embedding and lm_head. Counting both
+    embedding tables over-estimates tied models, which is the safe direction:
+    the catalog never claims fewer parameters than the model can have.
+
+    Kept from the main-lane catalog fix (56bcbd5a9) during the merge: the
+    flat/`.slnc` scan here records the weight file, so config lookup uses
+    its parent directory.
     """
     try:
         cfg = json.loads((weights_dir / "config.json").read_text(encoding="utf-8"))
@@ -64,6 +69,7 @@ class ModelCatalog:
       - source: "huggingface" | "local" | "soul"
       - format: "slnc" | "safetensors" | "soul"
       - path: filesystem path to weights (if local)
+      - downloaded: whether weights are present on disk (loadable now)
       - status: "loaded" | "available" | "error"
       - parameters: parameter count
       - vocab_size: vocabulary size
@@ -107,6 +113,7 @@ class ModelCatalog:
         n_embed: int = 0,
         n_head: int = 0,
         max_seq_len: int = 0,
+        downloaded: bool = False,
         tags: list[str] | None = None,
         description: str = "",
         **extra: Any,
@@ -115,6 +122,11 @@ class ModelCatalog:
 
         If model_id already exists, updates the fields provided.
         Returns the document ID.
+
+        ``downloaded`` is the honesty flag: it says weights for this model
+        were found on disk, not merely that the id is a known Hub repo. A
+        model can be catalogued (known, tagged, sized) without being
+        downloaded; only ``downloaded`` entries are loadable right now.
         """
         now = time.time()
         existing = self._models.find_one({"model_id": model_id})
@@ -124,6 +136,7 @@ class ModelCatalog:
             "source": source,
             "format": format,
             "path": path,
+            "downloaded": bool(downloaded),
             "status": "available",
             "parameters": parameters,
             "vocab_size": vocab_size,
@@ -339,34 +352,66 @@ class ModelCatalog:
                 "sources": list({m.get("source", "unknown") for m in all_models}),
             }
 
+    @staticmethod
+    def _largest_weight_file(model_dir: Path) -> Path | None:
+        """Largest weight file (>1 KB) under a cache dir, or ``None``.
+
+        ``safetensors`` outranks ``bin`` regardless of size: dual-format
+        repos ship the same weights twice and the downloader fetches the
+        safetensors copy when it exists (same rule as
+        ``model_size._get_hub_file_size_gb``).
+        """
+        best: Path | None = None
+        best_rank: tuple[int, int] = (2, 0)
+        for suffix in (".safetensors", ".bin"):
+            for candidate in model_dir.rglob(f"*{suffix}"):
+                try:
+                    size = candidate.stat().st_size
+                except OSError:
+                    continue  # broken symlink: blob gone, not a model
+                if size <= 1_000:
+                    continue
+                rank = (0 if suffix == ".safetensors" else 1, -size)
+                if rank < best_rank:
+                    best, best_rank = candidate, rank
+        return best
+
     def sync_from_disk(self, cache_dirs: list[str | Path] | None = None) -> int:
-        """Scan cache directories and catalog downloaded models.
-
-        Recognizes both ``model.slnc`` (our compiled artifact) and a complete
-        plain HuggingFace download (safetensors/bin + config).  The latter
-        used to be invisible: a fully downloaded Hub model never appeared in
-        ``GET /models/catalog`` because only ``.slnc`` was scanned.
-
-        "Complete" is the same predicate the downloader and size estimator
-        use (:func:`is_download_complete`) — never a bare file-exists check,
-        so a stub directory or an interrupted download is not cataloged.
+        """Scan cache directories and catalog models whose weights are on disk.
 
         Returns the number of new models added.
-        """
 
-        from .hf_hub import _snapshot_dir, find_cached_model_dir, is_download_complete
+        Two on-disk shapes are recognized in the HuggingFace cache:
+
+        * ``model.slnc`` — this project's own serialized format, in any
+          snapshot (``snapshots/<commit>/``) *or* flat at the dir root (the
+          project-local mirror's shape), catalogued as ``format="slnc"``.
+        * standard HF weights (``*.safetensors`` / ``*.bin``) — catalogued
+          only when :func:`hf_hub.is_cache_dir_complete` says the download
+          finished, as ``format="safetensors"`` / ``"bin"``.
+
+        The completeness gate is the whole point: a refs-only stub (refs
+        kept, ``snapshots/`` deleted) or an interrupted download has a
+        directory but no loadable model, and listing it would recreate the
+        "available but not actually here" lie this registry exists to
+        prevent. Nothing is ever deleted here — the scan only reads.
+
+        Custom ``cache_dirs`` are scanned for ``*.slnc`` only; they are
+        our own model directories, not HF repo layouts.
+        """
 
         added = 0
         # Scan HuggingFace cache
-        hf_cache = Path.home() / ".cache" / "huggingface" / "hub"
+        hf_home = os.environ.get("HF_HOME")
+        hf_cache = (Path(hf_home) if hf_home else Path.home() / ".cache" / "huggingface") / "hub"
         if hf_cache.exists():
+            from .hf_hub import is_cache_dir_complete
+
             for model_dir in hf_cache.iterdir():
-                if not model_dir.is_dir():
+                if not model_dir.is_dir() or not model_dir.name.startswith("models--"):
                     continue
                 # HF cache dirs are like models--gpt2
                 model_id = model_dir.name.replace("models--", "").replace("--", "/")
-                if self.get(model_id):
-                    continue
                 slnc_path = model_dir / "snapshots" / "main" / "model.slnc"
                 if not slnc_path.exists():
                     # Check parent dirs
@@ -375,34 +420,44 @@ class ModelCatalog:
                         if candidate.exists():
                             slnc_path = candidate
                             break
+                if not slnc_path.exists():
+                    # Flat layout: the project-local mirror keeps model.slnc at
+                    # the dir root (``models/hf-cache/hub/models--<id>/model.slnc``),
+                    # which is exactly what the loader reads. Without this the
+                    # 3.8 GB Qwen model on this machine catalogued as nothing.
+                    flat_slnc = model_dir / "model.slnc"
+                    if flat_slnc.exists():
+                        slnc_path = flat_slnc
 
                 if slnc_path.exists():
-                    self.add(
-                        model_id=model_id,
-                        source="huggingface",
-                        format="slnc",
-                        path=str(slnc_path),
-                    )
-                    added += 1
+                    if not self.get(model_id):
+                        self.add(
+                            model_id=model_id,
+                            source="huggingface",
+                            format="slnc",
+                            path=str(slnc_path),
+                            downloaded=True,
+                        )
+                        added += 1
                     continue
 
-                # A plain HF download: catalog it only when the download is
-                # complete. ``hf_home`` is the directory being scanned, not
-                # the process-wide default, so the predicate judges the same
-                # tree this loop walked.
-                if is_download_complete(model_id, hf_home=str(hf_cache)):
-                    cache_dir = find_cached_model_dir(model_id, hf_home=str(hf_cache)) or model_dir
-                    weights_dir = _snapshot_dir(cache_dir) or cache_dir
-                    parameters, vocab_size = _params_from_config(weights_dir)
-                    self.add(
-                        model_id=model_id,
-                        source="huggingface",
-                        format="safetensors",
-                        path=str(weights_dir),
-                        parameters=parameters,
-                        vocab_size=vocab_size,
-                    )
-                    added += 1
+                # Standard HF weights — only a complete download is a model.
+                if not is_cache_dir_complete(model_dir, model_id):
+                    continue
+                weight = self._largest_weight_file(model_dir)
+                if weight is None or self.get(model_id):
+                    continue
+                parameters, vocab_size = _params_from_config(weight.parent)
+                self.add(
+                    model_id=model_id,
+                    source="huggingface",
+                    format=weight.suffix.lstrip("."),
+                    path=str(weight),
+                    parameters=parameters,
+                    vocab_size=vocab_size,
+                    downloaded=True,
+                )
+                added += 1
 
         # Scan custom cache dirs
         if cache_dirs:

@@ -1027,25 +1027,25 @@ class ModelsController:
                 _hf_cache_timestamp = time.monotonic()
         return result
 
-    @staticmethod
-    def _estimate_params(model_id: str) -> int:
-        """Estimate parameter count from the size token in a model ID.
+    # ``14b`` / ``0.6b`` / ``4b`` are what the old hand-written chain missed.
+    _PARAM_SIZE_RE = re.compile(
+        r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*([bm])(?![a-z0-9])",
+        re.IGNORECASE,
+    )
 
-        Reads any ``<number>b`` / ``<number>m`` token (14b, 0.6b, 4b, 70b,
-        350m) instead of a fixed ladder: the ladder silently returned 0 for
-        every size it had not enumerated (14b, 0.6b, 4b), which the UI
-        rendered as unknown parameters. A token glued to another digit
-        (``4e1t``) or letter is not a size.
+    @classmethod
+    def _estimate_params(cls, model_id: str) -> int:
+        """Estimate parameter count from the size token in a model id.
+
+        Reads ``<n>b`` / ``<n>m`` generically instead of matching a fixed
+        list of sizes, so ``Qwen3-14B`` (1.4e10) and ``Qwen3-0.6B`` (6e8)
+        stop reporting 0. Ids with no size token (``gpt2``,
+        ``DeepSeek-V3.2``) stay 0 — unknown, never guessed.
         """
-        match = re.search(
-            r"(?<![\d.])(\d+(?:\.\d+)?)\s*([bm])(?![a-z0-9])",
-            model_id.lower(),
-        )
-        if not match:
-            return 0
-        value = float(match.group(1))
-        scale = 1_000_000_000 if match.group(2) == "b" else 1_000_000
-        return int(value * scale)
+        for size, unit in cls._PARAM_SIZE_RE.findall(model_id):
+            scale = 1_000_000_000 if unit.lower() == "b" else 1_000_000
+            return int(float(size) * scale)
+        return 0
 
 
 _models_controller: ModelsController | None = None

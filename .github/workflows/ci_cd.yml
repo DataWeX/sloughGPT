@@ -482,6 +482,10 @@ jobs:
           # test-core-py already installs pillow).
           python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml setuptools
           python -m pip install pytest pytest-asyncio pytest-cov pytest-xdist pytest-timeout
+          # tests/test_format_staged.py runs scripts/format_staged.py, which
+          # invokes `python -m ruff`; without it those 4 tests fail on every PR.
+          # Pin matches the lint job. This restores signal, not a new gate.
+          python -m pip install ruff==0.16.8
           python -m pip install -e packages/mogdb
 
       - name: Run root tests

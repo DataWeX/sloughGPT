@@ -632,6 +632,46 @@ def repoint_launcher(target: Path, launcher: Path | None = None) -> tuple[Path, 
     return old_target.parent, target
 
 
+def auto_adopt_latest(
+    env: dict[str, str] | None = None, launcher: Path | None = None
+) -> tuple[Path, Path] | None:
+    """Repoint a stale launcher at the clean, unclaimed primary checkout.
+
+    Self-healing the shared launcher is safe only when nobody is using either
+    side: an explicit ``SLO_TREE`` wins, a live claim on the stale tree or the
+    primary is a hard stop, and the primary must itself be clean and current.
+    Lane worktrees are never candidates — only the repository's main checkout
+    may be adopted. No git refs are touched: the launcher symlink is swapped
+    atomically by :func:`repoint_launcher`, so readers see old or new code.
+
+    Returns ``(old, new)`` trees on success, ``None`` when nothing may change.
+    A broken claim store or a non-symlink launcher means "leave it alone" — the
+    startup warning still reports the staleness in that case.
+    """
+    env = os.environ if env is None else env
+    if env.get("SLO_TREE"):
+        return None
+    try:
+        current = tree_info(resolve_tree(env))
+        if not current.stale_reason():
+            return None
+        session = env.get("OPENCODE_SESSION_ID")
+        if claim_blocker(current.path, session):
+            return None
+        primary = main_checkout()
+        if primary is None or primary == current.path:
+            return None
+        info = tree_info(primary, dirty=True)
+        best = latest_tree([info], primary=primary)
+        if best is None:
+            return None
+        if claim_blocker(best.path, session):
+            return None
+        return repoint_launcher(best.path, launcher)
+    except (OSError, ValueError):
+        return None
+
+
 def temp_link_dir() -> Path:
     """Where tests put throwaway launchers (kept out of the real PATH)."""
     return Path(tempfile.mkdtemp(prefix="slo-tree-"))

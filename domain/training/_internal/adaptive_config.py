@@ -7,6 +7,7 @@ improves over time as more training runs are recorded.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -215,21 +216,34 @@ class AdaptiveConfigEngine:
         method: str,
     ) -> AdaptiveRecommendation:
         """Build recommendation from similar past runs using weighted average."""
-        # Weight by quality score (better runs influence more)
-        total_weight = sum(o.quality_score for o in similar)
-        if total_weight == 0:
-            total_weight = len(similar)
-            weights = [1.0 / len(similar)] * len(similar)
-        else:
-            weights = [o.quality_score / total_weight for o in similar]
+        # Only finite, positive lr values can inform a fit. A single poisoned
+        # record (lr=1e9 from a hand-edited history, or a sentinel that slipped
+        # past the recommend() filter) would otherwise drag an OLS line to an
+        # unappliable value — the exact failure mode the lr>0 guard was added
+        # for. Other hyperparameters keep their existing quality weighting.
+        usable = [
+            o
+            for o in similar
+            if math.isfinite(o.learning_rate)
+            and 1e-6 <= o.learning_rate <= 1e-2
+            and math.isfinite(o.quality_score)
+            and math.isfinite(o.final_loss)
+        ]
+        if not usable:
+            return self._fallback_recommendation(dataset_size, model, method)
 
-        # Weighted average of hyperparameters
-        lr = sum(o.learning_rate * w for o, w in zip(similar, weights, strict=False))
-        bs = sum(o.batch_size * w for o, w in zip(similar, weights, strict=False))
-        epochs = sum(o.epochs * w for o, w in zip(similar, weights, strict=False))
-        warmup = sum(o.warmup_steps * w for o, w in zip(similar, weights, strict=False))
-        lora_rank = sum(o.lora_rank * w for o, w in zip(similar, weights, strict=False))
-        lora_alpha = sum(o.lora_alpha * w for o, w in zip(similar, weights, strict=False))
+        # Weight by quality score (better runs influence more)
+        total_weight = sum(max(o.quality_score, 1e-6) for o in usable)
+        weights = [max(o.quality_score, 1e-6) / total_weight for o in usable]
+
+        # Learning rate follows the evidence via a bounded weighted fit; the
+        # other hyperparameters keep their existing quality-weighted average.
+        lr, trend = self._fit_learning_rate(usable)
+        bs = sum(o.batch_size * w for o, w in zip(usable, weights, strict=False))
+        epochs = sum(o.epochs * w for o, w in zip(usable, weights, strict=False))
+        warmup = sum(o.warmup_steps * w for o, w in zip(usable, weights, strict=False))
+        lora_rank = sum(o.lora_rank * w for o, w in zip(usable, weights, strict=False))
+        lora_alpha = sum(o.lora_alpha * w for o, w in zip(usable, weights, strict=False))
 
         # Round to sensible values
         bs = max(2, int(round(bs / 2) * 2))  # Round to nearest even
@@ -239,17 +253,17 @@ class AdaptiveConfigEngine:
         lora_alpha = max(1, int(round(lora_alpha)))
 
         # Confidence based on number of runs and consistency
-        n = len(similar)
-        qualities = [o.quality_score for o in similar]
+        n = len(usable)
+        qualities = [o.quality_score for o in usable]
         variance = sum((q - sum(qualities) / n) ** 2 for q in qualities) / n
         consistency = max(0.0, 1.0 - variance * 4)  # Low variance = high consistency
         confidence = min(1.0, (0.3 + 0.1 * min(n, 7)) * (0.5 + 0.5 * consistency))
 
         # Best run quality
-        best_q = max(o.quality_score for o in similar)
-        avg_q = sum(o.quality_score for o in similar) / len(similar)
-        avg_l = sum(o.final_loss for o in similar if o.final_loss > 0) / max(
-            1, sum(1 for o in similar if o.final_loss > 0)
+        best_q = max(o.quality_score for o in usable)
+        avg_q = sum(o.quality_score for o in usable) / len(usable)
+        avg_l = sum(o.final_loss for o in usable if o.final_loss > 0) / max(
+            1, sum(1 for o in usable if o.final_loss > 0)
         )
 
         reason_parts = []
@@ -258,6 +272,8 @@ class AdaptiveConfigEngine:
         else:
             reason_parts.append(f"Based on {n} similar runs (limited data)")
         reason_parts.append(f"avg quality {avg_q:.2f}, best {best_q:.2f}")
+        if trend:
+            reason_parts.append(f"lr trend {trend}")
 
         return AdaptiveRecommendation(
             learning_rate=lr,
@@ -273,6 +289,41 @@ class AdaptiveConfigEngine:
             avg_loss=avg_l,
             best_quality=best_q,
         )
+
+    @staticmethod
+    def _fit_learning_rate(usable: list[TrainingOutcome]) -> tuple[float, str]:
+        """Weighted line of best fit — quality as a function of lr.
+
+        Only runs in the already-matched tier are used. The fit is evaluated at
+        the best observed quality and clamped to the observed lr range: a
+        recommendation must stay inside the evidence, never extrapolate to an
+        unappliable value. A flat or degenerate fit (all runs at the same lr,
+        or one run) returns the weighted mean, which is always a real lr from
+        the history. ``trend`` is empty when there is no slope to report.
+        """
+        weights = [max(o.quality_score, 1e-6) for o in usable]
+        total = sum(weights)
+        ws = [w / total for w in weights]
+        # Scale lr so the fit is numerically stable at 1e-4 .. 1e-3 values.
+        xs = [o.learning_rate / 1e-4 for o in usable]
+        ys = [o.quality_score for o in usable]
+        if len(usable) < 2:
+            return usable[0].learning_rate, ""
+
+        mx = sum(w * x for w, x in zip(ws, xs, strict=False))
+        my = sum(w * y for w, y in zip(ws, ys, strict=False))
+        var = sum(w * (x - mx) ** 2 for w, x in zip(ws, xs, strict=False))
+        if var <= 1e-9:
+            return mx * 1e-4, ""
+        slope = sum(w * (x - mx) * (y - my) for w, x, y in zip(ws, xs, ys, strict=False)) / var
+        if abs(slope) <= 1e-9:
+            return mx * 1e-4, ""
+
+        target = max(ys)
+        x_fit = mx + (target - my) / slope
+        x_fit = min(max(x_fit, min(xs)), max(xs))
+        lr = min(max(x_fit * 1e-4, 1e-6), 1e-2)
+        return lr, "rising" if slope > 0 else "falling"
 
     def _fallback_recommendation(
         self, dataset_size: int, model: str, method: str

@@ -164,7 +164,36 @@ class TestCmdModelsStatus:
         from commands.models import _cmd_models_status
 
         monkeypatch.setattr(Path, "home", lambda: Path("/nonexistent"))
+        monkeypatch.delenv("HF_HOME", raising=False)
         args = MagicMock()
         _cmd_models_status(args)
         mock_log.info.assert_called()
         assert "HuggingFace cache" in mock_log.info.call_args[0][0]
+
+    def test_scans_hf_home_not_default_home(self, mock_log, tmp_path, monkeypatch):
+        """The shell shows the cache the loader and catalog read.
+
+        main.py sets HF_HOME to the shared checkout's models/hf-cache; a
+        worktree has no weights of its own. A hardcoded home path made
+        `models status` report an empty cache while the web UI showed the
+        same model loaded. The flat ``<dir>/model.slnc`` layout counts too.
+        """
+        from commands.models import _cmd_models_status
+
+        home = tmp_path / "home"
+        monkeypatch.setattr(Path, "home", lambda: home)
+        decoy = home / ".cache" / "huggingface" / "hub" / "models--org--decoy"
+        (decoy / "snapshots" / "main").mkdir(parents=True)
+        (decoy / "snapshots" / "main" / "model.safetensors").write_bytes(b"x" * 2048)
+
+        hf_home = tmp_path / "hf-home"
+        real = hf_home / "hub" / "models--org--loaded"
+        real.mkdir(parents=True)
+        (real / "model.slnc").write_bytes(b"SLNC" + b"x" * 2048)
+        monkeypatch.setenv("HF_HOME", str(hf_home))
+
+        _cmd_models_status(MagicMock())
+        rows = mock_log.table.call_args[0][1]
+        ids = [row[0] for row in rows]
+        assert "org/loaded" in ids
+        assert "org/decoy" not in ids
