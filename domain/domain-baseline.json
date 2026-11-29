@@ -550,7 +550,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "ced8ed1546501c684b853b66cab076e06da9cc64"
+      "tree_hash": "023621bf5f9fa45bedff7285ce0b202a644ea5f8"
     },
     "voice": {
       "class": "core-capability",
