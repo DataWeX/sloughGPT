@@ -1,6 +1,6 @@
 {
  "note": "Route + OpenAPI baseline for scripts/check_contract.py \u2014 report-only drift signal, regenerated with --write-baseline.",
- "routers": 46,
+ "routers": 47,
  "count": 336,
  "routes": [
   [
@@ -5181,7 +5181,7 @@
     "params": [],
     "body": {
      "content_type": "application/json",
-     "schema": "FromSessionsRequest"
+     "schema": "routers__mobile__FromSessionsRequest"
     },
     "responses": [
      "200",
@@ -10199,6 +10199,1186 @@
   "/runtime-config": {
    "GET": {
     "operationId": "runtime_config.get.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/train": {
+   "POST": {
+    "operationId": "train_train_post",
+    "params": [
+     {
+      "name": "request",
+      "in": "query",
+      "required": true,
+      "type": null
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/train/resolve": {
+   "POST": {
+    "operationId": "training.legacy.resolve.post",
+    "params": [
+     {
+      "name": "body",
+      "in": "query",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/lora-finetune": {
+   "POST": {
+    "operationId": "training.lora.finetune.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "LoraFinetuneRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/load-adapter": {
+   "POST": {
+    "operationId": "training.lora.load_adapter.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "LoadAdapterRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/unload-adapter": {
+   "POST": {
+    "operationId": "training.lora.unload_adapter.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/distill": {
+   "POST": {
+    "operationId": "training.distill.start.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "DistillStartRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/visual-start": {
+   "POST": {
+    "operationId": "training.visual.start.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "VisualTrainRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/from-feedback": {
+   "POST": {
+    "operationId": "training.feedback.from_feedback.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "FromFeedbackRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/builds": {
+   "GET": {
+    "operationId": "training.builds.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/start": {
+   "POST": {
+    "operationId": "training.start.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "TrainingRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/jobs": {
+   "GET": {
+    "operationId": "training.jobs.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/jobs/{job_id}": {
+   "GET": {
+    "operationId": "training.jobs.get.get",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   },
+   "DELETE": {
+    "operationId": "training.jobs.delete.delete",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/jobs/{job_id}/stop": {
+   "POST": {
+    "operationId": "training.jobs.stop.post",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/jobs/{job_id}/summary": {
+   "GET": {
+    "operationId": "training.jobs.summary.get",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/jobs/purge": {
+   "POST": {
+    "operationId": "training.jobs.purge.post",
+    "params": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/export/{job_id}": {
+   "GET": {
+    "operationId": "training.jobs.export.get",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/export-text": {
+   "POST": {
+    "operationId": "training.jobs.export_text.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "ExportTextRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/status": {
+   "GET": {
+    "operationId": "training.control.status.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/control/start": {
+   "POST": {
+    "operationId": "training.control.start.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/control/pause": {
+   "POST": {
+    "operationId": "training.control.pause.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/control/resume": {
+   "POST": {
+    "operationId": "training.control.resume.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/control/stop": {
+   "POST": {
+    "operationId": "training.control.stop.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/control/reset": {
+   "POST": {
+    "operationId": "training.control.reset.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/is-running": {
+   "GET": {
+    "operationId": "training.control.is_running.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/feed": {
+   "GET": {
+    "operationId": "training.feeds.read.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/feeds": {
+   "GET": {
+    "operationId": "training.feeds.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/live-stream": {
+   "GET": {
+    "operationId": "training.live_stream.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/job-events/stream": {
+   "GET": {
+    "operationId": "training.job_events.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/turbo/status": {
+   "GET": {
+    "operationId": "training.turbo.status.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/from-sessions-start": {
+   "POST": {
+    "operationId": "training.turbo.from_sessions.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "training__schemas__FromSessionsRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/turbo-start": {
+   "POST": {
+    "operationId": "training.turbo.start.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "TurboStartRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/webhooks": {
+   "GET": {
+    "operationId": "training.webhooks.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   },
+   "POST": {
+    "operationId": "training.webhooks.register.post",
+    "params": [
+     {
+      "name": "description",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "events",
+      "in": "query",
+      "required": true,
+      "type": "string"
+     },
+     {
+      "name": "secret",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "url",
+      "in": "query",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/webhooks/stats": {
+   "GET": {
+    "operationId": "training.webhooks.stats.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/webhooks/retry-queue": {
+   "GET": {
+    "operationId": "training.webhooks.retry_queue.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/webhooks/dead-letters": {
+   "GET": {
+    "operationId": "training.webhooks.dead_letters.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/webhooks/test": {
+   "POST": {
+    "operationId": "training.webhooks.test.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "TestWebhookRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/webhooks/{webhook_id}": {
+   "DELETE": {
+    "operationId": "training.webhooks.unregister.delete",
+    "params": [
+     {
+      "name": "webhook_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   },
+   "GET": {
+    "operationId": "training.webhooks.get.get",
+    "params": [
+     {
+      "name": "webhook_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/webhooks/{webhook_id}/deliveries": {
+   "GET": {
+    "operationId": "training.webhooks.deliveries.get",
+    "params": [
+     {
+      "name": "webhook_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/self-train/start": {
+   "POST": {
+    "operationId": "training.self_train.start.post",
+    "params": [],
+    "body": {
+     "content_type": "application/json",
+     "schema": "SelfTrainRequest"
+    },
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/self-train/stop": {
+   "POST": {
+    "operationId": "training.self_train.stop.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/self-train/status": {
+   "GET": {
+    "operationId": "training.self_train.status.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/lora-eval/run": {
+   "POST": {
+    "operationId": "training.lora_eval.run.post",
+    "params": [
+     {
+      "name": "adapter_path",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "soul",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/lora-eval/history": {
+   "GET": {
+    "operationId": "training.lora_eval.history.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/lora-eval/aggregate": {
+   "POST": {
+    "operationId": "training.lora_eval.aggregate.post",
+    "params": [
+     {
+      "name": "min_feedback",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     },
+     {
+      "name": "output_name",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "run_eval",
+      "in": "query",
+      "required": false,
+      "type": "boolean"
+     },
+     {
+      "name": "top_k",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/cloud-training/jobs": {
+   "GET": {
+    "operationId": "training.cloud_training.list_jobs.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/cloud-training/submit": {
+   "POST": {
+    "operationId": "training.cloud_training.submit.post",
+    "params": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "provider",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/cloud-training/{job_id}/status": {
+   "GET": {
+    "operationId": "training.cloud_training.job_status.get",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/cloud-training/{job_id}/cancel": {
+   "POST": {
+    "operationId": "training.cloud_training.cancel.post",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/finetuned-models": {
+   "GET": {
+    "operationId": "training.finetuned.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/finetuned-models/{name}/load": {
+   "POST": {
+    "operationId": "training.finetuned.load.post",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/finetuned-models/{name}": {
+   "DELETE": {
+    "operationId": "training.finetuned.delete.delete",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/recovery/check": {
+   "GET": {
+    "operationId": "training.recovery.check.get",
+    "params": [
+     {
+      "name": "timeout_seconds",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/recovery/recoverable": {
+   "GET": {
+    "operationId": "training.recovery.recoverable.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/recovery/events": {
+   "GET": {
+    "operationId": "training.recovery.events.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/recovery/recover/{job_id}": {
+   "POST": {
+    "operationId": "training.recovery.recover.post",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/recovery/abandon/{job_id}": {
+   "DELETE": {
+    "operationId": "training.recovery.abandon.delete",
+    "params": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/recovery/stats": {
+   "GET": {
+    "operationId": "training.recovery.stats.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/log": {
+   "GET": {
+    "operationId": "training.log.get.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/stop": {
+   "POST": {
+    "operationId": "training.stop.all.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/checkpoints": {
+   "GET": {
+    "operationId": "training.checkpoints.list.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/checkpoints/{name}": {
+   "DELETE": {
+    "operationId": "training.checkpoints.delete.delete",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/checkpoints/{name}/load": {
+   "POST": {
+    "operationId": "training.checkpoints.load.post",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/checkpoints/{name}/download": {
+   "GET": {
+    "operationId": "training.checkpoints.download.get",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/checkpoints/{name}/info": {
+   "GET": {
+    "operationId": "training.checkpoints.info.get",
+    "params": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/metrics/export": {
+   "GET": {
+    "operationId": "training.metrics.export.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/from-sessions/cancel": {
+   "GET": {
+    "operationId": "training.from_sessions.cancel.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/stream": {
+   "GET": {
+    "operationId": "training.stream.live.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/from-sessions-stream": {
+   "GET": {
+    "operationId": "training.stream.from_sessions.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/training/recommend": {
+   "GET": {
+    "operationId": "training.recommend.get.get",
+    "params": [
+     {
+      "name": "dataset_path",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "method",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/training/trends": {
+   "GET": {
+    "operationId": "training.trends.get.get",
+    "params": [
+     {
+      "name": "dataset",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     },
+     {
+      "name": "model",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/monitor": {
+   "GET": {
+    "operationId": "training.monitor.status.get",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/monitor/alerts": {
+   "GET": {
+    "operationId": "training.monitor.alerts.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     },
+     {
+      "name": "severity",
+      "in": "query",
+      "required": false,
+      "type": "string"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/monitor/metrics": {
+   "GET": {
+    "operationId": "training.monitor.metrics.get",
+    "params": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "type": "integer"
+     }
+    ],
+    "body": null,
+    "responses": [
+     "200",
+     "422"
+    ]
+   }
+  },
+  "/monitor/reset": {
+   "POST": {
+    "operationId": "training.monitor.reset.post",
+    "params": [],
+    "body": null,
+    "responses": [
+     "200"
+    ]
+   }
+  },
+  "/monitor/resources": {
+   "GET": {
+    "operationId": "training.monitor.resources.get",
     "params": [],
     "body": null,
     "responses": [

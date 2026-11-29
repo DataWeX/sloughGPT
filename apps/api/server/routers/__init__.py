@@ -61,4 +61,32 @@ def get_all_routers() -> list[APIRouter]:
         if r is not None:
             _cached_routers.append(r)
 
-    return _cached_routers
+    # Routers assembled at boot outside the generated manifest. The training
+    # surface lives in the ``training`` package (not ``routers/``), so the
+    # manifest generator cannot see it; it used to be registered ad-hoc in
+    # startup's phase-6 block, which left the contract gate's served view —
+    # built from get_all_routers() — blind to /training/* (card
+    # 20261121_102122). Reading them here keeps ONE source of truth for the
+    # boot router set across the server, the gate and the tests, through the
+    # same ``register_routers`` assembler.
+    routers = list(_cached_routers)
+    for extra in _get_extra_boot_routers():
+        routers.append(extra)
+
+    return routers
+
+
+def _get_extra_boot_routers() -> list[APIRouter]:
+    """Routers registered at boot outside the generated manifest (best effort).
+
+    Deferred import: one broken extra must not take the boot down — the
+    assembler skips routers that fail to import, exactly like manifest
+    modules.
+    """
+    try:
+        from training.router import router as training_router
+
+        return [training_router]
+    except Exception:
+        logger.warning("Router 'training' failed to import — skipping", exc_info=True)
+        return []

@@ -963,14 +963,6 @@ class StartupOrchestrator:
                     len(result.skipped),
                     extra={"tag": "START"},
                 )
-                try:
-                    from training.router import router as training_router
-
-                    # Same assembler: idempotent across the retry loop, so a
-                    # second attempt can't double-register these routes.
-                    register_routers(self._app, [training_router])
-                except Exception as exc:
-                    logger.warning("Phase: training router failed: %s", exc, extra={"tag": "START"})
                 logger.info(
                     "Phase: all routers registered (%d routes)",
                     len(self._app.routes),
