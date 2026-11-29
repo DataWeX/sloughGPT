@@ -1,2 +1,9 @@
 #!/usr/bin/env sh
+# Record who ran this checkout, then keep the main-sync guard.
+#
+# `git checkout -- <paths>` rewrites tracked files and leaves NO reflog entry —
+# the rollback signature in card 20261127_113838. This hook fires for it (flag
+# 0 = pathspec checkout), and inside it $PPID is the live `git` process, so the
+# invocation chain is recorded deterministically (scripts/log_git_invocation.sh).
+[ -x ./scripts/log_git_invocation.sh ] && ./scripts/log_git_invocation.sh post-checkout "$@" || true
 ./scripts/check-main-sync.sh || true

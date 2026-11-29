@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Record every index write — `git read-tree`, `git reset`, `git add`,
+# `git restore --staged` and friends all land here, including the ones that
+# rewrite the worktree without a reflog entry. Evidence only; never fails.
+[ -x ./scripts/log_git_invocation.sh ] && ./scripts/log_git_invocation.sh post-index-change "$@" || true
