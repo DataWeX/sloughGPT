@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from core import derived as derived_mod
 from core import tree as tree_mod
 from core import worktree as wt_mod
 
@@ -57,9 +58,24 @@ def cmd_wt_new(args) -> int:
         return 1
 
     log.success(f"Lane {path.name} -> {branch}")
+    _report_shared(path, getattr(args, "root", None))
     log.info(f"cd {path}")
     log.info("Claim recorded. Reap it with `sloughgpt wt done` once the card is done.")
     return 0
+
+
+def _report_shared(path: Path, root) -> None:
+    """Say what the lane shares with the primary — or why it does not."""
+    primary = tree_mod.main_checkout(root) or tree_mod.package_tree()
+    if primary is None:
+        return
+    shares = derived_mod.status(path, primary.resolve())
+    linked = [s.rel for s in shares if s.action == "linked"]
+    skipped = [s for s in shares if s.action == "skipped"]
+    if linked:
+        log.info(f"shared derived state: {', '.join(linked)}")
+    for share in skipped:
+        log.info(f"not shared: {share.rel} ({share.reason})")
 
 
 def cmd_wt_ls(args) -> int:
@@ -79,6 +95,12 @@ def cmd_wt_ls(args) -> int:
             detail += ", dirty"
         if item.info.behind:
             detail += f", {item.info.behind} behind"
+        # Only the expensive copies are worth a line: a 13 MB ``.ruff_cache``
+        # in every lane is not the leak, a 500 MB ``node_modules`` is. The
+        # primary is the source of the share, never a leak.
+        own = [rel for rel in derived_mod.owns(item.info.path) if rel.endswith("node_modules")]
+        if own and not item.primary:
+            detail += f", owns {', '.join(own)}"
         reason = item.reason()
         if item.state == "dead":
             detail += "  [reapable]"

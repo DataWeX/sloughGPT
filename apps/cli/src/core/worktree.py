@@ -19,9 +19,10 @@ Rules, and why:
 * **Claims stay advisory.** An expired claim is free; a live one stops the
   *default* reap, not the user — same contract as ``core.tree.claim_blocker``.
 
-Derived-state seeding (symlinked ``node_modules``, shared caches) deliberately
-does not live here: it is a separate change unit on its own surface, and plugs
-into :func:`create` later rather than widening it now.
+Derived-state seeding lives in :mod:`core.derived` (its own change unit, its own
+rules) and plugs in here: :func:`create` seeds the new lane, so a lane is never
+born with a second copy of ``node_modules``. Seeding is best-effort — a lane
+without a shared cache is slower, not broken.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from core import derived
 from core import tree as tree_mod
 
 #: Worktrees a rule must never reap. Two classes, one gate:
@@ -220,6 +222,9 @@ def create(
         raise WorktreeError(f"base {base} does not resolve to a commit")
 
     _run(root_path, "worktree", "add", str(path), "-b", branch, base)
+    # Share, never copy: the lane gets symlinks into the primary's derived
+    # state when (and only when) it was derived from the same lockfile.
+    derived.seed(path, root_path)
     _claim_event(
         "claim",
         card_id=card_id,
