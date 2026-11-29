@@ -53,18 +53,52 @@ def _imports_devtools(path: Path) -> bool:
     return False
 
 
+_SUBPROCESS_CALLS = frozenset({"run", "check_output", "call", "check_call", "Popen", "getoutput"})
+
+
+def _git_command(node: ast.AST) -> bool:
+    """Is this expression a command that starts with ``git``?
+
+    Accepts ``["git", ...]``, ``("git", ...)`` and ``"git ..."`` — the three
+    spellings a subprocess call actually takes. A bare ``"git"`` string that is
+    not in command position is *not* one: a model-download backend named
+    ``git`` is a product feature, not a VCS call.
+    """
+    if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
+        first = node.elts[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value == "git" or first.value.startswith("git ")
+        return False
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value == "git" or node.value.startswith("git ")
+    return False
+
+
 def _calls_git(path: Path) -> bool:
-    """Does this file hand a literal ``"git"`` to a subprocess?"""
+    """Does this file actually invoke git through a subprocess?
+
+    Detection is by shape, not by substring. The first version of this gate
+    asked only whether ``"subprocess"`` appeared anywhere in the source and
+    whether any string constant equalled ``"git"`` — which flagged
+    ``apps/api/server/routers/models.py``, a model-download router that has a
+    backend *named* git and a docstring containing the word "subprocesses".
+    A shrink-only ratchet must not grandfather an innocent file: a false
+    positive there is permanent noise that teaches everyone to ignore the gate.
+    """
     try:
-        source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, SyntaxError):
         return False
-    has_subprocess = "subprocess" in source
-    if not has_subprocess:
-        return False
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and node.value == "git":
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        if name not in _SUBPROCESS_CALLS:
+            continue
+        if not node.args:
+            continue
+        if _git_command(node.args[0]):
             return True
     return False
 
@@ -97,6 +131,65 @@ class TestProductNeverImportsDevtools:
         assert offenders <= CLI_WIRING, (
             "only the CLI's command wiring may import devtools; the rest of apps/ "
             f"is the product: {sorted(offenders - CLI_WIRING)}"
+        )
+
+
+class TestGitDetectionIsByShape:
+    """The detector must flag invocations, not vocabulary.
+
+    The first version flagged any file containing the word ``subprocess`` and a
+    string constant ``"git"`` — which caught a model-download router with a
+    backend *named* git. A shrink-only ratchet cannot afford that: an innocent
+    file parked in the baseline is permanent noise, and everyone learns to
+    ignore the gate.
+    """
+
+    def _write(self, tmp_path, body: str):
+        path = tmp_path / "sample.py"
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    def test_a_backend_named_git_is_not_an_offender(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            """
+def describe():
+    \"\"\"Spawn model downloads in subprocesses.\"\"\"
+    backend = {"name": "git", "description": "Git repositories"}
+    return backend
+""",
+        )
+        assert _calls_git(path) is False
+
+    def test_a_real_git_call_is_an_offender(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            """
+import subprocess
+
+def status():
+    return subprocess.run(["git", "status"], capture_output=True)
+""",
+        )
+        assert _calls_git(path) is True
+
+    def test_a_shell_string_git_call_is_an_offender(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            """
+import subprocess
+
+def status():
+    return subprocess.run("git status", shell=True)
+""",
+        )
+        assert _calls_git(path) is True
+
+    def test_the_models_router_is_not_an_offender(self):
+        router = REPO / "apps" / "api" / "server" / "routers" / "models.py"
+        assert router.is_file()
+        assert _calls_git(router) is False, (
+            "models.py names a download backend 'git'; it does not invoke git"
         )
 
 
