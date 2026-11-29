@@ -19,7 +19,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+_HERE = os.path.dirname(__file__)
+# devtools itself, and the CLI core the command wrappers use (parse_args).
+sys.path.insert(0, os.path.join(_HERE, "..", "src"))
+sys.path.insert(0, os.path.join(_HERE, "..", "..", "..", "apps", "cli", "src"))
 
 
 def _git(root: Path, *args: str) -> str:
@@ -365,7 +368,7 @@ class TestAutoAdoptLatest:
     """Self-heal the shared launcher without stealing a session's tree."""
 
     def _setup(self, tmp_path, monkeypatch, *, behind=3, main_behind=0, dirty=False):
-        from core import tree
+        from devtools import tree
 
         stale = make_checkout(tmp_path / "stale", behind=behind)
         main = make_checkout(tmp_path / "main", behind=main_behind)
@@ -576,12 +579,12 @@ class TestCliWiring:
     @pytest.fixture(autouse=True)
     def _no_auto_adopt(self, monkeypatch):
         """Startup wiring tests pin the warning channel, not the adoption gate."""
-        from core import tree
+        from devtools import tree
 
         monkeypatch.setattr(tree, "auto_adopt_latest", lambda **kwargs: None)
 
     def test_repoint_is_reported_instead_of_the_stale_warning(self, cli_mod, monkeypatch, capsys):
-        from core import tree
+        from devtools import tree
 
         monkeypatch.setattr(
             tree, "auto_adopt_latest", lambda **kwargs: (Path("/old"), Path("/new"))

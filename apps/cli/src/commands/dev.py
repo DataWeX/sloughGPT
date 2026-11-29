@@ -14,7 +14,15 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from devtools.tree import web_tree_id
+try:  # developer tooling ships with the repository, not the wheel
+    from devtools.tree import web_tree_id
+except ImportError:  # pragma: no cover - wheel install
+
+    def web_tree_id(root=None):  # type: ignore[misc]
+        """No devtools: the dev server is unstamped (``grab-port.sh`` refuses)."""
+        return "no-devtools"
+
+
 from utils.formatting import format_time
 
 from domain.infrastructure._internal.pugqeep.singleton import get_engine
@@ -405,7 +413,10 @@ def _served_web_tree(port: int, timeout: float = 1.0) -> str | None:
     """
     import urllib.request
 
-    from devtools.tree import WEB_TREE_HEADER
+    try:  # developer tooling ships with the repository, not the wheel
+        from devtools.tree import WEB_TREE_HEADER
+    except ImportError:  # pragma: no cover - wheel install
+        return None
 
     request = urllib.request.Request(f"http://localhost:{port}/", headers={"Accept": "text/html"})
     try:

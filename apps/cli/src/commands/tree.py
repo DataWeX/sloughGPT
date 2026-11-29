@@ -8,13 +8,23 @@ command line. This command makes it visible (`--resolve` for scripts,
 behind the checks that stop it from stealing a checkout another session owns.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
 
-from devtools import tree as tree_mod
+try:  # developer tooling ships with the repository, not the wheel
+    from devtools import tree as tree_mod
+except ImportError:  # pragma: no cover - wheel install
+    tree_mod = None  # type: ignore[assignment]
 
 from domain.logging import get_global
 
 log = get_global()
+
+_MISSING = (
+    "sloughgpt tree: developer tooling is not installed "
+    "(packages/devtools ships with the repository, not the product)"
+)
 
 
 def _summary(info: tree_mod.TreeInfo) -> str:
@@ -96,6 +106,9 @@ def _do_set(target: str) -> int:
 
 def cmd_tree(args):
     """Show or switch which checkout the launcher runs."""
+    if tree_mod is None:
+        raise SystemExit(_MISSING)
+
     target = getattr(args, "set", None)
 
     if target is not None:
