@@ -204,3 +204,136 @@ def test_note_update_still_fails_cleanly_on_a_miss(tmp_path):
         code, _ = _run(tmp_path, "note", "update", "no-such-note", "--status", "done")
     assert code == 1
     assert "Note not found" in err.getvalue()
+
+
+# ── Empty text is never an implicit wipe ─────────────────────────────────
+#
+# Measured 2026-11-29: `grib note update <id> --body "$(cat missing-file)"`
+# passed an empty string and silently replaced a 1,155-character note body
+# with nothing; the journal keeps no previous version, so recovery needed a
+# backup. An empty value is almost always a shell accident, so it is refused
+# and clearing becomes its own explicit flag. Long bodies also stop needing
+# shell quoting: `--body-file` / `--description-file` read the text directly.
+
+
+def _run_err(store_dir, *parts) -> tuple[int, str]:
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        code, _ = _run(store_dir, *parts)
+    return code, err.getvalue()
+
+
+def _note_with_body(store_dir, body: str = "original body"):
+    from grib.store import PlannerStore
+
+    store = PlannerStore(board_dir=store_dir, notes_dir=store_dir)
+    note = store.create_note("Body guard", body=body)
+    return store, note
+
+
+def test_note_update_refuses_an_empty_body(tmp_path):
+    store, note = _note_with_body(tmp_path)
+
+    code, err = _run_err(tmp_path, "note", "update", note.id, "--body", "")
+
+    assert code == 2
+    assert "--clear-body" in err
+    assert store.get_note(note.id).body == "original body"
+
+
+def test_note_update_clear_body_is_explicit(tmp_path):
+    store, note = _note_with_body(tmp_path)
+
+    code, out = _run(tmp_path, "note", "update", note.id, "--clear-body")
+
+    assert code == 0, out
+    assert store.get_note(note.id).body == ""
+
+
+def test_note_update_reads_the_body_from_a_file(tmp_path):
+    store, note = _note_with_body(tmp_path)
+    body = "line one\nline two — quotes ' \" and $dollars stay literal\n"
+    (tmp_path / "body.txt").write_text(body)
+
+    code, out = _run(tmp_path, "note", "update", note.id, "--body-file", str(tmp_path / "body.txt"))
+
+    assert code == 0, out
+    assert store.get_note(note.id).body == body
+
+
+def test_note_update_rejects_body_with_body_file(tmp_path):
+    store, note = _note_with_body(tmp_path)
+    (tmp_path / "body.txt").write_text("from file")
+
+    code, err = _run_err(
+        tmp_path,
+        "note",
+        "update",
+        note.id,
+        "--body",
+        "inline",
+        "--body-file",
+        str(tmp_path / "body.txt"),
+    )
+
+    assert code == 2
+    assert "mutually exclusive" in err
+    assert store.get_note(note.id).body == "original body"
+
+
+def test_note_update_rejects_clear_body_with_body(tmp_path):
+    store, note = _note_with_body(tmp_path)
+
+    code, err = _run_err(tmp_path, "note", "update", note.id, "--clear-body", "--body", "x")
+
+    assert code == 2
+    assert "cannot be combined" in err
+    assert store.get_note(note.id).body == "original body"
+
+
+def test_note_update_reports_an_unreadable_body_file(tmp_path):
+    store, note = _note_with_body(tmp_path)
+
+    code, err = _run_err(
+        tmp_path, "note", "update", note.id, "--body-file", str(tmp_path / "nope.txt")
+    )
+
+    assert code == 2
+    assert "cannot read" in err
+    assert store.get_note(note.id).body == "original body"
+
+
+def test_board_edit_refuses_an_empty_description(tmp_path):
+    """board edit writes the backing note, so it carries the same guard."""
+    from grib.store import PlannerStore
+
+    _seed(tmp_path, "Board body guard")
+    assert _run(tmp_path, "board", "sync")[0] == 0
+    store = PlannerStore(board_dir=tmp_path, notes_dir=tmp_path)
+    card = store.list_cards()[0]
+    note = next(n for n in store.list_notes() if n.card_id == card.id)
+    store.update_note(note.id, body="original body")
+
+    code, err = _run_err(tmp_path, "board", "edit", card.id, "--description", "")
+
+    assert code == 2
+    assert "--clear-description" in err
+    assert store.get_note(note.id).body == "original body"
+
+
+def test_board_edit_reads_the_description_from_a_file(tmp_path):
+    from grib.store import PlannerStore
+
+    _seed(tmp_path, "Board file guard")
+    assert _run(tmp_path, "board", "sync")[0] == 0
+    store = PlannerStore(board_dir=tmp_path, notes_dir=tmp_path)
+    card = store.list_cards()[0]
+    (tmp_path / "desc.md").write_text("## from file\n\nno quoting needed\n")
+
+    code, out = _run(
+        tmp_path, "board", "edit", card.id, "--description-file", str(tmp_path / "desc.md")
+    )
+
+    assert code == 0, out
+    note = next(n for n in store.list_notes() if n.card_id == card.id)
+    assert store.get_note(note.id).body == "## from file\n\nno quoting needed\n"

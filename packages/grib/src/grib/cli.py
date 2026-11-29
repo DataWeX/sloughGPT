@@ -94,6 +94,47 @@ def _note_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _resolve_text_field(
+    value: str | None,
+    file_path: str | None,
+    clear: bool,
+    *,
+    flag: str,
+    file_flag: str,
+    clear_flag: str,
+) -> str | None:
+    """One resolver for a free-text field: inline, from a file, or cleared.
+
+    An empty inline value is refused rather than written. Measured
+    2026-11-29: ``grib note update <id> --body "$(cat missing-file)"`` passed
+    an empty string and silently replaced a 1,155-character body with
+    nothing; the journal keeps no previous version, so recovery needed a
+    backup. Empty is almost always a shell accident — clearing gets its own
+    explicit flag — and ``--body-file`` removes the quoting hazard for long
+    text (the reason ``board edit`` used to need a temp file).
+
+    Returns ``None`` when the field is not being changed at all.
+    """
+    if clear and (value is not None or file_path is not None):
+        raise ValueError(f"{clear_flag} cannot be combined with {flag} or {file_flag}")
+    if value is not None and file_path is not None:
+        raise ValueError(f"{flag} and {file_flag} are mutually exclusive")
+    if clear:
+        return ""
+    if file_path is not None:
+        try:
+            return Path(file_path).read_text()
+        except OSError as e:
+            raise ValueError(f"{flag}: cannot read {file_path}: {e}") from e
+    if value is None:
+        return None
+    if not value.strip():
+        raise ValueError(
+            f"{flag} is empty — refusing to wipe the text; pass {clear_flag} if that is intended"
+        )
+    return value
+
+
 def _note_update(args: argparse.Namespace) -> int:
     ctl = _note_ctl(args)
     updates: dict = {}
@@ -103,8 +144,20 @@ def _note_update(args: argparse.Namespace) -> int:
         updates["tags"] = [t.strip() for t in args.tags.split(",") if t.strip()]
     if args.title:
         updates["title"] = args.title
-    if args.body is not None:
-        updates["body"] = args.body
+    try:
+        body = _resolve_text_field(
+            args.body,
+            getattr(args, "body_file", None),
+            getattr(args, "clear_body", False),
+            flag="--body",
+            file_flag="--body-file",
+            clear_flag="--clear-body",
+        )
+    except ValueError as e:
+        print(f"note update: {e}", file=sys.stderr)
+        return 2
+    if body is not None:
+        updates["body"] = body
     try:
         note = ctl.update(args.id, **updates)
     except NoteValidationError as e:
@@ -169,8 +222,20 @@ def _board_edit(args: argparse.Namespace) -> int:
     fields: dict = {}
     if args.title is not None:
         fields["title"] = args.title
-    if args.description is not None:
-        fields["body"] = args.description
+    try:
+        description = _resolve_text_field(
+            args.description,
+            getattr(args, "description_file", None),
+            getattr(args, "clear_description", False),
+            flag="--description",
+            file_flag="--description-file",
+            clear_flag="--clear-description",
+        )
+    except ValueError as e:
+        print(f"board edit: {e}", file=sys.stderr)
+        return 2
+    if description is not None:
+        fields["body"] = description
     if args.assignee is not None:
         fields["assignee"] = args.assignee
     if args.tags is not None:
@@ -791,6 +856,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--status", default=None)
     p.add_argument("--tags", default=None)
     p.add_argument("--body", default=None)
+    p.add_argument("--body-file", default=None, help="Read the body from a file")
+    p.add_argument("--clear-body", action="store_true", help="Explicitly empty the body")
 
     p = note_sub.add_parser("delete", aliases=["rm"], help="Delete a note")
     p.add_argument("id")
@@ -819,6 +886,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("id")
     p.add_argument("--title", default=None)
     p.add_argument("--description", default=None)
+    p.add_argument("--description-file", default=None, help="Read the description from a file")
+    p.add_argument(
+        "--clear-description", action="store_true", help="Explicitly empty the description"
+    )
     p.add_argument("--assignee", default=None)
     p.add_argument("--tags", default=None)
 
