@@ -19,8 +19,11 @@ Modules
 ``commands``
     Presentation for the ``sloughgpt wt`` command (the CLI only wires click).
 
-Dependency direction: devtools may know about the product; the product must
-never import devtools. ``apps/`` keeps click wrappers and nothing else.
+Dependency direction: devtools may know about the product (it logs through
+``domain.logging`` and reports on checkouts); the product must never depend on
+devtools — ``domain/`` may not import it, and only the CLI wires commands to it
+(``sloughgpt wt`` disappears from a wheel install, where this package is
+absent). ``tests/test_devtools_boundary.py`` holds both halves of that line.
 """
 
 from __future__ import annotations

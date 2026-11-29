@@ -169,7 +169,7 @@ def _show_welcome_banner():
     _line()
     _line(f"  {_c('  sloughGPT', _BOLD + _CYAN)}  {_c(version, _DIM)}")
     # Which checkout is answering: the launcher is tree-bound, so a stale
-    # symlink silently runs old code (see core/tree.py).
+    # symlink silently runs old code (see packages/devtools/src/devtools/tree.py).
     try:
         from devtools.tree import resolve_tree, summary_line, tree_info
 
@@ -540,6 +540,24 @@ def wt():
     """
 
 
+def _devtools_cmd_wt(args):
+    """Run a worktree action through ``packages/devtools``.
+
+    The lifecycle logic is developer tooling, not a product capability, so it
+    lives beside the app rather than inside it. A wheel install has no
+    ``packages/`` directory — the honest answer there is "this install does not
+    carry developer tooling", not an ImportError traceback.
+    """
+    try:
+        from devtools.commands import cmd_wt
+    except ImportError:
+        raise SystemExit(
+            "sloughgpt wt: developer tooling is not installed "
+            "(packages/devtools ships with the repository, not the product)"
+        )
+    raise SystemExit(cmd_wt(args))
+
+
 @wt.command(name="new", help="Create the lane worktree for a card and claim it")
 @click.option("--card", default=None, help="Card id the lane belongs to")
 @click.option("--title", default=None, help="Lane title (default: the card's own title)")
@@ -553,20 +571,14 @@ def wt_new(card, title, base, root):
       sloughgpt wt new 20261128_103632
       sloughgpt wt new --title "shared node_modules" --base main
     """
-    from devtools.commands import cmd_wt
-
-    args = _ns(subcommand="new", card=card, title=title, base=base, root=root)
-    raise SystemExit(cmd_wt(args))
+    _devtools_cmd_wt(_ns(subcommand="new", card=card, title=title, base=base, root=root))
 
 
 @wt.command(name="ls", help="List every worktree with its lifecycle state")
 @click.option("--root", default=None, help="Repository root (default: this checkout)")
 def wt_ls(root):
     """List live, dead and idle worktrees, and why each is not reapable."""
-    from devtools.commands import cmd_wt
-
-    args = _ns(subcommand="ls", root=root)
-    raise SystemExit(cmd_wt(args))
+    _devtools_cmd_wt(_ns(subcommand="ls", root=root))
 
 
 @wt.command(name="done", help="Reap a finished lane (card done, branch merged, clean)")
@@ -586,10 +598,25 @@ def wt_done(path, all_, force, root):
       sloughgpt wt done --all        # every provably dead lane
       sloughgpt wt done .wt-x --force
     """
-    from devtools.commands import cmd_wt
+    _devtools_cmd_wt(_ns(subcommand="done", path=path, all=all_, force=force, root=root))
 
-    args = _ns(subcommand="done", path=path, all=all_, force=force, root=root)
-    raise SystemExit(cmd_wt(args))
+
+# Worktree lifecycle is developer tooling (packages/devtools), so both the
+# `wt` group and the `tree` command are only advertised when that package is
+# importable. `tree` answers "which checkout am I running" — a question that
+# only exists when the launcher runs from a checkout; a wheel install is not
+# tree-bound, so it should carry neither, rather than a command that exists
+# only to apologise.
+try:
+    import devtools as _devtools  # noqa: F401
+
+    _HAS_DEVTOOLS = True
+except ImportError:  # pragma: no cover - wheel install
+    _HAS_DEVTOOLS = False
+
+if not _HAS_DEVTOOLS:
+    cli.commands.pop("tree", None)
+    cli.groups.pop("wt", None)
 
 
 @cli.command(help="Start API + Web dev servers")

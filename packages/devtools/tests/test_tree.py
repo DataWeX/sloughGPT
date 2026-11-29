@@ -167,6 +167,44 @@ class TestSummaryAndNotice:
         assert "2 behind" in line
         assert "main @" in line
 
+    def test_budget_keeps_status_and_name_before_branch(self):
+        """A long lane name must not cost the status or the name.
+
+        The banner used to slice the rendered line from the right; the status is
+        last, so it vanished first — a stamp that named the checkout but never
+        said whether it was stale. The budget order is status, name, branch.
+        """
+        from devtools import tree
+
+        info = tree.TreeInfo(
+            path=Path("/repo/.wt-a-rather-long-lane-name"),
+            branch="feat/a-rather-long-branch-name",
+            head="abc1234",
+            behind=23,
+            ahead=1,
+        )
+        for width in (60, 80, 120):
+            line = tree.summary_line(info, path=False, max_width=width)
+            assert len(line) <= width, (width, line)
+            assert "23 behind" in line, (width, line)
+            assert "1 ahead" in line, (width, line)
+            if width >= 80:
+                assert info.name in line, (width, line)
+
+    def test_budget_never_hides_the_status_on_a_tiny_line(self):
+        from devtools import tree
+
+        info = tree.TreeInfo(
+            path=Path("/x/a-very-long-checkout-name"),
+            branch="feat/also-long",
+            head="abc1234",
+            behind=4,
+            ahead=0,
+        )
+        line = tree.summary_line(info, path=False, max_width=12)
+        assert len(line) <= 12
+        assert "4 behind" in line
+
     def test_notice_names_the_fix(self, tmp_path):
         from devtools import tree
 

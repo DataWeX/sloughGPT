@@ -1,11 +1,11 @@
 """Tree command — which checkout this CLI runs from, and switching it.
 
-`sloughgpt tree` is the CLI's answer to the incident in `core/tree.py`'s
-docstring: the launcher is tree-bound, so whatever it points at is the code
-being run, and that is invisible from the command line. This command makes it
-visible (`--resolve` for scripts, `--check`/`--list` for humans) and switchable
-(`--set latest`, `--set PATH`) behind the checks that stop it from stealing a
-checkout another session owns.
+`sloughgpt tree` is the CLI's answer to the incident in
+`packages/devtools/src/devtools/tree.py`'s docstring: the launcher is tree-bound,
+so whatever it points at is the code being run, and that is invisible from the
+command line. This command makes it visible (`--resolve` for scripts,
+`--check`/`--list` for humans) and switchable (`--set latest`, `--set PATH`)
+behind the checks that stop it from stealing a checkout another session owns.
 """
 
 from pathlib import Path

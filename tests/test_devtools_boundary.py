@@ -2,13 +2,16 @@
 
 The codebase is the core stack, the MLOps/AI-ML backend, the app surface, state
 and engines. Git worktree lifecycle and derived-state sharing are *development*
-concerns, so they live in ``packages/devtools``. Two things are asserted here:
+concerns, so they live in ``packages/devtools``. Three things are asserted:
 
-* **the product never imports devtools** — ``domain/`` is the core stack; if it
-  ever needs a fact about checkouts, that fact must be passed in, not imported;
+* **the core stack never imports devtools** — ``domain/`` may not; a fact about
+  checkouts has to be passed in, not imported. The developer-facing CLI is the
+  one allowed importer, and only the three files that wire its commands;
 * **no new git subprocess calls appear in ``apps/``** — the existing ones are
   grandfathered in a shrink-only baseline, exactly like the page and command
-  parity ratchets. Fixing one means deleting its entry, and a new one fails.
+  parity ratchets. Fixing one means deleting its entry, and a new one fails;
+* **the policy is config, not constants** — ``devtools.toml`` parses and every
+  exclusion carries its reason.
 
 The baseline may only shrink. Adding an entry is an explicit, reviewed edit.
 """
@@ -21,6 +24,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = Path(__file__).resolve().parent / "devtools_boundary_baseline.json"
+
+#: The only places the developer-facing CLI may wire itself to devtools.
+#: Shrink-only in spirit: a new importer means a new product-side dependency.
+CLI_WIRING = {
+    "apps/cli/src/cli.py",
+    "apps/cli/src/commands/tree.py",
+    "apps/cli/src/commands/dev.py",
+}
 
 
 def _python_files(root: Path) -> list[Path]:
@@ -75,6 +86,17 @@ class TestProductNeverImportsDevtools:
         ]
         assert offenders == [], (
             f"domain/ is the core stack and must not import developer tooling: {offenders}"
+        )
+
+    def test_only_the_cli_wiring_imports_devtools(self):
+        offenders = {
+            path.relative_to(REPO).as_posix()
+            for path in _python_files(REPO / "apps")
+            if _imports_devtools(path)
+        }
+        assert offenders <= CLI_WIRING, (
+            "only the CLI's command wiring may import devtools; the rest of apps/ "
+            f"is the product: {sorted(offenders - CLI_WIRING)}"
         )
 
 
