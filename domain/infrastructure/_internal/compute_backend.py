@@ -193,7 +193,12 @@ _BACKENDS: dict[str, type] = {}
 
 
 def _auto_register() -> None:
-    """Auto-register built-in backends."""
+    """Auto-register built-in backends.
+
+    Called at the *end* of this module: the backends import ``register_backend``
+    from here, so registering before that name exists raised ImportError
+    (silently swallowed) and left the registry empty.
+    """
     try:
         from .numpy_backend import NumpyBE
 
@@ -206,9 +211,6 @@ def _auto_register() -> None:
         _BACKENDS["vector"] = VectorBE
     except ImportError:
         pass
-
-
-_auto_register()
 
 
 def register_backend(name: str, cls: type) -> None:
@@ -226,3 +228,6 @@ def get_backend(name: str) -> type:
 def create_backend(name: str, weights: dict[str, np.ndarray], arch: ArchConfig) -> ComputeBackend:
     """Create a backend instance by name."""
     return get_backend(name).from_weights(weights, arch)
+
+
+_auto_register()

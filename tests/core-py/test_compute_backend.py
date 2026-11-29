@@ -1,5 +1,7 @@
 """Tests for ComputeBackend protocol and NumpyBE implementation."""
 
+import os
+
 import numpy as np
 import pytest
 
@@ -194,6 +196,38 @@ class TestRegistry:
         register_backend("fake_test", FakeBE)
         assert "fake_test" in _BACKENDS
         del _BACKENDS["fake_test"]
+
+    def test_registry_populated_on_fresh_import(self):
+        """A cold ``import compute_backend`` must register the built-ins.
+
+        Regression (card 20261125_133509): ``_auto_register()`` ran *above*
+        the ``register_backend`` definition, so importing ``numpy_backend``
+        (which does ``from .compute_backend import register_backend``) raised
+        ImportError that the auto-register swallowed — ``_BACKENDS`` stayed
+        empty and the two assertions above failed on a pristine checkout.
+        In-process assertions can't see it (this module is already imported by
+        the time they run), so the cold import happens in a subprocess.
+        """
+        import subprocess
+        import sys
+        import textwrap
+
+        core_py = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.dirname(os.path.dirname(core_py))
+        code = textwrap.dedent(
+            f"""
+            import sys
+            sys.path.insert(0, {core_py!r})
+            sys.path.insert(0, {repo_root!r})
+            from domain.infrastructure._internal.compute_backend import _BACKENDS
+            assert "numpy" in _BACKENDS, _BACKENDS
+            assert "vector" in _BACKENDS, _BACKENDS
+            print("REGISTRY_OK")
+            """
+        )
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        assert "REGISTRY_OK" in result.stdout
 
 
 # ── NumpyBE tensor primitives ────────────────────────────────────────────
