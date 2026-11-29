@@ -1,7 +1,7 @@
 {
-  "exported_at": "2026-11-29T13:48:40+00:00",
+  "exported_at": "2026-11-29T13:54:10+00:00",
   "note_count": 462,
-  "card_count": 1560,
-  "board_sha256": "115519b1122a7341991efa189530c7ef7ef7ae3b43da4a025ec441e2df087faf",
+  "card_count": 1561,
+  "board_sha256": "0e177efb60f7f0331952857de875ce9d2f626431f627703840e7cfe676504306",
   "source": "/home/mana/.config/kanban"
 }
