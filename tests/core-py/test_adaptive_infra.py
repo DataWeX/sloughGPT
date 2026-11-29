@@ -10,6 +10,7 @@ from domain.settings._internal.persistent import (
 )
 from domain.training._internal.adaptive_config import AdaptiveConfigEngine, AdaptiveRecommendation
 from domain.training._internal.outcome_tracker import TrainingOutcome, TrainingOutcomeTracker
+from domain.training._internal.training import PipelineConfig
 
 # ── Outcome Tracker ──────────────────────────────────────────────────────────
 
@@ -220,6 +221,60 @@ class TestAdaptiveConfigEngine:
         rec = engine.recommend(500, "gpt2", "finetune")
         assert rec.based_on_runs == 0
         assert rec.batch_size <= 8
+
+    def _record_run(self, tracker, run_id, lr, loss):
+        tracker.record(
+            TrainingOutcome(
+                run_id=run_id,
+                dataset="test",
+                dataset_size=5000,
+                model="gpt2",
+                method="finetune",
+                epochs=5,
+                batch_size=8,
+                learning_rate=lr,
+                lora_rank=8,
+                lora_alpha=16,
+                final_loss=loss,
+                converged=True,
+            )
+        )
+
+    def test_lr_trend_rises_when_higher_lr_works_better(self, tmp_path):
+        """Line-of-best-fit must move the recommendation with the evidence."""
+        tracker = TrainingOutcomeTracker(tmp_path / "h.jsonl")
+        for i, (lr, loss) in enumerate(((1e-4, 9.0), (2e-4, 5.0), (4e-4, 1.0))):
+            self._record_run(tracker, f"rising_{i}", lr, loss)
+        rec = AdaptiveConfigEngine(tracker).recommend(5000, "gpt2", "finetune")
+        assert rec.based_on_runs == 3
+        assert rec.learning_rate > 3e-4
+        assert "rising" in rec.reason
+
+    def test_lr_trend_falls_when_higher_lr_degrades(self, tmp_path):
+        tracker = TrainingOutcomeTracker(tmp_path / "h.jsonl")
+        for i, (lr, loss) in enumerate(((1e-4, 1.0), (2e-4, 5.0), (4e-4, 9.0))):
+            self._record_run(tracker, f"falling_{i}", lr, loss)
+        rec = AdaptiveConfigEngine(tracker).recommend(5000, "gpt2", "finetune")
+        assert rec.learning_rate < 2e-4
+        assert "falling" in rec.reason
+
+    def test_lr_trend_is_total_for_a_single_run(self, tmp_path):
+        tracker = TrainingOutcomeTracker(tmp_path / "h.jsonl")
+        self._record_run(tracker, "only", 2e-4, 3.0)
+        rec = AdaptiveConfigEngine(tracker).recommend(5000, "gpt2", "finetune")
+        assert rec.based_on_runs == 1
+        assert rec.learning_rate == 2e-4
+        assert rec.learning_rate > 0
+
+    def test_lr_trend_survives_a_poisoned_sample(self, tmp_path):
+        """One absurd lr must not make the recommendation unappliable."""
+        tracker = TrainingOutcomeTracker(tmp_path / "h.jsonl")
+        self._record_run(tracker, "normal_1", 2e-4, 3.0)
+        self._record_run(tracker, "normal_2", 3e-4, 5.0)
+        self._record_run(tracker, "poison", 1e9, 1.0)
+        rec = AdaptiveConfigEngine(tracker).recommend(5000, "gpt2", "finetune")
+        assert 0 < rec.learning_rate <= 1e-2
+        PipelineConfig(name="applicable", learning_rate=rec.learning_rate)
 
     def test_suggest_variation(self, tmp_path):
         tracker = TrainingOutcomeTracker(tmp_path / "h.jsonl")
