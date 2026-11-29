@@ -347,6 +347,26 @@ def test_watch_ignores_ordinary_edits(repo: Path, tmp_path: Path) -> None:
     assert _records(log) == []
 
 
+def test_cli_sampler_interval_matches_watcher_default(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The CLI always passes an interval, so a drifted CLI default wins."""
+    seen: list[float] = []
+
+    def capture(self) -> int:
+        seen.append(self.sampler.interval)
+        return 0
+
+    monkeypatch.setattr(rw.Watcher, "run", capture)
+    assert rw.main(["watch", "--tree", str(repo)]) == 0
+    assert seen == [rw.DEFAULT_SAMPLER_INTERVAL]
+
+
+def test_sampler_never_names_itself_as_a_writer() -> None:
+    snapshot = rw.Sampler()._snapshot()
+    assert os.getpid() not in snapshot
+
+
 # --------------------------------------------------------------------------- #
 # the hook that makes git attribution deterministic
 # --------------------------------------------------------------------------- #

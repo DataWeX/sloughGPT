@@ -93,6 +93,9 @@ DEFAULT_LOG = "~/.local/state/sloughgpt/rollback-watch.jsonl"
 DEFAULT_GIT_EVENT_LOG = "~/.local/state/sloughgpt/git-events.jsonl"
 MAX_LOG_BYTES = 5 * 1024 * 1024
 HEAD_TTL = 30.0
+# One constant for the sampler cadence: a CLI default that drifts from the
+# Watcher default silently undoes the CPU fix (the CLI always passes its value).
+DEFAULT_SAMPLER_INTERVAL = 1.0
 
 
 # --------------------------------------------------------------------------- #
@@ -249,7 +252,7 @@ class Inotify:
 
 
 class Sampler:
-    def __init__(self, interval: float = 1.0, keep: float = 15.0) -> None:
+    def __init__(self, interval: float = DEFAULT_SAMPLER_INTERVAL, keep: float = 15.0) -> None:
         self.interval = interval
         self.keep = keep
         self.samples: deque[tuple[float, dict[int, tuple[str, str]]]] = deque()
@@ -262,6 +265,11 @@ class Sampler:
             if not entry.isdigit():
                 continue
             pid = int(entry)
+            # Our own cmdline lists every watched tree (`--worktrees-from`),
+            # so otherwise the sampler names itself as the likely writer on
+            # every single event.
+            if pid == os.getpid():
+                continue
             try:
                 raw = Path(f"/proc/{pid}/cmdline").read_bytes()
                 cwd = os.readlink(f"/proc/{pid}/cwd")
@@ -405,7 +413,7 @@ class Watcher:
         log: Path,
         bulk_window: float = 2.0,
         bulk_count: int = 3,
-        sampler_interval: float = 1.0,
+        sampler_interval: float = DEFAULT_SAMPLER_INTERVAL,
         rescan: float = 60.0,
         worktrees_from: Path | None = None,
         git_event_log: Path | None = None,
@@ -759,7 +767,7 @@ def main(argv: list[str]) -> int:
     )
     watch_cmd.add_argument("--bulk-window", type=float, default=2.0)
     watch_cmd.add_argument("--bulk-count", type=int, default=3)
-    watch_cmd.add_argument("--sampler-interval", type=float, default=0.25)
+    watch_cmd.add_argument("--sampler-interval", type=float, default=DEFAULT_SAMPLER_INTERVAL)
     watch_cmd.add_argument("--rescan", type=float, default=60.0)
 
     args = parser.parse_args(argv)
