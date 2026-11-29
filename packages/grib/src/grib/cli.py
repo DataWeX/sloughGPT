@@ -44,11 +44,23 @@ def _note_ctl(args: argparse.Namespace) -> NotesController:
 def _note_new(args: argparse.Namespace) -> int:
     ctl = _note_ctl(args)
     try:
+        body = _resolve_text_field(
+            args.body,
+            getattr(args, "body_file", None),
+            False,
+            flag="--body",
+            file_flag="--body-file",
+            clear_flag="--clear-body",
+        )
+    except ValueError as e:
+        print(f"note new: {e}", file=sys.stderr)
+        return 2
+    try:
         note = ctl.create(
             args.title,
             tags=[t.strip() for t in args.tags.split(",") if t.strip()] if args.tags else [],
             status=args.status or "open",
-            body=args.body or "",
+            body=body or "",
             sprint=args.sprint or "",
             gh=args.gh or "",
             assignee=args.author or "",
@@ -838,6 +850,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tags", default=None)
     p.add_argument("--status", default=None)
     p.add_argument("--body", default=None)
+    p.add_argument("--body-file", default=None, help="Read the body from a file")
     p.add_argument("--sprint", default=None)
     p.add_argument("--gh", default=None)
     p.add_argument("--author", default=None)

@@ -337,3 +337,24 @@ def test_board_edit_reads_the_description_from_a_file(tmp_path):
     assert code == 0, out
     note = next(n for n in store.list_notes() if n.card_id == card.id)
     assert store.get_note(note.id).body == "## from file\n\nno quoting needed\n"
+
+
+def test_note_new_reads_the_body_from_a_file(tmp_path):
+    from grib.store import PlannerStore
+
+    (tmp_path / "body.md").write_text("# long body\n\nwith 'quotes' and $signs\n")
+
+    code, out = _run(
+        tmp_path, "note", "new", "Filed from a file", "--body-file", str(tmp_path / "body.md")
+    )
+
+    assert code == 0, out
+    store = PlannerStore(board_dir=tmp_path, notes_dir=tmp_path)
+    assert store.list_notes()[0].body == "# long body\n\nwith 'quotes' and $signs\n"
+
+
+def test_note_new_refuses_an_empty_body(tmp_path):
+    code, err = _run_err(tmp_path, "note", "new", "Empty body", "--body", "")
+
+    assert code == 2
+    assert "refusing to wipe" in err
