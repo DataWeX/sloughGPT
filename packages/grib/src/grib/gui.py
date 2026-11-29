@@ -6,7 +6,7 @@ No framework, no CDN assets, no install step beyond the grib package.
 
 Usage::
 
-    grib gui [--notes-dir DIR] [--board-dir DIR] [--backend file|mogdb]
+    grib gui [--notes-dir DIR] [--board-dir DIR]
                     [--host HOST] [--port PORT] [--no-open] [--sync]
 
 Opens ``http://127.0.0.1:8787`` in the default browser (unless ``--no-open``).
@@ -14,7 +14,8 @@ If the requested port is in use, the server steps to the next free port
 (``--port 0`` asks the kernel for an ephemeral port).
 
 The GUI reads and writes the same data as the ``notes`` and ``kanban`` CLI
-commands. Board cards can be dragged between columns; moving a card that
+commands: notes go through ``PlannerStore`` (``notes.journal.jsonl``) — there
+is no md backend to drift out of sync with the CLI. Board cards can be dragged between columns; moving a card that
 matches a note also updates the note's status so notes and board stay in
 sync. The Sync button creates board cards for notes that do not have one yet.
 
@@ -45,12 +46,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-import grib.core as core_module
-
 from . import config
 from .kanban import Board, KanbanStore
 from .notes_controller import NotesController, NoteStoreError, NoteValidationError
-from .sync import sync_notes_to_board
+from .store import PlannerStore
 
 logger = logging.getLogger("grib.gui")
 
@@ -103,7 +102,10 @@ class GuiServer(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.note_store = note_store
         self.kanban_store = kanban_store
-        self.lock = threading.Lock()
+        # Reentrant: a board move holds the lock while syncing the note
+        # through NotesController, which acquires the same guard. The HTTP
+        # handlers run in separate threads, so mutual exclusion is unchanged.
+        self.lock = threading.RLock()
         # One note contract over the store: validation, read-model filtering
         # and the delete post-condition live here, not in each HTTP handler.
         # Mutations still serialise through self.lock (passed as the guard).
@@ -340,9 +342,9 @@ class GuiHandler(BaseHTTPRequestHandler):
                 )
             new_status = COLUMN_TO_STATUS.get(column)
             if new_status:
-                for note in self.stores.note_store.list_notes(limit=9999):
+                for note in self.stores.note_ctl.list_notes(limit=9999):
                     if note.title == card.title and note.status != new_status:
-                        self.stores.note_store.update(note.id, status=new_status)
+                        self.stores.note_ctl.update(note.id, status=new_status)
                         break
         self._send(200, {"card": _card_to_dict(card)})
 
@@ -394,9 +396,9 @@ class GuiHandler(BaseHTTPRequestHandler):
                 # Sync note status
                 new_status = COLUMN_TO_STATUS.get(to_state)
                 if card and new_status:
-                    for note in self.stores.note_store.list_notes(limit=9999):
+                    for note in self.stores.note_ctl.list_notes(limit=9999):
                         if note.title == card.title and note.status != new_status:
-                            self.stores.note_store.update(note.id, status=new_status)
+                            self.stores.note_ctl.update(note.id, status=new_status)
                             break
 
         resp = {
@@ -425,9 +427,7 @@ class GuiHandler(BaseHTTPRequestHandler):
 
     def _handle_sync(self) -> None:
         with self.stores.lock:
-            added, updated, total = sync_notes_to_board(
-                self.stores.note_store, self.stores.kanban_store
-            )
+            added, updated, total = self.stores.note_store.sync()
         self._send(200, {"added": added, "updated": updated, "total": total})
 
 
@@ -462,6 +462,20 @@ def _bind_server(
 # ---------------------------------------------------------------------------
 
 
+def _open_stores(notes_dir: Path, board_dir: Path) -> tuple[PlannerStore, KanbanStore]:
+    """The CLI's note journal + the board view over the same board directory.
+
+    One note store on purpose (card 20261113_064113): ``core.NoteStore``
+    defaulted to the md backend (248 files) while every CLI note command goes
+    through ``PlannerStore`` → ``notes.journal.jsonl``, so a GUI drag updated
+    the md note, the journal stayed stale, and the next ``grib sync`` restored
+    the card's column from the journal. ``KanbanStore`` is kept for the board
+    because it carries the engine-validated move; it writes the same
+    ``board.jsonl`` through the same OCC/chain machinery.
+    """
+    return PlannerStore(notes_dir=notes_dir, board_dir=board_dir), KanbanStore(board_dir=board_dir)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="grib gui",
@@ -469,7 +483,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--notes-dir", default=None, help="Notes directory (default: config/env)")
     parser.add_argument("--board-dir", default=None, help="Board directory (default: config/env)")
-    parser.add_argument("--backend", default=None, choices=config.BACKENDS)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--no-open", action="store_true", help="Do not open a browser")
@@ -479,9 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     notes_dir = Path(args.notes_dir) if args.notes_dir else config.default_notes_dir()
     board_dir = Path(args.board_dir) if args.board_dir else config.default_board_dir()
 
-    backend = args.backend or config.default_backend(notes_dir=notes_dir)
-    note_store = core_module.NoteStore(notes_dir=notes_dir, backend=backend)
-    kanban_store = KanbanStore(board_dir=board_dir)
+    note_store, kanban_store = _open_stores(notes_dir, board_dir)
 
     handler = GuiHandler
     server = _bind_server(args.host, args.port, handler, note_store, kanban_store)
@@ -489,16 +500,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.sync:
         with server.lock:
-            added, updated, total = sync_notes_to_board(server.note_store, server.kanban_store)
+            added, updated, total = server.note_store.sync()
         print(f"Synced notes to board: {added} new, {updated} moved, {total} total")
 
     if args.port and port != args.port:
         print(f"Planner GUI:  http://{host}:{port}   (port {args.port} in use, moved to {port})")
     else:
         print(f"Planner GUI:  http://{host}:{port}")
-    print(f"  notes:  {note_store._dir}")
+    print(f"  notes:  {note_store._notes_dir}  (journal)")
     print(f"  board:  {kanban_store._dir}")
-    print(f"  backend: {backend}   (Ctrl+C to stop)")
+    print("  store:  one store with the CLI   (Ctrl+C to stop)")
 
     if not args.no_open:
         threading.Timer(0.3, lambda: _try_open(f"http://{host}:{port}")).start()

@@ -118,6 +118,9 @@ class Note:
     sprint: str = ""
     gh: str = ""
     assignee: str = ""
+    #: Legacy-md field the GUI still exposes (the CLI's ``--author`` maps to
+    #: ``assignee``). Stored so the one-store GUI does not drop it.
+    author: str = ""
     created_at: str = ""
     updated_at: str = ""
     # The ticket this note belongs to. Written once by sync, then never
@@ -138,6 +141,8 @@ class Note:
         # Same contract as ``_card_line``: a link that has never been made is
         # absent, not "" — so legacy journal lines stay byte-identical and
         # linking one note does not rewrite the other 400.
+        if not d.get("author"):
+            d.pop("author", None)
         if not d.get("card_id"):
             d.pop("card_id", None)
         else:
@@ -158,6 +163,7 @@ class Note:
             sprint=d.get("sprint", ""),
             gh=d.get("gh", ""),
             assignee=d.get("assignee", ""),
+            author=d.get("author", ""),
             created_at=d.get("created_at", ""),
             updated_at=d.get("updated_at", ""),
             card_id=d.get("card_id", ""),
@@ -844,6 +850,7 @@ class PlannerStore:
         sprint: str = "",
         gh: str = "",
         assignee: str = "",
+        author: str = "",
     ) -> Note:
         now = datetime.now(UTC).isoformat()
         note = Note(
@@ -855,6 +862,7 @@ class PlannerStore:
             sprint=sprint,
             gh=gh,
             assignee=assignee,
+            author=author,
             created_at=now,
             updated_at=now,
         )

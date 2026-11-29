@@ -799,8 +799,10 @@ def _gui(args: argparse.Namespace) -> int:
         gui_args.extend(["--host", args.host])
     if args.port:
         gui_args.extend(["--port", str(args.port)])
-    if args.backend:
-        gui_args.extend(["--backend", args.backend])
+    if args.no_open:
+        gui_args.append("--no-open")
+    if args.sync:
+        gui_args.append("--sync")
     return gui_main(gui_args)
 
 
@@ -1103,7 +1105,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gui_p.add_argument("--host", default="127.0.0.1")
     gui_p.add_argument("--port", type=int, default=8765)
-    gui_p.add_argument("--backend", default=None, choices=["file", "mogdb"])
+    gui_p.add_argument("--no-open", action="store_true", help="Do not open a browser")
+    gui_p.add_argument("--sync", action="store_true", help="Sync notes to board on start")
 
     return parser
 
