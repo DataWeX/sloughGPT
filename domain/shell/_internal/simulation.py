@@ -3602,16 +3602,28 @@ class Simulation:
 
             if self.verbose:
                 logger.debug(
-                    f"tick={self.scene.tick} baby={baby.entity.id} "
-                    f"energy={baby.energy:.1f} "
-                    f"delta={net_delta:+.1f} "
-                    f"wrote={cells_written} "
-                    f"social={social_act}({social_energy:+.1f})"
-                    f" prey={prey_id if predation_energy > 0.0 else '-'}"
-                    f" defend={defended_id if defend_energy > 0.0 else '-'}"
-                    f" child={child_id if reproduced else '-'}"
-                    f" role_dep={role_deposited:.1f}"
-                    f" role_raid={role_raided:.1f}"
+                    "tick=%s baby=%s "
+                    "energy=%.1f "
+                    "delta=%+.1f "
+                    "wrote=%s "
+                    "social=%s(%+.1f)"
+                    " prey=%s"
+                    " defend=%s"
+                    " child=%s"
+                    " role_dep=%.1f"
+                    " role_raid=%.1f",
+                    self.scene.tick,
+                    baby.entity.id,
+                    baby.energy,
+                    net_delta,
+                    cells_written,
+                    social_act,
+                    social_energy,
+                    prey_id if predation_energy > 0.0 else "-",
+                    defended_id if defend_energy > 0.0 else "-",
+                    child_id if reproduced else "-",
+                    role_deposited,
+                    role_raided,
                 )
 
         # 4. Remove dead babies from entities. Before a baby leaves the world

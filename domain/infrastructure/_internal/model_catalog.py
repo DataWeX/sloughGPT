@@ -8,6 +8,7 @@ so the server knows what's available without re-scanning on every request.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -18,6 +19,46 @@ from typing import Any
 logger = logging.getLogger("slo.infrastructure.model_catalog")
 
 _DEFAULT_DB_PATH = "data/model_catalog"
+
+
+def _params_from_config(weights_dir: Path) -> tuple[int, int]:
+    """Approximate ``(parameters, vocab_size)`` from a HF ``config.json``.
+
+    Estimate only — the catalog records what the config implies, never a
+    weight-by-weight count. Per layer: 4·h² attention (q, k, v, o) plus
+    3·h·intermediate MLP, plus token embedding and lm_head. Counting both
+    embedding tables over-estimates tied models, which is the safe direction:
+    the catalog never claims fewer parameters than the model can have.
+
+    Kept from the main-lane catalog fix (56bcbd5a9) during the merge: the
+    flat/`.slnc` scan here records the weight file, so config lookup uses
+    its parent directory.
+    """
+    try:
+        cfg = json.loads((weights_dir / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0, 0
+    if not isinstance(cfg, dict):
+        return 0, 0
+
+    def _int(*keys: str) -> int:
+        for key in keys:
+            try:
+                value = int(cfg.get(key) or 0)
+            except (TypeError, ValueError):
+                continue
+            if value:
+                return value
+        return 0
+
+    vocab = _int("vocab_size")
+    hidden = _int("hidden_size", "n_embed", "d_model")
+    layers = _int("num_hidden_layers", "n_layer")
+    intermediate = _int("intermediate_size", "n_inner") or hidden * 4
+    if not hidden or not layers:
+        return 0, vocab
+    per_layer = 4 * hidden * hidden + 3 * hidden * intermediate
+    return 2 * vocab * hidden + layers * per_layer, vocab
 
 
 class ModelCatalog:
@@ -406,11 +447,14 @@ class ModelCatalog:
                 weight = self._largest_weight_file(model_dir)
                 if weight is None or self.get(model_id):
                     continue
+                parameters, vocab_size = _params_from_config(weight.parent)
                 self.add(
                     model_id=model_id,
                     source="huggingface",
                     format=weight.suffix.lstrip("."),
                     path=str(weight),
+                    parameters=parameters,
+                    vocab_size=vocab_size,
                     downloaded=True,
                 )
                 added += 1

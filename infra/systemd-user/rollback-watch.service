@@ -1,0 +1,30 @@
+# Rollback watcher (installed to ~/.config/systemd/user/).
+#
+#   scripts/install_rollback_watch.sh        # worktree + unit + enable/start
+#
+# Long-running by design: the incident (card 20261127_113838) happens between
+# sessions, so a timer would miss it. The script runs from a dedicated detached
+# worktree pinned to origin/main (~/.cache/rollback-watch-wt), the same pattern
+# as kanban-sync-wt — a live session checkout can be rolled back or switched
+# mid-flight, and the watcher must not be a casualty of the thing it watches.
+#
+# Evidence lands in ~/.local/state/sloughgpt/{rollback-watch.jsonl,git-events.jsonl}.
+# Refresh the deployed copy by re-running the installer.
+[Unit]
+Description=Watch git worktrees for rollbacks and name the writer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="%h/.cache/rollback-watch-wt/scripts/python" "%h/.cache/rollback-watch-wt/scripts/rollback_watch.py" watch --worktrees-from "%h/Documents/Default Project/sloughGPT" --exclude-tree "%h/.cache/rollback-watch-wt" --log "%h/.local/state/sloughgpt/rollback-watch.jsonl" --git-event-log "%h/.local/state/sloughgpt/git-events.jsonl"
+# The only failure mode is a dead watcher, which would silently stop collecting
+# evidence — so restart it, and keep the restart visible in the journal.
+Restart=always
+RestartSec=5
+Nice=10
+StandardOutput=append:%h/.local/state/sloughgpt/rollback-watch.out
+StandardError=append:%h/.local/state/sloughgpt/rollback-watch.out
+
+[Install]
+WantedBy=default.target

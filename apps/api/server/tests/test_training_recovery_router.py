@@ -26,6 +26,24 @@ app.include_router(router_mod.router)
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def isolated_job_store(tmp_path, monkeypatch):
+    """Bind the process-global JobStore to a per-test database.
+
+    ``PersistentTrainingJobs.__contains__`` reads the ``get_job_store()``
+    singleton, which points at the shared ``<repo>/data/training_jobs.db``.
+    The success-path tests here persist a ``recovery_job-1`` row into it, so
+    the 422 tests only passed when an earlier test in the file popped that row
+    first — any partial selection (testmon, explicit node ids) saw the residue
+    and failed. A per-test store keeps the asserts hermetic either way.
+    """
+    from training import job_store as job_store_module
+
+    store = job_store_module.JobStore(str(tmp_path / "training_jobs.db"))
+    monkeypatch.setattr(job_store_module, "_job_store", store)
+    return store
+
+
 class _FakeJobStore:
     """In-memory job store satisfying the recovery endpoint's needs.
 

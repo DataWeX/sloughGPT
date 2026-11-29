@@ -602,24 +602,26 @@ class SloNetChatProvider:
         n_layer = config.get("n_layer", config.get("num_hidden_layers", 12))
         _t_model = _time.monotonic()
 
-        # Unified loading path: DirectWeightLoader (single-pass mmap→parameter)
+        # Unified loading path: DirectWeightLoader (single-pass mmap→parameter).
+        # The plan is built from the tensor table, not a materialised dict —
+        # get_weights_dict_parallel() would dequantise the whole int8 artifact
+        # into float32 (~2.3 GB transient) only to answer name/shape questions.
         try:
             from domain.infrastructure._internal.weight_loader import (
                 DirectWeightLoader,
-                build_load_plan,
+                build_load_plan_from_parser,
             )
 
-            weights_dict = parser.get_weights_dict_parallel()
-            plan = build_load_plan(weights_dict, n_layer, config)
-            loader = DirectWeightLoader._from_plan(parser, plan, weights_dict)
-            result = loader.load(model)
+            plan = build_load_plan_from_parser(parser, n_layer, config)
+            loader = DirectWeightLoader._from_plan(parser, plan)
+            result = loader.load(model, release_regions=release_mmap_pages)
             _t_direct = result.timing.get("direct", 0)
             _t_fused = result.timing.get("fused_qkv", 0)
             _t_synth = result.timing.get("tied_synth", 0)
             _t_weights = _t_model + _t_direct
             _t_convert = _t_weights + _t_fused
             _t_load = _t_convert + _t_synth
-            del loader, weights_dict, plan
+            del loader, plan
         except Exception as e:
             logger.debug(
                 "DirectWeightLoader failed, falling back to load_into_model: %s",

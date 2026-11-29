@@ -393,8 +393,10 @@ class FeedbackWorkflowManager:
                     rejected = True
                     self._last_rollback_time = time.time()
                     logger.warning(
-                        f"Auto-train rejected: PPL increased {ppl_delta:+.1f}% "
-                        f"({before_ppl:.1f} → {after_ppl:.1f})",
+                        "Auto-train rejected: PPL increased %+.1f%% (%.1f → %.1f)",
+                        ppl_delta,
+                        before_ppl,
+                        after_ppl,
                         extra={"tag": "INFRA"},
                     )
 
@@ -403,19 +405,28 @@ class FeedbackWorkflowManager:
                 self._stats.setdefault("auto_train_rejected", 0)
                 self._stats["auto_train_rejected"] += 1
                 logger.info(
-                    f"Auto-train rolled back (quality guard): loss={avg_loss:.4f}, "
-                    f"ppl_delta={ppl_delta:+.1f}%",
+                    "Auto-train rolled back (quality guard): loss=%.4f, ppl_delta=%+.1f%%",
+                    avg_loss,
+                    ppl_delta,
                     extra={"tag": "INFRA"},
                 )
             else:
-                logger.info(
-                    f"Auto-trained on feedback: {steps} steps, loss={avg_loss:.4f}, "
-                    f"ppl={after_ppl:.1f if after_ppl else '?'} "
-                    f"({ppl_delta:+.1f}% vs before)"
-                    if ppl_delta
-                    else "",
-                    extra={"tag": "INFRA"},
-                )
+                # The previous message built its f-string conditionally
+                # (``... if ppl_delta else ""``) and used an invalid format
+                # spec (``{after_ppl:.1f if after_ppl else '?'}``) — whenever
+                # ppl_delta was truthy it raised ValueError, which the outer
+                # handler turned into "Auto-train skipped". Success now logs.
+                if ppl_delta:
+                    logger.info(
+                        "Auto-trained on feedback: %s steps, loss=%.4f, ppl=%s (%+.1f%% vs before)",
+                        steps,
+                        avg_loss,
+                        f"{after_ppl:.1f}" if after_ppl else "?",
+                        ppl_delta,
+                        extra={"tag": "INFRA"},
+                    )
+                else:
+                    logger.info("", extra={"tag": "INFRA"})
 
             try:
                 monitor = get_health_monitor()
@@ -533,13 +544,21 @@ class FeedbackWorkflowManager:
             if rejected:
                 self._stats["dpo_train_rejected"] = self._stats.get("dpo_train_rejected", 0) + 1
                 logger.info(
-                    f"DPO train rolled back: loss={avg_loss:.4f}, ppl_delta={ppl_delta:+.1f}%",
+                    "DPO train rolled back: loss=%.4f, ppl_delta=%+.1f%%",
+                    avg_loss,
+                    ppl_delta,
                     extra={"tag": "INFRA"},
                 )
             else:
+                # NOTE: the previous f-string used an invalid format spec
+                # (``{after_ppl:.1f if after_ppl else '?'}``) — it raised
+                # ValueError on every call, so this success line never logged.
                 logger.info(
-                    f"DPO trained on {len(pairs)} pairs: {steps} steps, loss={avg_loss:.4f}, "
-                    f"ppl={after_ppl:.1f if after_ppl else '?'}",
+                    "DPO trained on %s pairs: %s steps, loss=%.4f, ppl=%s",
+                    len(pairs),
+                    steps,
+                    avg_loss,
+                    f"{after_ppl:.1f}" if after_ppl else "?",
                     extra={"tag": "INFRA"},
                 )
         except Exception as e:
@@ -664,7 +683,8 @@ class FeedbackWorkflowManager:
                     rejected = True
                     self._last_rollback_time = time.time()
                     logger.warning(
-                        f"User adapter rejected: PPL increased {ppl_delta:+.1f}%",
+                        "User adapter rejected: PPL increased %+.1f%%",
+                        ppl_delta,
                         extra={"tag": "INFRA"},
                     )
 

@@ -251,6 +251,33 @@ def _validate_plan_shapes(plan: LoadPlan, param_map: dict, shapes, policy) -> No
         raise ShapeMismatchError(issues)
 
 
+class _TensorShape:
+    """Minimal ndarray stand-in: the plan only reads ``.shape`` / ``.ndim``."""
+
+    __slots__ = ("shape",)
+
+    def __init__(self, shape) -> None:
+        self.shape = tuple(int(d) for d in shape)
+
+    @property
+    def ndim(self) -> int:
+        return len(self.shape)
+
+
+class _ShapeIndex(dict):
+    """``name → shape`` mapping that quacks like ``name → ndarray``.
+
+    ``build_load_plan`` historically took a materialised state dict, but it
+    only ever asks for names, ``.ndim`` and ``.shape``. Wrapping shapes here
+    lets a caller holding a tensor table (``build_load_plan_from_parser``)
+    skip materialising tensors while sharing one builder — the resulting plan
+    is identical either way.
+    """
+
+    def __init__(self, items=()) -> None:
+        super().__init__((name, _TensorShape(shape)) for name, shape in items)
+
+
 def build_load_plan(
     state_dict: dict[str, np.ndarray],
     n_layer: int,
@@ -261,6 +288,33 @@ def build_load_plan(
     Detects architecture, maps file tensors → model parameters, identifies
     tied/synthesized/fused-QKV params. Single source of truth for all formats.
     """
+    return _build_load_plan(
+        _ShapeIndex((key, np.shape(arr)) for key, arr in state_dict.items()),
+        n_layer,
+        config,
+    )
+
+
+def build_load_plan_from_parser(parser, n_layer: int, config: dict) -> LoadPlan:
+    """Build the plan from a .slnc tensor table without reading tensor bytes.
+
+    ``get_weights_dict_parallel()`` dequantises every int8 tensor into a
+    float32 array (~2.3 GB transient on Qwen2.5-0.5B) just so the plan can ask
+    for names and shapes. This path reads ``parser.get_tensor_info`` instead —
+    same plan, no tensor materialisation.
+    """
+    return _build_load_plan(
+        _ShapeIndex((name, parser.get_tensor_info(name)[1]) for name in parser.tensor_names),
+        n_layer,
+        config,
+    )
+
+
+def _build_load_plan(
+    state_dict: dict[str, np.ndarray],
+    n_layer: int,
+    config: dict,
+) -> LoadPlan:
     _t0 = time.monotonic()
 
     from .arch_config import build_arch
@@ -770,12 +824,17 @@ class DirectWeightLoader:
 
     @classmethod
     def _from_plan(
-        cls, parser, plan: LoadPlan, state_dict: dict[str, np.ndarray]
+        cls, parser, plan: LoadPlan, state_dict: dict[str, np.ndarray] | None = None
     ) -> DirectWeightLoader:
-        """Construct from a pre-built plan (avoids rebuilding it)."""
+        """Construct from a pre-built plan (avoids rebuilding it).
+
+        ``state_dict`` is optional: ``load`` reads through ``parser`` only, so
+        a plan built from the header table (``build_load_plan_from_parser``)
+        needs no materialised dict at all.
+        """
         loader = cls.__new__(cls)
         loader._parser = parser
-        loader._state_dict = state_dict
+        loader._state_dict = state_dict if state_dict is not None else {}
         loader._plan = plan
         return loader
 
@@ -783,8 +842,19 @@ class DirectWeightLoader:
     def plan(self) -> LoadPlan:
         return self._plan
 
-    def load(self, model, max_workers: int | None = None) -> WeightLoadResult:
-        """Load weights directly from mmap into model parameters."""
+    def load(
+        self,
+        model,
+        max_workers: int | None = None,
+        release_regions: bool = False,
+    ) -> WeightLoadResult:
+        """Load weights directly from mmap into model parameters.
+
+        ``release_regions`` drops each tensor's mmap pages right after it has
+        been copied into its parameter (best effort, ``madvise(DONTNEED)``).
+        Tensors are read exactly once here, so this caps the file-page share
+        of the load peak at roughly one tensor instead of the whole artifact.
+        """
         _t0 = time.monotonic()
         plan = self._plan
         param_map = dict(model._named_parameters())
@@ -804,6 +874,9 @@ class DirectWeightLoader:
             if file_name not in parser.tensor_names:
                 continue
             arr = parser.read_tensor_region(file_name)
+            if release_regions:
+                # arr is already a private copy — the file pages are spent.
+                parser.release_region(file_name)
             param = param_map.get(mapping.param_name)
             if param is None:
                 continue
@@ -821,6 +894,8 @@ class DirectWeightLoader:
             if hf_key not in parser.tensor_names:
                 continue
             arr = parser.read_tensor_region(hf_key)
+            if release_regions:
+                parser.release_region(hf_key)
 
             if arr.ndim == 1:
                 q, k, v = np.split(arr, 3, axis=0)

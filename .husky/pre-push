@@ -6,4 +6,15 @@ fi
 # Surface Rule advisory (AGENTS.md) — prints the shipping surfaces this range
 # spans; never fails (advisory-first, ratchet later).
 ./scripts/check_surface_scope.py || true
+
+# Domain baseline drift. The check hashes HEAD:domain/*, so it is only
+# meaningful once the commit exists — pre-push, not pre-commit, where HEAD is
+# still the parent and the check passes trivially. Scoped to ranges that touch
+# domain/ so unrelated pushes pay nothing. SLO_BASELINE_SKIP=1 is the
+# deliberate escape hatch (mirrors SLO_MAIN_SYNC_SKIP).
+if [ "${SLO_BASELINE_SKIP:-0}" != "1" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+  if ! git diff --quiet origin/main..HEAD -- domain/; then
+    ./scripts/python scripts/domain_baseline_rehash.py --check || exit 1
+  fi
+fi
 exit 0
