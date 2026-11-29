@@ -3,6 +3,7 @@ Model commands - Model listing, export, and soul management.
 """
 
 import json
+import os
 from pathlib import Path
 
 from domain.logging import get_global
@@ -285,7 +286,14 @@ def _cmd_models_status(args):
     format. Useful for managing disk space and verifying downloads.
     """
 
-    hf_cache = Path.home() / ".cache" / "huggingface" / "hub"
+    # Look at the cache the loader actually uses. main.py sets HF_HOME to the
+    # shared checkout's ``models/hf-cache`` (worktrees have no weights of
+    # their own), and the model catalog honours the same variable. A
+    # hardcoded home path left `models status` reporting zero cached models
+    # while a 3.8 GB model was loaded and visible in the web UI.
+    hf_home = os.environ.get("HF_HOME")
+    hf_root = Path(hf_home) if hf_home else Path.home() / ".cache" / "huggingface"
+    hf_cache = hf_root / "hub"
     if not hf_cache.exists():
         log.info("No HuggingFace cache found")
         log.key_value("Cache path", str(hf_cache))
