@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "a13b8abd681001bc84b2700a124e368292263cb9",
+    "recorded_commit": "879f92c6fc4c7bb739b45c1a7056dff6aa352b36",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -195,7 +195,7 @@
       ],
       "note": "base types/exports every domain builds on",
       "debt": null,
-      "tree_hash": "837403de1261b69700d12e5acba4933e92ffcb4b"
+      "tree_hash": "fbe72d0c2c0c81d632e8e94bde2983963bab306e"
     },
     "errors": {
       "class": "core-capability",
@@ -223,7 +223,7 @@
       ],
       "note": "feedback capture feeding learning (cognitive+training)",
       "debt": null,
-      "tree_hash": "80602571cae4138bc1f7f4bdc3970b0cc7c5012e"
+      "tree_hash": "7ff0de8cd4669a23eb02a3bb330c8155723bf2f4"
     },
     "gates": {
       "class": "core-capability",
@@ -264,7 +264,7 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "aa08717571a91290a411a091b7b0bcca61cf0015"
+      "tree_hash": "78a21c44f514da0a356854fd0291d59b6b49abe9"
     },
     "infrastructure": {
       "class": "core-capability",
@@ -280,7 +280,7 @@
       ],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "6642c27a30eca7bab42fdac662fcfe79a90b2631"
+      "tree_hash": "cde767c1f9a5b6a26866f749a6e88e4f8d6a7e3b"
     },
     "knowledge": {
       "class": "core-capability",
@@ -478,7 +478,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "1864d92283a933ceecc03229bcfab546be875ab4"
+      "tree_hash": "bd0a7e94aa3af8300d69531b701213628c8a646b"
     },
     "slolib": {
       "class": "core-capability",
