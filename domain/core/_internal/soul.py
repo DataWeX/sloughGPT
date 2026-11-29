@@ -1535,8 +1535,11 @@ class SloEngine:
         self._soul.base_model = "slonet-lstm"
 
         logger.info(
-            f"Training complete: {step} steps, loss={avg_loss:.4f}, "
-            f"{elapsed:.1f}s, tokens/sec={step / elapsed:.0f}",
+            "Training complete: %s steps, loss=%.4f, %.1fs, tokens/sec=%.0f",
+            step,
+            avg_loss,
+            elapsed,
+            step / elapsed,
             extra={"tag": "MODEL"},
         )
 
