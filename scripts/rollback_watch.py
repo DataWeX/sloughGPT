@@ -205,12 +205,12 @@ class Inotify:
             raise OSError(ctypes.get_errno(), "inotify_init1")
         self.fd = fd
         self.watches: dict[int, str] = {}
-        self.failures = 0
+        self.failures: list[tuple[str, str]] = []
 
     def add(self, path: Path) -> bool:
         wd = self._add(self.fd, os.fsencode(str(path)), WATCH_MASK)
         if wd < 0:
-            self.failures += 1
+            self.failures.append((str(path), os.strerror(ctypes.get_errno())))
             return False
         self.watches[wd] = str(path)
         return True
@@ -652,9 +652,10 @@ class Watcher:
             flush=True,
         )
         if self.ino.failures:
+            detail = "; ".join(f"{path}: {err}" for path, err in self.ino.failures[:3])
             print(
-                f"WARNING: {self.ino.failures} inotify_add_watch call(s) failed "
-                "(fs.inotify.max_user_watches too low) — some dirs are unwatched",
+                f"WARNING: {len(self.ino.failures)} inotify_add_watch call(s) failed "
+                f"— some dirs are unwatched ({detail})",
                 file=sys.stderr,
                 flush=True,
             )
