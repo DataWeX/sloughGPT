@@ -169,7 +169,7 @@
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/training/", "domain/core/"],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "45d25e185cb1cf797ee783c2841fffb38bec8e84"
+      "tree_hash": "95fdd39f60edc565370a1b40d151fb469557193f"
     },
     "knowledge": {
       "class": "core-capability",
