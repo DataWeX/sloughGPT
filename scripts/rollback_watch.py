@@ -10,7 +10,7 @@ Six occurrences, twice in one morning, once inside an isolated worktree.
 Detection alone did not stop it, and ``git status`` cannot see it: the result
 looks like an ordinary edit. What is missing is the *writer*. inotify reports
 the write but not the pid, so this watcher pairs it with a /proc sampler —
-every quarter second it records (pid, cwd, cmdline) — and when a tracked file
+every second it records (pid, cwd, cmdline) — and when a tracked file
 lands on a blob that exists only in history it reports the processes that
 appeared in the seconds around the write. A ``git checkout -- path`` that
 exits in milliseconds is still inside that window.
@@ -249,7 +249,7 @@ class Inotify:
 
 
 class Sampler:
-    def __init__(self, interval: float = 0.25, keep: float = 15.0) -> None:
+    def __init__(self, interval: float = 1.0, keep: float = 15.0) -> None:
         self.interval = interval
         self.keep = keep
         self.samples: deque[tuple[float, dict[int, tuple[str, str]]]] = deque()
@@ -405,7 +405,7 @@ class Watcher:
         log: Path,
         bulk_window: float = 2.0,
         bulk_count: int = 3,
-        sampler_interval: float = 0.25,
+        sampler_interval: float = 1.0,
         rescan: float = 60.0,
         worktrees_from: Path | None = None,
         git_event_log: Path | None = None,
@@ -528,15 +528,21 @@ class Watcher:
     # -- events ------------------------------------------------------------ #
 
     def _tree_for(self, full: str) -> str | None:
+        # Paths come straight from absolute inotify watch dirs — a string
+        # prefix is enough. `is_within()`'s two realpath() calls per root per
+        # event cost real CPU when 60 worktrees are watched and other sessions
+        # are actively writing.
         best: str | None = None
         for key in self.roots:
-            if is_within(full, key) and (best is None or len(key) > len(best)):
+            if (full == key or full.startswith(key + os.sep)) and (
+                best is None or len(key) > len(best)
+            ):
                 best = key
         return best
 
     def _git_event(self, full: str) -> bool:
         for gdir, tree in self.gitdirs.items():
-            if is_within(full, gdir):
+            if full == gdir or full.startswith(gdir + os.sep):
                 rel = os.path.relpath(full, gdir)
                 if rel in {"index", "HEAD", "ORIG_HEAD", "logs/HEAD"}:
                     self.git_events.append((time.time(), rel))
