@@ -366,6 +366,32 @@ class SLNCParser:
                 result[name] = arr
         return result
 
+    def release_region(self, name: str) -> bool:
+        """Drop the mmap pages backing one tensor (best effort).
+
+        Used by ``DirectWeightLoader`` right after it copies a tensor into its
+        parameter: the file bytes are spent, so keeping them resident only
+        inflates the load peak. Page-aligned to satisfy ``madvise(2)``; a
+        later ``get_tensor`` for the same name simply re-faults from disk.
+        """
+        if self._mm is None:
+            return False
+        try:
+            info = self.get_tensor_info(name)
+            offset, shape, dtype = info[0], info[1], info[2]
+            nbytes = int(np.prod(shape)) * np.dtype(dtype).itemsize
+            page = mmap.PAGESIZE
+            start = offset - (offset % page)
+            end = min(self._file_size, offset + nbytes)
+            end += (-end) % page
+            if end <= start:
+                return False
+            self._mm.madvise(mmap.MADV_DONTNEED, start, end - start)
+            return True
+        except Exception:
+            logger.debug("release_region(%s) failed", name, extra={"tag": "INFRA"})
+            return False
+
     def release_file_pages(self) -> bool:
         """Discard resident file-backed pages back to the OS."""
         if self._mm is None:

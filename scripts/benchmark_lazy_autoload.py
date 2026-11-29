@@ -17,8 +17,11 @@ the code.
 The gate is the ratio that must hold regardless of machine: header-only
 construction has to be far cheaper than an eager load (default 5×), and
 materialisation has to land within 1.5× of the eager load that does the same
-work (it is the same call). Peak RSS is reported, not gated: both paths peak at
-the same 7.4 GB on this artifact, which is the point — B buys time, not memory.
+work (it is the same call). Peak RSS is gated too: the plan is built from the
+header table (no float32 materialisation) and each tensor's mmap pages are
+dropped right after the copy, so the peak is roughly artifact + float32 params
+— measured 3022 MB on the 2521 MB Qwen2.5-0.5B artifact (was 7378 MB when the
+plan was built from a fully dequantised weights dict).
 
 Usage:
     ./scripts/python scripts/benchmark_lazy_autoload.py
@@ -150,6 +153,12 @@ def main() -> int:
         "--min-ratio", type=float, default=5.0, help="header vs eager gate (default 5×)"
     )
     ap.add_argument("--max-materialise-ratio", type=float, default=1.5)
+    ap.add_argument(
+        "--max-peak-ratio",
+        type=float,
+        default=1.35,
+        help="peak RSS gate as a multiple of the artifact size (default 1.35×)",
+    )
     ap.add_argument("--timeout", type=float, default=600.0, help="per-case timeout in seconds")
     ap.add_argument("--json", default="", help="write results to this path")
     args = ap.parse_args()
@@ -184,14 +193,20 @@ def main() -> int:
         f"ready-before-weights: {lazy['construct_s']:.2f}s vs {eager['load_s']:.2f}s eager "
         f"({ratio:.1f}× cheaper, gate >= {args.min_ratio:.1f}×)"
     )
+    peak_ratio = max(eager["peak_rss_mb"], lazy["peak_rss_mb"]) / eager["slnc_mb"]
     print(
-        f"peak RSS is shared: eager {eager['peak_rss_mb']:.0f} MB vs lazy {lazy['peak_rss_mb']:.0f} MB "
-        "(B buys time, not memory)"
+        f"peak RSS: eager {eager['peak_rss_mb']:.0f} MB / lazy {lazy['peak_rss_mb']:.0f} MB "
+        f"= {peak_ratio:.2f}× artifact (gate <= {args.max_peak_ratio:.2f}×)"
     )
 
     failures: list[str] = []
     if ratio < args.min_ratio:
         failures.append(f"header-only {ratio:.2f}× cheaper than eager, gate {args.min_ratio:.2f}×")
+    if peak_ratio > args.max_peak_ratio:
+        failures.append(
+            f"peak RSS {peak_ratio:.2f}× artifact, gate {args.max_peak_ratio:.2f}× — "
+            "plan or per-region page release regressed"
+        )
     if lazy["materialise_s"] > eager["load_s"] * args.max_materialise_ratio:
         failures.append(
             f"materialise {lazy['materialise_s']:.2f}s vs eager {eager['load_s']:.2f}s "
@@ -208,6 +223,7 @@ def main() -> int:
     payload = {
         "model": args.model,
         "ratio": round(ratio, 2),
+        "peak_ratio": round(peak_ratio, 2),
         "eager": eager,
         "lazy": lazy,
         "failures": failures,

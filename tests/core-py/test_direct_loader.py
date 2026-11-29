@@ -25,6 +25,7 @@ from domain.infrastructure._internal.weight_loader import (
     WeightLoaderRegistry,
     WeightLoadResult,
     build_load_plan,
+    build_load_plan_from_parser,
     build_model_from_config,
     get_weight_loader_registry,
     infer_arch_from_state_dict,
@@ -1346,3 +1347,83 @@ class TestRegistryThreadSafety:
         a = get_weight_loader_registry()
         b = get_weight_loader_registry()
         assert a is b
+
+
+# ── header-table plan + region release (startup peak) ─────────────────
+
+
+class TestParserPlan:
+    """The plan only needs names + shapes; a header-table plan must equal the
+    state-dict plan, and region release must not change what lands in params.
+
+    Regression for the ~2.3 GB transient in ``from_slnc``:
+    ``get_weights_dict_parallel()`` dequantised the whole int8 artifact into
+    float32 just to build the plan.
+    """
+
+    CONFIG = {
+        "architectures": ["GPT2LMHeadModel"],
+        "vocab_size": 100,
+        "n_embd": 32,
+        "n_layer": 1,
+        "n_head": 4,
+    }
+
+    def _state_dict(self):
+        rng = np.random.default_rng(0)
+        return {
+            "wte.weight": rng.standard_normal((100, 32)).astype(np.float32),
+            "h.0.ln_1.weight": np.ones(32, dtype=np.float32),
+            "h.0.attn.c_attn.weight": rng.standard_normal((32, 96)).astype(np.float32),
+            "h.0.attn.c_attn.bias": rng.standard_normal(96).astype(np.float32),
+            "h.0.attn.c_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "h.0.mlp.c_fc.weight": rng.standard_normal((32, 128)).astype(np.float32),
+            "h.0.mlp.c_proj.weight": rng.standard_normal((128, 32)).astype(np.float32),
+            "ln_f.weight": np.ones(32, dtype=np.float32),
+        }
+
+    def _parser(self, tmp_path):
+        sd = self._state_dict()
+        tensors = [{"name": k, "data": v} for k, v in sd.items()]
+        path = tmp_path / "plan.slnc"
+        path.write_bytes(_build_slnc_file(tensors, self.CONFIG, 1, 32, 4))
+        return SLNCParser(str(path)), sd
+
+    def test_parser_plan_equals_state_dict_plan(self, tmp_path):
+        parser, _sd = self._parser(tmp_path)
+        try:
+            from_dict = build_load_plan(parser.get_weights_dict_parallel(), 1, self.CONFIG)
+            from_parser = build_load_plan_from_parser(parser, 1, self.CONFIG)
+            assert from_parser == from_dict
+        finally:
+            parser.close()
+
+    def test_release_regions_lands_identical_params(self, tmp_path):
+        parser, _sd = self._parser(tmp_path)
+        try:
+            plan = build_load_plan_from_parser(parser, 1, self.CONFIG)
+
+            ref_model = _make_model(32, 1, vocab_size=100)
+            DirectWeightLoader._from_plan(parser, plan).load(ref_model)
+            ref = {k: v.data.copy() for k, v in dict(ref_model._named_parameters()).items()}
+
+            model = _make_model(32, 1, vocab_size=100)
+            DirectWeightLoader._from_plan(parser, plan).load(model, release_regions=True)
+            got = {k: v.data.copy() for k, v in dict(model._named_parameters()).items()}
+
+            assert set(got) == set(ref)
+            for key in ref:
+                np.testing.assert_array_equal(got[key], ref[key], err_msg=key)
+        finally:
+            parser.close()
+
+    def test_released_region_is_readable_again(self, tmp_path):
+        """DONTNEED drops pages, it does not destroy data."""
+        parser, sd = self._parser(tmp_path)
+        try:
+            plan = build_load_plan_from_parser(parser, 1, self.CONFIG)
+            model = _make_model(32, 1, vocab_size=100)
+            DirectWeightLoader._from_plan(parser, plan).load(model, release_regions=True)
+            np.testing.assert_array_equal(parser.read_tensor_region("wte.weight"), sd["wte.weight"])
+        finally:
+            parser.close()
