@@ -61,6 +61,23 @@ def _host_snapshot() -> dict:
     return snap
 
 
+def _first_token_ms(sse_body: str) -> float | None:
+    """Read the server's first-token timestamp from a /chat done frame."""
+    for line in sse_body.splitlines():
+        if not line.startswith("data: "):
+            continue
+        try:
+            frame = json.loads(line[6:])
+        except ValueError:
+            continue
+        if not isinstance(frame, dict):
+            continue
+        value = (frame.get("meta") or {}).get("first_token_ms")
+        if isinstance(value, (int, float)):
+            return float(value)
+    return None
+
+
 def measure_latency(url: str = "http://localhost:8000", runs: int = 5) -> dict:
     """Measure chat latency for sample prompts (rate-limit-safe spacing)."""
     import json as _json
@@ -69,6 +86,7 @@ def measure_latency(url: str = "http://localhost:8000", runs: int = 5) -> dict:
 
     latencies = []
     ttbs = []
+    first_tokens: list[float] = []
     rate_limited = 0
     for prompt in SAMPLE_PROMPTS:
         for _ in range(runs):
@@ -94,10 +112,16 @@ def measure_latency(url: str = "http://localhost:8000", runs: int = 5) -> dict:
                     # to EOF first. (Found by a "98.8% improvement" run
                     # that was measuring TTFB all along.)
                     first_byte = time.perf_counter() - start
-                    while resp.read(65536):
-                        pass
+                    body = bytearray()
+                    while chunk := resp.read(65536):
+                        body.extend(chunk)
                 latencies.append(time.perf_counter() - start)
                 ttbs.append(first_byte)
+                # The done frame carries the server's first-token timing —
+                # TTFB only measures the header flush (~12 ms here).
+                first = _first_token_ms(body.decode("utf-8", errors="replace"))
+                if first is not None:
+                    first_tokens.append(first)
             except urllib.error.HTTPError as e:
                 if e.code == 429:
                     rate_limited += 1
@@ -118,8 +142,8 @@ def measure_latency(url: str = "http://localhost:8000", runs: int = 5) -> dict:
         "p50_ms": sorted(latencies)[len(latencies) // 2] * 1000,
         "p95_ms": sorted(latencies)[int(len(latencies) * 0.95)] * 1000,
         "sample_count": len(latencies),
-        # Time-to-first-byte ≈ queue + prefill + first token; the tail
-        # (total - ttfb) ≈ decode — the split the regression bisect needs.
+        # TTFB is only the SSE header flush; first_token_ms (from the done
+        # frame) is the queue+prefill+first-token split the regression needs.
         "ttfb_mean_ms": (sum(ttbs) / len(ttbs)) * 1000,
         "ttfb_max_ms": max(ttbs) * 1000,
         "timestamp": time.time(),
@@ -127,6 +151,10 @@ def measure_latency(url: str = "http://localhost:8000", runs: int = 5) -> dict:
         "spacing_s": SPACING_S,
         "rate_limited": rate_limited,
     }
+    if first_tokens:
+        result["first_token_mean_ms"] = sum(first_tokens) / len(first_tokens)
+        result["first_token_max_ms"] = max(first_tokens)
+        result["first_token_samples"] = len(first_tokens)
     if rate_limited:
         # Loud, never silent: dropped samples poison the stats (429s also
         # come back FAST, which fakes a great min).
@@ -189,6 +217,12 @@ def main():
     print(f"  p95:  {result['p95_ms']:.1f} ms")
     if "ttfb_mean_ms" in result:
         print(f"  ttfb: {result['ttfb_mean_ms']:.1f} ms mean / {result['ttfb_max_ms']:.1f} ms max")
+    if "first_token_mean_ms" in result:
+        print(
+            f"  first token: {result['first_token_mean_ms']:.1f} ms mean / "
+            f"{result['first_token_max_ms']:.1f} ms max "
+            f"({result['first_token_samples']} samples)"
+        )
 
     if update:
         save_baseline(result)

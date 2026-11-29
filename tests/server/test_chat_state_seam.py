@@ -12,6 +12,7 @@ CLASS, never on an instance.
 """
 
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -347,6 +348,44 @@ def test_post_chat_surfaces_engine_details(client, manager):
     # Details ride the closing frame, so a folding client loses nothing.
     for key in ("completion_tokens", "total_tokens", "model", "finish_reason", "elapsed_ms"):
         assert key in body, f"closing frame must carry {key} off the TurnResult"
+
+
+def test_post_chat_reports_time_to_first_token(client, manager):
+    """The 2.54x regression has a 7.5x within-run spread — measure the seam.
+
+    TTFB is ~12 ms because SSE flushes headers immediately, so it says nothing
+    about when a token actually arrived. The closing frame must carry the
+    first-token timestamp (and the audit line must carry it too) so a fast
+    request can be diffed against a slow one without guessing where the time
+    went.
+    """
+    turn = TurnResult(text="answer", session_id="s1", elapsed_ms=12.5)
+    fake_engine = _engine_yielding("a", "n", "s", "w", "e", "r", turn)
+
+    with (
+        patch("domain.chat.get_chat_manager", return_value=manager),
+        patch("apps.api.server.routers.chat.get_chat_engine", return_value=fake_engine),
+        patch.object(ChatManager, "_store"),
+        patch.object(ChatManager, "_track", return_value=("op-5", None)),
+        patch.object(ChatManager, "_untrack"),
+        patch("apps.api.server.routers.chat.safe_audit_log") as audit,
+    ):
+        resp = client.post(
+            "/chat",
+            json={"session_id": "s1", "messages": [{"role": "user", "content": "hi"}]},
+        )
+
+    assert resp.status_code == 200
+    frames = [json.loads(line[6:]) for line in resp.text.splitlines() if line.startswith("data: ")]
+    done = [
+        f for f in frames if f.get("status") == "complete" and f.get("data", {}).get("token") == ""
+    ]
+    assert len(done) == 1
+    first = done[0]["meta"].get("first_token_ms")
+    assert isinstance(first, (int, float))
+    assert first >= 0
+    assert first <= done[0]["meta"]["elapsed_ms"]
+    assert any("first_token=" in str(call) for call in audit.call_args_list)
 
 
 def test_post_chat_renders_turn_result_sideband_before_close(client, manager):

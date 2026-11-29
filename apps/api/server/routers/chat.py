@@ -162,6 +162,10 @@ class ChatRouter:
         async def generate():
             _start = time.time()
             _token_count = 0
+            # TTFB is worthless here: SSE flushes headers in ~12 ms, long
+            # before a token exists. Time the first actual token so the
+            # within-run 1.5s..11.6s spread can be attributed at this seam.
+            _first_token_ms: float | None = None
             turn_hash = hash_messages(messages)
 
             # Reconnect replay: the same turn re-POSTs the same messages, so a
@@ -216,6 +220,8 @@ class ChatRouter:
                         return
                     if isinstance(item, str):
                         if item:
+                            if _first_token_ms is None:
+                                _first_token_ms = round((time.time() - _start) * 1000, 1)
                             collected.append(item)
                             _token_count += 1
                             yield self._sse_token("chat", item)
@@ -267,13 +273,17 @@ class ChatRouter:
                                 "model": item.model,
                                 "finish_reason": item.finish_reason,
                                 "elapsed_ms": item.elapsed_ms,
+                                "first_token_ms": _first_token_ms,
                             },
                         )
                 _elapsed_ms = round((time.time() - _start) * 1000)
                 safe_audit_log(
                     "chat.stream",
                     resource=session_id,
-                    detail=f"tokens={_token_count} elapsed={_elapsed_ms}ms",
+                    detail=(
+                        f"tokens={_token_count} elapsed={_elapsed_ms}ms "
+                        f"first_token={_first_token_ms}ms"
+                    ),
                 )
             except GeneratorExit:
                 # Client vanished between frames: keep what was generated so
