@@ -1,2 +1,12 @@
+#!/usr/bin/env sh
 ./scripts/check-main-sync.sh
-npx lint-staged
+
+# lint-staged needs node_modules, which `git worktree add` never installs. When
+# it is absent, format the staged Python blobs with the project interpreter
+# instead of failing every commit (or letting npx reach the network). The
+# fallback updates only the index — unstaged hunks are never staged.
+if [ -d node_modules/.bin ]; then
+  npx lint-staged
+else
+  ./scripts/python scripts/format_staged.py
+fi
