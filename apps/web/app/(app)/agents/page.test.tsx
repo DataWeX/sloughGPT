@@ -5,6 +5,7 @@ import React from 'react'
 const {
   mockList,
   mockCreate,
+  mockUpdate,
   mockDelete,
   mockExecute,
   mockOrchestrate,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   mockList: vi.fn(),
   mockCreate: vi.fn(),
+  mockUpdate: vi.fn(),
   mockDelete: vi.fn(),
   mockExecute: vi.fn(),
   mockOrchestrate: vi.fn(),
@@ -128,6 +130,7 @@ vi.mock('@/lib/agents-controller', () => ({
   agentsController: {
     list: (...a: unknown[]) => mockList(...a),
     create: (...a: unknown[]) => mockCreate(...a),
+    update: (...a: unknown[]) => mockUpdate(...a),
     delete: (...a: unknown[]) => mockDelete(...a),
     execute: (...a: unknown[]) => mockExecute(...a),
     orchestrate: (...a: unknown[]) => mockOrchestrate(...a),
@@ -167,7 +170,16 @@ afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
   mockList.mockResolvedValue([])
-  mockCreate.mockResolvedValue({ id: 'agent-1', name: 'Test Agent', description: 'A test agent' })
+  mockCreate.mockResolvedValue({
+    id: 'agent-1',
+    name: 'Test Agent',
+    description: 'A test agent',
+    instructions: '',
+    tools: [],
+    avatar: '',
+    voice: '',
+  })
+  mockUpdate.mockResolvedValue({ id: 'a1', name: 'Agent' })
   mockDelete.mockResolvedValue({})
   mockExecute.mockResolvedValue({ result: 'Agent executed' })
   mockOrchestrate.mockResolvedValue({ tasks: [] })
@@ -252,6 +264,74 @@ describe('AgentsPage — create agent flow', () => {
         expect(screen.getAllByRole('button').length).toBeGreaterThan(1)
       })
     }
+  })
+
+  it('sends the chosen voice preset on create', async () => {
+    render(<AgentsPage />)
+    const voiceSelect = await screen.findByLabelText(/voice/i)
+    fireEvent.change(voiceSelect, { target: { value: 'nova' } })
+
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Voice Agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /create agent/i }))
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled())
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ name: 'Voice Agent', voice: 'nova' })
+  })
+
+  it('defaults to the engine-default voice preset', async () => {
+    render(<AgentsPage />)
+    const voiceSelect = (await screen.findByLabelText(/voice/i)) as HTMLSelectElement
+    expect(voiceSelect.value).toBe('')
+
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Plain Agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /create agent/i }))
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled())
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ voice: '' })
+  })
+})
+
+describe('AgentsPage — edit voice flow', () => {
+  it('persists a voice change through update', async () => {
+    mockList.mockResolvedValue([
+      {
+        id: 'a1',
+        name: 'Agent',
+        description: '',
+        instructions: '',
+        tools: [],
+        avatar: '',
+        voice: '',
+      },
+    ])
+    render(<AgentsPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const voiceSelect = await screen.findByLabelText('Agent voice')
+    fireEvent.change(voiceSelect, { target: { value: 'onyx' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled())
+    expect(mockUpdate.mock.calls[0]).toEqual(['a1', expect.objectContaining({ voice: 'onyx' })])
+  })
+
+  it('seeds the edit form from the stored voice', async () => {
+    mockList.mockResolvedValue([
+      {
+        id: 'a1',
+        name: 'Agent',
+        description: '',
+        instructions: '',
+        tools: [],
+        avatar: '',
+        voice: 'fable',
+      },
+    ])
+    render(<AgentsPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const voiceSelect = (await screen.findByLabelText('Agent voice')) as HTMLSelectElement
+    expect(voiceSelect.value).toBe('fable')
   })
 })
 
