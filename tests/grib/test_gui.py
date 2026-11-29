@@ -2,8 +2,9 @@
 Tests for the planner GUI server (stdlib HTTP server + embedded SPA).
 
 Spins up a real ``GuiServer`` on an ephemeral port with temp data dirs and
-exercises the REST API over HTTP with httpx. Runs against both the ``file``
-and ``mogdb`` note backends.
+exercises the REST API over HTTP with httpx. Notes go through the same
+``PlannerStore`` (``notes.journal.jsonl``) the CLI uses — one store, no md
+side-channel (card 20261113_064113).
 """
 
 import subprocess
@@ -13,20 +14,21 @@ import threading
 import httpx
 import pytest
 from grib.cli import cli_main
-from grib.core import NoteStore
-from grib.gui import GUI_HTML, GuiHandler, GuiServer, _bind_server
+from grib.gui import GUI_HTML, GuiHandler, GuiServer, _bind_server, _open_stores
 from grib.kanban import KanbanStore
-
-BACKENDS = ["file", "mogdb"]
+from grib.store import PlannerStore
 
 
 class _Server:
-    def __init__(self, notes_dir, board_dir, backend):
+    def __init__(self, notes_dir, board_dir):
+        self.notes_dir = notes_dir
+        self.board_dir = board_dir
+        note_store, kanban_store = _open_stores(notes_dir, board_dir)
         self._server = GuiServer(
             ("127.0.0.1", 0),
             GuiHandler,
-            NoteStore(notes_dir=notes_dir, backend=backend),
-            KanbanStore(board_dir=board_dir),
+            note_store,
+            kanban_store,
         )
         self.base_url = f"http://127.0.0.1:{self._server.server_address[1]}"
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
@@ -40,9 +42,9 @@ class _Server:
         self._server.server_close()
 
 
-@pytest.fixture(params=BACKENDS)
-def server(tmp_path, request):
-    srv = _Server(tmp_path / "notes", tmp_path / "kanban", request.param).start()
+@pytest.fixture
+def server(tmp_path):
+    srv = _Server(tmp_path / "notes", tmp_path / "kanban").start()
     yield srv
     srv.stop()
 
@@ -91,6 +93,36 @@ def test_create_list_and_get_note(server):
         got = c.get(server.base_url + "/api/notes/" + created["id"])
         assert got.status_code == 200
         assert got.json()["note"]["title"] == "GUI test note"
+
+
+def test_gui_writes_are_visible_to_the_cli_store(server):
+    """Regression (card 20261113_064113): the GUI wrote md, the CLI reads the journal.
+
+    ``core.NoteStore(backend="file")`` globbed ``~/.config/dev-notes/*.md``
+    while every CLI note command goes through ``PlannerStore`` →
+    ``notes.journal.jsonl``. A GUI drag therefore updated the md note only,
+    and the next ``grib sync`` restored the card column from the stale journal.
+    """
+    with _client() as c:
+        created = c.post(server.base_url + "/api/notes", json={"title": "Shared store"})
+    assert created.status_code == 200
+    note = created.json()["note"]
+
+    journal = server.notes_dir / "notes.journal.jsonl"
+    assert journal.is_file(), "the GUI did not write the CLI's journal"
+    assert "Shared store" in journal.read_text(encoding="utf-8")
+
+    cli = PlannerStore(notes_dir=server.notes_dir, board_dir=server.board_dir)
+    assert cli.get_note(note["id"]) is not None
+
+
+def test_open_stores_uses_the_cli_journal(tmp_path):
+    """The GUI's ``main`` wiring must build the same store the CLI uses."""
+    note_store, _kanban = _open_stores(tmp_path / "notes", tmp_path / "kanban")
+    assert isinstance(note_store, PlannerStore)
+    note = note_store.create_note("One store")
+    assert (tmp_path / "notes" / "notes.journal.jsonl").is_file()
+    assert PlannerStore(notes_dir=tmp_path / "notes").get_note(note.id) is not None
 
 
 def test_create_note_requires_title(server):
@@ -364,7 +396,7 @@ def test_python_m_dispatch():
 def test_bind_server_steps_past_occupied_port(tmp_path):
     import socket
 
-    note_store = NoteStore(notes_dir=tmp_path / "notes", backend="file")
+    note_store = PlannerStore(notes_dir=tmp_path / "notes")
     kanban_store = KanbanStore(board_dir=tmp_path / "kanban")
     blocker = socket.socket()
     blocker.bind(("127.0.0.1", 0))
@@ -385,7 +417,7 @@ def test_bind_server_steps_past_occupied_port(tmp_path):
 
 
 def test_bind_server_ephemeral_port(tmp_path):
-    note_store = NoteStore(notes_dir=tmp_path / "notes", backend="file")
+    note_store = PlannerStore(notes_dir=tmp_path / "notes")
     kanban_store = KanbanStore(board_dir=tmp_path / "kanban")
     srv = _bind_server("127.0.0.1", 0, GuiHandler, note_store, kanban_store)
     try:
