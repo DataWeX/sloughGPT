@@ -32,25 +32,17 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from core import derived
-from core import tree as tree_mod
+from devtools import derived
+from devtools import policy as policy_mod
+from devtools import tree as tree_mod
 
-#: Worktrees a rule must never reap. Two classes, one gate:
-#:
-#: * **user data** — ``.wt-fbdrv`` (feedback/uploads/gallery journals) and
-#:   ``.wt-voice`` (pre-Next-removal agent workspace), both held by AGENTS.md;
-#: * **machine-managed infrastructure** — ``kanban-sync-wt`` is the single
-#:   detached mirror worktree ``scripts/kanban_sync.sh`` exports and pushes
-#:   from. It is clean, detached and merged, so every other rule calls it
-#:   dead; reaping it breaks the board producer until it is recreated. Found
-#:   by running ``wt ls`` on the real repo, not by a test.
-#:
-#: ``KANBAN_SYNC_WT`` can point the sync script at another path; that path is
-#: not protected by name, so it must never be a lane-shaped ``feat/`` tree.
-PROTECTED_NAMES = (".wt-fbdrv", ".wt-voice", "kanban-sync-wt")
-
-#: Branch prefix a created lane gets; reaping refuses to delete anything else.
-LANE_PREFIX = "feat/"
+#: Which trees are never reaped, and what a lane branch looks like, are human
+#: decisions declared in ``devtools.toml`` (see :mod:`devtools.policy`) — not
+#: constants buried in this module. These two names stay as the resolved
+#: spelling so callers and tests have one thing to read.
+_POLICY = policy_mod.load()
+PROTECTED_NAMES = _POLICY.worktree.protected
+LANE_PREFIX = _POLICY.worktree.lane_prefix
 
 
 class WorktreeError(RuntimeError):

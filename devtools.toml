@@ -1,0 +1,36 @@
+# Policy for developer-environment tooling (packages/devtools).
+#
+# This file is the declaration; the modules are the readers. Change a decision
+# here, not in Python. `tests/…/test_devtools_policy.py` asserts it parses and
+# that the never-share entries keep their reasons.
+
+[worktree]
+# Trees a rule may never reap. Two classes, one gate:
+#   user data            — .wt-fbdrv (feedback/uploads/gallery journals),
+#                          .wt-voice (pre-Next-removal agent workspace)
+#   machine-managed      — kanban-sync-wt, the detached mirror the kanban sync
+#                          exports and pushes from; clean + merged + detached,
+#                          so every other rule calls it dead, and reaping it
+#                          breaks the board producer.
+protected = [".wt-fbdrv", ".wt-voice", "kanban-sync-wt"]
+
+# Branch prefix a created lane gets; reaping refuses anything else.
+lane_prefix = "feat/"
+
+[derived]
+# Shared into a new lane as a symlink. Content-addressed: entries are keyed by
+# input hash, so concurrent lanes cannot disagree about what an entry means.
+shared = [".ruff_cache", ".turbo"]
+
+# A node_modules tree is shared only when the lane's governing lockfile hashes
+# equal the primary's — nearest ancestor wins.
+lockfiles = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "npm-shrinkwrap.json"]
+
+# How deep to look for nested workspace copies (apps/web, packages/strui).
+max_depth = 2
+
+# Deliberately NOT shared. The reason is required: an unexplained exclusion
+# reads as an oversight to the next person editing this file.
+[derived.never_share]
+".pytest_cache" = "mutable run state — sharing lastfailed/nodeids would let --lf in one lane skip tests that failed in another (9 MB, not worth the wrong answer)"
+".venv" = "interpreter-specific; no per-lane copies exist on this box"

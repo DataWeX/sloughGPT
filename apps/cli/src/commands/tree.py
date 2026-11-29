@@ -10,7 +10,7 @@ checkout another session owns.
 
 from pathlib import Path
 
-from core import tree as tree_mod
+from devtools import tree as tree_mod
 
 from domain.logging import get_global
 

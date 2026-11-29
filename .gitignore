@@ -145,7 +145,11 @@ audit.log.*
 /.wt-*/
 
 # Local tool caches (regenerable)
+# Derived state is a symlink into the primary checkout in a seeded lane
+# (packages/devtools). A trailing slash only matches a real directory, so
+# the symlink form shows as untracked noise in every lane.
 .turbo/
+.turbo
 .qoder/
 
 # Data — runtime state (keep regenerable artifacts)
@@ -193,6 +197,7 @@ data/agent-projects/
 .cache/
 .mypy_cache/
 .ruff_cache/
+.ruff_cache
 
 # Node modules (do not commit dependencies; use npm ci per package)
 **/node_modules/

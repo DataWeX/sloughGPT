@@ -1331,7 +1331,7 @@ class TestWebIdentity:
         """The recipe the dev server stamps and the CLI must recompute."""
         import hashlib
 
-        from core.tree import web_tree_id
+        from devtools.tree import web_tree_id
 
         root = tmp_path / "checkout"
         (root / "apps" / "web").mkdir(parents=True)
@@ -1339,13 +1339,13 @@ class TestWebIdentity:
         assert web_tree_id(root) == expected
 
     def test_this_tree_id_is_the_package_tree(self):
-        from core import tree
+        from devtools import tree
 
         assert tree.web_tree_id() == tree.web_tree_id(tree.package_tree())
         assert len(tree.web_tree_id()) == 16
 
     def test_two_checkouts_get_different_ids(self, tmp_path):
-        from core.tree import web_tree_id
+        from devtools.tree import web_tree_id
 
         a, b = tmp_path / "a", tmp_path / "b"
         for root in (a, b):
@@ -1358,7 +1358,7 @@ class TestCheckOurWeb:
 
     def test_our_web_is_ready(self):
         from commands.dev import _check_our_web
-        from core.tree import web_tree_id
+        from devtools.tree import web_tree_id
 
         with _serve(headers={"X-Slo-Web-Tree": web_tree_id()}) as (_url, port, _seen):
             assert _check_our_web(port, web_tree_id()) is True
@@ -1419,7 +1419,7 @@ class TestBringUpWeb:
 
     def test_our_web_is_ok(self):
         from commands.dev import _bring_up_web
-        from core.tree import web_tree_id
+        from devtools.tree import web_tree_id
 
         with _serve(headers={"X-Slo-Web-Tree": web_tree_id()}) as (_url, port, _seen):
             seen: list[str] = []

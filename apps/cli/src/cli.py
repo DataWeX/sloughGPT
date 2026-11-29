@@ -23,7 +23,11 @@ signal.signal(signal.SIGINT, signal.default_int_handler)
 # Ensure repo root (domain shims) and CLI core are on the path
 _CLI_DIR = Path(__file__).resolve().parent
 _ROOT_DIR = _CLI_DIR.parent.parent.parent
-for _sys_path in [_CLI_DIR, str(_ROOT_DIR)]:
+# ``devtools`` is developer-environment tooling that lives beside the app
+# (packages/devtools), not inside it. The CLI wires commands to it; the product
+# code must never import it back.
+_DEVTOOLS_SRC = _ROOT_DIR / "packages" / "devtools" / "src"
+for _sys_path in [_CLI_DIR, str(_ROOT_DIR), str(_DEVTOOLS_SRC)]:
     if str(_sys_path) not in sys.path:
         sys.path.insert(0, str(_sys_path))
 
@@ -167,17 +171,19 @@ def _show_welcome_banner():
     # Which checkout is answering: the launcher is tree-bound, so a stale
     # symlink silently runs old code (see core/tree.py).
     try:
-        from core.tree import resolve_tree, summary_line, tree_info
+        from devtools.tree import resolve_tree, summary_line, tree_info
 
-        _tree = summary_line(tree_info(resolve_tree()), path=False)
-    except Exception:
-        _tree = ""
-    if _tree:
         # One line, never wrapped: a wrapped status line makes the box look
         # broken even though the border is intact. Budget the visible width —
         # two leading spaces, the label, two separating spaces, then the text.
+        # The width goes to summary_line so the *status* survives truncation
+        # (a long lane name used to push it off the line entirely).
         _label = "  tree"
-        _tree = _tree[: max(10, term_cols() - 2 - len(_label) - 2)]
+        _budget = max(10, term_cols() - 2 - len(_label) - 2)
+        _tree = summary_line(tree_info(resolve_tree()), path=False, max_width=_budget)
+    except Exception:
+        _tree = ""
+    if _tree:
         _line(f"  {_c(_label, _DIM)}  {_c(_tree, _DIM)}")
     _line(f"  {_c('  ' + '─' * (_inner + 2), _DIM)}")
     _line()
@@ -547,7 +553,7 @@ def wt_new(card, title, base, root):
       sloughgpt wt new 20261128_103632
       sloughgpt wt new --title "shared node_modules" --base main
     """
-    from commands.worktree import cmd_wt
+    from devtools.commands import cmd_wt
 
     args = _ns(subcommand="new", card=card, title=title, base=base, root=root)
     raise SystemExit(cmd_wt(args))
@@ -557,7 +563,7 @@ def wt_new(card, title, base, root):
 @click.option("--root", default=None, help="Repository root (default: this checkout)")
 def wt_ls(root):
     """List live, dead and idle worktrees, and why each is not reapable."""
-    from commands.worktree import cmd_wt
+    from devtools.commands import cmd_wt
 
     args = _ns(subcommand="ls", root=root)
     raise SystemExit(cmd_wt(args))
@@ -580,7 +586,7 @@ def wt_done(path, all_, force, root):
       sloughgpt wt done --all        # every provably dead lane
       sloughgpt wt done .wt-x --force
     """
-    from commands.worktree import cmd_wt
+    from devtools.commands import cmd_wt
 
     args = _ns(subcommand="done", path=path, all=all_, force=force, root=root)
     raise SystemExit(cmd_wt(args))
@@ -1246,7 +1252,7 @@ def _warn_if_stale_tree(argv: list[str]) -> None:
     if argv and argv[0] == "tree":
         return
     try:
-        from core.tree import rollback_notice, stale_notice
+        from devtools.tree import rollback_notice, stale_notice
 
         notices = (stale_notice(), rollback_notice())
     except Exception:  # a warning must never be the reason a command fails

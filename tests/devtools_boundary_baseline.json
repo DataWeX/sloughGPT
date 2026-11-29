@@ -1,0 +1,8 @@
+{
+  "why": "Git subprocess calls still inside apps/ at the time the devtools boundary landed (2026-11-29). Shrink-only: fix a file and delete its entry; never add one. apps/api/server/routers/models.py is the real outlier (a product router shelling out to git) and deserves its own card.",
+  "files": [
+    "apps/cli/src/commands/build.py",
+    "apps/cli/src/commands/dev.py",
+    "apps/api/server/routers/models.py"
+  ]
+}

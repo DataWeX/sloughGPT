@@ -14,7 +14,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from core.tree import web_tree_id
+from devtools.tree import web_tree_id
 from utils.formatting import format_time
 
 from domain.infrastructure._internal.pugqeep.singleton import get_engine
@@ -405,7 +405,7 @@ def _served_web_tree(port: int, timeout: float = 1.0) -> str | None:
     """
     import urllib.request
 
-    from core.tree import WEB_TREE_HEADER
+    from devtools.tree import WEB_TREE_HEADER
 
     request = urllib.request.Request(f"http://localhost:{port}/", headers={"Accept": "text/html"})
     try:

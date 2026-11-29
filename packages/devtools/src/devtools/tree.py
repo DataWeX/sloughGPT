@@ -428,11 +428,18 @@ def _commit_time(path: Path) -> int:
         return 0
 
 
-def summary_line(info: TreeInfo, *, path: bool = True) -> str:
+def summary_line(info: TreeInfo, *, path: bool = True, max_width: int | None = None) -> str:
     """``path  branch @ head  (current | N behind)`` — the one-line identity.
 
     ``path=False`` swaps the full path for the checkout's directory name, which
     is what a banner has room for; ``sloughgpt tree`` keeps the full path.
+
+    ``max_width`` keeps the line inside a fixed budget **without ever dropping
+    the status**. That was the defect a long lane name exposed: the banner used
+    to slice the rendered line from the right, and since the status is the last
+    field it was the first thing to disappear — leaving a tree stamp that named
+    the checkout but never said whether it was stale. The name is context, the
+    status is the answer, so the name shrinks first.
     """
     if info.behind is None:
         trend = "no origin/main"
@@ -445,7 +452,28 @@ def summary_line(info: TreeInfo, *, path: bool = True) -> str:
     if info.dirty:
         trend += ", dirty"
     where = str(info.path) if path else info.name
-    return f"{where}  {info.where()}  ({trend})"
+    branch = info.where()
+    tail = f"  ({trend})"
+    if max_width is None:
+        return f"{where}  {branch}{tail}"
+
+    # Priority when the budget is tight: status, then name, then branch. The
+    # status is the answer ("is this tree stale?"), the name is the identity,
+    # the branch is derivable from git — so it is the branch that goes first.
+    budget = max_width - len(tail)
+    if budget < 6:
+        return f"…{tail}"[:max_width]
+    if len(where) + 2 + len(branch) > budget:
+        room_branch = budget - len(where) - 2
+        if room_branch >= 8:
+            branch = branch[: room_branch - 1] + "…"
+        else:
+            room_name = max(4, budget - 2 - 8)
+            if len(where) > room_name:
+                where = where[: room_name - 1] + "…"
+            room_branch = budget - len(where) - 2
+            branch = branch[: room_branch - 1] + "…" if room_branch > 1 else ""
+    return f"{where}  {branch}{tail}"[:max_width]
 
 
 def stale_notice(info: TreeInfo | None = None, env: dict[str, str] | None = None) -> str | None:

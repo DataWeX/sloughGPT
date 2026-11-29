@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "apps", "cli", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 
 def _git(root: Path, *args: str) -> str:
@@ -63,7 +63,7 @@ def make_lane(repo: Path, name: str, *, merged: bool = True, dirty: bool = False
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch) -> Path:
     """A throwaway repo with no claims and no card store interference."""
-    from core import worktree as wt_mod
+    from devtools import worktree as wt_mod
 
     root = make_repo(tmp_path / "repo")
     monkeypatch.setattr(wt_mod.tree_mod, "active_claims", lambda: {})
@@ -74,7 +74,7 @@ def repo(tmp_path: Path, monkeypatch) -> Path:
 
 class TestCreate:
     def test_creates_lane_and_branch_from_base(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         path, branch = wt_mod.create("card-1", "Shared node_modules", root=repo)
 
@@ -85,14 +85,14 @@ class TestCreate:
         assert "feat/shared-node-modules" in _git(repo, "branch", "--list", "feat/*")
 
     def test_refuses_an_existing_path(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         wt_mod.create("card-1", "Twice", root=repo)
         with pytest.raises(wt_mod.WorktreeError, match="already exists"):
             wt_mod.create("card-1", "Twice", root=repo)
 
     def test_refuses_an_existing_branch(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         wt_mod.create("card-1", "Taken", root=repo)
         _git(repo, "worktree", "remove", "--force", str(repo / ".wt-taken"))
@@ -100,7 +100,7 @@ class TestCreate:
             wt_mod.create("card-2", "Taken", root=repo)
 
     def test_slug_is_stable_for_a_title(self):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         assert wt_mod.slug_for("Worktree lifecycle: grib wt new / wt done") == wt_mod.slug_for(
             "Worktree lifecycle: grib wt new / wt done"
@@ -110,7 +110,7 @@ class TestCreate:
 
 class TestClassify:
     def test_merged_clean_unclaimed_is_dead(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "finished")
         items = {i.name: i for i in wt_mod.classify(root=repo)}
@@ -120,7 +120,7 @@ class TestClassify:
         assert lane.exists()
 
     def test_primary_checkout_is_never_dead(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         items = {i.name: i for i in wt_mod.classify(root=repo)}
 
@@ -129,7 +129,7 @@ class TestClassify:
         assert items[repo.name].reason() == "primary checkout"
 
     def test_dirty_lane_says_why(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         make_lane(repo, "wip", dirty=True)
         items = {i.name: i for i in wt_mod.classify(root=repo)}
@@ -138,7 +138,7 @@ class TestClassify:
         assert items[".wt-wip"].reason() == "uncommitted changes"
 
     def test_unmerged_lane_says_why(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         make_lane(repo, "ahead", merged=False)
         items = {i.name: i for i in wt_mod.classify(root=repo)}
@@ -147,7 +147,7 @@ class TestClassify:
         assert items[".wt-ahead"].reason() == "branch not merged into origin/main"
 
     def test_live_claim_blocks_even_a_merged_tree(self, repo: Path, monkeypatch):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "owned")
         monkeypatch.setattr(wt_mod.tree_mod, "active_claims", lambda: {lane.resolve(): "ses_other"})
@@ -157,7 +157,7 @@ class TestClassify:
         assert items[".wt-owned"].reason() == "claimed by ses_other"
 
     def test_own_claim_does_not_block(self, repo: Path, monkeypatch):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "mine")
         monkeypatch.setattr(wt_mod.tree_mod, "active_claims", lambda: {lane.resolve(): "ses_me"})
@@ -168,7 +168,7 @@ class TestClassify:
 
 class TestReap:
     def test_removes_a_finished_lane_and_its_branch(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "done-lane")
         message = wt_mod.reap(lane, root=repo)
@@ -178,7 +178,7 @@ class TestReap:
         assert "feat/done-lane" not in _git(repo, "branch", "--list", "feat/*")
 
     def test_refuses_dirty(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "dirty", dirty=True)
         with pytest.raises(wt_mod.WorktreeError, match="uncommitted changes"):
@@ -186,7 +186,7 @@ class TestReap:
         assert lane.exists()
 
     def test_refuses_unmerged(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "ahead", merged=False)
         with pytest.raises(wt_mod.WorktreeError, match="not merged"):
@@ -194,7 +194,7 @@ class TestReap:
         assert lane.exists()
 
     def test_refuses_another_sessions_claim(self, repo: Path, monkeypatch):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "owned")
         monkeypatch.setattr(wt_mod.tree_mod, "active_claims", lambda: {lane.resolve(): "ses_other"})
@@ -202,13 +202,13 @@ class TestReap:
             wt_mod.reap(lane, root=repo)
 
     def test_refuses_the_primary_checkout(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         with pytest.raises(wt_mod.WorktreeError, match="primary checkout"):
             wt_mod.reap(repo, root=repo)
 
     def test_refuses_an_unregistered_directory(self, repo: Path, tmp_path: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         stray = tmp_path / "stray"
         stray.mkdir()
@@ -216,7 +216,7 @@ class TestReap:
             wt_mod.reap(stray, root=repo)
 
     def test_refuses_protected_user_data(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "fbdrv")  # -> .wt-fbdrv, the AGENTS.md user-data tree
         with pytest.raises(wt_mod.WorktreeError, match="is protected"):
@@ -229,7 +229,7 @@ class TestReap:
         the generic "merged + clean" rule calls it dead. Dogfooding ``wt ls``
         on the real repo listed it as reapable; this pins the correction.
         """
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         # The real shape: detached, clean, at a commit already on origin/main.
         sync = repo / "kanban-sync-wt"
@@ -241,7 +241,7 @@ class TestReap:
 
     def test_refuses_while_the_card_is_still_open(self, repo: Path, monkeypatch):
         """The card gate: a merged, clean lane is still not reapable until closed."""
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "open-card")
         monkeypatch.setattr(wt_mod, "claimed_card", lambda path: "20261128_103632")
@@ -252,7 +252,7 @@ class TestReap:
         assert lane.exists()
 
     def test_card_gate_passes_once_done(self, repo: Path, monkeypatch):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "closed-card")
         monkeypatch.setattr(wt_mod, "claimed_card", lambda path: "20261128_103632")
@@ -263,7 +263,7 @@ class TestReap:
 
     def test_unknown_card_does_not_block(self, repo: Path, monkeypatch):
         """No grib means no answer — an unknown card never strands a lane."""
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "unknown")
         monkeypatch.setattr(wt_mod, "claimed_card", lambda path: "card-x")
@@ -273,7 +273,7 @@ class TestReap:
         assert not lane.exists()
 
     def test_force_overrides_the_gates_and_says_so(self, repo: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         lane = make_lane(repo, "forced", merged=False, dirty=True)
         message = wt_mod.reap(lane, force=True, root=repo)
@@ -294,7 +294,7 @@ class TestClaimSeam:
     """
 
     def test_claim_event_writes_to_the_board_dir_it_is_given(self, tmp_path: Path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         wt_mod._claim_event(
             "claim",
@@ -310,7 +310,7 @@ class TestClaimSeam:
         assert '"event": "claim"' in lines[0]
 
     def test_create_passes_the_board_dir_through(self, repo: Path, tmp_path: Path, monkeypatch):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         seen: dict = {}
         monkeypatch.setattr(wt_mod, "_claim_event", lambda event, **kw: seen.update(kw))
@@ -320,7 +320,7 @@ class TestClaimSeam:
 
 class TestCommands:
     def test_wt_ls_lists_every_tree(self, repo: Path, monkeypatch):
-        from commands import worktree as wt_cmd
+        from devtools import commands as wt_cmd
 
         # The real command runs under the CLI logger; the test process gets the
         # plain console logger. Record the rows instead of re-testing formatting.
@@ -336,7 +336,7 @@ class TestCommands:
         assert repo.name in rows  # the primary checkout is listed, never reapable
 
     def test_wt_done_all_reaps_only_dead_trees(self, repo: Path):
-        from commands.worktree import cmd_wt
+        from devtools.commands import cmd_wt
 
         dead = make_lane(repo, "dead-one")
         alive = make_lane(repo, "dirty-one", dirty=True)
@@ -347,7 +347,7 @@ class TestCommands:
         assert alive.exists()
 
     def test_wt_done_refusal_exits_nonzero(self, repo: Path):
-        from commands.worktree import cmd_wt
+        from devtools.commands import cmd_wt
 
         lane = make_lane(repo, "dirty", dirty=True)
         code = cmd_wt(_ns(subcommand="done", all=False, force=False, root=repo, path=lane))

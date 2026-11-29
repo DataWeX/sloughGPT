@@ -37,21 +37,26 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from devtools import policy as policy_mod
+
+#: Policy is declared in ``devtools.toml``; this module only reads it. Which
+#: caches are safe to share, which lockfiles prove the sharing safe, and which
+#: paths are deliberately excluded (with a reason) are decisions a human edits
+#: in config, never constants buried in a 200-line module.
+_POLICY = policy_mod.load()
+
 #: Lockfiles that define a ``node_modules`` tree, nearest-ancestor wins.
-LOCKFILES = ("package-lock.json", "pnpm-lock.yaml", "yarn.lock", "npm-shrinkwrap.json")
+LOCKFILES = _POLICY.derived.lockfiles
 
 #: Content-addressed caches shared unconditionally (no lockfile governs them).
-CACHES = (".ruff_cache", ".turbo")
+CACHES = _POLICY.derived.shared
 
-#: Never shared, and why — kept next to the rule so the omission reads as a
-#: decision rather than an oversight.
-LOCAL_ONLY = {
-    ".pytest_cache": "mutable run state (--lf would leak between lanes), 9 MB",
-    ".venv": "interpreter-specific, no copies on this box",
-}
+#: Never shared, and why — the reason travels with the exclusion so the
+#: omission reads as a decision rather than an oversight.
+LOCAL_ONLY = _POLICY.derived.never_share
 
 #: How deep to look for nested ``node_modules`` (``apps/web``, ``packages/strui``).
-_MAX_DEPTH = 2
+_MAX_DEPTH = _POLICY.derived.max_depth
 
 
 @dataclass(frozen=True)

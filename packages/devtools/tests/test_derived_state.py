@@ -21,9 +21,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "apps", "cli", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from core import derived  # noqa: E402
+from devtools import derived  # noqa: E402
 
 
 def make_tree(root: Path, *, lockfile: str = "{}\n") -> Path:
@@ -258,7 +258,7 @@ class TestCreateSeeds:
     """``wt new`` must never produce a lane with a second copy of node_modules."""
 
     def test_create_shares_derived_state(self, tmp_path):
-        from core import worktree as wt_mod
+        from devtools import worktree as wt_mod
 
         repo = tmp_path / "repo"
         repo.mkdir()
@@ -280,3 +280,34 @@ class TestCreateSeeds:
 
         assert (path / "node_modules").is_symlink()
         assert (path / "node_modules").resolve() == (repo / "node_modules").resolve()
+
+    def test_seeded_links_are_not_untracked_noise(self, tmp_path):
+        """A shared cache must not make every lane look dirty.
+
+        Found by dogfooding: ``.gitignore`` had ``.ruff_cache/`` with a trailing
+        slash, which matches a directory but not a symlink — so a seeded lane
+        reported two untracked entries forever. The ignore file now carries both
+        forms; this pins the outcome rather than the spelling.
+        """
+        from devtools import worktree as wt_mod
+
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        _git(repo, "init", "-q")
+        _git(repo, "config", "user.email", "t@example.com")
+        _git(repo, "config", "user.name", "t")
+        _git(repo, "checkout", "-q", "-b", "main")
+        (repo / ".gitignore").write_text(".ruff_cache/\n.ruff_cache\nnode_modules/\n")
+        (repo / ".ruff_cache" / "v").mkdir(parents=True)
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", "base")
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+        path, _branch = wt_mod.create(
+            "20260101_000001_card", "cache lane", root=repo, session="ses_test", board_dir=tmp_path
+        )
+
+        status = subprocess.run(
+            ["git", "-C", str(path), "status", "--porcelain"], capture_output=True, text=True
+        ).stdout.strip()
+        assert status == "", f"seeded lane reports untracked entries: {status!r}"

@@ -161,8 +161,9 @@ class TestTreeStamp:
         and was red on every PR for that reason alone (run 45997743001). Assert
         the status the resolver actually reports instead of a fixed pair.
         """
+        from devtools.tree import resolve_tree, tree_info
+
         from apps.cli.src.cli import _show_welcome_banner
-        from apps.cli.src.core.tree import resolve_tree, tree_info
 
         set_terminal(monkeypatch, 80, 40)
         _show_welcome_banner()

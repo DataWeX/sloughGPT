@@ -19,10 +19,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import derived as derived_mod
-from core import tree as tree_mod
-from core import worktree as wt_mod
-
+from devtools import derived as derived_mod
+from devtools import tree as tree_mod
+from devtools import worktree as wt_mod
 from domain.logging import get_global
 
 log = get_global()

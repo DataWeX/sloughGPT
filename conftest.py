@@ -13,6 +13,10 @@ for _p in (
     # handler imports planner.engine, and both suites run under testpaths.
     "packages/grib/src",
     "packages/planner/src",
+    # Developer-environment tooling: worktree lifecycle + derived-state
+    # sharing. Lives beside the app, never inside it (apps/ keeps the click
+    # wiring only), so tests and the CLI both resolve it from here.
+    "packages/devtools/src",
 ):
     _full = os.path.join(repo_root, _p)
     if os.path.isdir(_full) and _full not in sys.path:
