@@ -103,6 +103,8 @@ function makeConfig(overrides = {}) {
  */
 function makeStoreConfig(overrides: Partial<ChatConfig> = {}): ChatConfig {
   return {
+    personaPrompt: '',
+    useContextCore: false,
     model: 'gpt2',
     temperature: 0.8,
     maxTokens: 200,

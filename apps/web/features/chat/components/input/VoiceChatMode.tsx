@@ -12,6 +12,12 @@ import { VoiceTranscript } from './VoiceTranscript'
 
 interface VoiceChatModeProps {
   onMessage: (text: string) => void
+  /** Loaded persona's system prompt — carried on the same /chat stream. */
+  systemPrompt?: string
+  /** Companion plugin's context-core/memory flag for spoken turns. */
+  useContextCore?: boolean
+  /** Persona label shown in the overlay header ("Companion · <name>"). */
+  label?: string
   onClose: () => void
   /**
    * Speaker preset of the active agent. Empty/absent = engine default, and
@@ -21,7 +27,14 @@ interface VoiceChatModeProps {
   voice?: string
 }
 
-export function VoiceChatMode({ onMessage, onClose, voice }: VoiceChatModeProps) {
+export function VoiceChatMode({
+  onMessage,
+  systemPrompt,
+  useContextCore,
+  label,
+  onClose,
+  voice,
+}: VoiceChatModeProps) {
   const {
     state,
     interimText,
@@ -37,7 +50,7 @@ export function VoiceChatMode({ onMessage, onClose, voice }: VoiceChatModeProps)
     updateSettings,
     handleToggle,
     startListening,
-  } = useVoiceChat({ onMessage, voice })
+  } = useVoiceChat({ onMessage, systemPrompt, useContextCore, voice })
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [showTranscript, setShowTranscript] = useState(false)
@@ -72,6 +85,7 @@ export function VoiceChatMode({ onMessage, onClose, voice }: VoiceChatModeProps)
             )}
           />
           <span className="text-sm font-medium" aria-live="polite">
+            {label ? `${label} · ` : ''}
             {isListening
               ? 'Listening'
               : isProcessing

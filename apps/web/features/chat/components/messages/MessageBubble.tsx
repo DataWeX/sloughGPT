@@ -34,6 +34,8 @@ export interface MessageBubbleProps {
   isError?: boolean
   searchQuery?: string
   model?: string
+  /** Companion persona label — sits in the same frame footer as model/metrics. */
+  speaker?: string
   isBookmarked?: boolean
   onBookmark?: (messageId: string) => void
   onDelete?: (messageId: string) => void
@@ -82,6 +84,7 @@ export const MessageBubble = memo(function MessageBubble({
   isError = false,
   searchQuery,
   model,
+  speaker,
   isBookmarked = false,
   onBookmark,
   onDelete,
@@ -111,13 +114,14 @@ export const MessageBubble = memo(function MessageBubble({
       <span className="flex items-center gap-1.5">
         {isStreaming && <StatusDot tone="primary" pulse aria-hidden />}
         {isError && <StatusDot tone="destructive" aria-hidden />}
-        {role === 'user' ? 'You' : 'Assistant'}
+        {speaker ? speaker : role === 'user' ? 'You' : 'Assistant'}
         {isBookmarked && (
           <span className="text-warning" aria-label="Bookmarked">
             <IconStar className="h-2.5 w-2.5 inline" filled />
           </span>
         )}
       </span>
+      {speaker && <span className="text-primary">Companion</span>}
       {role === 'assistant' && model && !isError && hasContent && <span>{model}</span>}
       {metricsText && <span>{metricsText}</span>}
       {isError && <span className="text-destructive">Interrupted</span>}
@@ -176,7 +180,7 @@ export const MessageBubble = memo(function MessageBubble({
         ref={bubbleRef}
         role="article"
         tabIndex={0}
-        aria-label={`Message from ${role === 'user' ? 'You' : 'Assistant'}`}
+        aria-label={`Message from ${speaker || (role === 'user' ? 'You' : 'Assistant')}`}
         aria-live={isStreaming ? 'polite' : ariaLive}
         onKeyDown={handleKeyDown}
         className={cn('group transition-all duration-300 ease-out')}

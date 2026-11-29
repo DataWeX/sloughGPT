@@ -371,6 +371,7 @@ export const ChatScreen = memo(function ChatScreen({
             timestamp={message.timestamp}
             showTimestamp={true}
             model={model}
+            speaker={message.speaker}
             images={message.images}
             metrics={message.metrics}
             onCopy={onCopy}

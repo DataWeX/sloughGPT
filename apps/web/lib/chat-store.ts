@@ -86,6 +86,10 @@ export interface ChatConfig {
   engineLoadingRef: React.MutableRefObject<boolean>
   initLocalEngine: () => Promise<boolean>
   customSystemPrompt: string
+  /** Identity of a companion-entered turn. Empty on plain /chat. */
+  personaPrompt: string
+  /** Companion plugin's context-core/memory setting. False on plain /chat. */
+  useContextCore: boolean
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void
   recordFeedback: (params: {
     userMessage: string
@@ -108,6 +112,33 @@ export interface ChatConfig {
   saveSessionToStorage: (msgs: ChatMessage[], sessionId: string) => Promise<void>
   /** Auto-name on first send — persists AND refreshes the hook-owned list. */
   renameSession: (id: string, newName: string) => Promise<void>
+}
+
+/**
+ * The one system-prompt builder for every `/chat` turn (send, regenerate,
+ * regenerate-with-options). The loaded persona is layered onto the existing
+ * soul/agent prompt as data on the turn — not a mode flag on the client.
+ */
+export function buildChatSystemPrompt(
+  config: Pick<ChatConfig, 'customSystemPrompt' | 'currentSoul' | 'currentAgent' | 'personaPrompt'>,
+  customContext: string,
+  opts: { includeAgent?: boolean } = {},
+): string {
+  const parts: string[] = []
+  if (config.customSystemPrompt) parts.push(`[System Override]\n${config.customSystemPrompt}`)
+  if (customContext) parts.push(`[Custom Instructions]\n${customContext}`)
+  if (config.currentSoul) {
+    parts.push(`[Personality: ${config.currentSoul.name}]`)
+    if (config.currentSoul.description) parts.push(config.currentSoul.description)
+    if (config.currentSoul.traits?.length)
+      parts.push(`Traits: ${config.currentSoul.traits.join(', ')}`)
+  }
+  if (opts.includeAgent && config.currentAgent) {
+    parts.push(`[Role: ${config.currentAgent.name}]`)
+    if (config.currentAgent.description) parts.push(config.currentAgent.description)
+  }
+  if (config.personaPrompt) parts.push(config.personaPrompt)
+  return parts.join('\n\n')
 }
 
 // ── Store State ──────────────────────────────────────────────────────────────
@@ -435,21 +466,7 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
       }
     }
 
-    // Build system prompt
-    const parts: string[] = []
-    if (config.customSystemPrompt) parts.push(`[System Override]\n${config.customSystemPrompt}`)
-    if (customContext) parts.push(`[Custom Instructions]\n${customContext}`)
-    if (config.currentSoul) {
-      parts.push(`[Personality: ${config.currentSoul.name}]`)
-      if (config.currentSoul.description) parts.push(config.currentSoul.description)
-      if (config.currentSoul.traits?.length)
-        parts.push(`Traits: ${config.currentSoul.traits.join(', ')}`)
-    }
-    if (config.currentAgent) {
-      parts.push(`[Role: ${config.currentAgent.name}]`)
-      if (config.currentAgent.description) parts.push(config.currentAgent.description)
-    }
-    const systemPrompt = parts.join('\n\n')
+    const systemPrompt = buildChatSystemPrompt(config, customContext, { includeAgent: true })
     const knowledgeFacts = appState.injectedKnowledge.map((k: { content: string }) => k.content)
 
     // Build context layers
@@ -538,6 +555,7 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
             .map((m) => ({ role: m.role, content: m.content })),
           model: config.model,
           systemPrompt,
+          useContextCore: config.useContextCore,
           userId: state.userId,
           sessionId: state.sessionId,
           images: userImages.length > 0 ? userImages.map((img) => img.dataUrl) : undefined,
@@ -779,18 +797,8 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
 
     set({ loading: true, currentError: null })
 
-    const parts: string[] = []
-    if (config.customSystemPrompt) parts.push(`[System Override]\n${config.customSystemPrompt}`)
     const appState = useAppStore.getState()
-    const customContext = appState.settings.customContext
-    if (customContext) parts.push(`[Custom Instructions]\n${customContext}`)
-    if (config.currentSoul) {
-      parts.push(`[Personality: ${config.currentSoul.name}]`)
-      if (config.currentSoul.description) parts.push(config.currentSoul.description)
-      if (config.currentSoul.traits?.length)
-        parts.push(`Traits: ${config.currentSoul.traits.join(', ')}`)
-    }
-    const systemPrompt = parts.join('\n\n')
+    const systemPrompt = buildChatSystemPrompt(config, appState.settings.customContext)
     const knowledgeFacts = appState.injectedKnowledge.map((k: { content: string }) => k.content)
 
     const loadingController = new AbortController()
@@ -802,6 +810,7 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
         messages: truncated.map((m) => ({ role: m.role, content: m.content })),
         model: config.model,
         systemPrompt,
+        useContextCore: config.useContextCore,
         userId: state.userId,
         sessionId: state.sessionId,
         signal: loadingController.signal,
@@ -905,18 +914,8 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
 
     set({ loading: true, currentError: null })
 
-    const parts: string[] = []
-    if (config.customSystemPrompt) parts.push(`[System Override]\n${config.customSystemPrompt}`)
     const appState = useAppStore.getState()
-    const customContext = appState.settings.customContext
-    if (customContext) parts.push(`[Custom Instructions]\n${customContext}`)
-    if (config.currentSoul) {
-      parts.push(`[Personality: ${config.currentSoul.name}]`)
-      if (config.currentSoul.description) parts.push(config.currentSoul.description)
-      if (config.currentSoul.traits?.length)
-        parts.push(`Traits: ${config.currentSoul.traits.join(', ')}`)
-    }
-    const systemPrompt = parts.join('\n\n')
+    const systemPrompt = buildChatSystemPrompt(config, appState.settings.customContext)
 
     const loadingController = new AbortController()
     streamAbortRef.current = loadingController
@@ -927,6 +926,7 @@ export const useChatStore = create<ChatState & ChatActions>()((set, get) => ({
         messages: truncated.map((m) => ({ role: m.role, content: m.content })),
         model: config.model,
         systemPrompt,
+        useContextCore: config.useContextCore,
         // Turn-layer overrides only — absent options fall through to the
         // conversation AppScope / global defaults (same rule as the wire).
         maxTokens: options?.maxTokens,
