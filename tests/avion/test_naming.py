@@ -17,7 +17,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-PACKAGES = Path(__file__).resolve().parents[2]
+PACKAGES = Path(__file__).resolve().parents[2] / "packages"
 REPO_ROOT = PACKAGES.parent
 AVION_DIR = PACKAGES / "avion"
 #: The voyager shim is the only place the retired names may appear in an

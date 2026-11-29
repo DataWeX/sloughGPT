@@ -480,7 +480,9 @@ jobs:
           # real PNGs via domain.multimodal — without it 5 tests raise
           # "Pillow library required" (main runs 44712585390/44708416860;
           # test-core-py already installs pillow).
-          python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml setuptools
+          # zstandard: tests/downcraft/test_compression_resume.py[zstd] —
+          # the helper imports it lazily; without it that param errors.
+          python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml setuptools zstandard
           python -m pip install pytest pytest-asyncio pytest-cov pytest-xdist pytest-timeout
           # tests/test_format_staged.py runs scripts/format_staged.py, which
           # invokes `python -m ruff`; without it those 4 tests fail on every PR.
@@ -490,9 +492,13 @@ jobs:
 
       - name: Run root tests
         run: |
+          # --import-mode=importlib: the ported package suites (tests/avion,
+          # tests/grib, tests/downcraft, …) share basenames (test_control.py,
+          # test_verify.py, test_server.py) with other roots; prepend mode
+          # aborts collection with "import file mismatch".
           python -m pytest tests/ \
             --override-ini="testpaths=tests" \
-            --override-ini="addopts=" \
+            --override-ini="addopts=--import-mode=importlib" \
             --ignore=tests/test_checkpoint_utils.py \
             --ignore=tests/test_knowledge_graph.py \
             --ignore=tests/test_lm_eval_char.py \
@@ -506,16 +512,6 @@ jobs:
             --ignore=tests/test_continual_learner.py \
             --ignore=tests/test_websocket_training.py \
             --ignore=tests/test_training_monitor.py \
-            -q --tb=short
-
-      # planner + grib suites (added 2026-10-28 with the canonical-state
-      # PR): these never ran in CI before — root conftest puts both src dirs on
-      # the path, so a bare import works here without an editable install.
-      - name: Run planner suites
-        run: |
-          python -m pytest packages/grib/tests packages/planner/tests packages/devtools/tests \
-            --override-ini="addopts=" \
-            --import-mode=importlib \
             -q --tb=short
 
   # ─── Frontend: strui (typecheck + test) ─────────────────────────

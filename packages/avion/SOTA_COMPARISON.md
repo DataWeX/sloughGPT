@@ -109,7 +109,7 @@ iterative prompting with environment feedback + self-verify.
 | Skill library                           | `ai/skills.py:SkillLibrary`                     | JSON skills: distill trajectory → dedup by hash, `find()` ranked by keyword **then** replay success rate, versioned schema (skip-loudly on newer files), atomic save |
 | Safety                                  | none                                              | No sandbox, allowlist, or confirm gate                             |
 
-Tests: `python3 -m pytest packages/avion/tests` — all green. The only
+Tests: `python3 -m pytest tests/avion` — all green. The only
 skip is the missing-dep probe, which runs only when `websockets` is
 absent. The CDP suite drives a real Chromium over the DevTools protocol;
 everything else is mocked.

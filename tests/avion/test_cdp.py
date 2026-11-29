@@ -518,7 +518,7 @@ def test_cli_role_strategy_reports_unsupported(chromium_ws, http_url, capsys):
 
 def test_cli_module_invocation():
     """python -m avion --help works as a subprocess (packaging check)."""
-    src = str(Path(__file__).resolve().parents[1] / "src")
+    src = str(Path(__file__).resolve().parents[2] / "packages" / "avion" / "src")
     proc = subprocess.run(
         [sys.executable, "-m", "avion", "--help"],
         capture_output=True,

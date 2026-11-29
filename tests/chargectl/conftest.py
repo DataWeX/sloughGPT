@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+SRC = Path(__file__).resolve().parents[2] / "packages" / "chargectl" / "src"
 
 try:  # pragma: no cover - trivial import guard
     import chargectl  # noqa: F401

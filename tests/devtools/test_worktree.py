@@ -23,7 +23,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(__file__), "..", "..", "packages", "devtools", "src")
+)
 
 
 def _git(root: Path, *args: str) -> str:

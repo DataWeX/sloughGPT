@@ -110,7 +110,7 @@ def test_repo_board_every_card_declared(tmp_path):
     instead of letting cards go invisible (skip if the checkout carries
     no board file).
     """
-    repo_root = Path(__file__).resolve().parents[3]
+    repo_root = Path(__file__).resolve().parents[2]
     board_dir = repo_root / ".kanban"
     if not (board_dir / "board.jsonl").exists():
         pytest.skip("no board.jsonl in this checkout")

@@ -33,7 +33,7 @@ import pytest
 from avion.launch import Profile, find_chromium, launch_chromium
 
 _PY = sys.executable
-_PKG = Path(__file__).resolve().parents[1]  # packages/avion
+_PKG = Path(__file__).resolve().parents[2] / "packages" / "avion"  # packages/avion
 _PACKAGES = _PKG.parent  # packages
 
 

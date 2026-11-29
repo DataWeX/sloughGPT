@@ -421,7 +421,7 @@ class TestReadPathColumnValidation:
         # sat in a phantom 'in-progress' column for days — invisible to
         # board show, counted by stats, unrepairable by sync (their notes
         # were gone).
-        repo_board = Path(__file__).resolve().parents[3] / ".kanban" / "board.jsonl"
+        repo_board = Path(__file__).resolve().parents[2] / ".kanban" / "board.jsonl"
         if not repo_board.exists():
             pytest.skip("repo board not present in this checkout")
         store = PlannerStore(board_dir=repo_board.parent)

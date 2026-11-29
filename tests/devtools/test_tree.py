@@ -21,8 +21,8 @@ import pytest
 
 _HERE = os.path.dirname(__file__)
 # devtools itself, and the CLI core the command wrappers use (parse_args).
-sys.path.insert(0, os.path.join(_HERE, "..", "src"))
-sys.path.insert(0, os.path.join(_HERE, "..", "..", "..", "apps", "cli", "src"))
+sys.path.insert(0, os.path.join(_HERE, "..", "..", "packages", "devtools", "src"))
+sys.path.insert(0, os.path.join(_HERE, "..", "..", "apps", "cli", "src"))
 
 
 def _git(root: Path, *args: str) -> str:

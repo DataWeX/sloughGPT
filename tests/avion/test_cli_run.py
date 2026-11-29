@@ -61,7 +61,7 @@ def site():
 def _child_env(tmp_path: Path, binary: str) -> dict[str, str]:
     """Sandboxed environment for `python -m avion` subprocesses."""
     env = dict(os.environ)
-    src = str(Path(__file__).resolve().parents[1] / "src")
+    src = str(Path(__file__).resolve().parents[2] / "packages" / "avion" / "src")
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = src + (os.pathsep + existing if existing else "")
     env["PYTHONNOUSERSITE"] = "1"

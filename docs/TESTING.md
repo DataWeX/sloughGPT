@@ -147,32 +147,35 @@ describe('MyComponent', () => {
 
 ### Canonical test roots
 
-**One test root: `tests/`** (card `20261127_083246`; `pytest.ini`
-`testpaths = tests`, matching `pyproject.toml`). New tests go here, grouped by
-the surface they gate:
+**One test root: `tests/`** (cards `20261127_083246` + `20261128_054045`;
+`pytest.ini` `testpaths = tests`, matching `pyproject.toml`). New tests go
+here, grouped by the surface they gate:
 
-| Root              | Contents                                                    |
-| ----------------- | ----------------------------------------------------------- |
-| `tests/`          | flat root — API, SDK, training, inference, security, gates  |
-| `tests/core-py/`  | core-py unit tests (moved 2026-10-25)                       |
-| `tests/cli/`      | CLI tests (moved 2026-11-27 from `apps/cli/tests`)          |
-| `tests/wire-py/`  | wire tests (moved 2026-11-27 from `packages/wire-py/tests`) |
-| `tests/server/`   | HTTP/API coverage                                           |
-| `tests/contract/` | endpoint/contract gates                                     |
+| Root              | Contents                                                        |
+| ----------------- | --------------------------------------------------------------- |
+| `tests/`          | flat root — API, SDK, training, inference, security, gates      |
+| `tests/core-py/`  | core-py unit tests (moved 2026-10-25)                           |
+| `tests/cli/`      | CLI tests (moved 2026-11-27 from `apps/cli/tests`)              |
+| `tests/wire-py/`  | wire tests (moved 2026-11-27 from `packages/wire-py/tests`)     |
+| `tests/server/`   | HTTP/API coverage                                               |
+| `tests/contract/` | endpoint/contract gates                                         |
+| `tests/{grib,planner,mogdb,devtools}/` | package suites (moved 2026-11-28)     |
+| `tests/{avion,downcraft,chargectl,aml,sdk-py}/` | never-run suites, now in CI (moved 2026-11-28) |
 
-Legacy roots still outside `tests/` — **out of scope for this card**, each
-carded separately: `apps/api/server/tests/` (107 files, runs in its own
-cwd-based CI job), `packages/grib/tests/` + `packages/planner/tests/` (23,
-explicit CI path), `packages/mogdb/tests/` (4), plus ~83 files in
-`packages/{avion,downcraft,chargectl,bawl,aml,infra-lib,sdk-py}` that CI has
-never run.
+Legacy roots still outside `tests/` — **out of scope for the port cards**:
+`apps/api/server/tests/` (107 files, runs in its own cwd-based CI job — a
+separate slice), `packages/bawl/tests/` (6) and `packages/infra-lib/tests/`
+(2), both pending a keep-or-drop ruling (infra-lib is a verbatim fork of the
+canonical `domain/` cancel-manager and dies at collection).
 
 - Every gate command and every piece of test evidence must **name the tree it
   was measured in** (e.g. `tests/server/…` is the flat root), so baselines are
   never compared across layouts.
-- CI jobs that do not use `testpaths` pass an explicit path
-  (`packages/grib/tests packages/planner/tests` etc.) and run from their own
-  working directory — location and execution stay decoupled by design.
+- The CI root job collects `tests/` and runs it with
+  `--import-mode=importlib` (shared basenames like `test_control.py` exist
+  across suites); import roots come from `pytest.ini` `pythonpath` plus the
+  root `conftest.py`, so a bare `python -m pytest` works with no editable
+  installs beyond mogdb.
 
 ### Running Tests
 

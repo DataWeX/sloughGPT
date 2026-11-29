@@ -166,5 +166,5 @@ chargectl daemon --once   # a single enforcement tick
 ## Tests
 
 ```
-python3 -m pytest packages/chargectl/tests -q
+python3 -m pytest tests/chargectl -q
 ```

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 # Ensure the SDK package is importable
-_sdk_dir = str(Path(__file__).resolve().parent.parent)
+_sdk_dir = str(Path(__file__).resolve().parents[2] / "packages" / "sdk-py")
 if _sdk_dir not in sys.path:
     sys.path.insert(0, _sdk_dir)
 

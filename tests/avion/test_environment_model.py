@@ -358,7 +358,9 @@ BACKEND_CAPABILITY_BASELINE: dict[str, frozenset[str]] = {
 
 
 def _scan_backend_capabilities() -> dict[str, frozenset[str]]:
-    backends_dir = Path(__file__).resolve().parents[1] / "src" / "avion" / "backends"
+    backends_dir = (
+        Path(__file__).resolve().parents[2] / "packages" / "avion" / "src" / "avion" / "backends"
+    )
     port_names = {c.value for c in Capability}
     found: dict[str, frozenset[str]] = {}
     for path in sorted(backends_dir.glob("*.py")):

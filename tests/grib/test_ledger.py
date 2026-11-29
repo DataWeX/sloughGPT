@@ -418,7 +418,7 @@ def test_repo_ledger_is_excluded_from_prettier():
     ``_*b*_``) across 73 lines of the repo ledger, invalidating 11 seals.
     docs/AGENT_SYNC.md must stay listed in .prettierignore.
     """
-    repo = Path(__file__).resolve().parents[3]
+    repo = Path(__file__).resolve().parents[2]
     ignore = (repo / ".prettierignore").read_text(encoding="utf-8")
     patterns = {
         line.strip()
