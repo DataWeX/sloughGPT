@@ -412,8 +412,10 @@ class Watcher:
     ) -> None:
         self.roots: dict[str, Path] = {}
         self.gitdirs: dict[str, str] = {}
-        self.head: dict[str, dict[str, str]] = {}
-        self.head_ts: dict[str, float] = {}
+        # Lazy, per-path HEAD lookup. Preloading `git ls-tree -r` for 60+ trees
+        # cost ~350k path strings / 100 MB RSS and ~12 s of CPU at startup;
+        # events are rare, so asking only the path that changed is far cheaper.
+        self.head_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
         self.watched: set[str] = set()
         for tree in trees:
             self._register(tree)
@@ -438,8 +440,6 @@ class Watcher:
         if key in self.roots:
             return
         self.roots[key] = root
-        self.head[key] = head_tree(root)
-        self.head_ts[key] = time.time()
         found = git_dir(root)
         if found is not None:
             self.gitdirs[str(found)] = key
@@ -476,12 +476,19 @@ class Watcher:
             self._watch_tree(root)
             self.watched.add(key)
 
-    def _head_for(self, key: str) -> dict[str, str]:
+    def _head_blob(self, tree: str, rel: str) -> str | None:
+        """HEAD blob for one path, cached briefly (commits move HEAD under us)."""
+        key = (tree, rel)
         now = time.time()
-        if now - self.head_ts.get(key, 0.0) > HEAD_TTL:
-            self.head[key] = head_tree(self.roots[key])
-            self.head_ts[key] = now
-        return self.head[key]
+        cached = self.head_cache.get(key)
+        if cached is not None and now - cached[0] < HEAD_TTL:
+            return cached[1]
+        res = git(self.roots[tree], "rev-parse", "--verify", "--quiet", f"HEAD:{rel}")
+        blob = res.stdout.strip() or None
+        if len(self.head_cache) > 10_000:
+            self.head_cache.clear()
+        self.head_cache[key] = (now, blob)
+        return blob
 
     # -- output ------------------------------------------------------------ #
 
@@ -548,7 +555,7 @@ class Watcher:
         except ValueError:
             return
         ts = time.time()
-        head_blob = self._head_for(tree).get(rel)
+        head_blob = self._head_blob(tree, rel)
 
         if mask & (IN_DELETE | IN_MOVED_FROM) and not Path(full).exists():
             if head_blob is None:
@@ -634,10 +641,8 @@ class Watcher:
         signal.signal(signal.SIGINT, self._on_signal)
         self._add_all()
         self.sampler.start()
-        watched = sum(len(self.head[key]) for key in self.head)
         print(
-            f"watching {len(self.roots)} tree(s), {watched} tracked files, "
-            f"{len(self.ino.watches)} dirs; log {self.log}",
+            f"watching {len(self.roots)} tree(s), {len(self.ino.watches)} dirs; log {self.log}",
             flush=True,
         )
         if self.ino.failures:

@@ -23,5 +23,8 @@ fi
 install -Dm644 "$REPO_ROOT/infra/systemd-user/rollback-watch.service" \
   "$UNIT_DIR/rollback-watch.service"
 systemctl --user daemon-reload
-systemctl --user enable --now rollback-watch.service
+systemctl --user enable rollback-watch.service
+# `enable --now` would leave an already-running watcher on the previous
+# revision; a refresh must actually deploy the new code.
+systemctl --user restart rollback-watch.service
 systemctl --user --no-pager --lines=5 status rollback-watch.service || true
