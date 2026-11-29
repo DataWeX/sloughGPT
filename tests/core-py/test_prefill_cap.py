@@ -147,6 +147,65 @@ class TestEngineBackstop:
         assert np.array_equal(a, b)  # greedy determinism intact
 
 
+class TestContextWindowBackstop:
+    """A prompt longer than the model's window must fail loud, not as numpy.
+
+    Measured 2026-11-29 (native-soul): a 2937-token prompt passed the 3072
+    prefill cap, then ``total_len = min(prompt+new, max_seq_len)`` clamped to
+    2048 and the copy raised "could not broadcast input array from shape
+    (1,2937) into shape (1,2048)" — a numpy message shown to the user.
+    """
+
+    def test_prompt_over_the_window_fails_loud(self, tiny_model, cap_env):
+        cap_env("4096")  # the prefill cap is not the binding limit here
+        with pytest.raises(PromptTooLongError) as exc:
+            tiny_model.generate_numpy(
+                np.array([[1] * 80], dtype=np.int64), max_new_tokens=2, temperature=0.0
+            )
+        assert exc.value.details == {"prompt_tokens": 80, "context_window": 64}
+        assert "context window" in str(exc.value).lower()
+
+    def test_stream_twin_guards_too(self, tiny_model, cap_env):
+        cap_env("4096")
+        with pytest.raises(PromptTooLongError):
+            next(
+                tiny_model.generate_numpy_stream(
+                    np.array([[1] * 80], dtype=np.int64), max_new_tokens=2, temperature=0.0
+                )
+            )
+
+    def test_one_slot_below_the_window_still_generates(self, tiny_model, cap_env):
+        cap_env("4096")
+        out = tiny_model.generate_numpy(
+            np.array([[1] * 63], dtype=np.int64), max_new_tokens=2, temperature=0.0
+        )
+        assert out.shape[1] == 64  # 63 prompt + 1 generated
+
+    def test_prompt_at_the_window_is_refused(self, tiny_model, cap_env):
+        cap_env("4096")
+        with pytest.raises(PromptTooLongError):
+            tiny_model.generate_numpy(
+                np.array([[1] * 64], dtype=np.int64), max_new_tokens=1, temperature=0.0
+            )
+
+
+class TestChatWindowRespectsModelContext:
+    def test_trim_budget_never_exceeds_the_model_window(self, cap_env):
+        cap_env("10000")  # prefill cap wide; the window must still bind
+        p = _make_provider()
+        p._model = type("M", (), {"max_seq_len": 200})()
+        out = p._build_prompt(_msgs(20))
+        assert "earlier messages omitted" in out
+        # the rendered prompt must fit the window, not the 10k cap
+        assert len(out) // 4 <= 200
+
+    def test_no_model_keeps_the_prefill_cap(self, cap_env):
+        cap_env("60")
+        p = _make_provider()
+        out = p._build_prompt(_msgs(6))
+        assert "earlier messages omitted" in out
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # Chat-seam windowing
 # ═══════════════════════════════════════════════════════════════════════════

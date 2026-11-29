@@ -126,6 +126,24 @@ def _check_numba():
     return _NUMBA_AVAILABLE
 
 
+def _check_context_fits(prompt_len: int, max_seq_len: int) -> None:
+    """The prompt must leave at least one slot of the model's own window.
+
+    Measured 2026-11-29 (native-soul): a 2937-token prompt passed the 3072
+    prefill cap, then ``total_len = min(prompt + new, max_seq_len)`` clamped
+    to 2048 and ``out_buf[:, :prompt_len] = input_ids`` raised
+    "could not broadcast input array from shape (1,2937) into shape (1,2048)"
+    — a numpy message surfaced to the user. The window is a different limit
+    from the prefill budget: cap is latency/memory, window is architecture.
+    """
+    if max_seq_len and prompt_len >= max_seq_len:
+        raise PromptTooLongError(
+            f"prompt is {prompt_len} tokens; the model's context window is "
+            f"{max_seq_len} (max_seq_len) — nothing would be left to generate",
+            details={"prompt_tokens": prompt_len, "context_window": int(max_seq_len)},
+        )
+
+
 def _check_prefill_cap(prompt_len: int) -> None:
     """Engine backstop for the prefill token cap (card 20261102_001622).
 
@@ -6353,6 +6371,7 @@ class SloTransformer(SloNet):
             input_ids = input_ids.reshape(1, -1)
         prompt_len = input_ids.shape[1]
         _check_prefill_cap(prompt_len)
+        _check_context_fits(prompt_len, self.max_seq_len)
         total_len = min(prompt_len + max_new_tokens, self.max_seq_len)
         max_gen = total_len - prompt_len
 
@@ -6521,6 +6540,7 @@ class SloTransformer(SloNet):
             input_ids = input_ids.reshape(1, -1)
         prompt_len = input_ids.shape[1]
         _check_prefill_cap(prompt_len)
+        _check_context_fits(prompt_len, self.max_seq_len)
         total_len = min(prompt_len + max_new_tokens, self.max_seq_len)
         max_gen = total_len - prompt_len
 
@@ -7241,6 +7261,7 @@ class SloTransformer(SloNet):
             input_ids = input_ids.reshape(1, -1)
         prompt_len = input_ids.shape[1]
         _check_prefill_cap(prompt_len)
+        _check_context_fits(prompt_len, self.max_seq_len)
         total_len = min(prompt_len + max_new_tokens, self.max_seq_len)
         max_gen = total_len - prompt_len
 

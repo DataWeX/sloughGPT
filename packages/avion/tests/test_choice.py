@@ -8,6 +8,7 @@ from avion.ai.choice import (
     ChoiceAgent,
     build_choice_prompt,
     build_next_action_prompt,
+    filter_groundable,
     parse_action,
     parse_pick,
     propose_options,
@@ -198,6 +199,73 @@ class TestOptions:
         prompt = build_choice_prompt("open chat", choices, unavailable={"wait and look again"})
         assert "A. wait and look again (tried, it did not work)" in prompt
         assert "B. task is done" in prompt
+
+
+class TestGroundableChoices:
+    """A card the finder cannot resolve must never reach the model."""
+
+    def test_unbacked_card_is_dropped_but_stop_cards_stay(self):
+        choices = propose_options(
+            {
+                "role": "root",
+                "children": [
+                    {"role": "button", "name": "Start"},
+                    {"role": "link", "name": "More"},
+                ],
+            }
+        )
+
+        async def resolves(locator):
+            return "More" not in locator.describe()
+
+        kept = run(filter_groundable(choices, resolves))
+        assert [c.label for c in kept] == [
+            "click 'Start'",
+            "wait and look again",
+            "task is done",
+            "task cannot be done",
+        ]
+
+    def test_a_broken_finder_drops_only_page_cards(self):
+        choices = propose_options({"role": "root", "children": [{"role": "button", "name": "Go"}]})
+
+        async def broken(locator):
+            raise RuntimeError("backend cannot resolve locators")
+
+        kept = run(filter_groundable(choices, broken))
+        assert [c.kind for c in kept] == ["wait", "done", "fail"]
+
+    def test_the_loop_never_offers_an_unbacked_card(self):
+        class UnbackedMoreBackend(TreeBackend):
+            def __init__(self):
+                super().__init__()
+                self._elements.pop(ElementLocator.text("More").describe())
+
+        s = session_with_tree(UnbackedMoreBackend())
+        # Start, wait, done, fail — no More card to mis-number the list.
+        script = ["1", "3"]
+
+        async def fake(prompt):
+            assert "click 'More'" not in prompt
+            return script.pop(0)
+
+        agent = ChoiceAgent(s, generate=fake)
+        result = run(agent.run("press start"))
+        assert result.stop_reason == "done"
+        assert s._backend.clicked == ["text(contains)='Start'"]
+
+    def test_fill_card_needs_a_resolvable_field(self):
+        s = session_with_tree()
+        script = ["1", "4"]  # Start, More, wait, done — fill is not resolvable
+
+        async def fake(prompt):
+            assert "type 'hello'" not in prompt
+            return script.pop(0)
+
+        agent = ChoiceAgent(s, generate=fake)
+        result = run(agent.run("type hello into the Search field"))
+        assert result.stop_reason == "done"
+        assert s._backend.filled == {}
 
 
 class TestLoop:

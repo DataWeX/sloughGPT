@@ -13,9 +13,12 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from avion.ai.slo import strip_echo
+
+if TYPE_CHECKING:
+    from avion.core.element import ElementLocator
 
 
 @dataclass
@@ -25,6 +28,10 @@ class Choice:
     label: str
     run: Callable[[Any], Awaitable[str]] = field(repr=False)
     kind: str = "action"  # click | fill | goto | done | fail | wait
+    # The locator run() will resolve. Stop cards carry none: they name a state
+    # of the run, not an element, so they survive a backend that resolves no
+    # locators at all. Kept off the label so prompt/pick parity is unchanged.
+    locator: ElementLocator | None = None
 
     async def execute(self, session) -> str:
         return await self.run(session)
@@ -96,6 +103,8 @@ def propose_options(
     is not a reachable one.
     """
 
+    from avion.core.element import ElementLocator
+
     choices: list[Choice] = []
 
     def _click(name: str):
@@ -132,7 +141,10 @@ def propose_options(
         role = str(node.get("role", "")).lower()
         name = str(node.get("name", "") or node.get("text", "")).strip()
         if name and role in ("button", "link", "tab", "menuitem", "option"):
-            choices.append(Choice(f"click {name!r}", _click(name), kind="click"))
+            choice = Choice(f"click {name!r}", _click(name), kind="click")
+            # click_text() finds by text; check the very locator it will use.
+            choice.locator = ElementLocator.text(name)
+            choices.append(choice)
         elif (
             name
             and role in ("textbox", "searchbox", "input", "combobox")
@@ -144,9 +156,12 @@ def propose_options(
             # list button' into 'new note'" — wrong, and first in the list,
             # which is where a small sampler looks.
             payload = payload_from_task(task)
-            choices.append(
-                Choice(f"type {payload!r} into {name!r}", _fill(name, role, payload), kind="fill")
+            choice = Choice(
+                f"type {payload!r} into {name!r}", _fill(name, role, payload), kind="fill"
             )
+            # Same chain resolve_field() hands to session.fill().
+            choice.locator = resolve_field(name, role)
+            choices.append(choice)
         for child in node.get("children", []) or []:
             walk(child)
 
@@ -157,6 +172,33 @@ def propose_options(
         # them is reworded.
         choices.append(Choice(label, run, kind=kind))
     return choices
+
+
+async def filter_groundable(
+    choices: list[Choice], resolves: Callable[[ElementLocator], Awaitable[bool]]
+) -> list[Choice]:
+    """Drop page cards whose locator cannot be resolved right now.
+
+    The a11y tree and the finder are two different views of the page: a node
+    advertised by the tree can be unaddressable by the backend (e.g. a desktop
+    tree with no element lookup), and offering it guarantees an
+    "Element not found" on execution. Filtering before the prompt is built
+    means the model never sees a card it cannot take. Stop cards have no
+    locator and always survive, so there is always a way to wait/end/refuse.
+    A resolver that raises counts as unresolved — fail closed, never offer a
+    card whose reachability is unknown.
+    """
+    kept: list[Choice] = []
+    for choice in choices:
+        if choice.locator is None:
+            kept.append(choice)
+            continue
+        try:
+            if await resolves(choice.locator):
+                kept.append(choice)
+        except Exception:
+            pass
+    return kept
 
 
 class _GiveUp(Exception):
@@ -410,6 +452,18 @@ class ChoiceAgent:
         self._option_limit = option_limit
         self._framing = framing
 
+    async def _resolves(self, locator: ElementLocator) -> bool:
+        """Can the session's finder resolve this locator on the live page?
+
+        find_all is immediate: unlike find/find_optional it does not wait, so
+        checking every card does not add a retry budget to each step. A backend
+        that cannot look elements up at all (desktop) simply resolves nothing.
+        """
+        try:
+            return bool(await self._session.find_all(locator))
+        except Exception:
+            return False
+
     async def _verify_goal(self, goal: list[dict[str, str]]) -> tuple[bool, str]:
         """Did the page reach its goal, and if not, which check said so."""
         from avion.ai.verifier import Verifier
@@ -456,6 +510,7 @@ class ChoiceAgent:
             except Exception:
                 tree = None
             choices = propose_options(tree, task=task, limit=self._option_limit)
+            choices = await filter_groundable(choices, self._resolves)
             unavailable = dead | ({repeat_of} if repeat_of else set())
             if self._framing == "next":
                 prompt = build_next_action_prompt(task, choices, history)

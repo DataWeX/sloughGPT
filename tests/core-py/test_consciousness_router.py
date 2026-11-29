@@ -17,9 +17,13 @@ if _server_dir not in sys.path:
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-_PM = "domain.cognition._internal.consciousness.personality.PersonalityManager"
-_PP = "domain.cognition._internal.consciousness.personality.PersonalityProfile"
-_CE = "domain.cognition._internal.consciousness.evaluation.ConsciousnessEvaluator"
+# Every handler does `from domain.cognition import X` inside the request, so
+# the facade attribute is the binding to patch — not the source module where
+# the class is defined. Patching the source left these mocks inert and the
+# suite passed through an accidental save→load disk chain.
+_PM = "domain.cognition.PersonalityManager"
+_PP = "domain.cognition.PersonalityProfile"
+_CE = "domain.cognition.ConsciousnessEvaluator"
 _GO = "domain.cognition.get_consciousness"
 
 
@@ -165,6 +169,22 @@ class TestEvaluate:
         client = TestClient(_app(engine=_mock_engine()))
         resp = client.get("/consciousness/evaluate")
         assert resp.status_code == 200
+
+    @patch(_CE)
+    def test_evaluate_exercises_facade_mock(self, mock_eval_cls):
+        """Handlers bind ConsciousnessEvaluator from the domain.cognition facade.
+
+        Patching the internal source module never reached them; this asserts the
+        mocked report is the one on the wire, not an engine-produced one.
+        """
+        evaluator = MagicMock()
+        evaluator.evaluate.return_value.to_dict.return_value = {"score": 80}
+        mock_eval_cls.return_value = evaluator
+        client = TestClient(_app(engine=_mock_engine()))
+        resp = client.get("/consciousness/evaluate")
+        assert resp.status_code == 200
+        assert resp.json()["data"]["score"] == 80
+        evaluator.evaluate.assert_called_once()
 
 
 class TestPersonality:
@@ -331,6 +351,25 @@ class TestPersonas:
         client = TestClient(_app(engine=_mock_engine()))
         resp = client.delete("/consciousness/personas/missing")
         assert resp.status_code == 404
+
+    @patch(_PM)
+    def test_get_persona_exercises_facade_mock_not_disk(self, mock_pm_cls):
+        """Handlers bind PersonalityManager from the domain.cognition facade.
+
+        Patching the internal source module left this suite passing through an
+        accidental save→load disk chain — the mock never ran. An id that was
+        never persisted proves the facade mock is what the handler resolves.
+        """
+        manager = MagicMock()
+        profile = MagicMock()
+        profile.to_dict.return_value = {"traits": {"openness": 0.9}}
+        manager.load_persona.return_value = profile
+        mock_pm_cls.return_value = manager
+        client = TestClient(_app(engine=_mock_engine()))
+        resp = client.get("/consciousness/personas/never-persisted-id")
+        assert resp.status_code == 200
+        assert resp.json()["data"]["traits"] == {"openness": 0.9}
+        manager.load_persona.assert_called_once_with("never-persisted-id")
 
 
 class TestBackupRestore:
