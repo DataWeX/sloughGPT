@@ -323,6 +323,64 @@ class TestRepointLauncher:
             tree.repoint_launcher(make_checkout(tmp_path / "new"))
 
 
+class TestAutoAdoptLatest:
+    """Self-heal the shared launcher without stealing a session's tree."""
+
+    def _setup(self, tmp_path, monkeypatch, *, behind=3, main_behind=0, dirty=False):
+        from core import tree
+
+        stale = make_checkout(tmp_path / "stale", behind=behind)
+        main = make_checkout(tmp_path / "main", behind=main_behind)
+        if dirty:
+            (main / "file.txt").write_text("wip\n", encoding="utf-8")
+        launcher = tmp_path / "bin" / "sloughgpt"
+        launcher.parent.mkdir()
+        os.symlink(stale / "sloughgpt", launcher)
+        monkeypatch.setattr(tree, "resolve_tree", lambda env=None: stale)
+        monkeypatch.setattr(tree, "main_checkout", lambda: main)
+        monkeypatch.setattr(tree, "launcher_path", lambda: launcher)
+        monkeypatch.setattr(tree, "active_claims", lambda: {})
+        return tree, stale, main, launcher
+
+    def test_repoints_a_stale_launcher_at_the_clean_main_checkout(self, tmp_path, monkeypatch):
+        tree, stale, main, launcher = self._setup(tmp_path, monkeypatch)
+        assert tree.auto_adopt_latest(env={}) == (stale.resolve(), main.resolve())
+        assert Path(os.readlink(launcher)) == main / "sloughgpt"
+
+    def test_explicit_slo_tree_wins(self, tmp_path, monkeypatch):
+        tree, stale, _main, launcher = self._setup(tmp_path, monkeypatch)
+        assert tree.auto_adopt_latest(env={"SLO_TREE": str(stale)}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+    def test_refuses_a_stale_tree_claimed_by_another_session(self, tmp_path, monkeypatch):
+        tree, stale, _main, launcher = self._setup(tmp_path, monkeypatch)
+        monkeypatch.setattr(tree, "active_claims", lambda: {stale.resolve(): "ses_other"})
+        assert tree.auto_adopt_latest(env={}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+    def test_refuses_a_main_checkout_claimed_by_another_session(self, tmp_path, monkeypatch):
+        tree, stale, main, launcher = self._setup(tmp_path, monkeypatch)
+        monkeypatch.setattr(tree, "active_claims", lambda: {main.resolve(): "ses_other"})
+        assert tree.auto_adopt_latest(env={}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+    def test_refuses_a_main_checkout_that_is_behind(self, tmp_path, monkeypatch):
+        tree, stale, _main, launcher = self._setup(tmp_path, monkeypatch, main_behind=2)
+        assert tree.auto_adopt_latest(env={}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+    def test_refuses_a_dirty_main_checkout(self, tmp_path, monkeypatch):
+        tree, stale, _main, launcher = self._setup(tmp_path, monkeypatch, dirty=True)
+        assert tree.auto_adopt_latest(env={}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+    def test_a_current_tree_needs_no_adoption(self, tmp_path, monkeypatch):
+        tree, stale, main, launcher = self._setup(tmp_path, monkeypatch, behind=0)
+        monkeypatch.setattr(tree, "resolve_tree", lambda env=None: main)
+        assert tree.auto_adopt_latest(env={}) is None
+        assert Path(os.readlink(launcher)) == stale / "sloughgpt"
+
+
 class TestDescribeAll:
     def test_one_info_per_path(self, tmp_path):
         from core import tree
@@ -476,6 +534,33 @@ class TestCliWiring:
         cmd.func(**kwargs)
 
         assert capsys.readouterr().out.strip() == str(tree.resolve_tree())
+
+    @pytest.fixture(autouse=True)
+    def _no_auto_adopt(self, monkeypatch):
+        """Startup wiring tests pin the warning channel, not the adoption gate."""
+        from core import tree
+
+        monkeypatch.setattr(tree, "auto_adopt_latest", lambda **kwargs: None)
+
+    def test_repoint_is_reported_instead_of_the_stale_warning(self, cli_mod, monkeypatch, capsys):
+        from core import tree
+
+        monkeypatch.setattr(
+            tree, "auto_adopt_latest", lambda **kwargs: (Path("/old"), Path("/new"))
+        )
+        warned: list[str] = []
+
+        def boom(*args, **kwargs):
+            warned.append("stale")
+            return "! stale"
+
+        monkeypatch.setattr(tree, "stale_notice", boom)
+        cli_mod._warn_if_stale_tree([])
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "repointed" in captured.err
+        assert "/old" in captured.err and "/new" in captured.err
+        assert warned == []
 
     def test_stale_warning_goes_to_stderr_and_never_stdout(self, cli_mod, monkeypatch, capsys):
         """A warning must not corrupt piped stdout (`--json` consumers)."""

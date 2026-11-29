@@ -1246,8 +1246,16 @@ def _warn_if_stale_tree(argv: list[str]) -> None:
     if argv and argv[0] == "tree":
         return
     try:
-        from core.tree import rollback_notice, stale_notice
+        from core.tree import auto_adopt_latest, rollback_notice, stale_notice
 
+        adopted = auto_adopt_latest()
+        if adopted:
+            old, new = adopted
+            print(
+                f"! launcher repointed from {old} to {new} — next command runs latest",
+                file=sys.stderr,
+            )
+            return
         notices = (stale_notice(), rollback_notice())
     except Exception:  # a warning must never be the reason a command fails
         return
