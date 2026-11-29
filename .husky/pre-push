@@ -7,14 +7,46 @@ fi
 # spans; never fails (advisory-first, ratchet later).
 ./scripts/check_surface_scope.py || true
 
-# Domain baseline drift. The check hashes HEAD:domain/*, so it is only
-# meaningful once the commit exists — pre-push, not pre-commit, where HEAD is
-# still the parent and the check passes trivially. Scoped to ranges that touch
-# domain/ so unrelated pushes pay nothing. SLO_BASELINE_SKIP=1 is the
-# deliberate escape hatch (mirrors SLO_MAIN_SYNC_SKIP).
-if [ "${SLO_BASELINE_SKIP:-0}" != "1" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
-  if ! git diff --quiet origin/main..HEAD -- domain/; then
-    ./scripts/python scripts/domain_baseline_rehash.py --check || exit 1
-  fi
+# Domain baseline drift. The check hashes the COMMIT under test and reads its
+# baseline from that same commit, so it belongs here — pre-push, not
+# pre-commit, where HEAD is still the parent and the check passes trivially.
+# Judged per ref from pre-push's stdin (<local sha> <remote sha> <ref>) and
+# only for the dirs THAT push moves: an inherited drift dir must not block a
+# clean range (passing it would mean rehashing someone else's placement), and
+# judging HEAD would validate the wrong tree when the pushed ref is not HEAD.
+# SLO_BASELINE_SKIP=1 is the deliberate escape hatch (mirrors SLO_MAIN_SYNC_SKIP).
+if [ "${SLO_BASELINE_SKIP:-0}" != "1" ]; then
+  while read -r lsha rsha ref; do
+    # Branch deletion (local sha all zeros) and non-branch refs: nothing to judge.
+    case "$lsha" in
+      *[!0]*) ;;
+      *) continue ;;
+    esac
+    case "$ref" in
+      refs/heads/*) ;;
+      *) continue ;;
+    esac
+    # Existing branch: the remote sha is the exact other end of the range.
+    # New branch: the fork point — everything the branch itself carries.
+    case "$rsha" in
+      *[!0]*) base="$rsha" ;;
+      *)
+        if git rev-parse --verify --quiet origin/main >/dev/null; then
+          base=$(git merge-base "$lsha" origin/main) || base=
+        else
+          base=
+        fi
+        ;;
+    esac
+    if [ -z "$base" ]; then
+      echo "note: no baseline range for $ref — skipping the domain-baseline check"
+      continue
+    fi
+    # Trigger only when the range moves domain/ (0s for pushes that do not);
+    # the script then judges exactly the dirs it moves, at the pushed sha.
+    if ! git diff --quiet "$base".."$lsha" -- domain/; then
+      ./scripts/python scripts/domain_baseline_rehash.py --check --rev "$lsha" --since "$base" || exit 1
+    fi
+  done
 fi
 exit 0
