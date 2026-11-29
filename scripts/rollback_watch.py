@@ -93,6 +93,9 @@ DEFAULT_LOG = "~/.local/state/sloughgpt/rollback-watch.jsonl"
 DEFAULT_GIT_EVENT_LOG = "~/.local/state/sloughgpt/git-events.jsonl"
 MAX_LOG_BYTES = 5 * 1024 * 1024
 HEAD_TTL = 30.0
+# One constant for the sampler cadence: a CLI default that drifts from the
+# Watcher default silently undoes the CPU fix (the CLI always passes its value).
+DEFAULT_SAMPLER_INTERVAL = 1.0
 
 
 # --------------------------------------------------------------------------- #
@@ -149,6 +152,16 @@ def head_tree(repo: Path) -> dict[str, str]:
         if len(parts) == 3 and parts[1] == "blob":
             blobs[path] = parts[2]
     return blobs
+
+
+def blob_exists(repo: Path, sha: str) -> bool:
+    """Cheap gate before the expensive path-history scan.
+
+    `ancestor_blobs` costs ~0.5 s on this repo (rev-list plus batch-check). An
+    ordinary edit's content has never been committed, so its blob is not in the
+    object database at all; one `cat-file -e` (~12 ms) rules it out.
+    """
+    return git(repo, "cat-file", "-e", f"{sha}^{{blob}}").returncode == 0
 
 
 def ancestor_blobs(repo: Path, path: str, limit: int = 200) -> dict[str, str]:
@@ -249,7 +262,7 @@ class Inotify:
 
 
 class Sampler:
-    def __init__(self, interval: float = 1.0, keep: float = 15.0) -> None:
+    def __init__(self, interval: float = DEFAULT_SAMPLER_INTERVAL, keep: float = 15.0) -> None:
         self.interval = interval
         self.keep = keep
         self.samples: deque[tuple[float, dict[int, tuple[str, str]]]] = deque()
@@ -262,6 +275,11 @@ class Sampler:
             if not entry.isdigit():
                 continue
             pid = int(entry)
+            # Our own cmdline lists every watched tree (`--worktrees-from`),
+            # so otherwise the sampler names itself as the likely writer on
+            # every single event.
+            if pid == os.getpid():
+                continue
             try:
                 raw = Path(f"/proc/{pid}/cmdline").read_bytes()
                 cwd = os.readlink(f"/proc/{pid}/cwd")
@@ -290,8 +308,14 @@ class Sampler:
     def stop(self) -> None:
         self._stop.set()
 
-    def evidence(self, ts: float, trees: list[str]) -> list[dict]:
-        """Processes new since ``ts``, or living/operating inside a watched tree."""
+    def evidence(self, ts: float, trees: list[str], focus: list[str] | None = None) -> list[dict]:
+        """Processes new since ``ts``, or living/operating inside a watched tree.
+
+        ``focus`` is the tree of this event. Without it, a service whose cwd or
+        cmdline mentions *any* watched tree (the gateway, vite, this watcher)
+        is named on every event, including events in unrelated worktrees.
+        """
+        scope = focus or trees
         window = [(t, snap) for t, snap in self.samples if t >= ts - 1.0]
         if not window:
             window = list(self.samples)[-1:]
@@ -299,8 +323,8 @@ class Sampler:
         newest = window[-1][1] if window else {}
         found: list[dict] = []
         for pid, (cwd, cmd) in newest.items():
-            inside = any(is_within(cwd, tree) for tree in trees)
-            mentions = any(tree in cmd for tree in trees)
+            inside = any(is_within(cwd, tree) for tree in scope)
+            mentions = any(tree in cmd for tree in scope)
             if pid in baseline and not (inside or mentions):
                 continue
             likely = mentions or ("git" in cmd.split()[:1] and inside)
@@ -327,6 +351,8 @@ def scan(tree: Path) -> list[dict]:
             continue
         sha = file_blob(full)
         if sha is None or sha == head_blob:
+            continue
+        if not blob_exists(repo, sha):
             continue
         ancestors = ancestor_blobs(repo, path)
         if sha in ancestors:
@@ -405,7 +431,7 @@ class Watcher:
         log: Path,
         bulk_window: float = 2.0,
         bulk_count: int = 3,
-        sampler_interval: float = 1.0,
+        sampler_interval: float = DEFAULT_SAMPLER_INTERVAL,
         rescan: float = 60.0,
         worktrees_from: Path | None = None,
         git_event_log: Path | None = None,
@@ -418,6 +444,11 @@ class Watcher:
         # cost ~350k path strings / 100 MB RSS and ~12 s of CPU at startup;
         # events are rare, so asking only the path that changed is far cheaper.
         self.head_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
+        # The index is the cheap O(1) "is this path tracked?" filter. Without
+        # it, every generated file another session writes would cost a
+        # `git rev-parse` subprocess — ~15% of a core on a busy machine.
+        self.tracked: dict[str, set[str]] = {}
+        self.tracked_ts: dict[str, float] = {}
         self.watched: set[str] = set()
         for tree in trees:
             self._register(tree)
@@ -477,6 +508,17 @@ class Watcher:
                 continue
             self._watch_tree(root)
             self.watched.add(key)
+
+    def _tracked_for(self, tree: str) -> set[str]:
+        now = time.time()
+        paths = self.tracked.get(tree)
+        if paths is not None and now - self.tracked_ts.get(tree, 0.0) < 300:
+            return paths
+        res = git(self.roots[tree], "ls-files", "-z")
+        paths = {path for path in res.stdout.split("\0") if path}
+        self.tracked[tree] = paths
+        self.tracked_ts[tree] = now
+        return paths
 
     def _head_blob(self, tree: str, rel: str) -> str | None:
         """HEAD blob for one path, cached briefly (commits move HEAD under us)."""
@@ -548,10 +590,14 @@ class Watcher:
                     self.git_events.append((time.time(), rel))
                     while self.git_events and time.time() - self.git_events[0][0] > 10:
                         self.git_events.popleft()
-                    # HEAD may just have moved; a cached blob from the old HEAD
-                    # would make any checkout look like a rollback.
+                    # HEAD and the index may just have moved; cached answers
+                    # from before the write would make any checkout look like
+                    # a rollback.
                     for cache_key in [k for k in self.head_cache if k[0] == tree]:
                         del self.head_cache[cache_key]
+                    if rel == "index":
+                        self.tracked.pop(tree, None)
+                        self.tracked_ts.pop(tree, None)
                 return True
         return False
 
@@ -567,6 +613,8 @@ class Watcher:
         except ValueError:
             return
         ts = time.time()
+        if rel not in self._tracked_for(tree):
+            return
         head_blob = self._head_blob(tree, rel)
 
         if mask & (IN_DELETE | IN_MOVED_FROM) and not Path(full).exists():
@@ -578,6 +626,10 @@ class Watcher:
                 return
             sha = file_blob(Path(full))
             if sha is None or sha == head_blob:
+                return
+            if not blob_exists(root, sha):
+                self.recent.append((ts, tree, rel, "edited"))
+                self._maybe_bulk()
                 return
             ancestors = ancestor_blobs(root, rel)
             if sha not in ancestors:
@@ -634,7 +686,7 @@ class Watcher:
             "kind": kind,
             "tree": tree,
             "paths": paths,
-            "processes": self.sampler.evidence(ts, list(self.roots)),
+            "processes": self.sampler.evidence(ts, list(self.roots), [tree]),
             "git": {
                 "events": git_events,
                 "reflog": reflog,
@@ -737,7 +789,7 @@ def main(argv: list[str]) -> int:
     )
     watch_cmd.add_argument("--bulk-window", type=float, default=2.0)
     watch_cmd.add_argument("--bulk-count", type=int, default=3)
-    watch_cmd.add_argument("--sampler-interval", type=float, default=0.25)
+    watch_cmd.add_argument("--sampler-interval", type=float, default=DEFAULT_SAMPLER_INTERVAL)
     watch_cmd.add_argument("--rescan", type=float, default=60.0)
 
     args = parser.parse_args(argv)
