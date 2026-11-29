@@ -154,6 +154,16 @@ def head_tree(repo: Path) -> dict[str, str]:
     return blobs
 
 
+def blob_exists(repo: Path, sha: str) -> bool:
+    """Cheap gate before the expensive path-history scan.
+
+    `ancestor_blobs` costs ~0.5 s on this repo (rev-list plus batch-check). An
+    ordinary edit's content has never been committed, so its blob is not in the
+    object database at all; one `cat-file -e` (~12 ms) rules it out.
+    """
+    return git(repo, "cat-file", "-e", f"{sha}^{{blob}}").returncode == 0
+
+
 def ancestor_blobs(repo: Path, path: str, limit: int = 200) -> dict[str, str]:
     """Blob sha -> commit for every revision of ``path`` in history.
 
@@ -298,8 +308,14 @@ class Sampler:
     def stop(self) -> None:
         self._stop.set()
 
-    def evidence(self, ts: float, trees: list[str]) -> list[dict]:
-        """Processes new since ``ts``, or living/operating inside a watched tree."""
+    def evidence(self, ts: float, trees: list[str], focus: list[str] | None = None) -> list[dict]:
+        """Processes new since ``ts``, or living/operating inside a watched tree.
+
+        ``focus`` is the tree of this event. Without it, a service whose cwd or
+        cmdline mentions *any* watched tree (the gateway, vite, this watcher)
+        is named on every event, including events in unrelated worktrees.
+        """
+        scope = focus or trees
         window = [(t, snap) for t, snap in self.samples if t >= ts - 1.0]
         if not window:
             window = list(self.samples)[-1:]
@@ -307,8 +323,8 @@ class Sampler:
         newest = window[-1][1] if window else {}
         found: list[dict] = []
         for pid, (cwd, cmd) in newest.items():
-            inside = any(is_within(cwd, tree) for tree in trees)
-            mentions = any(tree in cmd for tree in trees)
+            inside = any(is_within(cwd, tree) for tree in scope)
+            mentions = any(tree in cmd for tree in scope)
             if pid in baseline and not (inside or mentions):
                 continue
             likely = mentions or ("git" in cmd.split()[:1] and inside)
@@ -335,6 +351,8 @@ def scan(tree: Path) -> list[dict]:
             continue
         sha = file_blob(full)
         if sha is None or sha == head_blob:
+            continue
+        if not blob_exists(repo, sha):
             continue
         ancestors = ancestor_blobs(repo, path)
         if sha in ancestors:
@@ -609,6 +627,10 @@ class Watcher:
             sha = file_blob(Path(full))
             if sha is None or sha == head_blob:
                 return
+            if not blob_exists(root, sha):
+                self.recent.append((ts, tree, rel, "edited"))
+                self._maybe_bulk()
+                return
             ancestors = ancestor_blobs(root, rel)
             if sha not in ancestors:
                 self.recent.append((ts, tree, rel, "edited"))
@@ -664,7 +686,7 @@ class Watcher:
             "kind": kind,
             "tree": tree,
             "paths": paths,
-            "processes": self.sampler.evidence(ts, list(self.roots)),
+            "processes": self.sampler.evidence(ts, list(self.roots), [tree]),
             "git": {
                 "events": git_events,
                 "reflog": reflog,

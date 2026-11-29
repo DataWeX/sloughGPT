@@ -121,6 +121,24 @@ def test_scan_ignores_an_ordinary_edit(repo: Path) -> None:
     assert rw.scan(repo) == []
 
 
+def test_scan_skips_path_history_for_uncommitted_content(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ordinary edits must not pay the ~0.5 s rev-list history scan."""
+    commit(repo, {"a.py": "v1\n"}, "first")
+    (repo / "a.py").write_text("v3 — never committed\n")
+    called: list[str] = []
+    real = rw.ancestor_blobs
+
+    def tracked(*args):
+        called.append(str(args[1]))
+        return real(*args)
+
+    monkeypatch.setattr(rw, "ancestor_blobs", tracked)
+    assert rw.scan(repo) == []
+    assert called == []
+
+
 def test_scan_ignores_a_file_that_matches_head(repo: Path) -> None:
     commit(repo, {"a.py": "v1\n"}, "first")
 
@@ -365,6 +383,21 @@ def test_cli_sampler_interval_matches_watcher_default(
 def test_sampler_never_names_itself_as_a_writer() -> None:
     snapshot = rw.Sampler()._snapshot()
     assert os.getpid() not in snapshot
+
+
+def test_sampler_focuses_on_the_event_tree(repo: Path, tmp_path: Path) -> None:
+    """A process in another watched worktree is not a writer here."""
+    other = tmp_path / "other-tree"
+    other.mkdir()
+    squatter = subprocess.Popen(["sleep", "30"], cwd=other)
+    try:
+        sampler = rw.Sampler()
+        sampler.poll()
+        evidence = sampler.evidence(time.time() - 0.5, [str(repo), str(other)], [str(repo)])
+        assert all(entry["pid"] != squatter.pid for entry in evidence)
+    finally:
+        squatter.terminate()
+        squatter.wait(timeout=5)
 
 
 # --------------------------------------------------------------------------- #
