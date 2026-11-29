@@ -46,6 +46,11 @@ logger = StructuredLogger("slo.inference.slonet_provider")
 _STREAM_GET_TIMEOUT_S = 30.0
 _STREAM_TOTAL_TIMEOUT_S = DEFAULT_GENERATE_TIMEOUT
 
+# Tokens reserved for the "[N earlier messages omitted — context limit]"
+# marker the chat seam prepends, so announcing a drop cannot itself overflow
+# the model's window.
+_OMISSION_MARKER_TOKENS = 16
+
 
 def _message_role(m) -> str | None:
     """Role of a message given as dict (chat API) or object (SDK types)."""
@@ -1396,6 +1401,18 @@ class SloNetChatProvider:
 
         tok = getattr(self, "_tokenizer", None)
         cap = prefill_max_tokens()
+        # The prefill cap is a latency/memory budget; the model's window is an
+        # architectural limit. A 2937-token prompt passed the 3072 cap and then
+        # died in the numpy buffer against a 2048 window (2026-11-29). Trim to
+        # whichever binds, leaving one slot to generate and room for the
+        # omission marker the loop prepends below.
+        window = getattr(getattr(self, "_model", None), "max_seq_len", None)
+        try:
+            window = int(window) if window else 0
+        except (TypeError, ValueError):
+            window = 0
+        if window > 1:
+            cap = min(cap, max(1, window - 1 - _OMISSION_MARKER_TOKENS))
         omitted = 0
         msgs = list(messages)
 
@@ -1421,8 +1438,11 @@ class SloNetChatProvider:
                 # System + newest turn alone still over cap — nothing left
                 # to trim; the engine guard's error is the right answer.
                 raise PromptTooLongError(
-                    f"single turn exceeds the prefill cap of {cap} tokens (prompt is {n_tokens})",
-                    details={"prompt_tokens": n_tokens, "prefill_cap": cap},
+                    f"a single turn is {n_tokens} tokens and does not fit the prompt "
+                    f"budget of {cap} (prefill cap {prefill_max_tokens()}"
+                    + (f", model context window {window}" if window else "")
+                    + ")",
+                    details={"prompt_tokens": n_tokens, "prompt_budget": cap},
                 )
             # Drop the whole exchange: the oldest turn AND its assistant
             # reply (if that reply is what follows) — an orphaned answer
