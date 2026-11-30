@@ -39,12 +39,15 @@ SPACING_S = RATE_LIMIT_WINDOW_S / RATE_LIMIT_REQUESTS + 1.0  # 7.0 s
 
 
 def _host_snapshot() -> dict:
-    """Host context for comparing runs — the Sep 30 baseline recorded it.
-
-    Load + memory + swap directly serve the regression card's leads: the
-    Nov 1 session ran with swap fully exhausted (3.8/3.8 GiB) and nobody
-    knows whether Sep 30 did too. A latency number without this is
+    """Host context for comparing runs — a latency number without this is
     half a data point.
+
+    Load + memory + swap serve the 2026-11-02 regression card's leads; CPU
+    clock + governor serve the one that falsified it: on 2026-11-30 the box
+    sat at ~800 MHz on every core (governor ``powersave``, max 4100 MHz)
+    under load ~21, which alone accounts for the "5.6x regression" — the
+    inference path was byte-identical. Record the clock so a throttled host
+    is never mistaken for a code regression again.
     """
     snap: dict = {}
     try:
@@ -58,6 +61,51 @@ def _host_snapshot() -> dict:
                 snap[key + "_kB"] = int(rest.split()[0])
     except (OSError, ValueError, IndexError):
         pass
+    snap.update(_cpu_clock_snapshot())
+    return snap
+
+
+def _read_sysfs_int(path: Path) -> int | None:
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _cpu_clock_snapshot() -> dict:
+    """Mean/max CPU clock (MHz) + governor, when cpufreq is exposed.
+
+    Absent on macOS/Windows/containers without cpufreq — never fatal, just
+    an absent field. ``cpu_pct_of_max`` is the headline: <50% means the
+    numbers below are not comparable to a baseline measured at full clock.
+    """
+    cur: list[int] = []
+    maxima: list[int] = []
+    for cpu_dir in sorted(Path("/sys/devices/system/cpu").glob("cpu[0-9]*")):
+        cur_khz = _read_sysfs_int(cpu_dir / "cpufreq" / "scaling_cur_freq")
+        if cur_khz is None:
+            continue
+        cur.append(cur_khz // 1000)
+        max_khz = _read_sysfs_int(cpu_dir / "cpufreq" / "scaling_max_freq")
+        if max_khz:
+            maxima.append(max_khz // 1000)
+    if not cur:
+        return {}
+
+    snap: dict = {
+        "cpu_mhz_mean": round(sum(cur) / len(cur)),
+        "cpu_mhz_min": min(cur),
+        "cpu_mhz_max": max(cur),
+    }
+    governor = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+    try:
+        snap["cpu_governor"] = governor.read_text().strip()
+    except OSError:
+        pass
+    if maxima:
+        top = max(maxima)
+        snap["cpu_boost_mhz"] = top
+        snap["cpu_pct_of_max"] = round(100 * (sum(cur) / len(cur)) / top)
     return snap
 
 
@@ -209,6 +257,18 @@ def main():
     if "error" in result:
         print(f"[FAIL] {result['error']}")
         sys.exit(1)
+
+    host = result.get("host") or {}
+    pct = host.get("cpu_pct_of_max")
+    if isinstance(pct, int) and pct < 50:
+        print(
+            f"[WARN] CPU at {pct}% of max clock "
+            f"({host.get('cpu_mhz_mean')} MHz of {host.get('cpu_boost_mhz')} MHz, "
+            f"governor={host.get('cpu_governor', '?')}, load1={host.get('load1', '?')}) "
+            "— this run is NOT comparable to a full-clock baseline. "
+            "Set the governor to performance/schedutil on a quiet box first.",
+            file=sys.stderr,
+        )
 
     print(f"  mean: {result['mean_ms']:.1f} ms  ({result['sample_count']} samples)")
     print(f"  min:  {result['min_ms']:.1f} ms")
