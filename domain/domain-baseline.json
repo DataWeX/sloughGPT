@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "06b4f396e3e910ebba11fd0ca66012ea0cc73081",
+    "recorded_commit": "bd6fd6237b9e73019cc5d67d7e0318c6785e8b85",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -447,7 +447,7 @@
       ],
       "note": "settings service exposed through apps/api",
       "debt": null,
-      "tree_hash": "9cff5ff7cec2619b8316a8b694c6c55963fa7182"
+      "tree_hash": "73aeca6423e8f4d74261ce6a1c9b6317be4d0a92"
     },
     "shared": {
       "class": "core-capability",
@@ -550,7 +550,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "4b638a0eb2ae47644a3b9be22a9d4d05baaf83da"
+      "tree_hash": "5f6559db462352c7db0ec330b43b345e274b854a"
     },
     "voice": {
       "class": "core-capability",
