@@ -18,9 +18,22 @@ use axum::{
     Json, Router,
 };
 use futures::StreamExt;
+use hyper::body::Incoming;
+use hyper::service::service_fn;
+use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::server::conn::auto;
 use reqwest::Client;
 use serde::Serialize;
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    convert::Infallible,
+    net::SocketAddr,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::RwLock;
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
@@ -132,6 +145,68 @@ struct AppState {
     config: GatewayConfig,
     http: Client,
     core_status: Arc<RwLock<CoreStatus>>,
+    /// Every way a request can enter the edge. One entry today (TCP); the
+    /// seam exists so a relay/tunnel provider becomes a second entry, not a
+    /// second request path. Reported in `/health/detailed`.
+    ingresses: Vec<Arc<IngressMetrics>>,
+}
+
+/// Per-ingress state and counters. Atomics because the accept loop mutates
+/// them from many tasks while health reads them without blocking.
+struct IngressMetrics {
+    name: &'static str,
+    kind: &'static str,
+    addr: Option<String>,
+    listening: AtomicBool,
+    active_streams: AtomicU64,
+    total_streams: AtomicU64,
+}
+
+impl IngressMetrics {
+    fn tcp(addr: SocketAddr) -> Self {
+        Self {
+            name: "tcp",
+            kind: "tcp",
+            addr: Some(addr.to_string()),
+            listening: AtomicBool::new(false),
+            active_streams: AtomicU64::new(0),
+            total_streams: AtomicU64::new(0),
+        }
+    }
+
+    fn mark_listening(&self) {
+        self.listening.store(true, Ordering::SeqCst);
+    }
+
+    fn snapshot(&self) -> IngressStatus {
+        IngressStatus {
+            name: self.name.to_string(),
+            kind: self.kind.to_string(),
+            addr: self.addr.clone(),
+            listening: self.listening.load(Ordering::SeqCst),
+            active_streams: self.active_streams.load(Ordering::SeqCst),
+            total_streams: self.total_streams.load(Ordering::SeqCst),
+        }
+    }
+}
+
+/// Counts a stream for exactly as long as it lives.
+struct StreamGuard {
+    metrics: Arc<IngressMetrics>,
+}
+
+impl StreamGuard {
+    fn new(metrics: Arc<IngressMetrics>) -> Self {
+        metrics.active_streams.fetch_add(1, Ordering::SeqCst);
+        metrics.total_streams.fetch_add(1, Ordering::SeqCst);
+        Self { metrics }
+    }
+}
+
+impl Drop for StreamGuard {
+    fn drop(&mut self) {
+        self.metrics.active_streams.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 #[derive(Clone, Default, Serialize)]
@@ -140,6 +215,16 @@ struct CoreStatus {
     last_check: Option<chrono::DateTime<chrono::Utc>>,
     model_loaded: bool,
     model_name: String,
+}
+
+#[derive(Serialize)]
+struct IngressStatus {
+    name: String,
+    kind: String,
+    addr: Option<String>,
+    listening: bool,
+    active_streams: u64,
+    total_streams: u64,
 }
 
 // ── Health models (gateway-owned) ───────────────────────────────────────────
@@ -204,10 +289,12 @@ async fn main() {
         .build()
         .expect("Failed to create HTTP client");
 
+    let tcp_ingress = Arc::new(IngressMetrics::tcp(config.listen_addr));
     let state = AppState {
         config: config.clone(),
         http,
         core_status: Arc::new(RwLock::new(CoreStatus::default())),
+        ingresses: vec![tcp_ingress.clone()],
     };
 
     // Spawn sidecar health checker
@@ -236,6 +323,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(config.listen_addr)
         .await
         .expect("Failed to bind");
+    tcp_ingress.mark_listening();
 
     info!("🌐 Gateway listening on {}", config.listen_addr);
     info!("   → Python sidecar at {}", config.python_core_url);
@@ -246,7 +334,7 @@ async fn main() {
         info!("   → deny prefixes: {:?}", config.policy.deny_prefixes);
     }
 
-    axum::serve(listener, app).await.expect("Server failed");
+    run_tcp_ingress(listener, app, tcp_ingress).await;
 }
 
 /// Assemble the edge: gateway-owned health routes first, then the site's
@@ -313,7 +401,66 @@ fn build_router(state: AppState) -> Router {
         info!("static dir {static_root} absent — no site files (frontend serves itself)");
         app = app.fallback(proxy_http);
     }
-    app.with_state(state)
+    // Edge policy at the outermost router boundary: every request kind —
+    // relay, static file, SPA shell — passes the same check. It used to live
+    // inside `proxy_http` only, so static files skipped deny/chat-only
+    // entirely; a second ingress would have inherited that hole.
+    app.layer(filters::PathPolicyLayer::new(state.config.policy.clone()))
+        .with_state(state)
+}
+
+/// Drive the edge router over *any* duplex byte stream.
+///
+/// This is the seam every ingress shares: TCP today; a relay, tunnel, or unix
+/// socket tomorrow. `auto::Builder` is the same HTTP/1.1 + h2c sniffing the
+/// previous `axum::serve` call used, so swapping the listener for this
+/// function is behaviour-identical.
+async fn serve_connection<I>(io: I, app: Router)
+where
+    I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    use tower::Service as _;
+
+    let service = service_fn(move |req: Request<Incoming>| {
+        let mut app = app.clone();
+        async move { Ok::<_, Infallible>(app.call(req).await.expect("router is infallible")) }
+    });
+    if let Err(err) = auto::Builder::new(TokioExecutor::new())
+        .serve_connection(TokioIo::new(io), service)
+        .await
+    {
+        // Normal client disconnects (SSE cancelled, tab closed) land here.
+        // The edge stays up and the next stream is independent.
+        tracing::debug!("edge connection closed: {err}");
+    }
+}
+
+/// Accept loop for the TCP ingress. Bound in `main`; every accepted stream is
+/// counted and handed to `serve_connection`, the same path any future ingress
+/// uses.
+async fn run_tcp_ingress(
+    listener: tokio::net::TcpListener,
+    app: Router,
+    metrics: Arc<IngressMetrics>,
+) {
+    loop {
+        let (stream, peer) = match listener.accept().await {
+            Ok(pair) => pair,
+            Err(err) => {
+                // Back off instead of spinning on EMFILE / ECONNABORTED.
+                tracing::warn!("ingress accept failed: {err}");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
+        };
+        let app = app.clone();
+        let metrics = metrics.clone();
+        tokio::spawn(async move {
+            let _guard = StreamGuard::new(metrics);
+            tracing::debug!("ingress stream from {peer}");
+            serve_connection(stream, app).await;
+        });
+    }
 }
 
 /// The one place a human *navigates* to API surface in a browser: the docs.
@@ -438,6 +585,11 @@ async fn detailed_health(State(state): State<AppState>) -> Json<serde_json::Valu
             "max_body_bytes": MAX_BODY_BYTES,
             "chat_only": state.config.policy.chat_only,
             "deny_prefixes": state.config.policy.deny_prefixes,
+            "ingresses": state
+                .ingresses
+                .iter()
+                .map(|m| m.snapshot())
+                .collect::<Vec<_>>(),
         },
         "sidecar": sidecar,
     }))
@@ -507,13 +659,8 @@ async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Respo
     let method = req.method().clone();
     let path = req.uri().path().to_string();
 
-    // Edge policy first: rejected paths never wake Python.
-    if let Err(reason) = state.config.policy.check(&path) {
-        return Err(GatewayError {
-            status: StatusCode::FORBIDDEN,
-            message: reason.into(),
-        });
-    }
+    // Path policy already ran in the router-level layer (`build_router`), so
+    // rejected paths never reach Python — including static-file requests.
 
     let query = req
         .uri()
@@ -630,6 +777,7 @@ async fn relay_response(
 mod tests {
     use super::*;
 
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tower::ServiceExt;
 
     #[test]
@@ -680,6 +828,12 @@ mod tests {
     }
 
     fn test_state(dir: &std::path::Path) -> AppState {
+        test_state_with_policy(dir, PathPolicy::default())
+    }
+
+    fn test_state_with_policy(dir: &std::path::Path, policy: PathPolicy) -> AppState {
+        let ingress = Arc::new(IngressMetrics::tcp("127.0.0.1:0".parse().unwrap()));
+        ingress.mark_listening();
         AppState {
             config: GatewayConfig {
                 // Nothing listens on :9, so a relay attempt fails fast (502)
@@ -687,13 +841,14 @@ mod tests {
                 python_core_url: "http://127.0.0.1:9".into(),
                 static_dir: dir.to_string_lossy().into(),
                 listen_addr: "127.0.0.1:0".parse().unwrap(),
-                policy: PathPolicy::from_env(),
+                policy,
             },
             http: Client::builder()
                 .timeout(Duration::from_secs(5))
                 .build()
                 .expect("client"),
             core_status: Arc::new(RwLock::new(CoreStatus::default())),
+            ingresses: vec![ingress],
         }
     }
 
@@ -913,6 +1068,111 @@ mod tests {
                 "{method} {path} must relay (dead sidecar -> 502), not die at ServeDir"
             );
         }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // ── Composable ingress seam ─────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn seam_serves_the_router_over_an_arbitrary_stream() {
+        // The point of the seam: any duplex byte stream drives the same
+        // router, so a tunnel/unix/relay provider needs no second request
+        // path. Nothing here touches a TCP listener.
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let app = build_router(test_state(&dir));
+        let (server_io, mut client_io) = tokio::io::duplex(64 * 1024);
+        let served = tokio::spawn(serve_connection(server_io, app));
+        client_io
+            .write_all(
+                b"GET /training HTTP/1.1\r\nHost: edge\r\nAccept: text/html\r\nConnection: close\r\n\r\n",
+            )
+            .await
+            .expect("write request");
+        let mut response = String::new();
+        client_io
+            .read_to_string(&mut response)
+            .await
+            .expect("read response");
+        assert!(response.starts_with("HTTP/1.1 200"), "got: {response}");
+        assert!(response.contains("SPA-SHELL"));
+        served.await.expect("connection task");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn policy_layer_blocks_static_files() {
+        // Regression guard: the policy used to live only in `proxy_http`, so
+        // `/shell` would have been served from disk as the SPA shell.
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let policy = PathPolicy {
+            chat_only: false,
+            deny_prefixes: vec!["/shell".into()],
+        };
+        let app = build_router(test_state_with_policy(&dir, policy));
+        let resp = app.oneshot(get("/shell", "text/html")).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        assert!(!body_text(resp).await.contains("SPA-SHELL"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn policy_layer_blocks_relay_paths() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let policy = PathPolicy {
+            chat_only: false,
+            deny_prefixes: vec!["/models".into()],
+        };
+        let app = build_router(test_state_with_policy(&dir, policy));
+        let resp = app
+            .oneshot(get("/models", "application/json"))
+            .await
+            .unwrap();
+        // 403 (denied), not 502 (relayed to the dead sidecar).
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        assert!(body_text(resp).await.contains("denied"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn gateway_health_stays_reachable_under_chat_only() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let policy = PathPolicy {
+            chat_only: true,
+            deny_prefixes: vec![],
+        };
+        let app = build_router(test_state_with_policy(&dir, policy));
+        let resp = app.oneshot(get("/health", "text/html")).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(body_text(resp).await.contains("\"gateway\""));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn stream_guard_counts_active_and_total() {
+        let metrics = Arc::new(IngressMetrics::tcp("127.0.0.1:8080".parse().unwrap()));
+        assert_eq!(metrics.snapshot().active_streams, 0);
+        {
+            let _a = StreamGuard::new(metrics.clone());
+            let _b = StreamGuard::new(metrics.clone());
+            assert_eq!(metrics.snapshot().active_streams, 2);
+        }
+        let snap = metrics.snapshot();
+        assert_eq!(snap.active_streams, 0, "guards release on drop");
+        assert_eq!(snap.total_streams, 2, "total is monotonic");
+    }
+
+    #[tokio::test]
+    async fn detailed_health_reports_ingresses() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let app = build_router(test_state(&dir));
+        let resp = app.oneshot(get("/health/detailed", "*/*")).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = body_text(resp).await;
+        let v: serde_json::Value = serde_json::from_str(&body).expect("health json");
+        let ingress = &v["gateway"]["ingresses"][0];
+        assert_eq!(ingress["kind"], "tcp");
+        assert_eq!(ingress["listening"], true);
+        assert_eq!(ingress["active_streams"], 0);
         std::fs::remove_dir_all(&dir).ok();
     }
 
