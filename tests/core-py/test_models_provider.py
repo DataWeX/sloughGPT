@@ -1029,7 +1029,8 @@ class TestProviderRouter:
         caps = router.capabilities
         assert caps.chat is True
         assert caps.streaming is True
-        assert caps.vision is True
+        # No text provider bound: vision is not claimed (card 20261114_150751).
+        assert caps.vision is False
         assert caps.embedding is False
 
     def test_metadata(self):

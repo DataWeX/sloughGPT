@@ -16,6 +16,7 @@ import pytest
 from domain.inference._internal.slonet_provider import SloNetChatProvider
 from domain.infrastructure._internal.slonet_server import SloNetServer
 from domain.models._internal.provider import (
+    ModelProvider,
     ProviderRouter,
     get_provider,
     list_providers,
@@ -80,6 +81,19 @@ def _make_provider(mock_model, mock_tokenizer):
     inst._parser = None
     inst._quant_engine = None
     return inst
+
+
+def test_slonet_chat_provider_satisfies_model_provider_protocol():
+    """SloNet is a first-class provider, not a special serving path.
+
+    Card 20261114_150751: the wrapper advertises exactly the ModelProvider
+    surface every other provider is held to, and stays honest about vision
+    until a multimodal encoder lands.
+    """
+    provider = _make_provider(MagicMock(), MagicMock())
+    assert isinstance(provider, ModelProvider)
+    assert provider.capabilities.vision is False
+    assert provider.capabilities.chat is True
 
 
 # ---------------------------------------------------------------------------

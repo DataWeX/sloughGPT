@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "920a70e59fb3e4bc3eb57b0a4fa7e291befe9788",
+    "recorded_commit": "06b4f396e3e910ebba11fd0ca66012ea0cc73081",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -376,7 +376,7 @@
       ],
       "note": "model registry/defs (serving + training ship as one unit)",
       "debt": null,
-      "tree_hash": "eac9d056af24862e61cfa03abdd1b1b43cb54d9b"
+      "tree_hash": "c6887620c42b6bae2e1c5c6ae1ca6740a5978ff8"
     },
     "multimodal": {
       "class": "core-capability",
