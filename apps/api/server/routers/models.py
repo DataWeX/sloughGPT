@@ -1515,15 +1515,23 @@ class ModelsRouter:
                     tensor_infos[name] = info
                     quantized_count += 1
 
-            # Persist quantized weights to disk for fast future loads
+            # Persist quantized weights to disk for fast future loads.
+            # Same cache contract as SloNetChatProvider.from_slnc (card
+            # 20261129_153451): zero-copy mmap container + metadata json. The
+            # DEFLATE .npz is retired as a write target — it survives only as a
+            # read fallback for caches written before the container landed.
             if quantized_count > 0 and hasattr(provider, "_model_path"):
                 model_path = provider._model_path
                 if model_path:
                     from pathlib import Path
 
                     p = Path(str(model_path))
-                    quant_npz = p.with_suffix(p.suffix + ".quant.npz")
-                    engine.save_weights(str(quant_npz), tensor_infos)
+                    quant_meta = p.with_suffix(p.suffix + ".quant.json")
+                    quant_mmap_bin = p.with_suffix(p.suffix + ".quant.mmap.bin")
+                    quant_mmap_index = p.with_suffix(p.suffix + ".quant.mmap.json")
+                    engine.save_metadata(str(quant_meta))
+                    if tensor_infos:
+                        engine.save_mmap(str(quant_mmap_bin), str(quant_mmap_index), tensor_infos)
 
             # Store the engine on the provider for health endpoint access
             provider._quant_engine = engine

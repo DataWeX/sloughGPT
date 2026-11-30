@@ -637,6 +637,45 @@ class TestQuantize:
         assert resp.status_code == 400
         assert "No model loaded" in resp.json()["error"]
 
+    @patch("domain.models.get_provider")
+    def test_persists_mmap_container_not_npz(self, mock_get_provider, client, tmp_path):
+        """Card 20261130_100848: the on-demand quantize endpoint writes the
+        zero-copy mmap cache, never the retired DEFLATE .npz sidecar."""
+        import numpy as np
+
+        slnc = tmp_path / "tiny.slnc"
+        slnc.write_bytes(b"")
+
+        class _Layer:
+            def __init__(self):
+                rng = np.random.default_rng(0)
+                self.weight = type(
+                    "W", (), {"data": rng.standard_normal((8, 8)).astype(np.float32)}
+                )()
+
+            def set_quantized_weight(self, info):
+                self._quant = info
+
+        class _Model:
+            def named_parameters(self):
+                return iter(())
+
+        provider = MagicMock()
+        provider._model = _Model()
+        provider._model_path = str(slnc)
+        provider._quant_engine = None
+        mock_get_provider.side_effect = lambda name: provider if name == "slonet" else None
+
+        layers = {"block0.proj": _Layer()}
+        with patch("domain.infrastructure.quantization.walk_slo_linears", return_value=layers):
+            resp = client.post("/models/quantize", json={"bits": 8, "mode": "symmetric"})
+
+        assert resp.status_code == 200, resp.text
+        assert slnc.with_suffix(".slnc.quant.mmap.bin").exists()
+        assert slnc.with_suffix(".slnc.quant.mmap.json").exists()
+        assert slnc.with_suffix(".slnc.quant.json").exists()
+        assert not slnc.with_suffix(".slnc.quant.npz").exists()
+
 
 class TestDequantize:
     """POST /models/dequantize"""
