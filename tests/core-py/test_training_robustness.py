@@ -11,6 +11,9 @@ Usage:
 import tempfile
 import threading
 import time
+from pathlib import Path
+
+import pytest
 
 DATA_TEXT = "The quick brown fox jumps over the lazy dog. " * 50
 
@@ -25,6 +28,42 @@ FAST_CONFIG = {
     "n_layer": 2,
     "n_head": 2,
 }
+
+
+def _install_isolated_response_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point the response tracker + pair extractor at this test's temp dir."""
+    import domain.feedback._internal.response_tracker as tracker_mod
+    import domain.training._internal.pair_extractor as pair_mod
+
+    logs = tmp_path / "response_logs"
+    monkeypatch.setattr(
+        tracker_mod, "_response_tracker", tracker_mod.ResponseTracker(log_dir=str(logs))
+    )
+    monkeypatch.setattr(pair_mod, "_RESPONSE_LOGS_DIR", logs)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_response_store(tmp_path, monkeypatch):
+    """No test in this module may read the machine's real response store."""
+    _install_isolated_response_store(tmp_path, monkeypatch)
+
+
+def test_response_store_isolation_replaces_a_polluted_singleton(tmp_path, monkeypatch):
+    """The validating phase must never inherit another test's response store.
+
+    Regression (card 20261121_121420): a worker that had already created the
+    global ResponseTracker against the canonical ``data/response_logs`` let
+    ``run_full_cycle``'s validating phase read real MogDB pairs ("Extracted 1
+    pairs from MogDB") and fail four config tests together on CI only.
+    """
+    import domain.feedback._internal.response_tracker as tracker_mod
+
+    sentinel = object()
+    monkeypatch.setattr(tracker_mod, "_response_tracker", sentinel)
+    _install_isolated_response_store(tmp_path, monkeypatch)
+    tracker = tracker_mod.get_response_tracker()
+    assert tracker is not sentinel
+    assert Path(tracker.log_dir).parent == tmp_path
 
 
 class TestErrorRecovery:

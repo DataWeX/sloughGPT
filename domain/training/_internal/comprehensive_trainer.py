@@ -292,6 +292,33 @@ class ComprehensiveTrainer:
                         rec.epochs,
                     )
 
+            # "Invalid configs are handled properly" is this orchestrator's
+            # contract (the unknown-method case already falls back to sft).
+            # TrainerConfig rejects epochs/batch_size < 1, so without this
+            # normalization those tests passed only when an adaptive
+            # recommendation happened to overwrite the bad value — a
+            # history-dependent CI flake (card 20261121_121420).
+            defaults = TrainingConfig()
+            for key in ("epochs", "batch_size", "n_embed", "n_layer", "n_head"):
+                value = final_config.get(key)
+                if not isinstance(value, int) or value < 1:
+                    logger.warning("Invalid %s=%r — using %d", key, value, getattr(defaults, key))
+                    final_config[key] = getattr(defaults, key)
+
+            # A batch larger than the data can fill dies in SloughGPTTrainer's
+            # "data too small" guard. Cap it here so the orchestrator degrades
+            # to a smaller batch instead of depending on a lucky recommendation.
+            block_size = final_config.get("block_size", defaults.block_size)
+            available = int(data_info.get("text_length", 0) * 0.9) // block_size
+            if available >= 1 and final_config["batch_size"] > available:
+                logger.warning(
+                    "batch_size=%d exceeds %d available blocks — using %d",
+                    final_config["batch_size"],
+                    available,
+                    available,
+                )
+                final_config["batch_size"] = available
+
             return PhaseResult(
                 phase=TrainingPhase.CONFIGURING,
                 success=True,

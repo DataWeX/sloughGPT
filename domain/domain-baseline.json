@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "b2c97c8b3a88a76659f123ef2f8d3304b2629b9e",
+    "recorded_commit": "5a6b0d83329af36635bce4717344d13f6e314144",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -325,7 +325,7 @@
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/infrastructure/", "apps/cli/"],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "44448c64f20ce5101be663ae88fa2a525a25bfe3"
+      "tree_hash": "eebcb8adce2715b795f17c8f2296c4ef7095f5d1"
     },
     "voice": {
       "class": "core-capability",
