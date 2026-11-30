@@ -387,10 +387,14 @@ def test_quantize_reload_metadata_only(slnc, tmp_path, monkeypatch, avx2_availab
     monkeypatch.setenv("HF_HOME", str(tmp_path))
     _build_tokenizer(str(tmp_path))
     SloNetChatProvider.from_slnc(slnc, model_id="gpt2", quantize=True)
-    npz = tmp_path / "tiny.slnc.quant.npz"
+    # Card 20261129_153451: the container is the write target; the metadata
+    # json is what re-encoding falls back to when the container is missing.
+    mmap_bin = tmp_path / "tiny.slnc.quant.mmap.bin"
+    mmap_index = tmp_path / "tiny.slnc.quant.mmap.json"
     json_meta = tmp_path / "tiny.slnc.quant.json"
-    assert npz.exists() and json_meta.exists()
-    npz.unlink()
+    assert mmap_bin.exists() and mmap_index.exists() and json_meta.exists()
+    mmap_bin.unlink()
+    mmap_index.unlink()
     reloaded = SloNetChatProvider.from_slnc(slnc, model_id="gpt2", quantize=True)
     assert reloaded.quantization_report()["quantized"] is True
 
