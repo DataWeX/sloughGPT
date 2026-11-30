@@ -228,6 +228,38 @@ class TestSummaryAndNotice:
         assert tree.stale_notice(info, {"SLO_NO_TREE_WARN": "1"}) is None
 
 
+class TestMainCheckoutOf:
+    """``main_checkout_of`` answers the dev server's question, not ``tree --set``'s."""
+
+    def test_a_lane_resolves_to_the_primary(self, tmp_path):
+        from devtools import tree
+
+        repo = make_checkout(tmp_path / "repo")
+        lane = tmp_path / "repo-lane"
+        _git(repo, "worktree", "add", "-q", str(lane), "-b", "feat/lane", "main")
+
+        assert tree.main_checkout_of(lane) == repo.resolve()
+
+    def test_the_primary_resolves_to_none(self, tmp_path):
+        from devtools import tree
+
+        repo = make_checkout(tmp_path / "repo")
+        assert tree.main_checkout_of(repo) is None
+
+    def test_a_non_repository_resolves_to_none(self, tmp_path):
+        from devtools import tree
+
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        assert tree.main_checkout_of(outside) is None
+
+    def test_main_checkout_still_answers_from_inside_the_primary(self, tmp_path):
+        from devtools import tree
+
+        repo = make_checkout(tmp_path / "repo")
+        assert tree.main_checkout(repo) == repo.resolve()
+
+
 class TestLatestTree:
     def test_never_returns_a_behind_tree(self, tmp_path):
         from devtools import tree

@@ -663,12 +663,16 @@ def _web_dev_cmd(web_port: int) -> list[str]:
 
 
 def _find_main_checkout(root: Path) -> Path | None:
-    """Resolve the main checkout for a git worktree, or None if not a worktree.
+    """Resolve the primary checkout when ``root`` is a lane, else ``None``.
 
-    Two signals, cheapest first: (1) ``root/node_modules`` is a symlink —
-    the worktree convention here — so its target's parent is the main
-    checkout; (2) ``git worktree list --porcelain`` whose first entry is
-    always the main worktree.
+    The ``node_modules`` symlink is checked first because it is free and it is
+    the convention a seeded lane always carries; the authoritative answer comes
+    from :func:`devtools.tree.main_checkout_of`. The git query lives there, not
+    here: worktree layout is developer tooling, and the product CLI does not
+    run ``git worktree`` on its own (tests/test_devtools_boundary.py).
+
+    A missing/broken devtools or git means "no wiring", never a crash — npm's
+    own module error stays the visible one.
     """
     nm = root / "node_modules"
     if nm.is_symlink():
@@ -676,24 +680,10 @@ def _find_main_checkout(root: Path) -> Path | None:
         if (target.parent / "apps").is_dir():
             return target.parent
     try:
-        out = subprocess.run(
-            ["git", "-C", str(root), "worktree", "list", "--porcelain"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except (OSError, ValueError, subprocess.SubprocessError):
-        # Lazy wiring must never take down `slo dev`: a missing/broken git
-        # (or anything odd at this seam) just means no wiring — npm's own
-        # module error stays visible instead.
+        from devtools.tree import main_checkout_of
+    except ImportError:  # pragma: no cover - wheel install
         return None
-    if out.returncode != 0:
-        return None
-    for line in out.stdout.splitlines():
-        if line.startswith("worktree "):
-            main = Path(line[len("worktree ") :])
-            return main if main != root else None
-    return None
+    return main_checkout_of(root)
 
 
 def _ensure_web_node_modules(root: Path) -> None:

@@ -398,6 +398,22 @@ def main_checkout(start: Path | str | None = None) -> Path | None:
     return found[0].path.resolve() if found else None
 
 
+def main_checkout_of(start: Path | str | None = None) -> Path | None:
+    """The primary checkout when ``start`` is a lane, else ``None``.
+
+    ``main_checkout`` answers "where is the primary" even when you are standing
+    in it. The dev server asks a different question — "am I a lane, and whose
+    copy should I borrow?" — and a primary checkout must answer ``None`` rather
+    than wiring itself to itself. Same query, different identity test; keeping
+    it here means the product CLI never has to run ``git worktree`` itself.
+    """
+    start_path = Path(start).resolve() if start is not None else package_tree().resolve()
+    primary = main_checkout(start_path)
+    if primary is None or primary == start_path:
+        return None
+    return primary
+
+
 def latest_tree(candidates: list[TreeInfo], primary: Path | None = None) -> TreeInfo | None:
     """The tree to run: caught up with origin/main, clean — never a guess.
 

@@ -1,7 +1,4 @@
 {
-  "why": "Git subprocess calls still inside apps/ at the time the devtools boundary landed (2026-11-29). Shrink-only: fix a file and delete its entry; never add one. Both entries are the developer-facing CLI (build.py clones Buildroot, dev.py asks git for the worktree list). Detection is by AST shape — a Call to subprocess.<run|check_output|...> whose first argument starts with 'git' — so a model-download backend named 'git' is not an offender.",
-  "files": [
-    "apps/cli/src/commands/build.py",
-    "apps/cli/src/commands/dev.py"
-  ]
+  "why": "Git subprocess calls still inside apps/ at the time the devtools boundary landed (2026-11-29). Shrink-only: fix a file and delete its entry; never add one. The one remaining entry is the developer-facing CLI's Buildroot clone (apps/cli/src/commands/build.py) — a build action, not worktree lifecycle. Detection is by AST shape — a Call to subprocess.<run|check_output|...> whose first argument starts with 'git' — so a model-download backend named 'git' is not an offender.",
+  "files": ["apps/cli/src/commands/build.py"]
 }
