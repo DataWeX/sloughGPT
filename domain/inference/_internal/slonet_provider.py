@@ -693,6 +693,10 @@ class SloNetChatProvider:
             slnc_path_obj = PathlibPath(slnc_path)
             quant_npz_path = slnc_path_obj.with_suffix(slnc_path_obj.suffix + ".quant.npz")
             quant_meta_path = slnc_path_obj.with_suffix(slnc_path_obj.suffix + ".quant.json")
+            # Zero-copy container (card 20261129_153451): flat int8 bytes +
+            # JSON manifest, mapped read-only so weights stay in page cache.
+            quant_mmap_bin = slnc_path_obj.with_suffix(slnc_path_obj.suffix + ".quant.mmap.bin")
+            quant_mmap_index = slnc_path_obj.with_suffix(slnc_path_obj.suffix + ".quant.mmap.json")
 
             linear_map = walk_slo_linears(model)
             param_names = dict(model.named_parameters())
@@ -711,9 +715,29 @@ class SloNetChatProvider:
                 clip_percentile=quant_clip,
             )
 
-            # Priority 1: pre-quantized weight arrays (.npz) — fastest load
-            if quant_npz_path.exists():
+            # Priority 1: mmap container — zero-copy, weights stay in page cache.
+            # Priority 2: pre-quantized .npz — legacy caches and fallback.
+            # Priority 3: metadata-only (.json) — re-encode from float32.
+            # Priority 4: fresh quantization.
+            tensor_infos = {}
+            cache_source = None
+            if quant_mmap_bin.exists() and quant_mmap_index.exists():
+                try:
+                    tensor_infos = engine.load_mmap(str(quant_mmap_bin), str(quant_mmap_index))
+                    cache_source = quant_mmap_bin
+                except (OSError, ValueError, KeyError) as exc:
+                    logger.warning(
+                        "SloNetChatProvider.from_slnc: unreadable mmap cache, ignoring: %s",
+                        exc,
+                        extra={"tag": "INF"},
+                    )
+                    tensor_infos = {}
+
+            if not tensor_infos and quant_npz_path.exists():
                 tensor_infos = engine.load_weights(str(quant_npz_path))
+                cache_source = quant_npz_path
+
+            if cache_source is not None:
                 quantized_count = 0
                 for mod_name, module in linear_map.items():
                     info = tensor_infos.get(mod_name)
@@ -728,14 +752,14 @@ class SloNetChatProvider:
                 logger.info(
                     "SloNetChatProvider.from_slnc: loaded pre-quantized weights (%d tensors) from %s",
                     quantized_count,
-                    quant_npz_path,
+                    cache_source,
                     extra={
                         "op": "model.load",
                         "model": {"id": model_id, "weights_count": quantized_count},
                     },
                 )
 
-            # Priority 2: metadata-only (.json) — re-encode from float32
+            # Priority 3: metadata-only (.json) — re-encode from float32
             elif quant_meta_path.exists():
                 engine.load_metadata(str(quant_meta_path))
                 logger.info(
@@ -770,9 +794,9 @@ class SloNetChatProvider:
 
                 # Save pre-quantized arrays for future fast loads
                 if tensor_infos:
-                    engine.save_weights(str(quant_npz_path), tensor_infos)
+                    engine.save_mmap(str(quant_mmap_bin), str(quant_mmap_index), tensor_infos)
 
-            # Priority 3: fresh quantization
+            # Priority 4: fresh quantization
             else:
                 quantized_count = 0
                 tensor_infos = {}
@@ -792,7 +816,7 @@ class SloNetChatProvider:
 
                 engine.save_metadata(str(quant_meta_path))
                 if tensor_infos:
-                    engine.save_weights(str(quant_npz_path), tensor_infos)
+                    engine.save_mmap(str(quant_mmap_bin), str(quant_mmap_index), tensor_infos)
 
             instance._quant_engine = engine
             summary = engine.summary()

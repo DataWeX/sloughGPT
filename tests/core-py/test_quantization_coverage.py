@@ -9,9 +9,12 @@ torch/numpy dispatch (using a fake torch module).
 """
 
 import importlib
+import json
 import sys
+import zipfile
 
 import numpy as np
+import pytest
 
 from domain.infrastructure._internal import quantization as q
 from domain.infrastructure._internal.quantization import (
@@ -494,3 +497,98 @@ def test_load_worker_count_caps_and_overrides(monkeypatch):
 
     monkeypatch.setenv("SLO_QUANT_LOAD_WORKERS", "not-a-number")
     assert Quantine._load_worker_count(1000) == Quantine._DEFAULT_LOAD_WORKERS
+
+
+# ---------------------------------------------------------------------------
+# Quantine sidecar storage format (card 20261129_153451)
+# ---------------------------------------------------------------------------
+def test_save_weights_writes_uncompressed_archive(tmp_path):
+    """Store the int8 sidecar, do not deflate it.
+
+    int8 weights are high entropy (measured 1.15x on the Qwen2.5-0.5B cache),
+    so DEFLATE saves 15% of disk but costs ~3.7s to inflate on every boot.
+    Uncompressed loads in ~0.54s (6.8x faster) for +15% file size.
+    """
+    path = tmp_path / "model.quant.npz"
+    _quant_roundtrip(path)
+
+    with zipfile.ZipFile(path) as zf:
+        data_types = {
+            info.compress_type for info in zf.infolist() if not info.filename.startswith("_meta_")
+        }
+    assert data_types == {zipfile.ZIP_STORED}
+
+
+def test_load_weights_reads_legacy_compressed_archive(tmp_path):
+    """Caches written before the format change (DEFLATE) still load identically."""
+    path = tmp_path / "model.quant.npz"
+    source = _quant_roundtrip(path, n=4)
+
+    with np.load(path, allow_pickle=True) as zf:
+        arrays = {k: zf[k] for k in zf.files}
+    legacy = tmp_path / "legacy.quant.npz"
+    np.savez_compressed(legacy, **arrays)
+
+    loaded = Quantine().load_weights(str(legacy))
+    assert sorted(loaded) == sorted(source)
+    for name, info in loaded.items():
+        assert info.array.dtype == source[name].array.dtype
+        assert np.array_equal(info.array, source[name].array)
+        assert info.meta.scale == source[name].meta.scale
+        assert info.meta.bits == source[name].meta.bits
+
+
+# ---------------------------------------------------------------------------
+# Quantine mmap container (card 20261129_153451)
+# ---------------------------------------------------------------------------
+def _quant_infos(n=5, bits=8):
+    engine = Quantine(bits=bits, mode="asymmetric")
+    infos = {}
+    for i in range(n):
+        arr = (np.random.RandomState(i).randn(8 * i + 8, 16) * 3).astype(np.float32)
+        infos[f"blocks.{i}.w"] = engine.quantize(name=f"blocks.{i}.w", arr=arr)
+    return infos
+
+
+def _save_mmap(tmp_path, infos):
+    data = tmp_path / "model.quant.mmap.bin"
+    index = tmp_path / "model.quant.mmap.json"
+    Quantine().save_mmap(str(data), str(index), infos)
+    return data, index
+
+
+def test_save_mmap_roundtrip_is_bit_identical(tmp_path):
+    """Weights are mapped straight from disk, never copied into anonymous RAM."""
+    source = _quant_infos()
+    data, index = _save_mmap(tmp_path, source)
+
+    loaded = Quantine().load_mmap(str(data), str(index))
+    assert sorted(loaded) == sorted(source)
+    for name, info in loaded.items():
+        ref = source[name]
+        assert isinstance(info.array, np.memmap)
+        assert not info.array.flags.writeable
+        assert info.array.flags.c_contiguous
+        assert np.array_equal(info.array, ref.array)
+        assert info.meta.scale == ref.meta.scale
+        assert info.meta.bits == ref.meta.bits
+        assert info.meta.original_shape == ref.meta.original_shape
+
+
+def test_save_mmap_aligns_entries(tmp_path):
+    source = _quant_infos(n=6)
+    data, index = _save_mmap(tmp_path, source)
+    doc = json.loads(index.read_text())
+    assert doc["version"] == 1
+    assert doc["total_bytes"] == data.stat().st_size
+    for entry in doc["entries"]:
+        assert entry["offset"] % 64 == 0
+        assert entry["nbytes"] == int(np.prod(entry["shape"])) * np.dtype(entry["dtype"]).itemsize
+
+
+def test_load_mmap_rejects_truncated_data(tmp_path):
+    source = _quant_infos(n=3)
+    data, index = _save_mmap(tmp_path, source)
+    data.write_bytes(data.read_bytes()[:-8])
+    with pytest.raises(ValueError):
+        Quantine().load_mmap(str(data), str(index))

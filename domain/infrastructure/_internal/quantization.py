@@ -816,6 +816,11 @@ class Quantine:
           - For each tensor name: ``{name}`` — quantized array (int8)
           - ``_meta_{name}`` — JSON string with scale/zero_point/bits/mode/shape
 
+        Stored uncompressed (``np.savez``, not ``savez_compressed``): int8
+        weights are high entropy, so DEFLATE only saves ~15% of disk while
+        costing ~3.7s to inflate on every boot. Uncompressed loads in ~0.54s
+        (measured 2026-11-29 on the Qwen2.5-0.5B cache).
+
         Args:
             path: Output `.npz` path (e.g. ``model.slnc.quant.npz``)
             tensor_infos: dict of ``{tensor_name: TensorInfo}`` from quantize()
@@ -825,7 +830,7 @@ class Quantine:
             if info.is_quantized and info.meta is not None:
                 arrays[name] = info.array
                 arrays[f"_meta_{name}"] = np.array(json.dumps(info.meta.to_dict()), dtype=object)
-        np.savez_compressed(path, **arrays)
+        np.savez(path, **arrays)
         logger.info(
             "Quantine: saved %d quantized weight arrays to %s",
             sum(1 for k in arrays if not k.startswith("_meta_")),
@@ -850,12 +855,13 @@ class Quantine:
     def load_weights(self, path: str) -> dict[str, TensorInfo]:
         """Load quantized weight arrays from .npz archive.
 
-        The 338-entry Qwen2.5-0.5B archive is DEFLATE-compressed (505 MB raw /
-        421 MB stored, ratio only 1.15× — int8 weights are high entropy). One
-        zlib stream inflates at ~82 MB/s, so a serial loop costs ~8 s per boot.
-        zlib releases the GIL, so the entries are inflated concurrently, each
-        worker on its own ``NpzFile`` (a shared handle serialises reads through
-        ``zipfile``'s internal lock and buys nothing).
+        New archives are stored uncompressed (see ``save_weights``) and load in
+        ~0.5s. Legacy archives written by older versions are DEFLATE-compressed
+        (505 MB raw / 421 MB stored, ratio only 1.15× — int8 weights are high
+        entropy). One zlib stream inflates at ~82 MB/s, so a serial loop costs
+        ~4 s per boot. zlib releases the GIL, so the entries are inflated
+        concurrently, each worker on its own ``NpzFile`` (a shared handle
+        serialises reads through ``zipfile``'s internal lock and buys nothing).
 
         Returns:
             dict of ``{tensor_name: TensorInfo}`` — ready for set_quantized_weight()
@@ -916,6 +922,119 @@ class Quantine:
             path,
             time.monotonic() - t0,
             workers,
+            extra={"tag": "INFRA"},
+        )
+        return result
+
+    #: Byte alignment for mmap entries. The AVX2 kernel takes unaligned loads,
+    #: but 64-byte alignment keeps every tensor on a cache-line boundary.
+    _MMAP_ALIGN = 64
+
+    def save_mmap(
+        self,
+        data_path: str,
+        index_path: str,
+        tensor_infos: dict[str, TensorInfo],
+    ) -> None:
+        """Write quantized arrays to a flat, memory-mappable container.
+
+        ``data_path`` holds each tensor's raw bytes back-to-back at 64-byte
+        aligned offsets; ``index_path`` is a small JSON manifest (name, dtype,
+        shape, offset, nbytes, quant metadata). ``load_mmap`` maps the data
+        file read-only, so weights live in the OS page cache instead of being
+        copied into anonymous RAM.
+
+        Both files are written to temporaries and atomically replaced, so a
+        crash mid-write cannot leave a half-written cache behind.
+        """
+        entries: list[dict[str, Any]] = []
+        offset = 0
+        tmp_data = Path(f"{data_path}.tmp")
+        tmp_index = Path(f"{index_path}.tmp")
+        try:
+            with open(tmp_data, "wb") as handle:
+                for name in sorted(tensor_infos):
+                    info = tensor_infos[name]
+                    if not info.is_quantized or info.meta is None:
+                        continue
+                    arr = np.ascontiguousarray(info.array)
+                    pad = (-offset) % self._MMAP_ALIGN
+                    if pad:
+                        handle.write(b"\0" * pad)
+                        offset += pad
+                    handle.write(arr.tobytes(order="C"))
+                    entries.append(
+                        {
+                            "name": name,
+                            "dtype": arr.dtype.str,
+                            "shape": list(arr.shape),
+                            "offset": offset,
+                            "nbytes": arr.nbytes,
+                            "meta": info.meta.to_dict(),
+                        }
+                    )
+                    offset += arr.nbytes
+
+            doc = {
+                "version": 1,
+                "data": Path(data_path).name,
+                "total_bytes": offset,
+                "entries": entries,
+            }
+            tmp_index.write_text(json.dumps(doc), encoding="utf-8")
+            os.replace(tmp_data, data_path)
+            os.replace(tmp_index, index_path)
+        finally:
+            for tmp in (tmp_data, tmp_index):
+                if tmp.exists():
+                    tmp.unlink()
+
+        logger.info(
+            "Quantine: wrote mmap container for %d tensors to %s (%.1f MB)",
+            len(entries),
+            data_path,
+            offset / 1e6,
+            extra={"tag": "INFRA"},
+        )
+
+    def load_mmap(self, data_path: str, index_path: str) -> dict[str, TensorInfo]:
+        """Load quantized arrays as read-only memory maps.
+
+        The arrays are views into ``data_path`` — zero copy, shared across
+        processes through the page cache. Callers must treat them as read-only;
+        the int8 GEMM kernel only reads the weight buffer.
+        """
+        doc = json.loads(Path(index_path).read_text(encoding="utf-8"))
+        if doc.get("version") != 1:
+            raise ValueError(f"Unsupported quant mmap index version: {doc.get('version')!r}")
+
+        entries = doc.get("entries", [])
+        result: dict[str, TensorInfo] = {}
+        if not entries:
+            return result
+
+        size = Path(data_path).stat().st_size
+        total = int(doc.get("total_bytes", -1))
+        if size < total:
+            raise ValueError(f"Truncated quant mmap data: {size} bytes on disk < {total} indexed")
+
+        mapping = np.memmap(data_path, dtype=np.uint8, mode="r")
+        for entry in entries:
+            offset = int(entry["offset"])
+            nbytes = int(entry["nbytes"])
+            if offset < 0 or offset + nbytes > size:
+                raise ValueError(f"Quant mmap entry out of bounds: {entry['name']}")
+            dtype = np.dtype(entry["dtype"])
+            arr = mapping[offset : offset + nbytes].view(dtype).reshape(tuple(entry["shape"]))
+            meta = QuantMeta.from_dict(entry["meta"])
+            result[entry["name"]] = TensorInfo(name=entry["name"], array=arr, meta=meta)
+            self._error_report[entry["name"]] = meta
+
+        logger.info(
+            "Quantine: mapped %d quantized tensors from %s (%.1f MB, zero copy)",
+            len(result),
+            data_path,
+            total / 1e6,
             extra={"tag": "INFRA"},
         )
         return result
