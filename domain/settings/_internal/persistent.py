@@ -36,7 +36,9 @@ class TrainingSettings:
 
     preferred_model: str = ""
     auto_train: bool = False
-    # Conversation-count floor before an auto-train run (legacy count gate).
+    # Legacy conversation-count floor. Not a Settings-panel control: the panel's
+    # "Auto-train threshold" is the quality gate below. The live count gate is
+    # the AutoTrainer ctor/env value plus PATCH .../auto-train/config?threshold=.
     auto_train_threshold: int = 100
     # Data-quality gate, 0-1 (the Settings panel's "Auto-train threshold").
     # Scaled x5 to compare against compute_data_quality()'s 0-5 avg_quality.

@@ -85,8 +85,17 @@ class AutoTrainer:
             return None
 
     def _effective_threshold(self, settings: Any) -> int:
-        """Conversation-count floor: the panel's setting wins, else the ctor."""
-        return int(getattr(settings, "auto_train_threshold", 0) or 0) or self.threshold
+        """Conversation-count floor for a run.
+
+        The count gate is *not* a Settings-panel control: the panel's 0-1
+        "Auto-train threshold" is the data-quality floor
+        (``auto_train_quality_threshold``). The count gate stays the
+        constructor/env value and the runtime knob at
+        ``PATCH /settings/training/auto-train/config?threshold=``; honouring
+        the persisted ``auto_train_threshold`` here would silently shadow that
+        endpoint with its default of 100.
+        """
+        return self.threshold
 
     def start(self) -> None:
         """Start the background monitoring thread."""

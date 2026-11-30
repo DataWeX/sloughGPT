@@ -476,13 +476,15 @@ class TestAutoTrainerSettings:
         mock_train.assert_not_called()
 
     @patch("domain.training._internal.auto_trainer.AutoTrainer._do_train", return_value=True)
-    def test_panel_threshold_overrides_ctor(self, mock_train):
-        """The panel's conversation floor wins over the constructor default."""
-        t = AutoTrainer(
-            threshold=50,
-            interval_s=0,
-            settings_provider=lambda: self._settings(auto_train=True, auto_train_threshold=2),
-        )
+    def test_count_threshold_not_shadowed_by_settings(self, mock_train):
+        """The persisted legacy count gate must not override the runtime knob.
+
+        The panel's 0-1 value is the quality gate, so ``auto_train_threshold``
+        in settings must not become the count gate — otherwise the default 100
+        would shadow PATCH /settings/training/auto-train/config?threshold=.
+        """
+        settings = self._settings(auto_train=True, auto_train_threshold=100)
+        t = AutoTrainer(threshold=2, interval_s=0, settings_provider=lambda: settings)
         t._sessions_mtime = 0
         t._logs_mtime = 0
         counter = [100.0]
@@ -495,6 +497,7 @@ class TestAutoTrainerSettings:
             for _ in range(2):
                 t._check_and_train()
         mock_train.assert_called()
+        assert t._effective_threshold(settings) == 2
 
     def test_status_reflects_live_settings(self):
         """status() reports the panel's live values, not the ctor defaults."""
@@ -507,7 +510,9 @@ class TestAutoTrainerSettings:
         )
         t = AutoTrainer(threshold=10, settings_provider=provider)
         s = t.status()
-        assert s["threshold"] == 42
+        # The count gate stays the ctor value; the legacy settings field must
+        # not shadow it (the panel's threshold is the quality gate).
+        assert s["threshold"] == 10
         assert s["auto_train"] is False
         assert s["quality_threshold"] == 0.6
         assert s["max_checkpoints"] == 3
