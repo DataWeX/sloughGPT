@@ -77,6 +77,33 @@ class TestTrainingSettings:
         data = resp.json()["data"]
         assert data["preferred_model"] == "gpt2"
 
+    def test_update_training_quality_threshold(self, tmp_path, monkeypatch):
+        """The panel's 0-1 auto-train quality floor round-trips."""
+        import domain.settings._internal.persistent as persistent
+
+        isolated = persistent.PersistentSettings(settings_path=tmp_path / "settings.json")
+        monkeypatch.setattr(persistent, "_default_settings", isolated)
+
+        sr = SettingsRouter()
+        client = TestClient(_app(sr))
+        resp = client.patch("/settings/training", json={"auto_train_quality_threshold": 0.65})
+        assert resp.status_code == 200
+        assert resp.json()["data"]["auto_train_quality_threshold"] == 0.65
+
+        resp = client.get("/settings/training")
+        assert resp.json()["data"]["auto_train_quality_threshold"] == 0.65
+
+    def test_update_training_quality_threshold_rejects_out_of_range(self, tmp_path, monkeypatch):
+        import domain.settings._internal.persistent as persistent
+
+        isolated = persistent.PersistentSettings(settings_path=tmp_path / "settings.json")
+        monkeypatch.setattr(persistent, "_default_settings", isolated)
+
+        sr = SettingsRouter()
+        client = TestClient(_app(sr))
+        resp = client.patch("/settings/training", json={"auto_train_quality_threshold": 1.5})
+        assert resp.status_code == 422
+
 
 class TestVoiceSettings:
     def test_get_voice(self):
