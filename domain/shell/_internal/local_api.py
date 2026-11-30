@@ -514,8 +514,16 @@ def _post_models_quantize(params, query, data):
         quantized_count += 1
 
     if quantized_count > 0 and getattr(provider, "_model_path", None):
+        # Same contract as SloNetChatProvider.from_slnc: zero-copy mmap
+        # container + metadata sidecar. The retired .quant.npz is never
+        # written; it survives only as a read fallback for old caches.
         p = Path(str(provider._model_path))
-        engine.save_weights(str(p.with_suffix(p.suffix + ".quant.npz")), tensor_infos)
+        engine.save_mmap(
+            str(p.with_suffix(p.suffix + ".quant.mmap.bin")),
+            str(p.with_suffix(p.suffix + ".quant.mmap.json")),
+            tensor_infos,
+        )
+        engine.save_metadata(str(p.with_suffix(p.suffix + ".quant.json")))
     provider._quant_engine = engine
 
     avx2 = False

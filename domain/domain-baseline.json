@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "bd6fd6237b9e73019cc5d67d7e0318c6785e8b85",
+    "recorded_commit": "b8a14ff905ac2ae999ab1004faa46d30b01f7032",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -478,7 +478,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "2c0bc00a3d961774460df40dc528b6e87159f9ef"
+      "tree_hash": "4211bc96b0f969c5ccb60f55af615571d8164dfc"
     },
     "slolib": {
       "class": "core-capability",
