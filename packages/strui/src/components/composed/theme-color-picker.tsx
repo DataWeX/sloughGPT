@@ -2,6 +2,7 @@
 
 import { useState, type InputHTMLAttributes, useCallback } from 'react'
 import { cn } from '../../lib/cn'
+import { Button } from '../ui/button'
 
 export interface ThemeSwatch {
   id: string
@@ -133,13 +134,9 @@ export function ThemeColorPicker({
             className="sl-input h-8 w-24 px-2 font-mono text-xs"
           />
           {onCustomColor && (
-            <button
-              type="button"
-              onClick={handleCustomSubmit}
-              className="sl-btn-primary sl-btn h-8 px-3 text-xs"
-            >
+            <Button size="sm" onClick={handleCustomSubmit} className="h-8 px-3 text-xs">
               Apply
-            </button>
+            </Button>
           )}
         </div>
       )}

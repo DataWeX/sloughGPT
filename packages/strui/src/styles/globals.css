@@ -220,11 +220,7 @@ body {
   }
 
   .sl-btn-primary {
-    @apply sl-btn bg-primary text-primary-foreground shadow-sm hover:opacity-90;
-  }
-
-  .sl-btn-secondary {
-    @apply sl-btn bg-secondary text-secondary-foreground border border-border hover:bg-muted;
+    @apply sl-btn bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-md;
   }
 
   .sl-btn-ghost {
