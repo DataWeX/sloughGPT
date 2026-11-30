@@ -133,7 +133,7 @@ apps/web/
 ├── vite-entry.tsx       # SPA entry point
 ├── vite.config.ts
 ├── vitest.config.ts
-├── tailwind.config.js
+├── tailwind.config.cjs
 ├── tsconfig.json
 └── package.json
 ```

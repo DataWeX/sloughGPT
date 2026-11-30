@@ -3,9 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { apiRoutesPlugin } from './vite/api-middleware-plugin'
-import { apiRelayPlugin } from './vite/api-relay-plugin'
-import { redirectsPlugin } from './vite/redirect-plugin'
+import { apiRoutesPlugin } from './vite/api-middleware-plugin.ts'
+import { apiRelayPlugin } from './vite/api-relay-plugin.ts'
+import { redirectsPlugin } from './vite/redirect-plugin.ts'
+
+// The config is ESM (apps/web/package.json "type": "module"), so the CJS
+// __dirname global does not exist here. import.meta.dirname (Node >= 20.11)
+// is the same path it held — keep every resolution below on it.
+const dirname = import.meta.dirname
 
 // Phase 0 migration spike — Vite coexists with Next.
 // Maps next/* onto local compat shims so existing AppLayout/Sidebar work unchanged.
@@ -25,13 +30,13 @@ import { redirectsPlugin } from './vite/redirect-plugin'
 // the two sides agree byte-for-byte.
 const webTreeId = crypto
   .createHash('sha256')
-  .update(fs.realpathSync(__dirname))
+  .update(fs.realpathSync(dirname))
   .digest('hex')
   .slice(0, 16)
 
 export default defineConfig({
   plugins: [react(), redirectsPlugin(), apiRoutesPlugin(), apiRelayPlugin()],
-  root: __dirname,
+  root: dirname,
   publicDir: 'public',
   server: {
     host: true,
@@ -43,14 +48,14 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      { find: /^@\//, replacement: path.resolve(__dirname) + '/' },
+      { find: /^@\//, replacement: path.resolve(dirname) + '/' },
       {
         find: /^@sloughgpt\/strui$/,
-        replacement: path.resolve(__dirname, '../../packages/strui/src'),
+        replacement: path.resolve(dirname, '../../packages/strui/src'),
       },
-      { find: /^v86$/, replacement: path.resolve(__dirname, 'lib/node-builtin-stub.ts') },
-      { find: /^react$/, replacement: path.resolve(__dirname, '../../node_modules/react') },
-      { find: /^react-dom$/, replacement: path.resolve(__dirname, '../../node_modules/react-dom') },
+      { find: /^v86$/, replacement: path.resolve(dirname, 'lib/node-builtin-stub.ts') },
+      { find: /^react$/, replacement: path.resolve(dirname, '../../node_modules/react') },
+      { find: /^react-dom$/, replacement: path.resolve(dirname, '../../node_modules/react-dom') },
     ],
     dedupe: ['react', 'react-dom', 'scheduler'],
     preserveSymlinks: true,

@@ -78,19 +78,31 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, '.'),
-      '@sloughgpt/strui': path.resolve(__dirname, '../../packages/strui/src'),
-      react: path.resolve(__dirname, '../../node_modules/react'),
-      'react/jsx-runtime': path.resolve(__dirname, '../../node_modules/react/jsx-runtime.js'),
+      '@': path.resolve(import.meta.dirname, '.'),
+      '@sloughgpt/strui': path.resolve(import.meta.dirname, '../../packages/strui/src'),
+      react: path.resolve(import.meta.dirname, '../../node_modules/react'),
+      'react/jsx-runtime': path.resolve(
+        import.meta.dirname,
+        '../../node_modules/react/jsx-runtime.js',
+      ),
       'react/jsx-dev-runtime': path.resolve(
-        __dirname,
+        import.meta.dirname,
         '../../node_modules/react/jsx-dev-runtime.js',
       ),
-      'react-dom': path.resolve(__dirname, '../../node_modules/react-dom'),
-      'react-dom/client': path.resolve(__dirname, '../../node_modules/react-dom/client.js'),
-      'react-dom/server': path.resolve(__dirname, '../../node_modules/react-dom/server.js'),
-      'react-dom/test-utils': path.resolve(__dirname, '../../node_modules/react-dom/test-utils.js'),
-      scheduler: path.resolve(__dirname, '../../node_modules/scheduler'),
+      'react-dom': path.resolve(import.meta.dirname, '../../node_modules/react-dom'),
+      'react-dom/client': path.resolve(
+        import.meta.dirname,
+        '../../node_modules/react-dom/client.js',
+      ),
+      'react-dom/server': path.resolve(
+        import.meta.dirname,
+        '../../node_modules/react-dom/server.js',
+      ),
+      'react-dom/test-utils': path.resolve(
+        import.meta.dirname,
+        '../../node_modules/react-dom/test-utils.js',
+      ),
+      scheduler: path.resolve(import.meta.dirname, '../../node_modules/scheduler'),
     },
     dedupe: ['react', 'react-dom', 'scheduler'],
   },

@@ -2,6 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "preserve",
+    // vite.config.ts is ESM and imports its plugin modules with explicit .ts
+    // extensions (the native config loader resolves specifiers like Node ESM).
+    "allowImportingTsExtensions": true,
     "types": ["@webgpu/types"],
     "paths": {
       "@/*": ["./*"],
