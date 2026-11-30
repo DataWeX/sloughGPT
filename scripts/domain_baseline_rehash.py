@@ -14,6 +14,11 @@ the code moved, then:
 Stdlib only. Rewrites metadata.recorded_commit to HEAD. Never touches
 class/facets/consumers/note/debt — this script moves hashes, humans move
 classification.
+
+``--rev``/``--since`` exist for the pre-push gate: a push must be judged at the
+sha being pushed and against the baseline that would actually be pushed, and
+only for the dirs that push moves — otherwise one lane's stale baseline blocks
+every other lane's domain push.
 """
 
 from __future__ import annotations
@@ -37,24 +42,59 @@ def git(*args: str) -> str:
     return res.stdout.strip()
 
 
-def dir_hashes() -> dict[str, str]:
-    """Hash every domain subdir that exists in HEAD.
+def _ref(rev: str | None) -> str:
+    return "HEAD" if rev is None else rev
 
-    HEAD is the source of truth, not the working tree: the baseline describes
-    *committed* contents, so a stale on-disk dir (e.g. a ``__pycache__``-only
-    leftover after a move such as ``domain/journeys`` -> ``journeys/``) has no
-    tree to hash and used to abort the whole rehash with ``rev-parse``.
-    """
-    names = sorted(
+
+def dir_names(rev: str | None = None) -> list[str]:
+    return sorted(
         n
-        for n in git("ls-tree", "-d", "--name-only", "HEAD:domain").splitlines()
+        for n in git("ls-tree", "-d", "--name-only", f"{_ref(rev)}:domain").splitlines()
         if n and n not in PRUNE
     )
-    on_disk = {p.name for p in (REPO / "domain").iterdir() if p.is_dir()}
-    untracked = sorted(on_disk - set(names) - PRUNE)
-    if untracked:
-        print(f"note: ignoring domain dirs absent from HEAD: {untracked}", file=sys.stderr)
-    return {n: git("rev-parse", f"HEAD:domain/{n}") for n in names}
+
+
+def dir_hashes(rev: str | None = None) -> dict[str, str]:
+    """Hash every domain subdir that exists in *rev* (default HEAD).
+
+    The committed tree is the source of truth, not the working tree: the
+    baseline describes *committed* contents, so a stale on-disk dir (e.g. a
+    ``__pycache__``-only leftover after a move such as ``domain/journeys`` ->
+    ``journeys/``) has no tree to hash and used to abort the whole rehash with
+    ``rev-parse``.
+    """
+    names = dir_names(rev)
+    if rev is None:
+        on_disk = {p.name for p in (REPO / "domain").iterdir() if p.is_dir()}
+        untracked = sorted(on_disk - set(names) - PRUNE)
+        if untracked:
+            print(f"note: ignoring domain dirs absent from HEAD: {untracked}", file=sys.stderr)
+    ref = _ref(rev)
+    return {n: git("rev-parse", f"{ref}:domain/{n}") for n in names}
+
+
+def load_baseline(rev: str | None = None) -> dict:
+    """Read domain-baseline.json from *rev*; from the working tree by default.
+
+    ``--rev`` reads it from the commit under test, so an *uncommitted* rehash
+    cannot make a stale push look green.
+    """
+    if rev is None:
+        return json.loads(BASELINE.read_text(encoding="utf-8"))
+    return json.loads(git("show", f"{rev}:domain/domain-baseline.json"))
+
+
+def changed_dirs(rev: str, since: str) -> set[str]:
+    """domain/ subdirectories whose contents differ between *since* and *rev*."""
+    out = git("diff", "--name-only", f"{since}..{rev}", "--", "domain")
+    dirs: set[str] = set()
+    for line in out.splitlines():
+        parts = line.strip().split("/")
+        # Only ``domain/<dir>/...``: a file sitting directly in domain/ (such
+        # as domain-baseline.json itself) names no directory to hash.
+        if len(parts) >= 3 and parts[0] == "domain" and parts[1] not in PRUNE:
+            dirs.add(parts[1])
+    return dirs
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,17 +104,46 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="exit 1 on drift instead of rewriting (no file changes)",
     )
+    parser.add_argument(
+        "--rev",
+        default=None,
+        help="judge this revision instead of HEAD, reading its baseline from it too "
+        "(pre-push passes the sha being pushed)",
+    )
+    parser.add_argument(
+        "--since",
+        default=None,
+        help="only consider domain/ dirs changed since this revision "
+        "(pre-push: only the dirs this push moves)",
+    )
     args = parser.parse_args(argv)
 
-    doc = json.loads(BASELINE.read_text(encoding="utf-8"))
-    current = dir_hashes()
+    if args.since and not args.rev:
+        parser.error("--since requires --rev: the comparison needs a target tree")
+    if not args.check and (args.rev or args.since):
+        parser.error("--rev/--since are --check-only; a rewrite always targets HEAD")
+
+    doc = load_baseline(args.rev)
+    if args.since:
+        keep = changed_dirs(args.rev, args.since)
+        if not keep:
+            print(f"no domain/ dirs changed since {args.since[:12]} — nothing to check")
+            return 0
+        current = {n: h for n, h in dir_hashes(args.rev).items() if n in keep}
+        # A dir this push deletes has no tree to hash but does have a catalogue
+        # entry; that is a hand-edit case, exactly as for an unrestricted run.
+        ghosts = sorted(keep - set(current))
+        uncatalogued = sorted(set(current) - set(doc["dirs"]))
+    else:
+        current = dir_hashes(args.rev)
+        uncatalogued = sorted(set(current) - set(doc["dirs"]))
+        ghosts = sorted(set(doc["dirs"]) - set(current))
+
     drifted = {
         name: (doc["dirs"][name]["tree_hash"], h)
         for name, h in current.items()
         if name in doc["dirs"] and doc["dirs"][name]["tree_hash"] != h
     }
-    uncatalogued = sorted(set(current) - set(doc["dirs"]))
-    ghosts = sorted(set(doc["dirs"]) - set(current))
 
     if uncatalogued or ghosts:
         print(
