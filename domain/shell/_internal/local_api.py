@@ -184,6 +184,82 @@ def dispatch_delete(path: str) -> dict[str, Any]:
     return _dispatch("DELETE", path)
 
 
+# ── Mole (local projection of the existing /mole contract) ──────────
+
+
+def default_report_path() -> str:
+    """Resolve the shared report artifact path through the domain facade."""
+    from domain.core import default_report_path as _default
+
+    return _default()
+
+
+def read_report(path: str) -> tuple[dict | None, float | None]:
+    """Read the report artifact; missing/corrupt is an empty state, not an error."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        logger.debug("local mole report unreadable at %s: %s", path, exc)
+        return None, None
+    if not isinstance(data, dict):
+        return None, None
+    ts = data.get("ts")
+    age_s: float | None = None
+    if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+        age_s = max(0.0, time.time() - float(ts))
+    return data, age_s
+
+
+def run_mole(**kwargs):
+    """Run the shared domain core (lazy import keeps shell boot cheap)."""
+    from domain.core import run_mole as _run_mole
+
+    return _run_mole(**kwargs)
+
+
+def _mole_error(message: str) -> dict[str, Any]:
+    return {"status": "error", "message": message, "error_type": "ValidationError"}
+
+
+@_route("GET", "/mole/report")
+def _get_mole_report(params, query, data):
+    path = default_report_path()
+    report, age_s = read_report(path)
+    return {
+        "status": "success",
+        "data": {"report": report, "path": path, "age_s": age_s},
+    }
+
+
+@_route("POST", "/mole/run")
+def _post_mole_run(params, query, data):
+    body = data or {}
+    window_s = body.get("window_s", 6.0)
+    skip = body.get("skip") or []
+    if isinstance(window_s, bool) or not isinstance(window_s, (int, float)):
+        return _mole_error("window_s must be a number")
+    if not 1 <= window_s <= 300:
+        return _mole_error("window_s must be between 1 and 300")
+    if not isinstance(skip, list) or len(skip) > 6 or not all(isinstance(s, str) for s in skip):
+        return _mole_error("skip must be a list of at most 6 probe names")
+    from domain.core import known_probe_names
+
+    unknown = set(skip) - set(known_probe_names())
+    if unknown:
+        return _mole_error(f"unknown probe(s) in skip: {', '.join(sorted(unknown))}")
+
+    report = run_mole(
+        run_sweep=False,
+        window_s=float(window_s),
+        skip=tuple(skip),
+        write=True,
+    )
+    to_dict = getattr(report, "to_dict", None)
+    payload = to_dict() if callable(to_dict) else report
+    return {"status": "success", "data": {"report": payload}}
+
+
 # ── Health & status ──────────────────────────────────────────────────
 
 

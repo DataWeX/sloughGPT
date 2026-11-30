@@ -83,6 +83,7 @@ _MODULE_NAMES: dict[str, list[str]] = {
     ],
     "dashboard": ["dashboard"],
     "health": ["health"],
+    "mole": ["mole"],
     "models_cmd": ["models", "unload", "precision", "quantize", "dequantize"],
     "souls_cmd": ["souls", "switch", "whoami"],
     "status": ["status"],

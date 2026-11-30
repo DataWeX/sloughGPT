@@ -59,6 +59,18 @@ def _api_delete(path: str) -> dict[str, Any]:
     return _http_delete(path)
 
 
+def _unwrap_data(result: dict[str, Any] | list) -> dict[str, Any]:
+    """Project a StandardResponse to its data payload for shell renderers.
+
+    Local dispatch returns the payload directly; the remote HTTP tier returns
+    the API envelope. One unwrap site keeps both views identical.
+    """
+    if isinstance(result, dict) and result.get("status") == "success" and "data" in result:
+        data = result["data"]
+        return data if isinstance(data, dict) else {"data": data}
+    return result if isinstance(result, dict) else {"error": "invalid response"}
+
+
 def _http_get(path: str) -> dict[str, Any] | list:
     """GET over HTTP to the API server (remote mode only)."""
     import requests
@@ -248,6 +260,21 @@ class ShellCommands:
         if isinstance(result, dict):
             return result
         return {"status": "unknown"}
+
+    @staticmethod
+    def mole_report() -> dict[str, Any]:
+        """Read the last Mole report — GET /mole/report, no probes run."""
+        return _unwrap_data(_api_get("/mole/report"))
+
+    @staticmethod
+    def mole_run(window_s: float | None = None, skip: list[str] | None = None) -> dict[str, Any]:
+        """Run the light Mole probes — POST /mole/run with an optional body."""
+        body: dict[str, Any] = {}
+        if window_s is not None:
+            body["window_s"] = window_s
+        if skip:
+            body["skip"] = list(skip)
+        return _unwrap_data(_api_post("/mole/run", body))
 
     @staticmethod
     def datasets() -> list[dict[str, Any]]:

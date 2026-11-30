@@ -478,7 +478,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "88564c3112ce74fc62779013445fbc8ed1140c1b"
+      "tree_hash": "2c0bc00a3d961774460df40dc528b6e87159f9ef"
     },
     "slolib": {
       "class": "core-capability",
