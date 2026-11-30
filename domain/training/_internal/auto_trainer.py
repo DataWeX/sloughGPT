@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -47,9 +48,14 @@ class AutoTrainer:
         self,
         threshold: int = 10,
         interval_s: int = 300,
+        settings_provider: Any = None,
     ):
         self.threshold = threshold
         self.interval_s = interval_s
+        # Callable returning a TrainingSettings snapshot (or None). Production
+        # wires the live settings store; direct construction in tests leaves it
+        # None so the suite never reads the user's real settings file.
+        self._settings_provider = settings_provider
         self._last_train_ts: float = 0
         self._last_train_loss: float = 0
         self._last_train_checkpoint: str = ""
@@ -60,12 +66,47 @@ class AutoTrainer:
         self._sessions_mtime: float = 0
         self._logs_mtime: float = 0
         self._corpus_mtime: float = 0
+        self._seen_sessions: set[str] = (
+            {p.name for p in _SESSIONS_DIR.glob("*.json")} if _SESSIONS_DIR.exists() else set()
+        )
+
+    def _training_settings(self) -> Any:
+        """Live settings snapshot, or None when no provider is wired."""
+        if self._settings_provider is None:
+            return None
+        try:
+            return self._settings_provider()
+        except Exception as exc:  # noqa: BLE001 — settings must never break training
+            logger.warning(
+                "AutoTrainer: could not read training settings: %s",
+                exc,
+                extra={"tag": "TRAIN"},
+            )
+            return None
+
+    def _effective_threshold(self, settings: Any) -> int:
+        """Conversation-count floor for a run.
+
+        The count gate is *not* a Settings-panel control: the panel's 0-1
+        "Auto-train threshold" is the data-quality floor
+        (``auto_train_quality_threshold``). The count gate stays the
+        constructor/env value and the runtime knob at
+        ``PATCH /settings/training/auto-train/config?threshold=``; honouring
+        the persisted ``auto_train_threshold`` here would silently shadow that
+        endpoint with its default of 100.
+        """
+        return self.threshold
 
     def start(self) -> None:
         """Start the background monitoring thread."""
         if self._thread is not None and self._thread.is_alive():
             return
 
+        # Sessions present at start are the baseline: only conversations that
+        # arrive afterwards count toward the threshold (no boot-time avalanche).
+        self._seen_sessions = (
+            {p.name for p in _SESSIONS_DIR.glob("*.json")} if _SESSIONS_DIR.exists() else set()
+        )
         self._stop_event.clear()
         self._thread = spawn_loop(self._loop, name="auto-trainer", stop=self._stop_event)
         logger.info(
@@ -101,6 +142,10 @@ class AutoTrainer:
 
     def _check_and_train(self) -> None:
         """Check if new conversations exist and train if threshold reached."""
+        settings = self._training_settings()
+        if settings is not None and not getattr(settings, "auto_train", True):
+            return
+
         # Check for new files
         sessions_mtime = self._dir_mtime(_SESSIONS_DIR)
         logs_mtime = self._dir_mtime(_RESPONSE_LOGS_DIR)
@@ -113,17 +158,29 @@ class AutoTrainer:
         ):
             return
 
-        # New data detected — count new conversations
+        # Count conversations that actually arrived since the last poll. The
+        # mtime check is the cheap trigger; session files are the unit of work.
+        # A log/corpus-only change still counts as one so those sources are not
+        # starved, but new session files count individually.
+        new_sessions = 0
+        if _SESSIONS_DIR.exists():
+            names = {p.name for p in _SESSIONS_DIR.glob("*.json")}
+            new_sessions = len(names - self._seen_sessions)
+            self._seen_sessions |= names
+        self._conversation_count += max(new_sessions, 1)
+
+        # New data detected — advance the mtime watermark
         self._sessions_mtime = sessions_mtime
         self._logs_mtime = logs_mtime
         self._corpus_mtime = corpus_mtime
-        self._conversation_count += 1
 
-        # Check if we should train
+        # Check if we should train. The panel's threshold is authoritative when
+        # settings are wired; the constructor value stays as the fallback.
+        threshold = self._effective_threshold(settings)
         now = time.time()
         elapsed = now - self._last_train_ts
 
-        if self._conversation_count >= self.threshold and elapsed >= self.interval_s:
+        if self._conversation_count >= threshold and elapsed >= self.interval_s:
             self._do_train()
 
     def _do_train(self) -> bool:
@@ -136,11 +193,13 @@ class AutoTrainer:
         )
 
         # Prefer session pairs, fall back to captured corpus, then logs
-        pairs = extract_pairs_from_sessions(limit=self.threshold * 3, min_length=5)
+        settings = self._training_settings()
+        pair_limit = self._effective_threshold(settings) * 3
+        pairs = extract_pairs_from_sessions(limit=pair_limit, min_length=5)
         if len(pairs) < 5:
-            pairs = extract_pairs_from_corpus(limit=self.threshold * 3, min_length=5)
+            pairs = extract_pairs_from_corpus(limit=pair_limit, min_length=5)
         if len(pairs) < 5:
-            pairs = extract_pairs_from_logs(limit=self.threshold * 3, min_length=5)
+            pairs = extract_pairs_from_logs(limit=pair_limit, min_length=5)
 
         if len(pairs) < 5:
             logger.info(
@@ -159,6 +218,21 @@ class AutoTrainer:
 
         # Write text file
         text_file = write_training_text(pairs)
+
+        # Quality gate: the Settings panel's "Auto-train threshold" is a 0-1
+        # data-quality floor; compute_data_quality reports 0-5, so scale x5.
+        quality_floor = float(getattr(settings, "auto_train_quality_threshold", 0.0) or 0.0)
+        if quality_floor > 0:
+            quality = self._text_quality(text_file)
+            if quality is not None and quality < quality_floor * 5.0:
+                logger.info(
+                    "AutoTrainer: data quality %.2f/5 below gate %.2f/5, skipping",
+                    quality,
+                    quality_floor * 5.0,
+                    extra={"tag": "TRAIN"},
+                )
+                self._conversation_count = 0
+                return False
 
         # Spawn subprocess
         checkpoint_name = f"auto_{int(time.time())}"
@@ -262,6 +336,13 @@ class AutoTrainer:
                         extra={"tag": "TRAIN"},
                     )
 
+                # Keep only the configured number of auto-training checkpoints.
+                self._prune_checkpoints(getattr(settings, "max_checkpoints", 5))
+
+                # Record the run for adaptive learning when tracking is on.
+                if getattr(settings, "enable_tracking", False):
+                    self._record_outcome(settings, checkpoint_name, pairs, result, elapsed)
+
                 return True
             else:
                 logger.error(
@@ -286,6 +367,80 @@ class AutoTrainer:
             return False
 
     @staticmethod
+    def _text_quality(text_file: Path) -> float | None:
+        """Average data quality (0-5) of the written corpus, or None if unreadable."""
+        try:
+            from domain.training._internal.quality_scorer import compute_data_quality
+
+            text = Path(text_file).read_text(encoding="utf-8")
+            return float(compute_data_quality(text).get("avg_quality", 0.0))
+        except (OSError, ValueError, ImportError) as exc:
+            logger.debug(
+                "AutoTrainer: could not score corpus quality: %s",
+                exc,
+                extra={"tag": "TRAIN"},
+            )
+            return None
+
+    def _prune_checkpoints(self, keep: int) -> None:
+        """Delete all but the newest ``keep`` auto-training checkpoints."""
+        keep = int(keep or 0)
+        if keep <= 0:
+            return
+        root = _REPO_ROOT / "models" / "auto-training"
+        if not root.exists():
+            return
+        runs = sorted(
+            (p for p in root.iterdir() if p.is_dir()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for stale in runs[keep:]:
+            shutil.rmtree(stale, ignore_errors=True)
+            logger.info(
+                "AutoTrainer: pruned checkpoint %s (keep=%d)",
+                stale.name,
+                keep,
+                extra={"tag": "TRAIN"},
+            )
+
+    @staticmethod
+    def _record_outcome(
+        settings: Any,
+        checkpoint_name: str,
+        pairs: list[dict[str, Any]],
+        result: dict[str, Any],
+        elapsed: float,
+    ) -> None:
+        """Append a TrainingOutcome; tracking failures never fail the run."""
+        try:
+            from domain.training._internal.outcome_tracker import (
+                TrainingOutcome,
+                TrainingOutcomeTracker,
+            )
+
+            outcome = TrainingOutcome(
+                run_id=checkpoint_name,
+                timestamp=time.time(),
+                dataset="auto-trainer",
+                dataset_size=len(pairs),
+                model=getattr(settings, "preferred_model", "") or "auto-native",
+                method=getattr(settings, "preferred_method", "") or "auto",
+                epochs=1,
+                batch_size=2,
+                learning_rate=1e-3,
+                final_loss=float(result.get("loss", 0.0) or 0.0),
+                training_time_s=elapsed,
+            )
+            TrainingOutcomeTracker().record(outcome)
+        except Exception as exc:  # noqa: BLE001 — tracking is best-effort
+            logger.warning(
+                "AutoTrainer: failed to record training outcome: %s",
+                exc,
+                extra={"tag": "TRAIN"},
+            )
+
+    @staticmethod
     def _dir_mtime(d: Path) -> float:
         """Get latest mtime of a directory's files (or a single file's mtime)."""
         if not d.exists():
@@ -306,12 +461,19 @@ class AutoTrainer:
         )
         from domain.training._internal.pair_extractor import count_pairs_in_corpus
 
+        settings = self._training_settings()
         return {
             "enabled": self._thread is not None and self._thread.is_alive(),
-            "threshold": self.threshold,
+            "threshold": self._effective_threshold(settings),
             "interval_s": self.interval_s,
             "pending_conversations": self._conversation_count,
             "total_trains": self._total_trains,
+            "auto_train": bool(getattr(settings, "auto_train", True)),
+            "quality_threshold": float(
+                getattr(settings, "auto_train_quality_threshold", 0.0) or 0.0
+            ),
+            "max_checkpoints": int(getattr(settings, "max_checkpoints", 5) or 5),
+            "tracking": bool(getattr(settings, "enable_tracking", False)),
             "last_train": (
                 time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self._last_train_ts))
                 if self._last_train_ts > 0
@@ -329,6 +491,17 @@ class AutoTrainer:
 _auto_trainer: AutoTrainer | None = None
 
 
+def _live_training_settings() -> Any:
+    """Read the user's training settings from the persistent store.
+
+    Kept as a module function so production wires it into the singleton while
+    tests that construct ``AutoTrainer`` directly never touch the real file.
+    """
+    from domain.settings import get_settings
+
+    return get_settings().load().training
+
+
 def get_auto_trainer() -> AutoTrainer:
     """Get or create the global AutoTrainer singleton."""
     global _auto_trainer
@@ -336,6 +509,7 @@ def get_auto_trainer() -> AutoTrainer:
         _auto_trainer = AutoTrainer(
             threshold=int(os.environ.get("SLO_AUTO_TRAIN_THRESHOLD", "10")),
             interval_s=int(os.environ.get("SLO_AUTO_TRAIN_INTERVAL", "300")),
+            settings_provider=_live_training_settings,
         )
     return _auto_trainer
 

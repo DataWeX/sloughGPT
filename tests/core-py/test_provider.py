@@ -133,12 +133,46 @@ class TestProviderRouter:
         assert r._text_name == "slonet"
 
     def test_capabilities(self):
+        # A router with no text provider must NOT claim vision it cannot
+        # perform — the hardcoded vision=True this replaces was a lie
+        # (card 20261114_150751).
         r = ProviderRouter()
         caps = r.capabilities
         assert caps.chat is True
-        assert caps.vision is True
+        assert caps.vision is False
         assert caps.streaming is True
         assert caps.embedding is False
+
+    def test_capabilities_reflect_the_registered_text_provider(self, monkeypatch):
+        from domain.models._internal.provider import registry
+
+        provider = MagicMock()
+        provider.capabilities = ModelCapabilities(
+            chat=True, streaming=True, vision=True, functions=True
+        )
+        monkeypatch.setitem(registry._providers, "caps-vision", provider)
+        r = ProviderRouter()
+        r.set_text_provider("caps-vision")
+        caps = r.capabilities
+        assert caps.vision is True
+        assert caps.functions is True
+        assert caps.embedding is False
+
+    def test_capabilities_fall_back_when_provider_is_malformed(self, monkeypatch):
+        from domain.models._internal.provider import registry
+
+        class BrokenProvider:
+            @property
+            def capabilities(self):
+                raise RuntimeError("provider is half-initialised")
+
+        monkeypatch.setitem(registry._providers, "caps-broken", BrokenProvider())
+        r = ProviderRouter()
+        r.set_text_provider("caps-broken")
+        caps = r.capabilities
+        assert caps.chat is True
+        assert caps.streaming is True
+        assert caps.vision is False
 
     def test_metadata(self):
         r = ProviderRouter()

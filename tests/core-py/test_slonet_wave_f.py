@@ -295,32 +295,45 @@ class TestFromSlnc:
         assert "summary" in report and "per_tensor" in report
         text = provider.generate("hello", max_tokens=4)
         assert isinstance(text, str)
-        assert slnc_path.with_suffix(".slnc.quant.npz").exists()
+        # Write contract since card 20261129_153451: the zero-copy mmap
+        # container plus its metadata. The DEFLATE .npz sidecar is retired as a
+        # write target — it survives only as a read fallback for caches written
+        # before the container landed.
+        assert slnc_path.with_suffix(".slnc.quant.mmap.bin").exists()
+        assert slnc_path.with_suffix(".slnc.quant.mmap.json").exists()
         assert slnc_path.with_suffix(".slnc.quant.json").exists()
+        assert not slnc_path.with_suffix(".slnc.quant.npz").exists()
 
     def test_from_slnc_quantize_prequantized(self, slnc_path):
         with patch.object(SloNetChatProvider, "_load_tokenizer", return_value=FakeTokenizer()):
             SloNetChatProvider.from_slnc(str(slnc_path), quantize=True)
-        npz_path = slnc_path.with_suffix(".slnc.quant.npz")
         json_path = slnc_path.with_suffix(".slnc.quant.json")
-        assert npz_path.exists()
+        assert slnc_path.with_suffix(".slnc.quant.mmap.bin").exists()
+        # Drop the metadata so a re-encode from float32 is impossible: the
+        # reload must come from the container (priority 1), not priority 3.
         json_path.unlink()
         with patch.object(SloNetChatProvider, "_load_tokenizer", return_value=FakeTokenizer()):
             provider = SloNetChatProvider.from_slnc(str(slnc_path), quantize=True)
         assert provider.quantization_report()["quantized"] is True
         assert provider.generate("hello", max_tokens=4)
+        assert not json_path.exists()
 
     def test_from_slnc_quantize_metadata_only(self, slnc_path):
         with patch.object(SloNetChatProvider, "_load_tokenizer", return_value=FakeTokenizer()):
             SloNetChatProvider.from_slnc(str(slnc_path), quantize=True)
-        npz_path = slnc_path.with_suffix(".slnc.quant.npz")
+        mmap_bin = slnc_path.with_suffix(".slnc.quant.mmap.bin")
+        mmap_index = slnc_path.with_suffix(".slnc.quant.mmap.json")
         json_path = slnc_path.with_suffix(".slnc.quant.json")
-        npz_path.unlink()
         assert json_path.exists()
+        mmap_bin.unlink()
+        mmap_index.unlink()
         with patch.object(SloNetChatProvider, "_load_tokenizer", return_value=FakeTokenizer()):
             provider = SloNetChatProvider.from_slnc(str(slnc_path), quantize=True)
         assert provider.quantization_report()["quantized"] is True
-        assert npz_path.exists()
+        # Re-encoding from the metadata must re-create the container so the
+        # next boot is back on the zero-copy path.
+        assert mmap_bin.exists()
+        assert mmap_index.exists()
 
     def test_from_slnc_rope_config(self, tmp_path):
         cfg = _slnc_config()

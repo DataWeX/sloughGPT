@@ -171,4 +171,20 @@ describe('RecentActivity', () => {
     expect(datasetsLink).toBeDefined()
     expect(datasetsLink!.textContent).toContain('View all →')
   })
+
+  it('shows empty-state copy instead of a header over a blank body', () => {
+    // Card 20261123_141032 finding 6: with no sessions and no jobs the
+    // "Recent activity" heading rendered above an empty list.
+    const { container } = render(
+      <RecentActivity {...baseProps} recentSessions={[]} recentJobs={[]} />,
+    )
+    expect(container.textContent).toContain('Recent activity')
+    expect(container.textContent).toContain('No activity yet')
+  })
+
+  it('keeps the activity list when at least one session exists', () => {
+    const { container } = render(<RecentActivity {...baseProps} recentJobs={[]} />)
+    expect(container.textContent).toContain('Chat 1')
+    expect(container.textContent).not.toContain('No activity yet')
+  })
 })

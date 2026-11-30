@@ -35,9 +35,17 @@ describe('StatsGrid', () => {
     render(<StatsGrid {...base} />)
     expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1)
   })
-  it('shows em dash when null', () => {
+  it('shows None when models are absent — not a bare em dash', () => {
+    // Card 20261123_141032: the loaded-but-empty state used the same '—'
+    // as the loading state, so an empty model list was indistinguishable
+    // from "still loading" (walkthrough audit finding 6).
     render(<StatsGrid {...base} modelCount={null} />)
-    expect(screen.getByText('\u2014')).toBeDefined()
+    expect(screen.getByText('None')).toBeDefined()
+    expect(screen.queryByText('\u2014')).toBeNull()
+  })
+  it('shows Not set when no personality is configured', () => {
+    render(<StatsGrid {...base} currentSoul={null} />)
+    expect(screen.getByText('Not set')).toBeDefined()
   })
   it('shows soul name', () => {
     render(<StatsGrid {...base} />)

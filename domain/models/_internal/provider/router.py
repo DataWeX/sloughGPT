@@ -37,7 +37,36 @@ class ProviderRouter:
 
     @property
     def capabilities(self):
-        return ModelCapabilities(chat=True, streaming=True, embedding=False, vision=True)
+        # Honest capabilities (card 20261114_150751): the router never claims
+        # vision it cannot perform. With no bound provider it reports the
+        # text-only baseline; with one, the registered provider is the single
+        # source of truth. A half-initialised/malformed provider degrades to
+        # the baseline instead of taking down a capabilities probe.
+        baseline = ModelCapabilities(chat=True, streaming=True, embedding=False, vision=False)
+        if not self._text_name:
+            return baseline
+        provider = get_provider(self._text_name)
+        if provider is None:
+            return baseline
+        try:
+            declared = provider.capabilities
+        except Exception as e:
+            logger.debug(
+                "Provider %s capabilities unavailable: %s",
+                self._text_name,
+                e,
+                extra={"tag": "MODEL"},
+            )
+            return baseline
+        # Copy into our dataclass so an arbitrary provider implementation
+        # cannot hand back a look-alike with missing/oddly-typed fields.
+        return ModelCapabilities(
+            chat=bool(getattr(declared, "chat", baseline.chat)),
+            streaming=bool(getattr(declared, "streaming", baseline.streaming)),
+            embedding=bool(getattr(declared, "embedding", baseline.embedding)),
+            vision=bool(getattr(declared, "vision", baseline.vision)),
+            functions=bool(getattr(declared, "functions", baseline.functions)),
+        )
 
     @property
     def metadata(self) -> dict[str, Any]:

@@ -229,6 +229,16 @@ export async function syncWithBackend() {
       defaultTopP: backend.generation?.top_p ?? current.defaultTopP,
       defaultTopK: backend.generation?.top_k ?? current.defaultTopK,
       defaultMaxTokens: backend.generation?.max_new_tokens ?? current.defaultMaxTokens,
+      // Training: the backend is the source the auto-trainer reads, so the
+      // panel must reflect it (the local store was IndexedDB-only before).
+      trainingPreferredModel: backend.training?.preferred_model ?? current.trainingPreferredModel,
+      trainingPreferredMethod:
+        backend.training?.preferred_method ?? current.trainingPreferredMethod,
+      trainingMaxCheckpoints: backend.training?.max_checkpoints ?? current.trainingMaxCheckpoints,
+      trainingAutoTrain: backend.training?.auto_train ?? current.trainingAutoTrain,
+      trainingAutoTrainThreshold:
+        backend.training?.auto_train_quality_threshold ?? current.trainingAutoTrainThreshold,
+      trainingEnableTracking: backend.training?.enable_tracking ?? current.trainingEnableTracking,
     }
     useAppStore.setState({ settings: merged })
   } catch {
@@ -239,11 +249,32 @@ export async function syncWithBackend() {
 }
 
 function _pushToBackend(partial: Partial<AppSettings>) {
-  const backendUpdates: Record<string, unknown> = {}
-  if ('defaultTemp' in partial) backendUpdates.temperature = partial.defaultTemp
-  if ('defaultTopP' in partial) backendUpdates.top_p = partial.defaultTopP
-  if ('defaultTopK' in partial) backendUpdates.top_k = partial.defaultTopK
-  if ('defaultMaxTokens' in partial) backendUpdates.max_new_tokens = partial.defaultMaxTokens
-  if (Object.keys(backendUpdates).length === 0) return Promise.resolve()
-  return settingsController.updateGeneration(backendUpdates)
+  const generationUpdates: Record<string, unknown> = {}
+  if ('defaultTemp' in partial) generationUpdates.temperature = partial.defaultTemp
+  if ('defaultTopP' in partial) generationUpdates.top_p = partial.defaultTopP
+  if ('defaultTopK' in partial) generationUpdates.top_k = partial.defaultTopK
+  if ('defaultMaxTokens' in partial) generationUpdates.max_new_tokens = partial.defaultMaxTokens
+
+  // Training lives on the auto-trainer's contract: the panel is the mainstay,
+  // so every training edit reaches PATCH /settings/training (the engine reads
+  // it live). "Auto-train threshold" is the 0-1 data-quality floor.
+  const trainingUpdates: Record<string, unknown> = {}
+  if ('trainingPreferredModel' in partial)
+    trainingUpdates.preferred_model = partial.trainingPreferredModel
+  if ('trainingPreferredMethod' in partial)
+    trainingUpdates.preferred_method = partial.trainingPreferredMethod
+  if ('trainingMaxCheckpoints' in partial)
+    trainingUpdates.max_checkpoints = partial.trainingMaxCheckpoints
+  if ('trainingAutoTrain' in partial) trainingUpdates.auto_train = partial.trainingAutoTrain
+  if ('trainingAutoTrainThreshold' in partial)
+    trainingUpdates.auto_train_quality_threshold = partial.trainingAutoTrainThreshold
+  if ('trainingEnableTracking' in partial)
+    trainingUpdates.enable_tracking = partial.trainingEnableTracking
+
+  const pushes: Promise<unknown>[] = []
+  if (Object.keys(generationUpdates).length > 0)
+    pushes.push(settingsController.updateGeneration(generationUpdates))
+  if (Object.keys(trainingUpdates).length > 0)
+    pushes.push(settingsController.updateTraining(trainingUpdates))
+  return pushes.length > 0 ? Promise.all(pushes) : Promise.resolve()
 }

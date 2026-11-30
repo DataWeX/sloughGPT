@@ -13,6 +13,7 @@ export interface TrainingSettings {
   preferred_model: string
   auto_train: boolean
   auto_train_threshold: number
+  auto_train_quality_threshold: number
   preferred_method: string
   max_checkpoints: number
   enable_tracking: boolean
@@ -141,11 +142,28 @@ export const settingsController = {
     return apiGet<AdaptiveInsights>('/settings/adaptive/insights')
   },
 
-  async exportTrainingHistory(format: string = 'json', limit: number = 0): Promise<{ format: string; outcomes?: Record<string, unknown>[]; content?: string; count: number }> {
+  async exportTrainingHistory(
+    format: string = 'json',
+    limit: number = 0,
+  ): Promise<{
+    format: string
+    outcomes?: Record<string, unknown>[]
+    content?: string
+    count: number
+  }> {
     return apiGet(`/settings/training/history/export?format=${format}&limit=${limit}`)
   },
 
-  async compareTrainingRuns(runA: string, runB: string): Promise<{ run_a: Record<string, unknown>; run_b: Record<string, unknown>; differences: Record<string, { run_a: unknown; run_b: unknown }>; a_wins: number; b_wins: number }> {
+  async compareTrainingRuns(
+    runA: string,
+    runB: string,
+  ): Promise<{
+    run_a: Record<string, unknown>
+    run_b: Record<string, unknown>
+    differences: Record<string, { run_a: unknown; run_b: unknown }>
+    a_wins: number
+    b_wins: number
+  }> {
     return apiGet(`/settings/training/compare?run_a=${runA}&run_b=${runB}`)
   },
 
@@ -161,7 +179,9 @@ export const settingsController = {
     return apiDelete(`/settings/training/runs/${runId}`)
   },
 
-  async filterTrainingRuns(params: Record<string, string | number> = {}): Promise<{ runs: Array<Record<string, unknown>>; count: number }> {
+  async filterTrainingRuns(
+    params: Record<string, string | number> = {},
+  ): Promise<{ runs: Array<Record<string, unknown>>; count: number }> {
     const qs = new URLSearchParams()
     for (const [k, v] of Object.entries(params)) {
       if (v !== '' && v !== undefined && v !== null) qs.set(k, String(v))
@@ -185,11 +205,16 @@ export const settingsController = {
     return apiGet('/settings/training/tags')
   },
 
-  async getRunsByTag(tag: string): Promise<{ runs: Array<Record<string, unknown>>; count: number; tag: string }> {
+  async getRunsByTag(
+    tag: string,
+  ): Promise<{ runs: Array<Record<string, unknown>>; count: number; tag: string }> {
     return apiGet(`/settings/training/tags/${encodeURIComponent(tag)}`)
   },
 
-  async exportTrainingRun(runId: string, format: string = 'json'): Promise<{ run_id: string; format: string; content: string }> {
+  async exportTrainingRun(
+    runId: string,
+    format: string = 'json',
+  ): Promise<{ run_id: string; format: string; content: string }> {
     return apiGet(`/settings/training/runs/${runId}/export?format=${format}`)
   },
 
@@ -197,7 +222,10 @@ export const settingsController = {
     return apiPost(`/settings/training/runs/${runId}/bookmark`)
   },
 
-  async duplicateTrainingRun(runId: string, newRunId: string = ''): Promise<Record<string, unknown>> {
+  async duplicateTrainingRun(
+    runId: string,
+    newRunId: string = '',
+  ): Promise<Record<string, unknown>> {
     const params = newRunId ? `?new_run_id=${encodeURIComponent(newRunId)}` : ''
     return apiPost(`/settings/training/runs/${runId}/duplicate${params}`)
   },
@@ -209,19 +237,29 @@ export const settingsController = {
 
   async bulkAddTag(runIds: string[], tag: string): Promise<{ updated_count: number; tag: string }> {
     const ids = runIds.join(',')
-    return apiPost(`/settings/training/runs/bulk/tag?run_ids=${encodeURIComponent(ids)}&tag=${encodeURIComponent(tag)}`)
+    return apiPost(
+      `/settings/training/runs/bulk/tag?run_ids=${encodeURIComponent(ids)}&tag=${encodeURIComponent(tag)}`,
+    )
   },
 
-  async bulkBookmark(runIds: string[], bookmarked: boolean = true): Promise<{ updated_count: number; bookmarked: boolean }> {
+  async bulkBookmark(
+    runIds: string[],
+    bookmarked: boolean = true,
+  ): Promise<{ updated_count: number; bookmarked: boolean }> {
     const ids = runIds.join(',')
-    return apiPost(`/settings/training/runs/bulk/bookmark?run_ids=${encodeURIComponent(ids)}&bookmarked=${bookmarked}`)
+    return apiPost(
+      `/settings/training/runs/bulk/bookmark?run_ids=${encodeURIComponent(ids)}&bookmarked=${bookmarked}`,
+    )
   },
 
   async getAutoTrainSettingsStatus(): Promise<Record<string, unknown>> {
     return apiGet('/settings/training/auto-train/status')
   },
 
-  async updateAutoTrainSettingsConfig(params: { threshold?: number; interval_s?: number }): Promise<Record<string, unknown>> {
+  async updateAutoTrainSettingsConfig(params: {
+    threshold?: number
+    interval_s?: number
+  }): Promise<Record<string, unknown>> {
     const qs = new URLSearchParams()
     if (params.threshold !== undefined) qs.set('threshold', String(params.threshold))
     if (params.interval_s !== undefined) qs.set('interval_s', String(params.interval_s))
@@ -235,7 +273,11 @@ export const settingsController = {
 
   // ── API Keys ──────────────────────────────────────────────
 
-  async createSecurityKey(name: string, scopes?: string[], expiresInDays?: number): Promise<Record<string, unknown>> {
+  async createSecurityKey(
+    name: string,
+    scopes?: string[],
+    expiresInDays?: number,
+  ): Promise<Record<string, unknown>> {
     const body: Record<string, unknown> = { name }
     if (scopes) body.scopes = scopes
     if (expiresInDays !== undefined) body.expires_in_days = expiresInDays
@@ -268,11 +310,17 @@ export const settingsController = {
     return apiGet(`/tenants/${encodeURIComponent(tenantId)}`)
   },
 
-  async createTenant(name: string, options?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async createTenant(
+    name: string,
+    options?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     return apiPost('/tenants', { name, ...options })
   },
 
-  async updateTenant(tenantId: string, options: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async updateTenant(
+    tenantId: string,
+    options: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     return apiPut(`/tenants/${encodeURIComponent(tenantId)}`, options)
   },
 
@@ -316,11 +364,21 @@ export const settingsController = {
     return apiGet(`/workspaces/${encodeURIComponent(workspaceId)}`)
   },
 
-  async createWorkspace(name: string, options?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async createWorkspace(
+    name: string,
+    options?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     return apiPost('/workspaces', { name, ...options })
   },
 
-  async addWorkspaceMember(workspaceId: string, userId: string, role: string = 'member'): Promise<Record<string, unknown>> {
-    return apiPost(`/workspaces/${encodeURIComponent(workspaceId)}/members`, { user_id: userId, role })
+  async addWorkspaceMember(
+    workspaceId: string,
+    userId: string,
+    role: string = 'member',
+  ): Promise<Record<string, unknown>> {
+    return apiPost(`/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+      user_id: userId,
+      role,
+    })
   },
 }

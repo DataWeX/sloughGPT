@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 
 const { mockUpdateSettings, mockAddToast, mockSetLocale, mockDeleteKV } = vi.hoisted(() => ({
   mockUpdateSettings: vi.fn(),
@@ -320,5 +320,38 @@ describe('SettingsPage', () => {
   it('shows process guard disabled status', async () => {
     render(<SettingsPage />)
     await screen.findAllByText('Disabled')
+  })
+
+  // ── Section disclosure (card 20261123_141032) ──────────────────────────
+
+  it('stages sections: everyday open, advanced collapsed', () => {
+    render(<SettingsPage />)
+    expect(screen.getByRole('button', { name: /Theme, palette and language/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: /Destructive actions/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('keeps collapsed section content mounted instead of unmounting it', () => {
+    // The disclosure hides via grid-rows (0fr), never unmounts — that is
+    // precisely what keeps every content assertion above passing while
+    // the page is staged.
+    render(<SettingsPage />)
+    expect(screen.getByRole('button', { name: /Destructive actions/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.getAllByText('Reset all settings').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('toggling a section flips aria-expanded', () => {
+    render(<SettingsPage />)
+    const trigger = screen.getByRole('button', { name: /Destructive actions/ })
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
   })
 })

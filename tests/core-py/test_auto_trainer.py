@@ -450,3 +450,190 @@ class TestAutoTrainerSingleton:
         t.start()
         at.stop_auto_trainer()
         assert not t._thread.is_alive()
+
+
+class TestAutoTrainerSettings:
+    """Wiring the Settings panel's training config into the engine (card 20261129_134404)."""
+
+    def _settings(self, **overrides):
+        from domain.settings import TrainingSettings
+
+        base = TrainingSettings()
+        for key, value in overrides.items():
+            setattr(base, key, value)
+        return base
+
+    @patch("domain.training._internal.auto_trainer.AutoTrainer._do_train")
+    def test_disabled_auto_train_skips(self, mock_train):
+        """`auto_train=False` stops the engine before any work."""
+        t = AutoTrainer(
+            threshold=1, interval_s=0, settings_provider=lambda: self._settings(auto_train=False)
+        )
+        t._sessions_mtime = 0
+        t._logs_mtime = 0
+        with patch.object(AutoTrainer, "_dir_mtime", return_value=100.0):
+            t._check_and_train()
+        mock_train.assert_not_called()
+
+    @patch("domain.training._internal.auto_trainer.AutoTrainer._do_train", return_value=True)
+    def test_count_threshold_not_shadowed_by_settings(self, mock_train):
+        """The persisted legacy count gate must not override the runtime knob.
+
+        The panel's 0-1 value is the quality gate, so ``auto_train_threshold``
+        in settings must not become the count gate — otherwise the default 100
+        would shadow PATCH /settings/training/auto-train/config?threshold=.
+        """
+        settings = self._settings(auto_train=True, auto_train_threshold=100)
+        t = AutoTrainer(threshold=2, interval_s=0, settings_provider=lambda: settings)
+        t._sessions_mtime = 0
+        t._logs_mtime = 0
+        counter = [100.0]
+
+        def incr(_):
+            counter[0] += 1
+            return counter[0]
+
+        with patch.object(AutoTrainer, "_dir_mtime", side_effect=incr):
+            for _ in range(2):
+                t._check_and_train()
+        mock_train.assert_called()
+        assert t._effective_threshold(settings) == 2
+
+    def test_status_reflects_live_settings(self):
+        """status() reports the panel's live values, not the ctor defaults."""
+        provider = lambda: self._settings(  # noqa: E731
+            auto_train=False,
+            auto_train_threshold=42,
+            auto_train_quality_threshold=0.6,
+            max_checkpoints=3,
+            enable_tracking=True,
+        )
+        t = AutoTrainer(threshold=10, settings_provider=provider)
+        s = t.status()
+        # The count gate stays the ctor value; the legacy settings field must
+        # not shadow it (the panel's threshold is the quality gate).
+        assert s["threshold"] == 10
+        assert s["auto_train"] is False
+        assert s["quality_threshold"] == 0.6
+        assert s["max_checkpoints"] == 3
+        assert s["tracking"] is True
+
+    def test_settings_provider_failure_is_safe(self):
+        """A broken provider never breaks training — it degrades to None."""
+
+        def boom():
+            raise RuntimeError("settings file unreadable")
+
+        t = AutoTrainer(settings_provider=boom)
+        assert t._training_settings() is None
+        assert t._effective_threshold(None) == t.threshold
+
+    @patch("domain.training._internal.pair_extractor.write_training_text")
+    @patch(
+        "domain.training._internal.pair_extractor.extract_pairs_from_sessions",
+        return_value=[
+            {"user_msg": f"Q{i}", "assistant_msg": f"A{i} long enough", "session_id": "s1"}
+            for i in range(5)
+        ],
+    )
+    @patch("domain.training._internal.pair_extractor.extract_pairs_from_logs", return_value=[])
+    def test_quality_gate_skips_low_quality(self, mock_logs, mock_sessions, mock_write, tmp_path):
+        """Corpus below the panel's quality floor is not trained on."""
+        mock_write.return_value = tmp_path / "train.txt"
+        (tmp_path / "train.txt").write_text("x" * 200)
+        t = AutoTrainer(
+            threshold=5,
+            interval_s=0,
+            settings_provider=lambda: self._settings(auto_train_quality_threshold=0.8),
+        )
+        with (
+            patch.object(AutoTrainer, "_text_quality", return_value=1.0),  # 1.0/5 < 0.8*5
+            patch("subprocess.run") as mock_run,
+        ):
+            result = t._do_train()
+        assert result is False
+        mock_run.assert_not_called()
+
+    def test_prune_checkpoints_keeps_newest(self, tmp_path, monkeypatch):
+        """Only the configured number of auto-training runs survive."""
+        import os
+
+        monkeypatch.setattr("domain.training._internal.auto_trainer._REPO_ROOT", tmp_path)
+        root = tmp_path / "models" / "auto-training"
+        root.mkdir(parents=True)
+        for i in range(5):
+            d = root / f"auto_{i}"
+            d.mkdir()
+            os.utime(d, (1000 + i, 1000 + i))
+        t = AutoTrainer()
+        t._prune_checkpoints(2)
+        survivors = sorted(p.name for p in root.iterdir() if p.is_dir())
+        assert survivors == ["auto_3", "auto_4"]
+
+    @patch("domain.training._internal.auto_trainer.AutoTrainer._record_outcome")
+    @patch("domain.training._internal.pair_extractor.write_training_text")
+    @patch(
+        "domain.training._internal.pair_extractor.extract_pairs_from_sessions",
+        return_value=[
+            {"user_msg": f"Q{i}", "assistant_msg": f"A{i} long enough", "session_id": "s1"}
+            for i in range(5)
+        ],
+    )
+    @patch("domain.training._internal.pair_extractor.extract_pairs_from_logs", return_value=[])
+    def test_tracking_records_outcome_when_enabled(
+        self, mock_logs, mock_sessions, mock_write, mock_record, tmp_path
+    ):
+        """With tracking on, a successful run is recorded for adaptive learning."""
+        mock_write.return_value = tmp_path / "train.txt"
+        venv = tmp_path / ".venv" / "bin"
+        venv.mkdir(parents=True)
+        (venv / "python3").touch()
+        t = AutoTrainer(
+            threshold=5,
+            interval_s=0,
+            settings_provider=lambda: self._settings(enable_tracking=True),
+        )
+        with (
+            patch("domain.training._internal.auto_trainer._REPO_ROOT", tmp_path),
+            patch("subprocess.run") as mock_run,
+        ):
+            mock_run.return_value = MagicMock(
+                returncode=0, stdout='{"success": true, "loss": 1.0}\n', stderr=""
+            )
+            result = t._do_train()
+        assert result is True
+        mock_record.assert_called_once()
+
+    @patch("domain.training._internal.auto_trainer.AutoTrainer._record_outcome")
+    @patch("domain.training._internal.pair_extractor.write_training_text")
+    @patch(
+        "domain.training._internal.pair_extractor.extract_pairs_from_sessions",
+        return_value=[
+            {"user_msg": f"Q{i}", "assistant_msg": f"A{i} long enough", "session_id": "s1"}
+            for i in range(5)
+        ],
+    )
+    @patch("domain.training._internal.pair_extractor.extract_pairs_from_logs", return_value=[])
+    def test_tracking_off_does_not_record(
+        self, mock_logs, mock_sessions, mock_write, mock_record, tmp_path
+    ):
+        """Tracking off means no outcome is written."""
+        mock_write.return_value = tmp_path / "train.txt"
+        venv = tmp_path / ".venv" / "bin"
+        venv.mkdir(parents=True)
+        (venv / "python3").touch()
+        t = AutoTrainer(
+            threshold=5,
+            interval_s=0,
+            settings_provider=lambda: self._settings(enable_tracking=False),
+        )
+        with (
+            patch("domain.training._internal.auto_trainer._REPO_ROOT", tmp_path),
+            patch("subprocess.run") as mock_run,
+        ):
+            mock_run.return_value = MagicMock(
+                returncode=0, stdout='{"success": true, "loss": 1.0}\n', stderr=""
+            )
+            result = t._do_train()
+        assert result is True
+        mock_record.assert_not_called()

@@ -36,6 +36,7 @@ class TrainingSettingsUpdate(BaseModel):
     preferred_model: str | None = None
     auto_train: bool | None = None
     auto_train_threshold: int | None = Field(default=None, ge=10, le=10000)
+    auto_train_quality_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     preferred_method: str | None = None
     max_checkpoints: int | None = Field(default=None, ge=1, le=50)
     enable_tracking: bool | None = None

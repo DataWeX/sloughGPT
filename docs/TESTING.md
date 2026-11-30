@@ -161,12 +161,14 @@ here, grouped by the surface they gate:
 | `tests/contract/` | endpoint/contract gates                                         |
 | `tests/{grib,planner,mogdb,devtools}/` | package suites (moved 2026-11-28)     |
 | `tests/{avion,downcraft,chargectl,aml,sdk-py}/` | never-run suites, now in CI (moved 2026-11-28) |
+| `tests/{bawl,infra-lib}/` | last unwired suites, ported on ruling (2026-11-30) |
 
-Legacy roots still outside `tests/` — **out of scope for the port cards**:
-`apps/api/server/tests/` (107 files, runs in its own cwd-based CI job — a
-separate slice), `packages/bawl/tests/` (6) and `packages/infra-lib/tests/`
-(2), both pending a keep-or-drop ruling (infra-lib is a verbatim fork of the
-canonical `domain/` cancel-manager and dies at collection).
+Only one legacy root still lives outside `tests/`: `apps/api/server/tests/`
+(107 files, runs in its own cwd-based CI job — a separate slice). `bawl` (97
+tests) and `infra-lib` (61) were ported on the card's keep-or-drop ruling;
+`infra-lib` stays a fork of the canonical `domain/` cancel-manager, so its
+suite deliberately pins the fork's behaviour while `tests/core-py/` pins the
+canonical one.
 
 - Every gate command and every piece of test evidence must **name the tree it
   was measured in** (e.g. `tests/server/…` is the flat root), so baselines are

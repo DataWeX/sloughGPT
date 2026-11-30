@@ -423,7 +423,17 @@ export default function HomePage() {
               </div>
               <IconChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-primary/60 transition-colors" />
             </button>
-          ) : null}
+          ) : (
+            /* First-run empty state — the box mirrors the resume button so
+               the banner lands without shifting anything below it (the
+               pending skeleton above uses the same p-3 geometry). */
+            <div className="w-full rounded-lg border border-dashed border-border/50 bg-muted/10 p-3">
+              <p className="text-xs font-medium">No conversations yet</p>
+              <p className="text-xs text-muted-foreground">
+                Start a chat and it will appear here for one-click resume.
+              </p>
+            </div>
+          )}
 
           {/* Lazy: Usage stats */}
           <Suspense fallback={<UsageStatsSkeleton />}>
