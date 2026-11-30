@@ -16,6 +16,44 @@ from typing import Any
 
 logger = logging.getLogger("slo.inference.prompt_engine")
 
+#: Canonical role → marker for the plain-text chat convention. Declared once:
+#: every training corpus renderer (chat-sft adapter, chat_trainer,
+#: pair_extractor) and every inference renderer (char/tree tokenizers,
+#: fallback formatter) imports this map. Two spellings of one fact is what
+#: produced the serving defect this constant closes: training wrote ``User:``
+#: while the char tokenizer wrote ``user:``, and a char-level model sees those
+#: as different tokens — every served prompt was out of distribution.
+ROLE_MARKERS: dict[str, str] = {
+    "system": "System",
+    "user": "User",
+    "assistant": "Assistant",
+    "tool": "Tool",
+}
+
+
+def role_marker(role: str) -> str:
+    """Marker for a role, defaulting to a capitalized unknown role."""
+    key = str(role or "user").strip().lower()
+    return ROLE_MARKERS.get(key, key.capitalize())
+
+
+def render_plain_chat(messages: list[dict[str, str]], *, final_role: str | None = None) -> str:
+    """Render messages as ``Role: content`` lines (the training-corpus shape).
+
+    The rendered prompt must be a prefix of what training saw, so the marker
+    vocabulary is shared rather than re-spelled per call site.
+
+    Args:
+        messages: list of ``{"role", "content"}`` dicts.
+        final_role: when set, append a bare ``Role:`` line cueing the next
+            speaker (``"assistant"`` at inference). Omit for complete text
+            that training consumes verbatim (SFT/DPO pairs).
+    """
+    lines = [f"{role_marker(m.get('role', 'user'))}: {m.get('content', '')}" for m in messages]
+    if final_role is not None:
+        lines.append(f"{role_marker(final_role)}:")
+    return "\n".join(lines)
+
 
 def _fallback_format_chat(
     messages: list[dict[str, str]], model_type: str = "qwen2", system: str = ""
@@ -34,13 +72,9 @@ def _fallback_format_chat(
         for m in messages:
             role = m.get("role", "user")
             content = m.get("content", "")
-            if role == "system":
-                parts.append(f"System: {content}")
-            elif role == "user":
-                parts.append(f"User: {content}")
-            elif role == "assistant":
-                parts.append(f"Assistant: {content}")
-        parts.append("Assistant:")
+            if role in ("system", "user", "assistant"):
+                parts.append(f"{role_marker(role)}: {content}")
+        parts.append(f"{role_marker('assistant')}:")
         return "\n".join(parts)
 
 

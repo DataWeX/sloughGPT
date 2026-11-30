@@ -197,7 +197,7 @@ class TestCharTokenizer:
     def test_apply_chat_template_single_message(self):
         tok = _CharTokenizer({"a": 1}, {1: "a"})
         result = tok.apply_chat_template([{"role": "user", "content": "hi"}])
-        assert result == "user: hi\nassistant:"
+        assert result == "User: hi\nAssistant:"
 
     def test_apply_chat_template_multiple_messages(self):
         tok = _CharTokenizer({"a": 1}, {1: "a"})
@@ -207,20 +207,38 @@ class TestCharTokenizer:
             {"role": "user", "content": "bye"},
         ]
         result = tok.apply_chat_template(msgs)
-        assert "user: hi" in result
-        assert "assistant: hello" in result
-        assert "user: bye" in result
-        assert result.endswith("assistant:")
+        assert "User: hi" in result
+        assert "Assistant: hello" in result
+        assert "User: bye" in result
+        assert result.endswith("Assistant:")
+
+    def test_apply_chat_template_matches_training_corpus(self):
+        """The served prompt is a prefix of what the chat-sft adapter trains on.
+
+        Training renders ``User: …\\nAssistant: …``; the tokenizer must render
+        the identical markers or a char-level model sees an out-of-distribution
+        prompt (``user:`` vs ``User:`` are different tokens).
+        """
+        from domain.training._internal.chat_sft_adapter import render_trajectory
+
+        tok = _CharTokenizer({"a": 1}, {1: "a"})
+        msgs = [{"role": "user", "content": "hi"}]
+        served = tok.apply_chat_template(msgs)
+        trained = render_trajectory([*msgs, {"role": "assistant", "content": "hello"}])
+        # Training's text must continue exactly where the served cue ends, so
+        # the model's next-token distribution is the one it was trained on.
+        assert trained.startswith(served)
+        assert served.endswith("Assistant:")
 
     def test_apply_chat_template_empty_messages(self):
         tok = _CharTokenizer({"a": 1}, {1: "a"})
         result = tok.apply_chat_template([])
-        assert result == "assistant:"
+        assert result == "Assistant:"
 
     def test_apply_chat_template_ignores_extra_kwargs(self):
         tok = _CharTokenizer({"a": 1}, {1: "a"})
         result = tok.apply_chat_template([{"role": "user", "content": "x"}], do_sample=True)
-        assert "user: x" in result
+        assert "User: x" in result
 
     def test_json_int_keys_normalised(self):
         """JSON serializes int keys as strings — tokenizer normalizes them."""
@@ -273,13 +291,13 @@ class TestTreeTokenizer:
         tok = _TreeTokenizer(tree)
         msgs = [{"role": "user", "content": "ask"}]
         result = tok.apply_chat_template(msgs)
-        assert result == "user: ask\nassistant:"
+        assert result == "User: ask\nAssistant:"
 
     def test_apply_chat_template_empty(self):
         tree = MagicMock()
         tok = _TreeTokenizer(tree)
         result = tok.apply_chat_template([])
-        assert result == "assistant:"
+        assert result == "Assistant:"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

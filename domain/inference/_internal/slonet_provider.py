@@ -120,14 +120,15 @@ class _CharTokenizer:
         return "".join(self._itos.get(int(tid), "") for tid in token_ids)
 
     def apply_chat_template(self, messages: list[dict[str, str]], **kwargs) -> str:
-        """Format messages as a simple chat string for char-level models."""
-        parts = []
-        for msg in messages:
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
-            parts.append(f"{role}: {content}")
-        parts.append("assistant:")
-        return "\n".join(parts)
+        """Format messages as a simple chat string for char-level models.
+
+        Delegates to the shared renderer so the prompt is a prefix of the
+        training corpus (``User:`` / ``Assistant:``) — a char-level model
+        sees ``user:`` as a different token than ``User:``.
+        """
+        from .prompt_engine import render_plain_chat
+
+        return render_plain_chat(messages, final_role="assistant")
 
 
 class _TreeTokenizer:
@@ -156,14 +157,15 @@ class _TreeTokenizer:
         return self._tree.decode(token_ids)
 
     def apply_chat_template(self, messages: list[dict[str, str]], **kwargs) -> str:
-        """Format messages as a simple chat string for tree-tokenized models."""
-        parts = []
-        for msg in messages:
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
-            parts.append(f"{role}: {content}")
-        parts.append("assistant:")
-        return "\n".join(parts)
+        """Format messages with the shared plain-text convention.
+
+        Tree-tokenized checkpoints were trained on the same ``User:`` /
+        ``Assistant:`` rendering as char-level ones; emitting a lowercase
+        marker here would be a different token stream for the same corpus.
+        """
+        from .prompt_engine import render_plain_chat
+
+        return render_plain_chat(messages, final_role="assistant")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

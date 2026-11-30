@@ -264,8 +264,8 @@ class TestWebSocketSend:
             client.connect()
         client.send_chat([{"role": "user", "content": "hi"}])
         payload = json.loads(ws.sent[-1])
-        assert payload["prompt"].startswith("user: hi")
-        assert payload["prompt"].endswith("assistant:")
+        assert payload["prompt"].startswith("User: hi")
+        assert payload["prompt"].endswith("Assistant:")
         client.close()
 
     def test_send_ping(self):

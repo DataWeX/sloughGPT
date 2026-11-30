@@ -19,25 +19,23 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
+from ...inference._internal.prompt_engine import ROLE_MARKERS, role_marker
 from .adapter_registry import AdapterSpec, register
 
-#: Rendered role markers — same convention as the existing chat text paths
-#: (``ExperienceSampler`` / chat_trainer: "User: …\\nAssistant: …").
-_ROLE_MARKERS = {
-    "system": "System",
-    "user": "User",
-    "assistant": "Assistant",
-    "tool": "Tool",
-}
+#: Rendered role markers — one declaration for the whole stack. The same
+#: ``User:`` / ``Assistant:`` vocabulary is written here and read back by the
+#: inference tokenizers; a char-level model treats ``user:`` and ``User:`` as
+#: different tokens, so a second spelling is a serving defect, not a style
+#: choice. ``role_marker`` lives in ``prompt_engine`` (the single renderer).
 
 
 def render_message(message: dict) -> list[str]:
     """One trajectory message → rendered lines (tool_calls survive verbatim)."""
     role = str(message.get("role", "")).lower()
     content = message.get("content") or ""
-    marker = _ROLE_MARKERS.get(role)
-    if marker is None:
+    if role not in ROLE_MARKERS:
         raise ValueError(f"unknown message role: {role!r}")
+    marker = role_marker(role)
     if role == "assistant" and message.get("tool_calls"):
         lines = [f"{marker}: {content}"] if content else [f"{marker}:"]
         for call in message["tool_calls"]:

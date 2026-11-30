@@ -160,13 +160,20 @@ class WebSocketClient:
         self._ws.send(json.dumps(payload))
 
     def send_chat(self, messages: list[dict[str, str]], **kwargs: Any) -> None:
-        """Not supported by ``/ws/generate``; formats messages as a single prompt."""
+        """Not supported by ``/ws/generate``; formats messages as a single prompt.
+
+        Markers are the canonical capitalized ``User:`` / ``Assistant:`` shape
+        the training corpora use (see ``domain.inference.prompt_engine``). This
+        package is standalone, so the vocabulary is spelled here rather than
+        imported — keep it in sync with that declaration.
+        """
+        markers = {"system": "System", "user": "User", "assistant": "Assistant", "tool": "Tool"}
         lines = []
         for m in messages:
-            role = m.get("role", "user")
+            role = str(m.get("role", "user")).lower()
             content = m.get("content", "")
-            lines.append(f"{role}: {content}")
-        prompt = "\n".join(lines) + "\nassistant:"
+            lines.append(f"{markers.get(role, role.capitalize())}: {content}")
+        prompt = "\n".join(lines) + "\nAssistant:"
         self.send_generate(prompt, **kwargs)
 
     def send_ping(self) -> None:
