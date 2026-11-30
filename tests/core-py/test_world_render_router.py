@@ -70,8 +70,8 @@ class TestRenderConfigRequest:
         assert cfg.width == 160
         assert cfg.height == 120
         assert cfg.samples == 16
-        assert cfg.camera_height == 40.0
-        assert cfg.camera_distance == 30.0
+        assert cfg.camera_height is None
+        assert cfg.camera_distance is None
 
     def test_custom(self):
         cfg = RenderConfigRequest(width=320, height=240, samples=32)

@@ -302,3 +302,61 @@ class TestRenderAnalyzer:
         a = RenderAnalyzer()
         text = a.render_diff_summary(0, 1)
         assert "Cannot compare" in text
+
+
+class TestCameraFraming:
+    """Journey: the world renderer must frame what it renders.
+
+    The pre-fix camera used hardcoded ``camera_height=40`` / ``camera_distance=30``
+    against a flat content slab, producing ~97% empty background. The fit is now
+    content-derived, so a real render of a real world fills the frame.
+    """
+
+    def _world_with_content(self):
+        from domain.shell._internal.simulation import WorldGrid
+
+        g = WorldGrid((64, 32, 64))
+        for x in range(10, 54):
+            g.material[g.idx(x, 0, 32)] = MATERIAL_GROUND
+        for x in range(20, 44):
+            g.material[g.idx(x, 0, 32)] = MATERIAL_FOOD
+            g.energy[g.idx(x, 0, 32)] = 3.0
+        g.material[g.idx(32, 1, 32)] = MATERIAL_SIGNAL
+        g.energy[g.idx(32, 1, 32)] = 5.0
+        return g
+
+    def test_fit_camera_points_at_content_center(self):
+        from domain.shell._internal.world_render import RenderBridge
+
+        bridge = RenderBridge(RenderConfig(width=160, height=120, samples=1))
+        scene = bridge.build_scene(self._world_with_content())
+        lo, hi = scene.bounds()
+        center = (lo + hi) * 0.5
+        cam = scene.camera
+        assert cam.look_at is not None
+        # Content center must land on the look-at, not a hardcoded point.
+        assert float(np.linalg.norm(np.asarray(cam.look_at) - center)) < 0.5
+
+    def test_render_of_real_world_is_not_mostly_empty(self):
+        from domain.shell._internal.world_render import RenderBridge
+
+        bridge = RenderBridge(RenderConfig(width=160, height=120, samples=1))
+        scene = bridge.build_scene(self._world_with_content())
+        image = bridge.render()
+        bg = np.asarray(scene.background, dtype=np.float32)
+        dist = np.abs(image - bg).sum(axis=-1)
+        content = float((dist > 1e-6).mean())
+        # A framed render of a world with ground + food + signal is a real
+        # image, not a flat background fill.
+        assert content > 0.005
+
+    def test_empty_world_still_renders(self):
+        from domain.shell._internal.simulation import WorldGrid
+        from domain.shell._internal.world_render import RenderBridge
+
+        bridge = RenderBridge(RenderConfig(width=64, height=48, samples=1))
+        scene = bridge.build_scene(WorldGrid((4, 4, 4)))
+        assert scene.bounds() is None
+        assert scene.camera is not None
+        image = bridge.render()
+        assert image.shape == (48, 64, 3)

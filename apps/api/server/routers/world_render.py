@@ -15,13 +15,19 @@ logger = logging.getLogger("slo.routers.world_render")
 
 
 class RenderConfigRequest(BaseModel):
-    """Configuration for rendering."""
+    """Configuration for rendering.
+
+    Camera placement is derived from the scene's content bounds; the fields
+    below are optional overrides for callers that want a fixed shot (None =
+    fit automatically). The old 40/30 defaults framed the flat world from so
+    far above that the render came back ~97% empty background.
+    """
 
     width: int = Field(default=160, ge=32, le=1024)
     height: int = Field(default=120, ge=32, le=1024)
     samples: int = Field(default=16, ge=1, le=256)
-    camera_height: float = Field(default=40.0, ge=1.0)
-    camera_distance: float = Field(default=30.0, ge=1.0)
+    camera_height: float | None = Field(default=None, ge=1.0)
+    camera_distance: float | None = Field(default=None, ge=1.0)
 
 
 class SimTickRequest(BaseModel):
@@ -73,8 +79,8 @@ class WorldRenderRouter:
             width=config.width if config else 160,
             height=config.height if config else 120,
             samples=config.samples if config else 16,
-            camera_height=config.camera_height if config else 40.0,
-            camera_distance=config.camera_distance if config else 30.0,
+            camera_height=config.camera_height if config else None,
+            camera_distance=config.camera_distance if config else None,
         )
         bridge = RenderBridge(cfg)
 
@@ -119,8 +125,8 @@ class WorldRenderRouter:
             width=config.width if config else 160,
             height=config.height if config else 120,
             samples=config.samples if config else 16,
-            camera_height=config.camera_height if config else 40.0,
-            camera_distance=config.camera_distance if config else 30.0,
+            camera_height=config.camera_height if config else None,
+            camera_distance=config.camera_distance if config else None,
         )
         bridge = RenderBridge(cfg)
 
@@ -158,8 +164,8 @@ class WorldRenderRouter:
             width=config.width if config else 160,
             height=config.height if config else 120,
             samples=config.samples if config else 16,
-            camera_height=config.camera_height if config else 40.0,
-            camera_distance=config.camera_distance if config else 30.0,
+            camera_height=config.camera_height if config else None,
+            camera_distance=config.camera_distance if config else None,
         )
 
         world = self._get_world()

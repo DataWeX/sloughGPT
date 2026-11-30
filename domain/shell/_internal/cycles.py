@@ -853,6 +853,21 @@ class Scene:
         self.meshes.append(mesh)
         self._bvh_list.append(BVH(mesh))
 
+    def bounds(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """Axis-aligned bounds over every mesh — ``(min, max)`` or ``None``.
+
+        The camera-fit primitive: a scene's framing must derive from what it
+        actually contains, never from a constant. A hardcoded camera height
+        frames the *empty* part of the world (a flat 64x64 grid seen from 40
+        voxels up is ~97% background), which is indistinguishable from a
+        renderer that draws nothing.
+        """
+        if not self.meshes:
+            return None
+        lo = np.min(np.stack([m._aabb_min for m in self.meshes]), axis=0)
+        hi = np.max(np.stack([m._aabb_max for m in self.meshes]), axis=0)
+        return lo, hi
+
 
 # ── Path tracer ──────────────────────────────────────────────────────────────
 

@@ -22,8 +22,12 @@ class RenderConfig:
     height: int = 120
     samples: int = 16
     voxel_size: float = 1.0
-    camera_height: float = 40.0
-    camera_distance: float = 30.0
+    # Camera placement is DERIVED from the scene's content bounds by
+    # ``WorldToSceneMapper._fit_camera``. These stay as explicit overrides
+    # (None = fit automatically) — the old 40/30 constants framed a flat
+    # 64x64 grid from 40 voxels up, leaving ~97% of the frame empty.
+    camera_height: float | None = None
+    camera_distance: float | None = None
     sun_position: tuple[float, float, float] = (32.0, 50.0, 32.0)
     sun_strength: float = 3.0
     material_color_map: dict[int, tuple[float, float, float]] = field(
@@ -60,16 +64,14 @@ class WorldToSceneMapper:
         indices = np.argwhere(solid_mask)
 
         if len(indices) == 0:
+            # Empty world: no content to fit, so fall back to the grid's own
+            # extent (a plain top-down-ish view of where content would be).
             scene.background = np.array([0.02, 0.02, 0.04])
+            cx, cz = nx * vs / 2, nz * vs / 2
+            dist = max(nx, nz) * vs * 1.2
             scene.camera = Camera(
-                origin=np.array(
-                    [
-                        nx * vs / 2,
-                        self.config.camera_height,
-                        nz * vs / 2 + self.config.camera_distance,
-                    ]
-                ),
-                look_at=np.array([nx * vs / 2, 0, nz * vs / 2]),
+                origin=np.array([cx, dist * 0.6, cz + dist]),
+                look_at=np.array([cx, 0, cz]),
                 fov=50.0,
             )
             return scene
@@ -100,15 +102,7 @@ class WorldToSceneMapper:
         mesh = self._build_voxel_mesh(indices, world_grid, vs, material_indices_map)
         scene.add_mesh(mesh)
 
-        cx, cy, cz = nx * vs / 2, 0, nz * vs / 2
-        if camera_target:
-            cx, cy, cz = camera_target
-
-        scene.camera = Camera(
-            origin=np.array([cx, self.config.camera_height, cz + self.config.camera_distance]),
-            look_at=np.array([cx, cy, cz]),
-            fov=50.0,
-        )
+        scene.camera = self._fit_camera(scene, camera_target)
 
         scene.lights.append(
             Light(
@@ -119,9 +113,10 @@ class WorldToSceneMapper:
             )
         )
 
+        cx, cy, cz = scene.camera.look_at
         scene.lights.append(
             Light(
-                position=np.array([cx, self.config.camera_height * 0.5, cz]),
+                position=np.array([cx, cy + self.config.voxel_size * 8, cz]),
                 color=np.array([0.4, 0.4, 0.6]),
                 strength=1.0,
                 size=5.0,
@@ -130,6 +125,95 @@ class WorldToSceneMapper:
 
         scene.background = np.array([0.02, 0.02, 0.04])
         return scene
+
+    def _fit_camera(
+        self, scene: Scene, camera_target: tuple[float, float, float] | None = None
+    ) -> Camera:
+        """Frame the scene from its content bounds, not from constants.
+
+        Content is a box, not a sphere: this world is a 44x2x1 slab, and
+        fitting its bounding *sphere* leaves the frame mostly empty. So the
+        camera direction is fixed (a readable look-down angle), then the
+        distance is solved by projecting the box's 8 corners into NDC and
+        growing the distance until every corner is inside the frame with a
+        small margin. Exact for any aspect ratio and any content shape.
+
+        Explicit ``camera_height`` / ``camera_distance`` override the derived
+        values for callers that want a fixed shot, and ``camera_target``
+        overrides the look-at point (content center by default — which is
+        what makes the framing correct).
+        """
+        fov = 50.0
+        bounds = scene.bounds()
+        if bounds is None:
+            return Camera(fov=fov)
+
+        lo, hi = bounds
+        center = (lo + hi) * 0.5
+        if camera_target is not None:
+            center = np.asarray(camera_target, dtype=np.float64)
+
+        corners = np.array(
+            [[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])],
+            dtype=np.float64,
+        )
+
+        # Local vector helpers (module-private names live on cycles.py).
+        def _vn(v):
+            n = float(np.linalg.norm(v))
+            return v / n if n > 1e-12 else np.zeros(3)
+
+        # Fixed view direction: shallow look-down (18 deg) so flat-ish
+        # content — a terrain slab, a desk scene — fills the frame rather
+        # than a steep angle that pushes content to the frame bottom.
+        elevation = np.radians(18.0)
+        back = np.array([0.0, np.sin(elevation), np.cos(elevation)])
+
+        aspect = self.config.width / max(self.config.height, 1)
+        half_h = np.tan(np.radians(fov) / 2.0)
+        half_w = half_h * aspect
+        margin = 0.85  # fill the frame, keep a little air
+
+        def fits(distance: float) -> bool:
+            origin = center + back * distance
+            forward = _vn(center - origin)
+            right = _vn(np.cross(forward, np.array([0.0, 1.0, 0.0])))
+            up = np.cross(right, forward)
+            rel = corners - origin
+            z = rel @ forward
+            if np.any(z <= 1e-6):
+                return False
+            ndc_u = (rel @ right) / (z * half_w)
+            ndc_v = (rel @ up) / (z * half_h)
+            return bool(np.all(np.abs(ndc_u) <= margin) and np.all(np.abs(ndc_v) <= margin))
+
+        radius = float(np.linalg.norm(hi - lo)) * 0.5
+        distance = max(radius * 2.0, self.config.voxel_size * 2.0)
+        for _ in range(60):
+            if fits(distance):
+                break
+            distance *= 1.12
+        else:  # pragma: no cover - only if the loop never converges
+            distance = radius * 4.0
+
+        fitted_height = float(center[1] + back[1] * distance)
+        fitted_dz = float(np.sqrt(max(distance**2 - (fitted_height - center[1]) ** 2, 0.0)))
+
+        # Overrides keep their original, independent meaning: ``height`` is
+        # the absolute camera Y and ``distance`` is how far back along Z.
+        height = (
+            float(self.config.camera_height)
+            if self.config.camera_height is not None
+            else fitted_height
+        )
+        dz = (
+            float(self.config.camera_distance)
+            if self.config.camera_distance is not None
+            else fitted_dz
+        )
+
+        origin = np.array([center[0], height, center[2] + dz])
+        return Camera(origin=origin, look_at=center, fov=fov)
 
     def _build_voxel_mesh(
         self,
