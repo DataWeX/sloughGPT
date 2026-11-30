@@ -107,6 +107,15 @@ jobs:
       COVERAGE_FILE: .coverage.shard${{ matrix.group }}
       # Empty on PRs (the hook treats "" as unset); "k/4" on main pushes.
       SLO_TEST_SHARD: ${{ github.event_name != 'pull_request' && format('{0}/4', matrix.group) || '' }}
+      # Main pushes run test_vm_life_program.py once, in the dedicated
+      # test-vm-life job: that single file measured 87% of shard 4's wall
+      # time (1333s of 1531s, --durations=25 on run 46357377011) because its
+      # 23 tests emulate an x86 machine for millions of interpreter steps,
+      # and the shards ran them TWICE (coverage pass + record pass) — the
+      # coverage pass is pure waste for a module marked no_cover. PRs keep
+      # the file in their affected-closure run (scripts/slow_paths.txt
+      # already lists it, so run_affected runs it in the foreground phase).
+      SLO_IGNORE_VM_LIFE: ${{ github.event_name != 'pull_request' && '--ignore=tests/core-py/test_vm_life_program.py' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -246,7 +255,8 @@ jobs:
             --ignore=tests/core-py/test_slonet_provider.py \
             --ignore=tests/core-py/test_shell_repl.py \
             --cov=domain --cov-report= --cov-fail-under=0 \
-            -q --tb=short -n auto --dist loadfile --durations=25
+            -q --tb=short -n auto --dist loadfile --durations=25 \
+            $SLO_IGNORE_VM_LIFE
 
       - name: Record testmon DB (full suite, no coverage)
         if: github.event_name != 'pull_request'
@@ -277,7 +287,8 @@ jobs:
             --ignore=tests/core-py/test_slonet_provider.py \
             --ignore=tests/core-py/test_shell_repl.py \
             --testmon-noselect \
-            -q --tb=short -n auto --dist loadfile
+            -q --tb=short -n auto --dist loadfile \
+            $SLO_IGNORE_VM_LIFE
 
       # Per-shard fragments leave as artifacts (the single-writer cache
       # save moved to test-core-py-record-merge — PRs restore ONE DB, so
@@ -306,6 +317,74 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+  # ─── The one emulator-bound file, out of the shards' critical path ──
+  # Card 20261128_101813 (measure, then cut the check that blocks >20 min).
+  # Measured 2026-11-30 over 8 main pushes: test-core-py (4) was p50
+  # 1466s / p95 2189s — the top check by a wide margin — and 87% of that
+  # shard's pytest time was ONE file, tests/core-py/test_vm_life_program.py
+  # (1333s of 1531s, --durations=25). Its 23 tests emulate an x86 machine
+  # for millions of interpreter steps.
+  #
+  # The first hypothesis (the two passes duplicate coverage work) was wrong,
+  # and the local measurement is what killed it, same box, same 23 tests:
+  #
+  #   bare                          29s
+  #   --cov=domain  (main pass 1)   30s   ← no_cover works; tracing is free
+  #   --testmon-noselect (pass 2)   >20 min  ← 40x+, this is the whole cost
+  #
+  # testmon installs its own tracer to record which files each test reads,
+  # and this file pays it on every emulated step. Cost is proportional to
+  # steps executed — the one thing this file maximizes. So no rebalancing,
+  # no extra runner and no shard trick fixes it; the tracer has to be off
+  # the path.
+  #
+  # Main pushes therefore run the file exactly once, alone, untraced, in
+  # parallel with the shards. One process, no xdist: the file is one unit
+  # and a worker pool would only split 2 CPUs with its own siblings.
+  #
+  # What this buys and what it costs, stated honestly:
+  #   + ~1330s off the critical path of every main push (shard 4's pytest
+  #     time falls to the rest of its quarter; this job is ~90s);
+  #   + coverage is unaffected — the module is no_cover, so no measured
+  #     line lives in it;
+  #   - the file no longer enters the testmon DB, so a PR does not select
+  #     it by dependency. It still runs on EVERY main push (the backstop),
+  #     and the same modules are recorded by the ~600 other core-py VM
+  #     tests, so a vm.py change still selects plenty of coverage on the
+  #     PR. Recording it costs 40x a bare run to buy one file's selection;
+  #     a follow-up card owns bringing it back without the tracer (nightly
+  #     record, or restore-and-select only when its inputs changed).
+  test-vm-life:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # Nothing here is slow once the tracer is off (29s local, ~90s with
+    # install). 20 min is a hang guard with 10x headroom, not a budget —
+    # pytest-timeout(600) per test would otherwise let one hang hold the
+    # workflow's concurrency group for hours.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: apps/api/server/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Same runtime set as the shard job, minus every tracer: no
+          # pytest-cov (the module is no_cover) and no pytest-testmon (its
+          # tracer is the 40x this job exists to avoid). No pytest-xdist:
+          # the file is a single unit.
+          python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml
+          python -m pip install pytest pytest-asyncio pytest-timeout
+      - name: Run the x86 life program (one pass, no tracer)
+        run: |
+          # --durations=10: keep the straggler profile visible in the log so
+          # the next rebalance has evidence instead of a feeling.
+          python -m pytest tests/core-py/test_vm_life_program.py \
+            -q --tb=short --durations=10
 
   # ─── Whole-suite coverage floor (shards measure, this decides) ──
   # Card 20261107_112103: each shard measures only its quarter of the
