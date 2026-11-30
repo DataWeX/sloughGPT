@@ -280,7 +280,7 @@
       ],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "7bad57522a0c4c0789fa72620d62a802d9ff46e0"
+      "tree_hash": "78ccafd7c581961f4f810cf67df331ca60c0f36f"
     },
     "knowledge": {
       "class": "core-capability",
@@ -550,7 +550,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "5f6559db462352c7db0ec330b43b345e274b854a"
+      "tree_hash": "0c21e1e97261fd59198f1a717f64405f34b3e882"
     },
     "voice": {
       "class": "core-capability",

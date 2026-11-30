@@ -54,7 +54,6 @@
     "domain/infrastructure/_internal/download_manager.py": 1,
     "domain/infrastructure/_internal/external_download.py": 2,
     "domain/infrastructure/_internal/git_download.py": 2,
-    "domain/infrastructure/_internal/gpu/gpu_engine.py": 1,
     "domain/infrastructure/_internal/hf_hub.py": 3,
     "domain/infrastructure/_internal/inference_engine.py": 2,
     "domain/infrastructure/_internal/kv_cache/native.py": 1,

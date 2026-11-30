@@ -44,7 +44,6 @@
       "domain/inference/_internal/slo_embedder.py": 1,
       "domain/inference/_internal/vector_store.py": 1,
       "domain/infrastructure/_internal/cancel_manager.py": 1,
-      "domain/infrastructure/_internal/gpu/wgpu_be.py": 2,
       "domain/infrastructure/_internal/hf_hub.py": 1,
       "domain/infrastructure/_internal/inference_client.py": 1,
       "domain/infrastructure/_internal/inference_engine.py": 1,
