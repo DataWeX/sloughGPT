@@ -133,6 +133,25 @@ def test_every_boot_router_declared_path_is_served():
     assert not missing, f"declared but not served: {missing}"
 
 
+def test_repeated_boot_router_assembly_keeps_extra_boot_routers():
+    """A second app in one process must serve the SAME routes as the first.
+
+    ``_get_extra_boot_routers()`` assembles the routers that live outside the
+    generated manifest (the ``training`` package). Caching only the manifest
+    half meant every caller after the first got no ``/training/*`` route, so a
+    second lifespan in the same process — two TestClient apps in one pytest
+    run — 404'd ``/training/checkpoints`` and ``/training/export-text``
+    (card 20261201_082159).
+    """
+    from routers import get_all_routers
+
+    first = get_all_routers()
+    second = get_all_routers()
+
+    assert second == first
+    assert any("/training/checkpoints" in declared_paths(r) for r in second)
+
+
 def test_get_agents_route_resolves():
     """``GET /agents`` must exist on a production-shaped assembly.
 

@@ -55,11 +55,11 @@ def get_all_routers() -> list[APIRouter]:
     # directly in main.py pre-lifespan (needed during model load). Do NOT list
     # them in the manifest — scripts/gen_router_manifest.py keeps that exclusion
     # in sync with main.py's own imports.
-    _cached_routers = []
+    loaded: list[APIRouter] = []
     for name in ROUTER_MODULES:
         r = _try_import_router(name)
         if r is not None:
-            _cached_routers.append(r)
+            loaded.append(r)
 
     # Routers assembled at boot outside the generated manifest. The training
     # surface lives in the ``training`` package (not ``routers/``), so the
@@ -69,11 +69,17 @@ def get_all_routers() -> list[APIRouter]:
     # 20261121_102122). Reading them here keeps ONE source of truth for the
     # boot router set across the server, the gate and the tests, through the
     # same ``register_routers`` assembler.
-    routers = list(_cached_routers)
     for extra in _get_extra_boot_routers():
-        routers.append(extra)
+        loaded.append(extra)
 
-    return routers
+    # Cache the ASSEMBLED set, not just the manifest half: caching before the
+    # extras were appended meant every caller after the first got the manifest
+    # only, so a second app in the same process (two TestClient lifespans)
+    # served no /training/* route at all — 404 on /training/checkpoints and
+    # /training/export-text in test-root (card 20261201_082159).
+    _cached_routers = loaded
+
+    return _cached_routers
 
 
 def _get_extra_boot_routers() -> list[APIRouter]:
