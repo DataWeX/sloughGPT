@@ -1,0 +1,457 @@
+{
+  "$comment": "Declared product CLI surface. tests/cli/test_cli_surface_manifest.py enforces registered == declared, and that journey-less entries only shrink.",
+  "untagged_baseline": 34,
+  "commands": {
+    "adapter": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "list",
+        "info",
+        "merge",
+        "delete"
+      ]
+    },
+    "agent": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#watch-the-factory--uxagents",
+      "subcommands": [
+        "list",
+        "create",
+        "execute",
+        "orchestrate",
+        "delete"
+      ]
+    },
+    "build": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "run",
+        "init",
+        "clean",
+        "status",
+        "install"
+      ],
+      "note": "Buildroot image for the v86 browser VM \u2014 read as product; confirm."
+    },
+    "chat": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#1-chat-that-remembers-me",
+      "subcommands": []
+    },
+    "checkpoint": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "list",
+        "load",
+        "delete"
+      ]
+    },
+    "collect": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "file",
+        "url",
+        "rss",
+        "merge",
+        "stats"
+      ]
+    },
+    "companion": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "status",
+        "chat",
+        "personality",
+        "preset"
+      ]
+    },
+    "completion": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [],
+      "note": "Shell completion plumbing."
+    },
+    "dataset": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "list",
+        "stats",
+        "search",
+        "import",
+        "export",
+        "validate",
+        "info"
+      ]
+    },
+    "db": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "migrate",
+        "sync",
+        "status"
+      ]
+    },
+    "dev": {
+      "tier": "dev",
+      "journey": null,
+      "subcommands": []
+    },
+    "docker": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [
+        "start",
+        "stop",
+        "status",
+        "logs",
+        "build",
+        "shell"
+      ],
+      "note": "Deployment ops; ruling pending (operator vs devtools entry point)."
+    },
+    "docstore": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#1-chat-that-remembers-me",
+      "subcommands": [
+        "collections",
+        "list",
+        "get",
+        "delete"
+      ]
+    },
+    "error": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [
+        "recent",
+        "grouped",
+        "trends",
+        "clear",
+        "unread"
+      ]
+    },
+    "experiment": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "list",
+        "create",
+        "info",
+        "delete",
+        "metrics"
+      ]
+    },
+    "feedback": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "export",
+        "prepare"
+      ]
+    },
+    "feeds": {
+      "tier": "dev",
+      "journey": null,
+      "subcommands": [
+        "rss",
+        "json"
+      ],
+      "note": "RSS/JSON feeds generated from dev notes \u2014 developer content wearing a product noun; ruling pending."
+    },
+    "gates": {
+      "tier": "dev",
+      "journey": null,
+      "subcommands": []
+    },
+    "generate": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "hf-serve": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [],
+      "note": "Hidden alias: serve a HuggingFace model via the API."
+    },
+    "images": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#6-create-images",
+      "subcommands": [
+        "generate",
+        "gallery",
+        "styles"
+      ]
+    },
+    "knowledge": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "search",
+        "dedup",
+        "categorize",
+        "gaps",
+        "ingest"
+      ]
+    },
+    "learn": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "search",
+        "status",
+        "knowledge",
+        "train",
+        "ingest"
+      ]
+    },
+    "logger": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [
+        "watch",
+        "status"
+      ]
+    },
+    "logs": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": []
+    },
+    "memory": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#1-chat-that-remembers-me",
+      "subcommands": [
+        "stats",
+        "enable",
+        "disable",
+        "list",
+        "search",
+        "store",
+        "remember",
+        "clear",
+        "consolidate",
+        "archive"
+      ]
+    },
+    "meta_weights": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "get",
+        "stats"
+      ]
+    },
+    "model": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "list",
+        "status",
+        "info",
+        "download",
+        "export",
+        "benchmark",
+        "compare"
+      ]
+    },
+    "monitor": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [],
+      "note": "Hidden migration alias for logs \u2014 legacy, keep hidden."
+    },
+    "multimodal": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "status",
+        "dpo",
+        "video-train"
+      ]
+    },
+    "personality": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "list",
+        "load",
+        "info",
+        "create"
+      ]
+    },
+    "security": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [
+        "audit",
+        "keys"
+      ]
+    },
+    "serve": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "session": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#1-chat-that-remembers-me",
+      "subcommands": [
+        "list",
+        "messages",
+        "search"
+      ]
+    },
+    "shell": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "simulate": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "start": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "system": {
+      "tier": "operator",
+      "journey": null,
+      "subcommands": [
+        "status",
+        "info",
+        "health",
+        "stats",
+        "mole",
+        "config",
+        "optimize",
+        "setup",
+        "api"
+      ]
+    },
+    "token-tree": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "train",
+        "encode",
+        "decode",
+        "stats",
+        "similar",
+        "lineage",
+        "vocab",
+        "embedding",
+        "path",
+        "matrix",
+        "compare",
+        "merges",
+        "saved",
+        "save",
+        "load",
+        "delete"
+      ]
+    },
+    "tokenizer": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "tokenize",
+        "detokenize",
+        "analyze",
+        "vocab",
+        "merges",
+        "train",
+        "stats"
+      ]
+    },
+    "train": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#training-3-click-flow",
+      "subcommands": [
+        "feeds",
+        "start",
+        "native",
+        "quick",
+        "auto",
+        "self",
+        "eval",
+        "monitor",
+        "rlhf",
+        "demo",
+        "cloud",
+        "embed",
+        "distill",
+        "from-sessions"
+      ]
+    },
+    "tree": {
+      "tier": "dev",
+      "journey": null,
+      "subcommands": []
+    },
+    "tui": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": []
+    },
+    "vector": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "init",
+        "upsert",
+        "search",
+        "stats"
+      ]
+    },
+    "vm": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "status",
+        "run",
+        "list",
+        "info",
+        "debug"
+      ]
+    },
+    "voice": {
+      "tier": "ml",
+      "journey": "docs/UX_FLOWS.md#7-talk-out-loud",
+      "subcommands": [
+        "tts",
+        "stt"
+      ]
+    },
+    "world": {
+      "tier": "ml",
+      "journey": null,
+      "subcommands": [
+        "render",
+        "tick",
+        "analyze",
+        "diff",
+        "ingest"
+      ]
+    },
+    "wt": {
+      "tier": "dev",
+      "journey": null,
+      "subcommands": [
+        "new",
+        "ls",
+        "done"
+      ]
+    }
+  }
+}
