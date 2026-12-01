@@ -133,7 +133,10 @@ class TestWebTreeIdentity:
     def test_vite_config_hashes_realpath_the_same_way(self):
         source = VITE_CONFIG.read_text(encoding="utf-8")
         assert "createHash('sha256')" in source, "vite hash recipe changed"
-        assert "realpathSync(__dirname)" in source, "vite no longer realpath-resolves"
+        # `dirname` (path.dirname(fileURLToPath(import.meta.url))) replaced
+        # `__dirname` when the config went native-loader compatible
+        # (77d26e628); realpath resolution itself is the invariant.
+        assert "realpathSync(dirname)" in source, "vite no longer realpath-resolves"
         assert ".slice(0, 16)" in source, "vite truncation changed"
 
 
