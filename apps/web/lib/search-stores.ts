@@ -15,7 +15,7 @@ export const SEARCH_STORES: Record<string, SearchStoreMeta> = {
   members: {
     label: 'Members',
     color: 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary',
-    link: '/workspace/members',
+    link: '/workspace?tab=members',
     icon: '👥',
   },
   training_jobs: {

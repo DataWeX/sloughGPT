@@ -49,16 +49,32 @@ export const REDIRECTS: Record<string, string> = {
   '/vm': '/developer',
   '/workflow': '/feedback',
   '/tools': '/chat',
+  // Workspace consolidation (card 20261201_102959): 13 tenancy pages collapsed
+  // into ONE `/workspace` page with five URL-persisted tabs. Every retired path
+  // 307s into the tab that absorbed it, so bookmarks and deep links survive.
+  // `/workspace` itself is LIVE — never add it as a redirect source.
   '/workspace-dashboard': '/workspace',
-  '/usage': '/workspace/usage',
-  '/audit-trail': '/workspace/audit',
-  '/members': '/workspace/members',
-  '/permissions': '/workspace/members/permissions',
-  '/workspace-settings': '/workspace/settings',
-  '/api-keys': '/workspace/settings/api-keys',
-  '/notifications': '/workspace/settings/notifications',
-  '/shared-data': '/workspace/data',
-  '/workspace-search': '/workspace/data/search',
+  '/workspaces': '/workspace',
+  '/users': '/workspace?tab=members',
+  '/usage': '/workspace?tab=usage',
+  '/audit-trail': '/workspace?tab=usage',
+  '/members': '/workspace?tab=members',
+  '/permissions': '/workspace?tab=members',
+  '/workspace-settings': '/workspace?tab=settings',
+  '/api-keys': '/workspace?tab=settings',
+  '/notifications': '/workspace?tab=settings',
+  '/shared-data': '/workspace?tab=data',
+  '/workspace-search': '/workspace?tab=data',
+  '/workspace/members': '/workspace?tab=members',
+  '/workspace/members/permissions': '/workspace?tab=members',
+  '/workspace/data': '/workspace?tab=data',
+  '/workspace/data/search': '/workspace?tab=data',
+  '/workspace/usage': '/workspace?tab=usage',
+  '/workspace/audit': '/workspace?tab=usage',
+  '/workspace/settings': '/workspace?tab=settings',
+  '/workspace/settings/api-keys': '/workspace?tab=settings',
+  '/workspace/settings/notifications': '/workspace?tab=settings',
+  '/settings/workspace': '/workspace?tab=settings',
 }
 
 export function isIgnoredPath(pathname: string): boolean {
