@@ -570,8 +570,8 @@ class TestCliWiring:
 
     def test_check_asks_the_resolver_for_a_rollback_scan(self, cli_mod, monkeypatch):
         """`devtools tree` must report a worktree older than HEAD, not just staleness."""
-        from devtools import tree_command as tree_cmd
         from devtools import tree
+        from devtools import tree_command as tree_cmd
 
         seen: dict = {}
 
@@ -710,8 +710,8 @@ class TestSetCommand:
         return args
 
     def test_repoints_the_launcher_and_says_old_then_new(self, tmp_path, monkeypatch, capsys):
-        from devtools.tree_command import cmd_tree
         from devtools import tree
+        from devtools.tree_command import cmd_tree
 
         old = make_checkout(tmp_path / "old")
         new = make_checkout(tmp_path / "new")
@@ -735,8 +735,8 @@ class TestSetCommand:
         assert exit_info.value.code == 1
 
     def test_latest_adopts_the_clean_current_main_checkout(self, tmp_path, monkeypatch):
-        from devtools.tree_command import cmd_tree
         from devtools import tree
+        from devtools.tree_command import cmd_tree
 
         good = make_checkout(tmp_path / "good")
         stale = make_checkout(tmp_path / "stale", behind=3)
@@ -763,8 +763,8 @@ class TestSetCommand:
         assert launcher.resolve() == (good / "sloughgpt").resolve()
 
     def test_latest_refuses_when_the_main_checkout_is_stale(self, tmp_path, monkeypatch):
-        from devtools.tree_command import cmd_tree
         from devtools import tree
+        from devtools.tree_command import cmd_tree
 
         stale = make_checkout(tmp_path / "stale", behind=3)
         lane = make_checkout(tmp_path / "lane")
