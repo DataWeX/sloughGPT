@@ -264,7 +264,7 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "811ac098f22495fa7a0c7fe7b23428374fa692c3"
+      "tree_hash": "c69172876079b75774dd6d8f3fb61f1f1da213df"
     },
     "infrastructure": {
       "class": "core-capability",
