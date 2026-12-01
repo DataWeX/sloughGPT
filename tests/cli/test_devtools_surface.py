@@ -1,17 +1,22 @@
-"""Surface contract: developer commands exist only where developer tooling does.
+"""Surface contract: developer commands live outside the product CLI.
 
-``sloughgpt wt`` and ``sloughgpt tree`` are wired to ``packages/devtools``. In
-this repository that package is present, so both commands are advertised. A
-wheel install carries no ``packages/`` directory, and the honest product
-surface there is neither command — not one that fails with an ImportError and
-not one that exists only to apologise.
+Worktree lifecycle, checkout staleness and repo gates are developer-environment
+tooling. They used to be advertised by the product CLI (``sloughgpt wt``,
+``sloughgpt tree``, ``sloughgpt gates``) and hidden at import time when
+``packages/devtools`` was absent — a hide, not a separation: a checkout still
+carried them. The product CLI now registers none of them, and the developer
+surface is the devtools entry point (``devtools wt|tree|gates`` /
+``python -m devtools ...``).
 
-The wheel case runs in a subprocess because the answer is decided at import
-time (the CLI pops the commands once, at module load).
+``feeds`` was a client of ``/feeds/*`` routes that no longer exist anywhere in
+``apps/api``; it is deleted, not relocated.
 
-Note the CLI is not click: ``core.framework`` keeps leaf commands in
-``cli.commands`` and command *groups* in ``cli.groups``, so ``wt`` (a group)
-and ``tree`` (a command) are asserted in different places.
+``dev`` is the one exception still in the product CLI: the dev-server loop is
+being ported to ``devtools dev`` in a follow-up, so the command has not been
+cut before its replacement exists.
+
+The entry-point cases run in a subprocess because the answer is decided at
+import time and at process start.
 """
 
 import os
@@ -20,45 +25,62 @@ import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CLI_SRC = os.path.join(REPO, "apps", "cli", "src")
+DEVTOOLS_SRC = os.path.join(REPO, "packages", "devtools", "src")
+
+REMOVED = ("wt", "tree", "gates", "feeds")
 
 
-def test_repository_checkout_advertises_dev_commands():
+def _product_cli():
     sys.path.insert(0, CLI_SRC)
     try:
         from apps.cli.src import cli as mod
     finally:
         sys.path.remove(CLI_SRC)
-    assert "wt" in mod.cli.groups, "the worktree group should be advertised from a checkout"
-    assert "tree" in mod.cli.commands, "the tree command should be advertised from a checkout"
+    return mod
 
 
-def test_wheel_install_hides_dev_commands():
-    """With devtools unimportable, the product surface has no dev commands."""
-    script = """
-import sys
-import importlib.abc
+def test_product_cli_never_advertises_developer_commands():
+    """Not in a checkout, not in a wheel — the product surface carries none."""
+    mod = _product_cli()
+    present = sorted(name for name in REMOVED if name in mod.cli.commands or name in mod.cli.groups)
+    assert present == [], f"developer commands leaked into the product CLI: {present}"
 
-class Block(importlib.abc.MetaPathFinder):
-    def find_spec(self, name, path=None, target=None):
-        if name == "devtools" or name.startswith("devtools."):
-            raise ImportError("no devtools in a wheel install")
-        return None
 
-sys.meta_path.insert(0, Block())
-sys.path.insert(0, %r)
-import cli
-present = sorted(
-    [c for c in ("tree",) if c in cli.cli.commands]
-    + [g for g in ("wt",) if g in cli.cli.groups]
-)
-print(",".join(present))
-""" % (CLI_SRC,)
-    out = subprocess.run(
-        [sys.executable, "-c", script],
+def test_product_cli_keeps_the_dev_loop_until_its_replacement_lands():
+    """`dev` stays until `devtools dev` exists — the cut must not precede the port."""
+    mod = _product_cli()
+    assert "dev" in mod.cli.commands, "dev was cut before devtools dev replaced it"
+
+
+def _devtools(*args: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join([DEVTOOLS_SRC, REPO])
+    return subprocess.run(
+        [sys.executable, "-m", "devtools", *args],
         cwd=REPO,
         capture_output=True,
         text=True,
         timeout=180,
+        env=env,
     )
+
+
+def test_devtools_entry_point_carries_the_three_moved_commands():
+    out = _devtools("--help")
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "", f"dev commands leaked into a wheel surface: {out.stdout!r}"
+    for command in ("wt", "tree", "gates"):
+        assert command in out.stdout, f"devtools lost `{command}`:\n{out.stdout}"
+
+
+def test_devtools_wt_keeps_its_subcommands():
+    out = _devtools("wt", "--help")
+    assert out.returncode == 0, out.stderr
+    for sub in ("new", "ls", "done"):
+        assert sub in out.stdout, f"devtools wt lost `{sub}`:\n{out.stdout}"
+
+
+def test_devtools_tree_keeps_its_flags():
+    out = _devtools("tree", "--help")
+    assert out.returncode == 0, out.stderr
+    for flag in ("--set", "--list", "--resolve"):
+        assert flag in out.stdout, f"devtools tree lost `{flag}`:\n{out.stdout}"

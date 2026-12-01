@@ -1,6 +1,6 @@
-"""Worktree lifecycle command — `sloughgpt wt new|ls|done`.
+"""Worktree lifecycle command — `devtools wt new|ls|done`.
 
-`sloughgpt tree` answers *which tree am I running, and is it stale*. This
+`devtools tree` answers *which tree am I running, and is it stale*. This
 answers the other half: **who owns a tree, is its branch merged, and may it be
 removed** — so a lane is created with one command and reaped with one command
 instead of accumulating as a directory nobody dares delete.
@@ -9,10 +9,10 @@ The failure it exists for is measured, not hypothetical: 65 registered
 worktrees, 9 carrying their own `node_modules`, and a primary checkout whose
 working tree had silently reverted a landed `done` commit for three hours.
 
-    sloughgpt wt new 20261128_103632   # create the lane, claim it
-    sloughgpt wt ls                    # what is live, dead, and why
-    sloughgpt wt done                  # reap this lane (card must be done)
-    sloughgpt wt done --all            # reap every provably dead lane
+    devtools wt new 20261128_103632   # create the lane, claim it
+    devtools wt ls                    # what is live, dead, and why
+    devtools wt done                  # reap this lane (card must be done)
+    devtools wt done --all            # reap every provably dead lane
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def cmd_wt_new(args) -> int:
     log.success(f"Lane {path.name} -> {branch}")
     _report_shared(path, getattr(args, "root", None))
     log.info(f"cd {path}")
-    log.info("Claim recorded. Reap it with `sloughgpt wt done` once the card is done.")
+    log.info("Claim recorded. Reap it with `devtools wt done` once the card is done.")
     return 0
 
 
@@ -109,7 +109,7 @@ def cmd_wt_ls(args) -> int:
 
     dead = [item for item in items if item.state == "dead"]
     if dead:
-        log.info(f"{len(dead)} reapable — `sloughgpt wt done --all` removes them")
+        log.info(f"{len(dead)} reapable — `devtools wt done --all` removes them")
     return 0
 
 
@@ -148,7 +148,7 @@ def cmd_wt_done(args) -> int:
 
 
 def cmd_wt(args) -> int:
-    """Dispatch `sloughgpt wt <subcommand>`."""
+    """Dispatch `devtools wt <subcommand>`."""
     sub = getattr(args, "subcommand", None)
     if sub == "new":
         return cmd_wt_new(args)

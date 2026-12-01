@@ -204,7 +204,7 @@ def create(
     branch = f"{LANE_PREFIX}{slug}"
 
     if path.exists():
-        raise WorktreeError(f"{path} already exists — reap it with `sloughgpt wt done {path}`")
+        raise WorktreeError(f"{path} already exists — reap it with `devtools wt done {path}`")
     if _branch_exists(root_path, branch):
         raise WorktreeError(f"branch {branch} already exists — delete it or pick another title")
     if (

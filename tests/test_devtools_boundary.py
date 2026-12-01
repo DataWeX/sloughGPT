@@ -28,9 +28,8 @@ BASELINE = Path(__file__).resolve().parent / "devtools_boundary_baseline.json"
 #: The only places the developer-facing CLI may wire itself to devtools.
 #: Shrink-only in spirit: a new importer means a new product-side dependency.
 CLI_WIRING = {
-    "apps/cli/src/cli.py",
-    "apps/cli/src/commands/tree.py",
-    "apps/cli/src/commands/dev.py",
+    "apps/cli/src/cli.py",  # banner tree stamp (a read, not a command)
+    "apps/cli/src/commands/dev.py",  # dev-server web-tree header
 }
 
 

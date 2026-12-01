@@ -77,7 +77,7 @@ def find_config(start: Path | str | None = None) -> Path | None:
 
     Search order matters: an explicit ``start``, then the repository this
     package lives in, then the caller's cwd. The package's own location comes
-    before cwd because the CLI is run from anywhere — ``sloughgpt tree`` in
+    before cwd because the CLI is run from anywhere — ``devtools tree`` in
     ``$HOME`` must still read the repository's policy, not silently fall back
     to defaults.
     """

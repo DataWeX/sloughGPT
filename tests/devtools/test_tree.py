@@ -213,7 +213,7 @@ class TestSummaryAndNotice:
 
         info = tree.tree_info(make_checkout(tmp_path / "tree", behind=1))
         notice = tree.stale_notice(info, {})
-        assert notice and "sloughgpt tree --set latest" in notice
+        assert notice and "devtools tree --set latest" in notice
 
     def test_current_tree_is_silent(self, tmp_path):
         from devtools import tree
@@ -542,7 +542,13 @@ class TestRollbackDetection:
 
 
 class TestCliWiring:
-    """The resolver is only useful if the command that reports it exists."""
+    """The resolver is only useful if the command that reports it exists.
+
+    The command moved out of the product CLI: `sloughgpt tree` is now
+    `devtools tree`, parsed by the devtools entry point. The startup warning
+    still lives in the product CLI (it fires for checkout users), so it keeps
+    its own assertions below.
+    """
 
     @pytest.fixture
     def cli_mod(self):
@@ -550,18 +556,21 @@ class TestCliWiring:
 
         return cli
 
-    def test_tree_command_is_registered(self, cli_mod):
-        assert "tree" in cli_mod.cli.commands
+    def test_tree_command_is_registered(self):
+        from devtools.cli import build_parser
 
-    def test_tree_command_declares_its_switches(self, cli_mod):
-        """The command's vocabulary is declared once, in the decorator."""
-        cmd = cli_mod.cli.commands["tree"]
-        names = {name for opt in cmd.options for name in opt.names}
-        assert {"--resolve", "--list", "--set"} <= names
+        assert build_parser().parse_args(["tree"]).command == "tree"
+
+    def test_tree_command_declares_its_switches(self):
+        """The command's vocabulary is declared once, in the parser."""
+        from devtools.cli import build_parser
+
+        args = build_parser().parse_args(["tree", "--set", "latest", "--list", "--resolve"])
+        assert (args.set, args.list, args.resolve) == ("latest", True, True)
 
     def test_check_asks_the_resolver_for_a_rollback_scan(self, cli_mod, monkeypatch):
-        """`sloughgpt tree` must report a worktree older than HEAD, not just staleness."""
-        from commands import tree as tree_cmd
+        """`devtools tree` must report a worktree older than HEAD, not just staleness."""
+        from devtools import tree_command as tree_cmd
         from devtools import tree
 
         seen: dict = {}
@@ -585,7 +594,7 @@ class TestCliWiring:
         assert seen.get("rollback") is True
 
     def test_list_asks_the_resolver_for_a_rollback_scan(self, monkeypatch):
-        from commands import tree as tree_cmd
+        from devtools import tree_command as tree_cmd
 
         seen: dict = {}
 
@@ -598,13 +607,12 @@ class TestCliWiring:
 
         assert seen.get("rollback") is True
 
-    def test_resolve_prints_the_tree_for_scripts(self, cli_mod, capsys):
-        from core.framework import parse_args
+    def test_resolve_prints_the_tree_for_scripts(self, capsys):
         from devtools import tree
+        from devtools.cli import build_parser
+        from devtools.tree_command import cmd_tree
 
-        cmd = cli_mod.cli.commands["tree"]
-        kwargs, _ = parse_args(["--resolve"], cmd.options, [])
-        cmd.func(**kwargs)
+        cmd_tree(build_parser().parse_args(["tree", "--resolve"]))
 
         assert capsys.readouterr().out.strip() == str(tree.resolve_tree())
 
@@ -702,7 +710,7 @@ class TestSetCommand:
         return args
 
     def test_repoints_the_launcher_and_says_old_then_new(self, tmp_path, monkeypatch, capsys):
-        from commands.tree import cmd_tree
+        from devtools.tree_command import cmd_tree
         from devtools import tree
 
         old = make_checkout(tmp_path / "old")
@@ -719,7 +727,7 @@ class TestSetCommand:
         assert launcher.resolve() == (new / "sloughgpt").resolve()
 
     def test_refusal_is_a_nonzero_exit_not_a_traceback(self, tmp_path, capsys):
-        from commands.tree import cmd_tree
+        from devtools.tree_command import cmd_tree
 
         with pytest.raises(SystemExit) as exit_info:
             cmd_tree(self._args(set=str(tmp_path / "not-a-checkout")))
@@ -727,7 +735,7 @@ class TestSetCommand:
         assert exit_info.value.code == 1
 
     def test_latest_adopts_the_clean_current_main_checkout(self, tmp_path, monkeypatch):
-        from commands.tree import cmd_tree
+        from devtools.tree_command import cmd_tree
         from devtools import tree
 
         good = make_checkout(tmp_path / "good")
@@ -755,7 +763,7 @@ class TestSetCommand:
         assert launcher.resolve() == (good / "sloughgpt").resolve()
 
     def test_latest_refuses_when_the_main_checkout_is_stale(self, tmp_path, monkeypatch):
-        from commands.tree import cmd_tree
+        from devtools.tree_command import cmd_tree
         from devtools import tree
 
         stale = make_checkout(tmp_path / "stale", behind=3)

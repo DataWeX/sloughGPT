@@ -1,6 +1,6 @@
 {
   "$comment": "Declared product CLI surface. tests/cli/test_cli_surface_manifest.py enforces registered == declared, and that journey-less entries only shrink.",
-  "untagged_baseline": 34,
+  "untagged_baseline": 30,
   "commands": {
     "adapter": {
       "tier": "ml",
@@ -155,20 +155,6 @@
         "export",
         "prepare"
       ]
-    },
-    "feeds": {
-      "tier": "dev",
-      "journey": null,
-      "subcommands": [
-        "rss",
-        "json"
-      ],
-      "note": "RSS/JSON feeds generated from dev notes \u2014 developer content wearing a product noun; ruling pending."
-    },
-    "gates": {
-      "tier": "dev",
-      "journey": null,
-      "subcommands": []
     },
     "generate": {
       "tier": "ml",
@@ -394,11 +380,6 @@
         "from-sessions"
       ]
     },
-    "tree": {
-      "tier": "dev",
-      "journey": null,
-      "subcommands": []
-    },
     "tui": {
       "tier": "ml",
       "journey": null,
@@ -442,15 +423,6 @@
         "analyze",
         "diff",
         "ingest"
-      ]
-    },
-    "wt": {
-      "tier": "dev",
-      "journey": null,
-      "subcommands": [
-        "new",
-        "ls",
-        "done"
       ]
     }
   }

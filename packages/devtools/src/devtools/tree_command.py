@@ -1,6 +1,6 @@
-"""Tree command — which checkout this CLI runs from, and switching it.
+"""Tree command — which checkout the launcher runs from, and switching it.
 
-`sloughgpt tree` is the CLI's answer to the incident in
+`devtools tree` is the developer surface for the incident in
 `packages/devtools/src/devtools/tree.py`'s docstring: the launcher is tree-bound,
 so whatever it points at is the code being run, and that is invisible from the
 command line. This command makes it visible (`--resolve` for scripts,
@@ -12,19 +12,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-try:  # developer tooling ships with the repository, not the wheel
-    from devtools import tree as tree_mod
-except ImportError:  # pragma: no cover - wheel install
-    tree_mod = None  # type: ignore[assignment]
-
+from devtools import tree as tree_mod
 from domain.logging import get_global
 
 log = get_global()
-
-_MISSING = (
-    "sloughgpt tree: developer tooling is not installed "
-    "(packages/devtools ships with the repository, not the product)"
-)
 
 
 def _summary(info: tree_mod.TreeInfo) -> str:
@@ -41,7 +32,7 @@ def _print_check(info: tree_mod.TreeInfo) -> None:
     reason = info.stale_reason()
     if reason:
         log.warning(reason)
-        log.info("Switch with: sloughgpt tree --set latest")
+        log.info("Switch with: devtools tree --set latest")
     else:
         log.info("This is the code the launcher runs (SLO_TREE overrides it).")
     if info.rolled_back:
@@ -106,9 +97,6 @@ def _do_set(target: str) -> int:
 
 def cmd_tree(args):
     """Show or switch which checkout the launcher runs."""
-    if tree_mod is None:
-        raise SystemExit(_MISSING)
-
     target = getattr(args, "set", None)
 
     if target is not None:

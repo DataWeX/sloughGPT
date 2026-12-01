@@ -422,47 +422,6 @@ def completion(shell):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# Gates — static invariant checks as a product feature (card 20261112_060632)
-# ═══════════════════════════════════════════════════════════════════════
-
-
-@cli.command(help="Run the static gates (command parity, domain baseline, router manifest)")
-@click.option(
-    "--strict",
-    is_flag=True,
-    help="Also fail on known (baselined) findings — debt the baseline tolerates",
-)
-def gates(strict):
-    """Report on the repo's static invariants without running the test suite.
-
-    \b
-    Examples:
-      sloughgpt gates             # fail only on new drift
-      sloughgpt gates --strict    # also fail on baselined known gaps
-    """
-    from domain.gates import run_gates
-
-    reports = run_gates()
-    failed = False
-    for report in reports:
-        mark = "ok" if report.ok else "FAIL"
-        echo(f"  {report.name}: {mark}" + (f" ({len(report.known)} known)" if report.known else ""))
-        for finding in report.findings:
-            echo(f"    - {finding}")
-        if strict:
-            for known in report.known:
-                echo(f"    ~ {known}")
-        if not report.ok:
-            failed = True
-        elif strict and report.known:
-            failed = True
-    if failed:
-        echo("gates: FAILED" + (" (--strict)" if strict else ""))
-        sys.exit(1)
-    echo("gates: all green")
-
-
-# ═══════════════════════════════════════════════════════════════════════
 # Serve & Chat
 # ═══════════════════════════════════════════════════════════════════════
 
@@ -504,119 +463,6 @@ def generate(ctx, prompt, model, max_tokens, temperature):
         port=ctx.obj["port"],
     )
     cmd_generate(args)
-
-
-@cli.command(help="Show or switch which checkout the launcher runs")
-@click.option("--set", metavar="TARGET", default=None, help="Adopt a tree: 'latest' or a path")
-@click.option("--list", "list_", is_flag=True, help="List every worktree and its staleness")
-@click.option("--resolve", is_flag=True, help="Print the tree path only (for scripts)")
-def tree(resolve, list_, set):  # noqa: A002 — the flag name is the CLI vocabulary
-    """Which checkout is running, and how far behind it is.
-
-    The launcher is tree-bound: `sloughgpt` runs `$TREE/cli.py`, so its symlink
-    target is the code in effect. A stale target runs month-old code silently,
-    which is what `--check`, `--list` and `--set` exist to surface and fix.
-
-    \b
-    Examples:
-      sloughgpt tree                 # this tree, its branch, commits behind
-      sloughgpt tree --resolve       # just the path
-      sloughgpt tree --list          # every worktree
-      sloughgpt tree --set latest    # adopt the best clean, current tree
-    """
-    from commands.tree import cmd_tree
-
-    args = _ns(resolve=resolve, list=list_, set=set)
-    cmd_tree(args)
-
-
-@cli.group(name="wt", help="Worktree lifecycle: create a lane, list lanes, reap finished ones")
-def wt():
-    """Worktree lifecycle — one lane per card, reaped when the card closes.
-
-    `sloughgpt tree` says which tree is running; `sloughgpt wt` says which
-    trees exist, who owns them, and which ones are finished. Creation claims;
-    reaping releases. A tree with no card is a leak, not a workspace.
-    """
-
-
-def _devtools_cmd_wt(args):
-    """Run a worktree action through ``packages/devtools``.
-
-    The lifecycle logic is developer tooling, not a product capability, so it
-    lives beside the app rather than inside it. A wheel install has no
-    ``packages/`` directory — the honest answer there is "this install does not
-    carry developer tooling", not an ImportError traceback.
-    """
-    try:
-        from devtools.commands import cmd_wt
-    except ImportError:
-        raise SystemExit(
-            "sloughgpt wt: developer tooling is not installed "
-            "(packages/devtools ships with the repository, not the product)"
-        )
-    raise SystemExit(cmd_wt(args))
-
-
-@wt.command(name="new", help="Create the lane worktree for a card and claim it")
-@click.option("--card", default=None, help="Card id the lane belongs to")
-@click.option("--title", default=None, help="Lane title (default: the card's own title)")
-@click.option("--base", default=None, help="Base ref to branch from (default: origin/main)")
-@click.option("--root", default=None, help="Repository root (default: this checkout)")
-def wt_new(card, title, base, root):
-    """Create the worktree for a card, claim it, and print where it is.
-
-    \b
-    Examples:
-      sloughgpt wt new 20261128_103632
-      sloughgpt wt new --title "shared node_modules" --base main
-    """
-    _devtools_cmd_wt(_ns(subcommand="new", card=card, title=title, base=base, root=root))
-
-
-@wt.command(name="ls", help="List every worktree with its lifecycle state")
-@click.option("--root", default=None, help="Repository root (default: this checkout)")
-def wt_ls(root):
-    """List live, dead and idle worktrees, and why each is not reapable."""
-    _devtools_cmd_wt(_ns(subcommand="ls", root=root))
-
-
-@wt.command(name="done", help="Reap a finished lane (card done, branch merged, clean)")
-@click.argument("path", required=False)
-@click.option("--all", "all_", is_flag=True, help="Reap every provably dead lane")
-@click.option("--force", is_flag=True, help="Override the gates (says so in the output)")
-@click.option("--root", default=None, help="Repository root (default: this checkout)")
-def wt_done(path, all_, force, root):
-    """Remove the lane's worktree, delete its branch, release its claim.
-
-    Refuses unless the card is done, the branch is merged into origin/main,
-    the tree is clean, and no other live session claims it.
-
-    \b
-    Examples:
-      sloughgpt wt done              # this lane
-      sloughgpt wt done --all        # every provably dead lane
-      sloughgpt wt done .wt-x --force
-    """
-    _devtools_cmd_wt(_ns(subcommand="done", path=path, all=all_, force=force, root=root))
-
-
-# Worktree lifecycle is developer tooling (packages/devtools), so both the
-# `wt` group and the `tree` command are only advertised when that package is
-# importable. `tree` answers "which checkout am I running" — a question that
-# only exists when the launcher runs from a checkout; a wheel install is not
-# tree-bound, so it should carry neither, rather than a command that exists
-# only to apologise.
-try:
-    import devtools as _devtools  # noqa: F401
-
-    _HAS_DEVTOOLS = True
-except ImportError:  # pragma: no cover - wheel install
-    _HAS_DEVTOOLS = False
-
-if not _HAS_DEVTOOLS:
-    cli.commands.pop("tree", None)
-    cli.groups.pop("wt", None)
 
 
 @cli.command(help="Start API + Web dev servers")
@@ -1253,13 +1099,6 @@ from groups.db import register as _register_db
 
 _register_db(cli)
 
-# ═══════════════════════════════════════════════════════════════════════
-# feeds — RSS and JSON feed generation
-# ═══════════════════════════════════════════════════════════════════════
-
-from groups.feeds import register as _register_feeds
-
-_register_feeds(cli)
 
 # ═══════════════════════════════════════════════════════════════════════
 # Entry point

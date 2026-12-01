@@ -9,5 +9,8 @@ description = "devtools — worktree lifecycle and derived-state sharing (develo
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+devtools = "devtools.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]

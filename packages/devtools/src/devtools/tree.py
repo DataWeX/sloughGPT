@@ -18,7 +18,7 @@ Rules, and why:
 * **A branch name is not staleness.** Lane branches are legitimately ahead;
   being *behind* ``origin/main`` is the signal.
 
-The counter is exposed as ``sloughgpt tree`` (plus one line on stderr at
+The counter is exposed as ``devtools tree`` (plus one line on stderr at
 startup), so the honest answer to "which code am I running" is one command,
 not an archaeology session.
 """
@@ -448,7 +448,7 @@ def summary_line(info: TreeInfo, *, path: bool = True, max_width: int | None = N
     """``path  branch @ head  (current | N behind)`` — the one-line identity.
 
     ``path=False`` swaps the full path for the checkout's directory name, which
-    is what a banner has room for; ``sloughgpt tree`` keeps the full path.
+    is what a banner has room for; ``devtools tree`` keeps the full path.
 
     ``max_width`` keeps the line inside a fixed budget **without ever dropping
     the status**. That was the defect a long lane name exposed: the banner used
@@ -510,7 +510,7 @@ def stale_notice(info: TreeInfo | None = None, env: dict[str, str] | None = None
         return None
     info = info or tree_info(resolve_tree(env))
     reason = info.stale_reason()
-    notice = f"! {reason} — run `sloughgpt tree --set latest` to switch" if reason else None
+    notice = f"! {reason} — run `devtools tree --set latest` to switch" if reason else None
     _notice_cache[key] = notice
     return notice
 

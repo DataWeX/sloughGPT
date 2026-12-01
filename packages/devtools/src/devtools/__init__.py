@@ -17,15 +17,15 @@ Modules
 ``policy``
     The declarations those modules obey, read from ``devtools.toml``.
 ``commands``
-    Presentation for the ``sloughgpt wt`` command (the CLI only wires click).
+    Presentation for the ``devtools wt`` command (the CLI only wires click).
 
 Dependency direction: devtools may know about the product (it logs through
 ``domain.logging`` and reports on checkouts); the product must never depend on
 devtools — ``domain/`` may not import it, and only the CLI wires commands to it
-(``sloughgpt wt`` disappears from a wheel install, where this package is
+(``devtools wt`` disappears from a wheel install, where this package is
 absent). ``tests/test_devtools_boundary.py`` holds both halves of that line.
 """
 
 from __future__ import annotations
 
-__all__ = ["commands", "derived", "policy", "tree", "worktree"]
+__all__ = ["cli", "commands", "derived", "policy", "tree", "worktree"]
