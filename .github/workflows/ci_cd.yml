@@ -561,7 +561,14 @@ jobs:
           # test-core-py already installs pillow).
           # zstandard: tests/downcraft/test_compression_resume.py[zstd] —
           # the helper imports it lazily; without it that param errors.
-          python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml setuptools zstandard
+          # lz4: tests/downcraft (compress + compression_resume) — the
+          # default-compression path; test-core-py already installs it.
+          # websockets: tests/avion CDP driver (`cdp` extra of
+          # packages/avion) — 8 avion suites raise "websockets is not
+          # installed" without it. Both were red on every main run
+          # (46438099912: 30 lz4 + 8 websockets failures). Restore signal:
+          # install the optional extras the ported suites import.
+          python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml setuptools zstandard lz4 websockets
           python -m pip install pytest pytest-asyncio pytest-cov pytest-xdist pytest-timeout
           # tests/test_format_staged.py runs scripts/format_staged.py, which
           # invokes `python -m ruff`; without it those 4 tests fail on every PR.

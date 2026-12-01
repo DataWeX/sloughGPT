@@ -100,7 +100,7 @@ class TestSimpleEmbed:
         b = mgr._simple_embed("gamma beta alpha")
         np.testing.assert_allclose(a, b)
 
-    def test_stable_across_processes(self):
+    def test_stable_across_processes(self, request):
         """Embeddings must not depend on the process hash seed.
 
         The old fallback used builtin `hash()`, which Python salts per process:
@@ -110,6 +110,7 @@ class TestSimpleEmbed:
         import os
         import subprocess
         import sys
+        from pathlib import Path
 
         code = (
             "from domain.feedback._internal.meta_weights import MetaWeightManager\n"
@@ -118,23 +119,41 @@ class TestSimpleEmbed:
             "v = m._simple_embed('count 1 to 10 one per line')\n"
             "print(','.join(f'{x:.6f}' for x in v))\n"
         )
-        # pytest.ini's `pythonpath = ...` patches only the parent's sys.path;
-        # the child sees env vars alone, and `domain.feedback.__init__` pulls
-        # in `mogdb` (never pip-installed in CI's test-core-py job). Mirror
-        # the parent's import path so the subprocess imports the same tree.
-        child_pythonpath = os.pathsep.join(p for p in sys.path if p)
+        # The child must import the SAME tree as the parent. Mirroring the
+        # worker's whole live `sys.path` (the previous approach) leaked paths
+        # other test modules append at import time: `tests/` carries a
+        # `mogdb/` fixture stub, so with `tests/` ahead of
+        # `packages/mogdb/src` the child resolved `mogdb` to the fixture and
+        # died with "cannot import name 'MogDB'". That red only appeared
+        # inside a shard, never in isolation, and `check=True` hid the cause.
+        # The declarative source is pytest.ini's `pythonpath`: exactly the
+        # import roots the suite is configured with, and nothing else.
+        rootdir = Path(request.config.rootpath)
+        import_roots = [str(rootdir / p) for p in request.config.getini("pythonpath") if p]
+        child_pythonpath = os.pathsep.join(dict.fromkeys(import_roots))
         outs = []
         for seed in ("0", "12345"):
             env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=child_pythonpath)
-            outs.append(
-                subprocess.run(
-                    [sys.executable, "-c", code],
-                    capture_output=True,
-                    text=True,
-                    env=env,
-                    check=True,
-                ).stdout.strip()
+            proc = subprocess.run(
+                [sys.executable, "-c", code],
+                capture_output=True,
+                text=True,
+                env=env,
             )
+            # `check=True` used to surface only "returned non-zero exit
+            # status 1" with the child's stderr swallowed — main ran red on
+            # this for days with no cause in the log (run 46438099912).
+            # A child that dies here is an *environment* failure (it sees
+            # env vars only), never an embed regression, and the traceback
+            # is the whole diagnosis: print it.
+            assert proc.returncode == 0, (
+                f"child embed failed (seed={seed}, rc={proc.returncode}) — the "
+                "subprocess sees env vars only, so this is an import/"
+                "environment failure, not an embed regression\n"
+                f"PYTHONPATH={child_pythonpath}\n"
+                f"stderr:\n{proc.stderr}"
+            )
+            outs.append(proc.stdout.strip())
         assert outs[0] == outs[1]
 
 

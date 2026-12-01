@@ -7,13 +7,13 @@
       "deferred": "charter ruling: migrate when the site is next touched",
       "followup": "stage-3/4 migration candidate the audit parked — greppable backlog"
     },
-    "site_count": 242
+    "site_count": 244
   },
   "entries": {
     "apps/api/server/infrastructure/inference_pool.py::InferencePool.run_generator": {
-      "reason": "producer thread feeding a result queue, joined under a deadline — pump bound to a live handle",
+      "reason": "TWO sites, both deliberate: (1) producer thread feeding a result queue, joined under a deadline — pump bound to a live handle; (2) the stage-4 async escape `await asyncio.to_thread(thread.join, 5)` that keeps a wedged worker from stalling the event loop during stream teardown (b87f44ab2, charter stage 4) — the join is exactly the blocking call that must not run on the loop",
       "kind": "grandfathered",
-      "count": 1
+      "count": 2
     },
     "apps/api/server/infrastructure/startup.py::_start_engine_watcher": {
       "reason": "watcher loop bound to the engine child process handle",
@@ -572,6 +572,11 @@
     },
     "apps/api/server/routers/models.py::ModelsRouter.get_engine_status": {
       "reason": "stage-4 grandfathered async escape: micro-I/O / short compute stays per the duration rule (charter stage 4)",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/models.py::ModelsRouter.list_external_models": {
+      "reason": "stage-4 grandfathered async escape: micro-I/O / short compute stays per the duration rule (charter stage 4) — a slow/hung upstream must not stall the event loop for every other route/stream (b87f44ab2, same seam as routers/tokenizer.py::_fetch)",
       "kind": "grandfathered",
       "count": 1
     },
