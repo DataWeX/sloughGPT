@@ -3329,13 +3329,17 @@ class SloMultiHeadAttention(SloLayer):
         scale_f = float(scale)
         Q_t = Q.data.transpose(0, 2, 1, 3)  # (B,H,N,E)
         K_t = K_exp.data.transpose(0, 2, 3, 1)  # (B,H,E,M)
-        scores_np = np.matmul(Q_t, K_t) * scale_f
+        scores_np = np.matmul(Q_t, K_t)
+        scores_np *= scale_f
         if mask is not None:
-            scores_np = scores_np + mask.data
-        scores_max = scores_np.max(axis=-1, keepdims=True)
-        attn_np = np.exp(scores_np - scores_max)
-        attn_sum = attn_np.sum(axis=-1, keepdims=True)
-        attn_np = attn_np / attn_sum
+            scores_np += mask.data
+        # Softmax in place: the score matrix is (B,H,N,M), so the three
+        # temporaries the out-of-place form allocates are seq^2-sized each.
+        # Same arithmetic, bit-identical output (card 20261101_144012).
+        scores_np -= scores_np.max(axis=-1, keepdims=True)
+        np.exp(scores_np, out=scores_np)
+        scores_np /= scores_np.sum(axis=-1, keepdims=True)
+        attn_np = scores_np
         out_np = np.matmul(attn_np, V_exp.data.transpose(0, 2, 1, 3))
         out_np = out_np.transpose(0, 2, 1, 3)  # (B,N,H,E)
         out_np = out_np.reshape(B, N, H * E)
@@ -3466,11 +3470,15 @@ class SloMultiHeadAttention(SloLayer):
             if reps > 1:
                 K_r = np.repeat(K_r, reps, axis=2)
                 V_r = np.repeat(V_r, reps, axis=2)
-            scores = np.einsum("bnhd,bmhd->bhnm", Q_r, K_r) * scale_f
+            scores = np.einsum("bnhd,bmhd->bhnm", Q_r, K_r)
+            scores *= scale_f
             if mask is not None:
-                scores = scores + mask
-            attn = np.exp(scores - scores.max(axis=-1, keepdims=True))
-            attn = attn / attn.sum(axis=-1, keepdims=True)
+                scores += mask
+            # In-place softmax — see _attention_4d for the rationale.
+            scores -= scores.max(axis=-1, keepdims=True)
+            np.exp(scores, out=scores)
+            scores /= scores.sum(axis=-1, keepdims=True)
+            attn = scores
             out = np.einsum("bhnm,bmhd->bnhd", attn, V_r).reshape(B, N, H * E)
         return self.W_o.forward_numpy(out), (K_r, V_r)
 

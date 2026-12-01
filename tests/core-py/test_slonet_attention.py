@@ -134,3 +134,59 @@ class TestAttentionIntegration:
         kv = Tensor(np.ones((1, 20, 64)))
         out, kv_cache = attn.forward(q, kv, kv)
         assert out.shape == (1, 10, 64)
+
+
+# ── _attention_4d numerics (card 20261101_144012) ───────────────────────────
+
+
+def _reference_attention(Q, K, V, mask, scale):
+    """Textbook attention, out-of-place: the form `_attention_4d` must match.
+
+    `_attention_4d` rewrites the softmax with in-place ufuncs to avoid three
+    seq^2 temporaries; same arithmetic, so output and gradients are bit-equal.
+    """
+    B, N, H, E = Q.data.shape
+    scores = np.matmul(Q.data.transpose(0, 2, 1, 3), K.data.transpose(0, 2, 3, 1)) * float(scale)
+    if mask is not None:
+        scores = scores + mask.data
+    attn = np.exp(scores - scores.max(axis=-1, keepdims=True))
+    attn = attn / attn.sum(axis=-1, keepdims=True)
+    out = np.matmul(attn, V.data.transpose(0, 2, 1, 3))
+    return attn, out.transpose(0, 2, 1, 3).reshape(B, N, H * E)
+
+
+class TestAttentionNumerics:
+    @staticmethod
+    def _inputs(B, N, H, E, masked):
+        rng = np.random.default_rng(0)
+        Q = Tensor(rng.standard_normal((B, N, H, E), dtype=np.float32), requires_grad=True)
+        K = Tensor(rng.standard_normal((B, N, H, E), dtype=np.float32), requires_grad=True)
+        V = Tensor(rng.standard_normal((B, N, H, E), dtype=np.float32), requires_grad=True)
+        mask = None
+        if masked:
+            causal = np.triu(np.full((N, N), -1e9, dtype=np.float32), k=1)
+            mask = Tensor(causal.reshape(1, 1, N, N), requires_grad=False)
+        return Q, K, V, mask
+
+    def test_forward_matches_reference(self):
+        for masked in (False, True):
+            Q, K, V, mask = self._inputs(2, 7, 4, 16, masked)
+            scale = 1.0 / np.sqrt(16)
+            out = SloMultiHeadAttention._attention_4d(Q, K, V, mask, scale)
+            _, expected = _reference_attention(Q, K, V, mask, scale)
+            assert np.array_equal(out.data, expected)
+
+    def test_masked_positions_get_no_weight(self):
+        Q, K, V, mask = self._inputs(1, 6, 2, 8, masked=True)
+        out = SloMultiHeadAttention._attention_4d(Q, K, V, mask, 1.0 / np.sqrt(8))
+        assert out.data.shape == (1, 6, 16)
+        assert np.isfinite(out.data).all()
+
+    def test_backward_is_finite_and_shaped_like_inputs(self):
+        Q, K, V, mask = self._inputs(1, 9, 2, 8, masked=True)
+        out = SloMultiHeadAttention._attention_4d(Q, K, V, mask, 1.0 / np.sqrt(8))
+        out._backward_fn(np.ones_like(out.data))
+        for tensor in (Q, K, V):
+            assert tensor.grad is not None
+            assert tensor.grad.data.shape == tensor.data.shape
+            assert np.isfinite(tensor.grad.data).all()

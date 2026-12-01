@@ -742,7 +742,10 @@ def do_compare(args) -> int:
             return min(vals) if vals else None
 
         nf, of = _best_final(new), _best_final(old)
-        print(f"  best_final_loss        {of:<10} → {nf:<10}")
+        # Either side may carry no final_loss (a partial record or a config
+        # that only ever reports s/s) — format it, do not crash on None.
+        shown = lambda v: "-" if v is None else f"{v:.6g}"  # noqa: E731
+        print(f"  best_final_loss        {shown(of):<10} → {shown(nf):<10}")
         if nf is not None and of is not None and nf > of * 1.5:
             print("  → [FAIL] training final_loss regressed vs prior run")
             return 1
