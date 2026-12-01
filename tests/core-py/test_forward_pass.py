@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 _core_dir = str(Path(__file__).resolve().parents[2] / "packages")
 if _core_dir not in sys.path:
@@ -112,6 +113,42 @@ class TestForwardPassResult:
         a = ForwardPassResult(logits=logits)
         b = ForwardPassResult(logits=logits)
         assert a == b
+
+    def test_equality_equal_but_distinct_logits(self):
+        """Value equality, not object identity — arrays are never the same object
+        across two real forward passes."""
+        a = ForwardPassResult(logits=np.zeros((1, 1, 10)))
+        b = ForwardPassResult(logits=np.zeros((1, 1, 10)))
+        assert a.logits is not b.logits
+        assert a == b
+
+    def test_inequality_on_logits(self):
+        a = ForwardPassResult(logits=np.zeros((1, 1, 10)))
+        b = ForwardPassResult(logits=np.ones((1, 1, 10)))
+        assert a != b
+        assert not (a == b)
+
+    def test_inequality_on_shape(self):
+        a = ForwardPassResult(logits=np.zeros((1, 1, 10)))
+        b = ForwardPassResult(logits=np.zeros((1, 2, 10)))
+        assert a != b
+
+    def test_inequality_on_scalar_field(self):
+        base = np.zeros((1, 1, 10))
+        a = ForwardPassResult(logits=base.copy(), engine="numpy")
+        b = ForwardPassResult(logits=base.copy(), engine="c")
+        assert a != b
+
+    def test_equality_with_other_type_is_false(self):
+        a = ForwardPassResult(logits=np.zeros((1, 1, 10)))
+        assert a != object()
+        assert not (a == "unrelated")
+
+    def test_result_is_unhashable(self):
+        """Mutable ndarray field: value hashing would be unstable — same as
+        the dataclass-generated __eq__ this replaces."""
+        with pytest.raises(TypeError):
+            hash(ForwardPassResult(logits=np.zeros((1, 1, 10))))
 
 
 class MockForwardPass:

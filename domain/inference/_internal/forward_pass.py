@@ -17,7 +17,7 @@ from typing import Protocol, runtime_checkable
 import numpy as np
 
 
-@dataclass
+@dataclass(eq=False)
 class ForwardPassResult:
     """Result of a single forward pass through any transformer engine."""
 
@@ -30,6 +30,30 @@ class ForwardPassResult:
     @property
     def shape(self):
         return list(self.logits.shape)
+
+    def __eq__(self, other: object) -> bool:
+        """Value equality, including the ``logits`` array.
+
+        The generated dataclass ``__eq__`` compared fields as a tuple, and a
+        tuple comparison short-circuits on *identity* — so two results from
+        separate forward passes fell through to ``bool(a.logits == b.logits)``
+        and raised ``ValueError: truth value of an array is ambiguous``.
+        Comparisons here are explicit: ``np.array_equal`` for the array.
+        """
+        if not isinstance(other, ForwardPassResult):
+            return NotImplemented
+        return (
+            np.array_equal(self.logits, other.logits)
+            and self.forward_time_ms == other.forward_time_ms
+            and self.model_name == other.model_name
+            and self.cached_tokens == other.cached_tokens
+            and self.engine == other.engine
+        )
+
+    # Mutable ndarray field: value hashing would be unstable, and the
+    # dataclass-generated __eq__ this replaces already made the type
+    # unhashable (eq=True, frozen=False).
+    __hash__ = None  # type: ignore[assignment]
 
 
 @runtime_checkable
