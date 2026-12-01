@@ -101,6 +101,70 @@
 
 ---
 
+## Quaternary: Sam the Workspace Owner
+
+**Role:** Owns one team deployment — accountable for the seats, the spend, and
+the audit trail. Not a builder of the platform (that is Maya/Jon), and not the
+person training models.
+
+**Demographics:** 30-50, engineering manager or platform lead at a 5-200 person
+company. Bought or self-hosted sloughGPT for a team; runs the monthly review.
+
+**What they want:**
+
+- **One tenant, many workspaces** — the organisation is the boundary, not the
+  individual; a workspace is a team inside it
+- **Seats and roles they can change without a deploy** — owner / admin / member
+  / viewer plus per-workspace permissions, so a new hire is productive on day
+  one and a departure is one click
+- **Spend they can see** — tokens per member, per workspace, per period, with a
+  limit that actually enforces
+- **An audit trail** — who invited whom, who changed a permission, who pulled a
+  shared dataset
+- **Shared data** — datasets and knowledge a whole team trains on, not one
+  person's silo
+
+**What they don't want:**
+
+- Individual silos: each person's files invisible to the team
+- An admin surface that exists only as a CLI flag or a JSON endpoint
+- Inviting someone and not being able to see whether they accepted
+- A usage number they cannot reconcile with a bill
+
+**How they interact:**
+
+- 50% members & permissions, 30% usage/cost review, 20% audit
+- Lives in `/workspace/*`, `/users`, `/settings/workspace` — web, not CLI
+- Does not train models personally; the team's Maya or Jon does
+
+**Success criteria:**
+
+- "I invited three people, gave one admin, and saw each accept" → success
+- "I told the team what we spent this month without opening a database" → success
+- "Someone left; I removed them and their keys in one place" → success
+- "I had to SSH in to change a role" → failure
+- "Usage on the overview disagrees with usage on the usage page" → failure
+
+### Workspace surface (Sam's charter)
+
+| Surface                       | Route                            | Backing contract                                  |
+| ----------------------------- | -------------------------------- | ------------------------------------------------- |
+| Workspace overview            | `/workspace`                     | `routers/workspaces.py` + `auth` Tenant/Workspace |
+| Members & roles               | `/workspace/members`             | `routers/workspaces.py`, `Users`                  |
+| Per-member permissions        | `/workspace/members/permissions` | `auth/_internal/rbac.py`                          |
+| Shared data                   | `/workspace/data`                | `routers/datasets.py`, `kb.py`                    |
+| Usage & cost                  | `/workspace/usage`               | `domain/billing` `TokenBillingService`            |
+| Audit trail                   | `/workspace/audit`               | `routers/users.py` (`users` audit)                |
+| Workspace settings / API keys | `/workspace/settings`            | `routers/settings.py`, `tokens.py`                |
+| Workspace switcher            | `/workspaces`                    | `routers/workspaces.py`                           |
+| Member directory              | `/users`                         | `routers/users.py`                                |
+
+Not yet built (named here so the gaps are visible, not silently absorbed):
+self-serve signup/invite acceptance, SSO, a billing/invoice page, and
+role-scoped audit export. Each needs its own card before it is promised.
+
+---
+
 ## Feature Visibility Matrix
 
 | Feature                                                                    | Alex (Hobbyist)                   | Maya (Builder)                 | Jon (Infra)                     |

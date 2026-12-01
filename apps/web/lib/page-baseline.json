@@ -48,31 +48,70 @@
     "app/(app)/plugins-cloud/page.tsx",
     "app/(app)/profile/page.tsx",
     "app/(app)/settings/page.tsx",
-    "app/(app)/settings/workspace/page.tsx",
     "app/(app)/shortcuts/page.tsx",
     "app/(app)/souls/page.tsx",
     "app/(app)/tokenizer/page.tsx",
     "app/(app)/training/job/[id]/page.tsx",
     "app/(app)/training/page.tsx",
     "app/(app)/training/runs/page.tsx",
-    "app/(app)/users/page.tsx",
-    "app/(app)/vector/page.tsx",
-    "app/(app)/workspace/(overview)/audit/page.tsx",
-    "app/(app)/workspace/(overview)/page.tsx",
-    "app/(app)/workspace/(overview)/usage/page.tsx",
-    "app/(app)/workspace/data/page.tsx",
-    "app/(app)/workspace/data/search/page.tsx",
-    "app/(app)/workspace/members/page.tsx",
-    "app/(app)/workspace/members/permissions/page.tsx",
-    "app/(app)/workspace/settings/api-keys/page.tsx",
-    "app/(app)/workspace/settings/notifications/page.tsx",
-    "app/(app)/workspace/settings/page.tsx",
-    "app/(app)/workspaces/page.tsx"
+    "app/(app)/vector/page.tsx"
   ],
   "journeys": [
     {
       "path": "app/(app)/kanban/page.tsx",
       "journeyId": "ux/kanban"
+    },
+    {
+      "path": "app/(app)/settings/workspace/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/users/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/(overview)/audit/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/(overview)/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/(overview)/usage/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/data/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/data/search/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/members/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/members/permissions/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/settings/api-keys/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/settings/notifications/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/settings/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspaces/page.tsx",
+      "journeyId": "ux/workspace"
     }
   ]
 }
