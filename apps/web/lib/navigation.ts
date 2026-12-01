@@ -159,28 +159,14 @@ export const NAV_SECTIONS: NavSectionDef[] = [
     labelKey: 'nav.section.workspace',
     routes: [
       {
+        // One entry, five tabs. The three sibling routes that used to live
+        // here are panels on this page now; the sidebar carries the concept
+        // once (route-contract.json still records the ruling that a concept
+        // must not own an address space).
         path: '/workspace',
         labelKey: 'nav.workspace_dashboard',
         icon: 'activity',
-        description: 'Workspace overview, usage & audit',
-      },
-      {
-        path: '/workspace/members',
-        labelKey: 'nav.members',
-        icon: 'agents',
-        description: 'Members & permissions',
-      },
-      {
-        path: '/workspace/settings',
-        labelKey: 'nav.settings_workspace',
-        icon: 'settings',
-        description: 'Settings, API keys & notifications',
-      },
-      {
-        path: '/workspace/data',
-        labelKey: 'nav.shared_data',
-        icon: 'users',
-        description: 'Shared data & search',
+        description: 'People, data, spend & settings',
       },
     ],
   },

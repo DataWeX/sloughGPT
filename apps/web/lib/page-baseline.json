@@ -74,10 +74,6 @@
       "journeyId": "ux/workspace"
     },
     {
-      "path": "app/(app)/workspace/(overview)/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
       "path": "app/(app)/workspace/(overview)/usage/page.tsx",
       "journeyId": "ux/workspace"
     },
@@ -95,6 +91,10 @@
     },
     {
       "path": "app/(app)/workspace/members/permissions/page.tsx",
+      "journeyId": "ux/workspace"
+    },
+    {
+      "path": "app/(app)/workspace/page.tsx",
       "journeyId": "ux/workspace"
     },
     {

@@ -97,16 +97,8 @@
     "/feedback",
     "/planner",
     "/plugins-cloud",
-    "/workspace",
-    "/workspace/members",
-    "/workspace/settings",
-    "/workspace/data"
+    "/workspace"
   ],
   "knownShadowed": [],
-  "knownWorkspaceNamespace": [
-    "/workspace",
-    "/workspace/members",
-    "/workspace/settings",
-    "/workspace/data"
-  ]
+  "knownWorkspaceNamespace": ["/workspace"]
 }

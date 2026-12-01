@@ -8,7 +8,9 @@ vi.mock('@/lib/http-client', () => ({
 }))
 
 vi.mock('@/lib/auth', () => ({
-  useAuthStore: (selector?: (s: { currentWorkspace: { id: string; name: string } | null }) => unknown) => {
+  useAuthStore: (
+    selector?: (s: { currentWorkspace: { id: string; name: string } | null }) => unknown,
+  ) => {
     const state = { currentWorkspace: { id: 'ws-1', name: 'Test Workspace' } }
     return selector ? selector(state) : state
   },
@@ -28,15 +30,33 @@ vi.mock('@/vite/next-compat/navigation', () => ({
   }),
 }))
 
-import WorkspaceDashboardPage from './page'
+import { OverviewPanel } from './OverviewPanel'
 
-describe('WorkspaceDashboardPage', () => {
+describe('OverviewPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockApiGet.mockImplementation((url: string) => {
-      if (url.includes('/stats')) return Promise.resolve({ data: { name: 'Test Workspace', member_count: 5, dataset_count: 7, training_jobs: 12, active_training_jobs: 2, knowledge_items: 3 } })
+      if (url.includes('/stats'))
+        return Promise.resolve({
+          data: {
+            name: 'Test Workspace',
+            member_count: 5,
+            dataset_count: 7,
+            training_jobs: 12,
+            active_training_jobs: 2,
+            knowledge_items: 3,
+          },
+        })
       if (url.includes('/activity')) return Promise.resolve({ data: { activities: [] } })
-      if (url.includes('/usage')) return Promise.resolve({ data: { members: { total: 5 }, training: { total: 12 }, datasets: { total: 7 }, knowledge: { total: 3 } } })
+      if (url.includes('/usage'))
+        return Promise.resolve({
+          data: {
+            members: { total: 5 },
+            training: { total: 12 },
+            datasets: { total: 7 },
+            knowledge: { total: 3 },
+          },
+        })
       if (url.includes('/health')) return Promise.resolve({ data: { status: 'healthy' } })
       return Promise.resolve({ data: null })
     })
@@ -47,26 +67,20 @@ describe('WorkspaceDashboardPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders page header', async () => {
-    render(<WorkspaceDashboardPage />)
-    await screen.findAllByText('Workspace Dashboard')
-  })
-
-  it('shows loading skeleton initially', async () => {
+  it('renders a skeleton until the stats land', async () => {
     mockApiGet.mockReturnValue(new Promise(() => {}))
-    render(<WorkspaceDashboardPage />)
-    // PageContainer renders title even during loading
-    expect(screen.getAllByText('Workspace Dashboard').length).toBeGreaterThanOrEqual(1)
+    const { container } = render(<OverviewPanel />)
+    expect(container.querySelectorAll('[class*="animate-pulse"]').length).toBeGreaterThan(0)
   })
 
   it('fetches dashboard data on mount', async () => {
-    render(<WorkspaceDashboardPage />)
-    await screen.findByText('Workspace Dashboard')
+    render(<OverviewPanel />)
+    await screen.findAllByText(/recent activity/i)
     expect(mockApiGet).toHaveBeenCalled()
   })
 
   it('displays KPI stats', async () => {
-    render(<WorkspaceDashboardPage />)
+    render(<OverviewPanel />)
     await waitFor(() => {
       expect(screen.getAllByText('Members').length).toBeGreaterThanOrEqual(1)
     })
@@ -75,28 +89,28 @@ describe('WorkspaceDashboardPage', () => {
   })
 
   it('displays health status', async () => {
-    render(<WorkspaceDashboardPage />)
+    render(<OverviewPanel />)
     await waitFor(() => {
       expect(screen.getAllByText(/healthy/i).length).toBeGreaterThanOrEqual(1)
     })
   })
 
   it('displays recent activity section', async () => {
-    render(<WorkspaceDashboardPage />)
+    render(<OverviewPanel />)
     await waitFor(() => {
       expect(screen.getAllByText(/recent activity/i).length).toBeGreaterThanOrEqual(1)
     })
   })
 
   it('displays training progress', async () => {
-    render(<WorkspaceDashboardPage />)
+    render(<OverviewPanel />)
     await waitFor(() => {
       expect(screen.getAllByText(/running/i).length).toBeGreaterThanOrEqual(1)
     })
   })
 
   it('shows members count', async () => {
-    render(<WorkspaceDashboardPage />)
+    render(<OverviewPanel />)
     await screen.findByText('Members')
     expect(screen.getAllByText('Members').length).toBeGreaterThanOrEqual(1)
   })

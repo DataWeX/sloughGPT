@@ -1,3 +1,5 @@
+// Extracted from the former route page — the /workspace page owns the
+// header and the tab strip; this panel owns only its body.
 'use client'
 import { notify } from '@/lib/notify'
 
@@ -14,9 +16,6 @@ import {
   Button,
   StatusDot,
 } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
-import { WorkspaceSectionTabs } from '@/components/workspace/WorkspaceSectionTabs'
-import { overviewTabs } from '@/components/workspace/workspace-tabs'
 import { apiGet } from '@/lib/http-client'
 import { useAuthStore } from '@/lib/auth'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
@@ -68,7 +67,7 @@ function getActivityLink(a: Activity): string | null {
   return null
 }
 
-export default function WorkspaceDashboardPage() {
+export function OverviewPanel() {
   const router = useRouter()
   const [stats, setStats] = useState<WorkspaceStats | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
@@ -163,10 +162,7 @@ export default function WorkspaceDashboardPage() {
 
   if (loading) {
     return (
-      <PageContainer
-        title="Workspace Dashboard"
-        toolbar={<WorkspaceSectionTabs tabs={overviewTabs} ariaLabel="Workspace overview" />}
-      >
+      <div className="space-y-4">
         <Skeleton className="h-8 w-64 mb-4" />
         <KpiGrid className="mb-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -204,15 +200,12 @@ export default function WorkspaceDashboardPage() {
             ))}
           </CardContent>
         </Card>
-      </PageContainer>
+      </div>
     )
   }
 
   return (
-    <PageContainer
-      title={stats?.name ? `${stats.name} — Dashboard` : 'Workspace Dashboard'}
-      toolbar={<WorkspaceSectionTabs tabs={overviewTabs} ariaLabel="Workspace overview" />}
-    >
+    <div className="space-y-4">
       {/* KPIs */}
       <KpiGrid className="mb-6">
         <StatCard label="Members" value={stats?.member_count ?? 0} />
@@ -464,6 +457,6 @@ export default function WorkspaceDashboardPage() {
           )}
         </CardContent>
       </Card>
-    </PageContainer>
+    </div>
   )
 }
