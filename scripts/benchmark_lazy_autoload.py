@@ -14,14 +14,44 @@ per-process high-water mark and the second load in a process inherits the first
 one's page cache — comparing them in one process would measure the cache, not
 the code.
 
-The gate is the ratio that must hold regardless of machine: header-only
+Phase attribution (card 20261129_090037)
+---------------------------------------
+``VmHWM`` says how high the whole load went, never *which phase* paid for it,
+and a single whole-load gate therefore cannot tell "the float32 staging came
+back" from "the quantize pass is copying one tensor at a time". A 10 ms RSS
+sampler plus one marker at the ``DirectWeightLoader.load`` return splits the
+eager load into two attributed phases:
+
+* **weights** — mmap read → float32 parameter buffers, up to the loader
+  returning. Gated at ``--max-weights-peak-ratio`` (1.05× artifact): this is the
+  phase the "drop the float32 staging" work is about, and the old fallback
+  (``get_weights_dict_parallel`` dequantising the whole artifact before the
+  plan) shows up here as ~2.9×. Measured 2489 MB on the 2521 MB Qwen2.5-0.5B
+  artifact = 0.99×.
+* **post-load** — quantization, region release, ``malloc_trim``, tokenizer, KV
+  manager. Reported, not gated on its own, because its two movements oppose
+  each other: the retained delta is *negative* (``free_quantized_originals``
+  drops each float32 weight once its int8 copy exists, ~1.3 GB) while the peak
+  still rises by the largest single tensor copy (~470 MB — the 544 MB embedding
+  copied whole before it is quantized and freed). Both are printed; the
+  whole-process peak gate (``--max-peak-ratio``, 1.35×) is what bounds them, and
+  a return of the old staging shows up in the weights phase first.
+
+``first_token_ms`` is measured after the load and reported, not gated: it is the
+number a load-time warm-up would buy, and on this box it swings between runs
+(0.7-2.7 s), so it is evidence, not a threshold.
+
+Note on the LM-head transpose cache (``_get_weight_T_contig``): it duplicates
+the head's float32 matrix (544 MB) only when quantization is *off* — the
+production flags quantize the head and ``free_quantized_originals`` replaces its
+float32 data with a one-element placeholder, so the warm-up has nothing to copy.
+A load measured without ``quantize=True`` therefore shows ~0.5 GB that
+production never pays; this benchmark always uses the production flags.
+
+The remaining gates are ratios that hold regardless of machine: header-only
 construction has to be far cheaper than an eager load (default 5×), and
 materialisation has to land within 1.5× of the eager load that does the same
-work (it is the same call). Peak RSS is gated too: the plan is built from the
-header table (no float32 materialisation) and each tensor's mmap pages are
-dropped right after the copy, so the peak is roughly artifact + float32 params
-— measured 3022 MB on the 2521 MB Qwen2.5-0.5B artifact (was 7378 MB when the
-plan was built from a fully dequantised weights dict).
+work (it is the same call).
 
 Usage:
     ./scripts/python scripts/benchmark_lazy_autoload.py
@@ -37,7 +67,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -74,6 +106,89 @@ def _peak_rss_mb() -> float:
     return 0.0
 
 
+class _RssSampler:
+    """10 ms RSS sampler with phase marks.
+
+    ``VmHWM`` cannot attribute a peak to a phase, so the peak is sampled and
+    cut at the boundaries the caller marks. ``mark`` also appends its own
+    reading, so a boundary is never inferred from a neighbouring tick.
+    """
+
+    __slots__ = ("_interval", "_samples", "_stop", "_thread")
+
+    def __init__(self, interval_s: float = 0.01) -> None:
+        self._interval = interval_s
+        self._samples: list[tuple[float, float]] = []
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            self._samples.append((time.perf_counter(), _rss_mb()))
+            self._stop.wait(self._interval)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2.0)
+
+    def mark(self) -> tuple[float, float]:
+        """Record a boundary; returns ``(timestamp, rss_mb)``."""
+        stamp = time.perf_counter()
+        rss = _rss_mb()
+        self._samples.append((stamp, rss))
+        return stamp, rss
+
+    def peak_until(self, stamp: float) -> float:
+        """Highest RSS sampled at or before *stamp* (0.0 when there is none)."""
+        values = [rss for ts, rss in list(self._samples) if ts <= stamp]
+        return max(values) if values else 0.0
+
+
+@contextmanager
+def _weights_marker(sampler: _RssSampler):
+    """Mark the "weights are in, extras are not" boundary of a load.
+
+    The provider exposes no such seam, so the marker wraps
+    ``DirectWeightLoader.load`` — the one call that separates the mmap read
+    from everything the provider does afterwards. The class attribute is
+    restored on exit, so a failing load cannot leak the patch.
+    """
+    from domain.infrastructure._internal import weight_loader
+
+    original = weight_loader.DirectWeightLoader.load
+    marks: list[tuple[float, float]] = []
+
+    def _marked(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        marks.append(sampler.mark())
+        return result
+
+    weight_loader.DirectWeightLoader.load = _marked
+    try:
+        yield marks
+    finally:
+        weight_loader.DirectWeightLoader.load = original
+
+
+def _first_token_ms(provider) -> float:
+    """Time a one-token generation on the loaded provider.
+
+    This is the latency a load-time warm-up would buy, so it is reported next
+    to the post-load memory that any such warm-up costs. Reported, never gated:
+    it swings between runs on a shared box. Mirrors
+    ``benchmark_owned_path._first_token_ms``.
+    """
+    started = time.perf_counter()
+    try:
+        provider.generate("Hi", max_new_tokens=1, temperature=0.0)
+    except Exception:
+        pass
+    return round((time.perf_counter() - started) * 1000.0, 1)
+
+
 def _provider_kwargs(model_id: str) -> dict:
     """Production flags, identical to ``startup._try_lazy_guard_autoload``."""
     return {
@@ -90,16 +205,39 @@ def _case_eager(model_id: str) -> dict:
     from domain.infrastructure.model_resolver import get_model_dir
 
     slnc = str(get_model_dir(model_id) / "model.slnc")
-    started = time.perf_counter()
-    provider = SloNetChatProvider.from_slnc(slnc, **_provider_kwargs(model_id))
-    elapsed = time.perf_counter() - started
+    sampler = _RssSampler()
+    sampler.start()
+    try:
+        with _weights_marker(sampler) as marks:
+            started = time.perf_counter()
+            provider = SloNetChatProvider.from_slnc(slnc, **_provider_kwargs(model_id))
+            elapsed = time.perf_counter() - started
+    finally:
+        end_stamp, end_rss = sampler.mark()
+        sampler.stop()
+
     assert provider._model is not None, "eager load produced no model"
+    if not marks:
+        raise AssertionError("DirectWeightLoader.load never ran — weights phase unmeasured")
+    weights_stamp, weights_rss = marks[-1]
+    weights_peak = sampler.peak_until(weights_stamp)
+
+    peak_rss = _peak_rss_mb()
+    resident_rss = _rss_mb()
+    first_token_ms = _first_token_ms(provider)
+
     return {
         "case": "eager",
         "slnc_mb": round(os.path.getsize(slnc) / 1e6, 1),
         "load_s": round(elapsed, 3),
-        "peak_rss_mb": round(_peak_rss_mb(), 1),
-        "resident_rss_mb": round(_rss_mb(), 1),
+        "weights_s": round(weights_stamp - started, 3),
+        "post_load_s": round(end_stamp - weights_stamp, 3),
+        "weights_peak_rss_mb": round(weights_peak, 1),
+        "post_load_peak_delta_mb": round(sampler.peak_until(end_stamp) - weights_peak, 1),
+        "post_load_delta_mb": round(end_rss - weights_rss, 1),
+        "first_token_ms": first_token_ms,
+        "peak_rss_mb": round(peak_rss, 1),
+        "resident_rss_mb": round(resident_rss, 1),
     }
 
 
@@ -116,10 +254,22 @@ def _case_lazy(model_id: str) -> dict:
         raise AssertionError("lazy_from_slnc materialised weights — it must be header-only")
     construct_rss = _rss_mb()
 
-    started = time.perf_counter()
-    provider.materialize_model()
-    materialise_s = time.perf_counter() - started
+    sampler = _RssSampler()
+    sampler.start()
+    try:
+        with _weights_marker(sampler) as marks:
+            started = time.perf_counter()
+            provider.materialize_model()
+            materialise_s = time.perf_counter() - started
+    finally:
+        end_stamp, end_rss = sampler.mark()
+        sampler.stop()
+
     assert provider._model is not None, "materialize_model produced no model"
+    if not marks:
+        raise AssertionError("DirectWeightLoader.load never ran — weights phase unmeasured")
+    weights_stamp, weights_rss = marks[-1]
+    weights_peak = sampler.peak_until(weights_stamp)
 
     return {
         "case": "lazy",
@@ -127,6 +277,11 @@ def _case_lazy(model_id: str) -> dict:
         "construct_s": round(construct_s, 3),
         "construct_rss_mb": round(construct_rss, 1),
         "materialise_s": round(materialise_s, 3),
+        "weights_s": round(weights_stamp - started, 3),
+        "post_load_s": round(end_stamp - weights_stamp, 3),
+        "weights_peak_rss_mb": round(weights_peak, 1),
+        "post_load_peak_delta_mb": round(sampler.peak_until(end_stamp) - weights_peak, 1),
+        "post_load_delta_mb": round(end_rss - weights_rss, 1),
         "peak_rss_mb": round(_peak_rss_mb(), 1),
         "resident_rss_mb": round(_rss_mb(), 1),
     }
@@ -143,6 +298,10 @@ def _spawn(case: str, model_id: str, timeout_s: float) -> dict:
     return json.loads(payload[-1])
 
 
+def _print_phase(label: str, seconds: float, rss: str) -> None:
+    print(f"{label:<32} {seconds:>8.2f} {rss:>10}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -157,7 +316,13 @@ def main() -> int:
         "--max-peak-ratio",
         type=float,
         default=1.35,
-        help="peak RSS gate as a multiple of the artifact size (default 1.35×)",
+        help="whole-process peak RSS gate as a multiple of the artifact size (default 1.35×)",
+    )
+    ap.add_argument(
+        "--max-weights-peak-ratio",
+        type=float,
+        default=1.05,
+        help="weights-phase peak RSS gate as a multiple of the artifact size (default 1.05×)",
     )
     ap.add_argument("--timeout", type=float, default=600.0, help="per-case timeout in seconds")
     ap.add_argument("--json", default="", help="write results to this path")
@@ -178,30 +343,68 @@ def main() -> int:
         return 2
 
     ratio = eager["load_s"] / lazy["construct_s"] if lazy["construct_s"] > 0 else 0.0
+    weights_peak_ratio = eager["weights_peak_rss_mb"] / eager["slnc_mb"]
+    peak_ratio = max(eager["peak_rss_mb"], lazy["peak_rss_mb"]) / eager["slnc_mb"]
+
     print(f"model: {args.model}   .slnc: {eager['slnc_mb']:.0f} MB")
     print()
-    print(f"{'phase':<26} {'seconds':>8} {'peak RSS':>10}")
-    print(f"{'eager from_slnc':<26} {eager['load_s']:>8.2f} {eager['peak_rss_mb']:>9.0f}M")
-    print(
-        f"{'lazy construct (header)':<26} {lazy['construct_s']:>8.2f} {lazy['construct_rss_mb']:>9.0f}M"
+    print(f"{'phase':<32} {'seconds':>8} {'RSS':>10}")
+    _print_phase("eager from_slnc", eager["load_s"], f"{eager['peak_rss_mb']:>9.0f}M")
+    _print_phase(
+        "  weights peak (mmap -> params)",
+        eager["weights_s"],
+        f"{eager['weights_peak_rss_mb']:>9.0f}M",
     )
-    print(
-        f"{'lazy materialise (deferred)':<26} {lazy['materialise_s']:>8.2f} {lazy['peak_rss_mb']:>9.0f}M"
+    _print_phase(
+        "  post-load retained",
+        eager["post_load_s"],
+        f"{eager['post_load_delta_mb']:>+9.0f}M",
+    )
+    _print_phase(
+        "lazy construct (header)", lazy["construct_s"], f"{lazy['construct_rss_mb']:>9.0f}M"
+    )
+    _print_phase(
+        "lazy materialise (deferred)", lazy["materialise_s"], f"{lazy['peak_rss_mb']:>9.0f}M"
+    )
+    _print_phase(
+        "  weights peak (mmap -> params)",
+        lazy["weights_s"],
+        f"{lazy['weights_peak_rss_mb']:>9.0f}M",
+    )
+    _print_phase(
+        "  post-load retained",
+        lazy["post_load_s"],
+        f"{lazy['post_load_delta_mb']:>+9.0f}M",
     )
     print()
     print(
         f"ready-before-weights: {lazy['construct_s']:.2f}s vs {eager['load_s']:.2f}s eager "
         f"({ratio:.1f}× cheaper, gate >= {args.min_ratio:.1f}×)"
     )
-    peak_ratio = max(eager["peak_rss_mb"], lazy["peak_rss_mb"]) / eager["slnc_mb"]
     print(
-        f"peak RSS: eager {eager['peak_rss_mb']:.0f} MB / lazy {lazy['peak_rss_mb']:.0f} MB "
-        f"= {peak_ratio:.2f}× artifact (gate <= {args.max_peak_ratio:.2f}×)"
+        f"weights phase peak: {eager['weights_peak_rss_mb']:.0f} MB / {eager['slnc_mb']:.0f} MB "
+        f"artifact = {weights_peak_ratio:.2f}× (gate <= {args.max_weights_peak_ratio:.2f}×)"
+    )
+    print(
+        f"post-load: peak +{eager['post_load_peak_delta_mb']:.0f} MB "
+        f"(largest float32 copy during quantize), retained {eager['post_load_delta_mb']:+.0f} MB "
+        "(originals freed)"
+    )
+    print(f"first token: {eager['first_token_ms']:.0f} ms after load (reported, not gated)")
+    print(
+        f"peak RSS (whole load): eager {eager['peak_rss_mb']:.0f} MB / "
+        f"lazy {lazy['peak_rss_mb']:.0f} MB = {peak_ratio:.2f}× artifact "
+        f"(gate <= {args.max_peak_ratio:.2f}×)"
     )
 
     failures: list[str] = []
     if ratio < args.min_ratio:
         failures.append(f"header-only {ratio:.2f}× cheaper than eager, gate {args.min_ratio:.2f}×")
+    if weights_peak_ratio > args.max_weights_peak_ratio:
+        failures.append(
+            f"weights phase {weights_peak_ratio:.2f}× artifact, gate "
+            f"{args.max_weights_peak_ratio:.2f}× — float32 staging is back in the load path"
+        )
     if peak_ratio > args.max_peak_ratio:
         failures.append(
             f"peak RSS {peak_ratio:.2f}× artifact, gate {args.max_peak_ratio:.2f}× — "
@@ -218,12 +421,14 @@ def main() -> int:
         for failure in failures:
             print(f"FAIL: {failure}")
     else:
-        print("PASS: lazy construction is header-only and materialisation is same-cost")
+        print("PASS: lazy construction is header-only and the weights phase is artifact-sized")
 
     payload = {
         "model": args.model,
         "ratio": round(ratio, 2),
         "peak_ratio": round(peak_ratio, 2),
+        "weights_peak_ratio": round(weights_peak_ratio, 2),
+        "first_token_ms": eager["first_token_ms"],
         "eager": eager,
         "lazy": lazy,
         "failures": failures,
