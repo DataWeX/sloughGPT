@@ -168,6 +168,8 @@ data/multimodal/
 data/features/
 data/experiments/
 data/sample.jsonl
+# Durable action log (card 20261115_133512) — runtime history, not source.
+data/logs/
 
 # Data directories (repo root only — do not ignore web/app/(app)/datasets)
 /datasets/
