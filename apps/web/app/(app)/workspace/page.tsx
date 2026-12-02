@@ -1,10 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Button } from '@sloughgpt/strui'
-import { useRouter } from '@/vite/next-compat/navigation'
 import { PageContainer } from '@/components/PageContainer'
-import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
 import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar'
 import type { WorkspaceTabId } from '@/components/workspace/workspace-tabs'
 import { useAuthStore } from '@/lib/auth'
@@ -39,7 +36,6 @@ import { NotificationsPanel } from '@/components/workspace/tabs/NotificationsPan
  * the page does not fetch all five surfaces at once.
  */
 export default function WorkspacePage() {
-  const router = useRouter()
   const { currentWorkspace } = useAuthStore()
 
   const panels: Record<WorkspaceTabId, ReactNode> = {
@@ -80,19 +76,6 @@ export default function WorkspacePage() {
         currentWorkspace?.name
           ? `${currentWorkspace.name} — members, data, usage and settings`
           : 'Members, data, usage and settings for your workspace'
-      }
-      headerRight={
-        <div className="flex items-center gap-2">
-          <WorkspaceSwitcher />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => router.push('/workspace?tab=settings')}
-          >
-            Manage
-          </Button>
-        </div>
       }
     >
       <WorkspaceTabBar panels={panels} />
