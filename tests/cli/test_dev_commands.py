@@ -1132,6 +1132,51 @@ class TestApiOnlySignalHandling:
         proc.terminate.assert_called_once(), "SIGINT during wait leaked the spawned API"
         kp.assert_called_once_with(8000)
 
+    def test_sigint_in_final_wait_sleep_frees_the_port_once(self, mock_log, monkeypatch):
+        """A signal in the LAST loop iteration must not clean the claim twice.
+
+        There is no next iteration there, so the loop exits by exhaustion and
+        never reaches its top-of-loop ``if shutdown[0]: return`` — the timeout
+        path then calls _cleanup a second time, after the handler already did.
+        _kill_port() kills whoever holds the port *now*, not the PID we
+        spawned, so the second call can take down a foreign process that bound
+        the port in between.
+        """
+        import os
+        import time as real_time
+
+        import commands.dev as mod
+        from commands.dev import _cmd_api_only
+
+        proc = self._mock_proc()
+        budget = 3
+        monkeypatch.setattr(mod, "API_STARTUP_TIMEOUT", budget)
+        sleeps = {"n": 0}
+
+        def sleep_and_signal(_seconds):
+            sleeps["n"] += 1
+            real_time.sleep(0.001)
+            if sleeps["n"] == budget:  # final iteration: no guard follows
+                os.kill(os.getpid(), signal.SIGINT)
+
+        old_int = signal.getsignal(signal.SIGINT)
+        old_term = signal.getsignal(signal.SIGTERM)
+        try:
+            with ExitStack() as stack:
+                stack.enter_context(patch("commands.dev._check_api_ready", return_value=False))
+                for c in self._ctx()[1:3]:
+                    stack.enter_context(c)
+                subs, kp, t = (stack.enter_context(c) for c in self._ctx()[3:])
+                subs.Popen.return_value = proc
+                t.sleep.side_effect = sleep_and_signal
+                _cmd_api_only(self._args())
+        finally:
+            signal.signal(signal.SIGINT, old_int)
+            signal.signal(signal.SIGTERM, old_term)
+
+        assert sleeps["n"] == budget, "wait loop did not exhaust"
+        kp.assert_called_once_with(8000)
+
     def test_signal_registration_precedes_spawn_in_every_variant(self):
         """Registration must sit before the first spawn in every serve/dev path:
         an interrupt in the gap escapes to main() as a bare "Interrupted" and

@@ -1000,6 +1000,24 @@ def _cleanup(api_proc, web_proc, api_port, web_port):
         _kill_port(web_port)
 
 
+def _cleanup_once(freed: list[bool], *args) -> None:
+    """Free one ownership claim's children and ports, at most once.
+
+    The signal handler and the readiness/error paths own the same children,
+    and only the handler is guarded by ``shutdown``. A signal that lands in
+    the wait loop's *last* iteration has no following iteration to reach that
+    guard, so the loop exits by exhaustion and the error path cleans up a
+    second time. ``_kill_port`` kills whoever holds the port *now* - not the
+    PID we spawned - so that second call can take down a foreign process
+    which bound the port in between. The claim is freed exactly once,
+    whatever the signal timing.
+    """
+    if freed[0]:
+        return
+    freed[0] = True
+    _cleanup(*args)
+
+
 def _print_summary(api_lines, web_lines, status, api_port=8000, web_port=3000):
     """Print a clean shutdown summary to the normal console."""
     log.blank()
@@ -1093,6 +1111,7 @@ def _cmd_api_only(args):
     status = StatusBlock(log)
     api_status = "ok (reusing)" if api_reused else "starting"
     shutdown = [False]
+    freed = [False]  # the spawned API + its port: one claim, freed once
 
     def _update_status():
         # A shutdown already ran (or is running): its final status
@@ -1137,7 +1156,7 @@ def _cmd_api_only(args):
             "  Shutting down...",
         )
         stop_event.set()
-        _cleanup(api_proc, None, api_port, 0)
+        _cleanup_once(freed, api_proc, None, api_port, 0)
         status.update(
             ansi_c("  SloughGPT API", _A.BOLD, log._colors),
             f"  API: http://{args.host}:{api_port}",
@@ -1197,7 +1216,7 @@ def _cmd_api_only(args):
                 api_log.info(f"  | {line}")
             stop_event.set()
             # Own the spawned API here — returning without cleanup leaks it.
-            _cleanup(api_proc, None, api_port, 0)
+            _cleanup_once(freed, api_proc, None, api_port, 0)
             return
 
     if shutdown[0]:
@@ -1262,6 +1281,7 @@ def _cmd_api_and_mobile(args):
     api_status = "ok (reusing)" if api_reused else "starting"
     mobile_status = "starting"
     shutdown = [False]
+    freed = [False]  # the spawned children + their ports: one claim, freed once
 
     def _update_status():
         # A shutdown already ran (or is running): its final status
@@ -1325,7 +1345,7 @@ def _cmd_api_and_mobile(args):
             "  Shutting down...",
         )
         stop_event.set()
-        _cleanup(api_proc, mobile_proc, api_port, 8081)
+        _cleanup_once(freed, api_proc, mobile_proc, api_port, 8081)
         status.update(
             ansi_c("  SloughGPT", _A.BOLD, log._colors),
             f"  API:    {api_url}",
@@ -1401,7 +1421,7 @@ def _cmd_api_and_mobile(args):
             for line in _extract_error_lines(api_lines):
                 api_log.info(f"  | {line}")
             stop_event.set()
-            _cleanup(api_proc, mobile_proc, api_port, 8081)
+            _cleanup_once(freed, api_proc, mobile_proc, api_port, 8081)
             return
 
     if shutdown[0]:
@@ -1427,7 +1447,7 @@ def _cmd_api_and_mobile(args):
             for line in _extract_error_lines(mobile_lines):
                 mobile_log.info(f"  | {line}")
             stop_event.set()
-            _cleanup(api_proc, mobile_proc, api_port, 8081)
+            _cleanup_once(freed, api_proc, mobile_proc, api_port, 8081)
             return
         time.sleep(1)
     else:
@@ -1485,7 +1505,7 @@ def _cmd_api_and_mobile(args):
     finally:
         if not shutdown[0]:
             stop_event.set()
-            _cleanup(api_proc, mobile_proc, api_port, 8081)
+            _cleanup_once(freed, api_proc, mobile_proc, api_port, 8081)
 
 
 def _cmd_api_and_web(args):
@@ -1494,6 +1514,7 @@ def _cmd_api_and_web(args):
     api_port = getattr(args, "port", 8000)
     web_port = getattr(args, "web_port", 3000)
     shutdown = [False]
+    freed = [False]  # the spawned children + their ports: one claim, freed once
 
     # ── Stream buffers + signal handlers — first thing in the command
     # bash backgrounds (`cmd &`) start with SIGINT set to ignore and
@@ -1516,7 +1537,7 @@ def _cmd_api_and_web(args):
         log.blank()
         log.info("Shutting down...")
         stop_event.set()
-        _cleanup(api_proc, web_proc, api_port, web_port)
+        _cleanup_once(freed, api_proc, web_proc, api_port, web_port)
         log.success("Stopped")
 
     signal.signal(signal.SIGINT, _sig_handler)
@@ -1657,7 +1678,7 @@ def _cmd_api_and_web(args):
             for line in _extract_error_lines(api_lines):
                 api_log.info(f"  | {line}")
             stop_event.set()
-            _cleanup(api_proc, web_proc, api_port, web_port)
+            _cleanup_once(freed, api_proc, web_proc, api_port, web_port)
             return
 
     # API ready — enable echo on stream threads
@@ -1687,7 +1708,7 @@ def _cmd_api_and_web(args):
             for line in _extract_error_lines(web_lines):
                 web_log.info(f"  | {line}")
         stop_event.set()
-        _cleanup(api_proc, web_proc, api_port, web_port)
+        _cleanup_once(freed, api_proc, web_proc, api_port, web_port)
         return
 
     # ── Ready ────────────────────────────────────────────────────
@@ -1744,10 +1765,14 @@ def _cmd_api_and_web(args):
     except KeyboardInterrupt:
         pass
     finally:
-        if not shutdown[0]:
+        owned = not shutdown[0]
+        if owned:
             shutdown[0] = True
             stop_event.set()
-            _cleanup(api_proc, web_proc, api_port, web_port)
+        # A handler/error path may already have freed the claim; the guard
+        # makes this a no-op then, and a single free otherwise.
+        _cleanup_once(freed, api_proc, web_proc, api_port, web_port)
+        if owned:
             log.success("Stopped")
 
 
