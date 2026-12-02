@@ -250,10 +250,92 @@ class TestMergeFailsLoud:
             merge_testmon.merge(a, [a, b])
 
 
+class TestOverlayContract:
+    """A SUPERSET fragment (the vm-life job's restored DB) may only add tests.
+
+    Card 20261130_132042: that job restores the whole canonical DB to select
+    against it, so its copy also carries the previous push's rows for every
+    other test. Those must never overwrite a shard's fresh row, and the
+    fragment must not introduce an environment — testmon deletes the old
+    environment (cascading the whole recording) when the fingerprint differs.
+    """
+
+    def test_overlay_adds_only_tests_the_shards_did_not_record(self, tmp_path: Path) -> None:
+        a = _shard(tmp_path / "a.db", {"t1": [("domain/x.py", "sha-fresh", b"cx")]})
+        b = _shard(tmp_path / "b.db", {"t2": [("domain/y.py", "sha-y", b"cy")]})
+        # Superset: carries t1 (stale fingerprint) and the emulator-bound test.
+        overlay = _shard(
+            tmp_path / "overlay.db",
+            {
+                "t1": [("domain/x.py", "sha-stale", b"cx")],
+                "t_life": [("domain/shell/_internal/vm.py", "sha-vm", b"cvm")],
+            },
+        )
+        out = tmp_path / ".testmondata"
+        stats = merge_testmon.merge(out, [a, b], [overlay])
+        assert stats["tests"] == 3
+        assert stats["overlay_tests"] == 1
+        assert stats["environments"] == 1
+        # The fresh shard row wins: t1 keeps its recorded fingerprint only.
+        t1_links = _rows(
+            out,
+            "SELECT f.fsha FROM test_execution te "
+            "JOIN test_execution_file_fp l ON l.test_execution_id = te.id "
+            "JOIN file_fp f ON f.id = l.fingerprint_id WHERE te.test_name = 't1'",
+        )
+        assert t1_links == [("sha-fresh",)]
+        life_links = _rows(
+            out,
+            "SELECT f.filename FROM test_execution te "
+            "JOIN test_execution_file_fp l ON l.test_execution_id = te.id "
+            "JOIN file_fp f ON f.id = l.fingerprint_id WHERE te.test_name = 't_life'",
+        )
+        assert life_links == [("domain/shell/_internal/vm.py",)]
+
+    def test_overlay_environment_mismatch_fails(self, tmp_path: Path) -> None:
+        a = _shard(tmp_path / "a.db", {"t1": [("f.py", "s", b"c")]})
+        b = _shard(tmp_path / "b.db", {"t2": [("f.py", "s", b"c")]})
+        overlay = _shard(
+            tmp_path / "overlay.db",
+            {"t_life": [("vm.py", "s2", b"c2")]},
+            env=("cpython", "a different pip freeze", "3.12.16"),
+        )
+        with pytest.raises(merge_testmon.MergeError, match="does not match"):
+            merge_testmon.merge(tmp_path / ".testmondata", [a, b], [overlay])
+        assert not (tmp_path / ".testmondata").exists()
+
+    def test_overlay_test_without_fingerprints_fails(self, tmp_path: Path) -> None:
+        a = _shard(tmp_path / "a.db", {"t1": [("f.py", "s", b"c")]})
+        b = _shard(tmp_path / "b.db", {"t2": [("f.py", "s", b"c")]})
+        # A test row with no links selects nothing on a PR: useless, not safe.
+        overlay = _shard(tmp_path / "overlay.db", {"t_life": []})
+        with pytest.raises(merge_testmon.MergeError, match="select nothing"):
+            merge_testmon.merge(tmp_path / ".testmondata", [a, b], [overlay])
+
+    def test_overlay_path_parsed_by_cli(self, tmp_path: Path) -> None:
+        a = _shard(tmp_path / "a.db", {"t1": [("f.py", "s", b"c")]})
+        b = _shard(tmp_path / "b.db", {"t2": [("f.py", "s", b"c")]})
+        overlay = _shard(tmp_path / "overlay.db", {"t_life": [("vm.py", "s2", b"c2")]})
+        out = tmp_path / ".testmondata"
+        rc = merge_testmon.main(
+            [
+                "merge_testmon.py",
+                str(out),
+                "--overlay",
+                str(overlay),
+                str(a),
+                str(b),
+            ]
+        )
+        assert rc == 0
+        assert _rows(out, "SELECT count(*) FROM test_execution") == [(3,)]
+
+
 class TestCli:
     def test_usage_error_exits_2(self, capsys: pytest.CaptureFixture) -> None:
         assert merge_testmon.main(["merge_testmon.py"]) == 2
-        assert "merge_testmon.py OUT SHARD" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "OUT" in err and "SHARD" in err
 
     def test_failed_merge_exits_1_with_reason(
         self, tmp_path: Path, capsys: pytest.CaptureFixture

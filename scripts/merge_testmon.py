@@ -23,6 +23,16 @@ test_execution_file_fp  remap both ids, INSERT OR IGNORE (PK)
 metadata        INSERT OR IGNORE (dataid PK)
 =============== =============================================
 
+A **superset** fragment is passed separately with ``--overlay`` (card
+20261130_132042: the emulator-bound file's job must restore the whole DB to
+*select* against it, so its copy still carries the previous push's rows for
+everything else). Overlay rows are added only for tests the shards did not
+record: where a test did run, the shard's fresh fingerprint wins and the
+overlay's stale links are dropped with the row. Verification counts an
+overlay exactly that way (new names only), so a stale overlay can neither
+overwrite a fresh row nor inflate the link count — and every overlay test
+must still be present in the merged DB, or the merge fails.
+
 ``suite_execution_file_fsha`` is NOT copied: in 2.3.1 it is dead DDL —
 its parent table ``suite_execution`` is never created and nothing in the
 package reads or writes it (verified against the wheel: the only INSERT
@@ -37,7 +47,7 @@ is the safe direction.
 
 Usage::
 
-    python scripts/merge_testmon.py OUT SHARD [SHARD...]
+    python scripts/merge_testmon.py OUT [--overlay PATH]... SHARD [SHARD...]
 
 Exit 0 prints a one-line summary; any violation exits 1 with the reason.
 """
@@ -207,6 +217,148 @@ def _merge_one(dst: sqlite3.Connection, shard: Path) -> None:
         dst.execute("DETACH DATABASE src")
 
 
+def _merge_overlay(dst: sqlite3.Connection, overlay: Path) -> int:
+    """Fold a SUPERSET fragment: add only tests the shards did not record.
+
+    The emulator-bound file's job must restore the whole canonical DB to
+    *select* against it, so its copy also carries the previous push's rows for
+    every other test. Those stale rows must never overwrite a shard's fresh
+    one, and the overlay must not introduce a second environment: testmon
+    keys identity on (environment_name, system_packages, python_version) and
+    ``fetch_or_create_environment`` DELETEs the old row — which cascades the
+    entire recording away — when a writer's package set differs. So a
+    non-matching environment is a hard failure here, not a merge to guess at.
+
+    Returns the number of tests the overlay contributed.
+    """
+    dst.execute("ATTACH DATABASE ? AS src", (str(overlay),))
+    try:
+        # The overlay's environment must already exist in the merged DB.
+        env_rows = dst.execute(
+            f"SELECT id, {', '.join(_ENV_COLS)} FROM src.environment"  # noqa: S608
+        ).fetchall()
+        if len(env_rows) != 1:
+            raise MergeError(f"{overlay}: expected exactly one environment, found {len(env_rows)}")
+        src_env_id, *env_vals = env_rows[0]
+        where = " AND ".join(f"{c} = ?" for c in _ENV_COLS)
+        row = dst.execute(
+            f"SELECT id FROM environment WHERE {where}",  # noqa: S608
+            tuple(env_vals),
+        ).fetchone()
+        if row is None:
+            raise MergeError(
+                "overlay environment does not match the shards' — the vm-life "
+                "job installed a different package set, so testmon would delete "
+                "the whole recording on the next select (fingerprint drift). "
+                f"overlay={dict(zip(_ENV_COLS, env_vals))}"
+            )
+        dst_env_id = int(row[0])
+
+        existing = {
+            r[0]
+            for r in dst.execute(
+                "SELECT test_name FROM test_execution WHERE environment_id = ?",
+                (dst_env_id,),
+            )
+        }
+
+        # Fingerprints: dedup by content key, same as the shard path.
+        dst.execute("DROP TABLE IF EXISTS temp.map_fp")
+        dst.execute("CREATE TEMP TABLE map_fp(old_id INTEGER PRIMARY KEY, new_id INTEGER)")
+        for fid, filename, checksums, mtime, fsha in dst.execute(
+            f"SELECT id, {', '.join(_FP_COLS)} FROM src.file_fp"  # noqa: S608
+        ):
+            new_id = _fetch_or_create(
+                dst,
+                "file_fp",
+                ("filename", "fsha", "method_checksums"),
+                (filename, fsha, checksums),
+                _FP_COLS,
+                (filename, checksums, mtime, fsha),
+            )
+            dst.execute("INSERT OR REPLACE INTO map_fp VALUES (?, ?)", (fid, new_id))
+
+        # Only tests the shards did not record — a fresh row always wins.
+        dst.execute("DROP TABLE IF EXISTS temp.added_te")
+        dst.execute("CREATE TEMP TABLE added_te(old_id INTEGER PRIMARY KEY, new_id INTEGER)")
+        added = 0
+        for tid, name, duration, failed, forced in dst.execute(
+            f"SELECT id, test_name, {', '.join(_TE_COLS)} FROM src.test_execution"  # noqa: S608
+        ):
+            if name in existing:
+                continue
+            new_id = _fetch_or_create(
+                dst,
+                "test_execution",
+                ("environment_id", "test_name"),
+                (dst_env_id, name),
+                ("environment_id", "test_name") + _TE_COLS,
+                (dst_env_id, name, duration, failed, forced),
+            )
+            dst.execute("INSERT OR REPLACE INTO added_te VALUES (?, ?)", (tid, new_id))
+            existing.add(name)  # a second overlay carrying it must not recount
+            added += 1
+
+        dst.execute(
+            """
+            INSERT OR IGNORE INTO test_execution_file_fp
+                (test_execution_id, fingerprint_id)
+            SELECT a.new_id, mfp.new_id
+            FROM src.test_execution_file_fp l
+            JOIN added_te a ON a.old_id = l.test_execution_id
+            JOIN map_fp mfp ON mfp.old_id = l.fingerprint_id
+            """
+        )
+        dst.execute(
+            f"INSERT OR IGNORE INTO metadata ({', '.join(_META_COLS)}) "  # noqa: S608
+            f"SELECT {', '.join(_META_COLS)} FROM src.metadata"  # noqa: S608
+        )
+        return added
+    finally:
+        dst.execute("DETACH DATABASE src")
+
+
+def _verify_overlays(dst_path: Path, overlays: list[Path], shard_envs: int) -> None:
+    """An overlay may only ADD tests, never an environment or an orphan."""
+    if not overlays:
+        return
+    dst = _connect(dst_path)
+    try:
+        envs = dst.execute("SELECT count(*) FROM environment").fetchone()[0]
+        orphans = dst.execute("PRAGMA foreign_key_check").fetchall()
+        problems = []
+        if envs != shard_envs:
+            problems.append(
+                f"environment: merged {envs} != shards' {shard_envs} — an overlay "
+                "introduced a new fingerprint (testmon would delete the rest)"
+            )
+        if orphans:
+            problems.append(f"foreign_key_check found {len(orphans)} orphan row(s)")
+        for overlay in overlays:
+            src = _connect(overlay)
+            try:
+                names = [r[0] for r in src.execute("SELECT test_name FROM test_execution")]
+            finally:
+                src.close()
+            for name in names:
+                found = dst.execute(
+                    "SELECT 1 FROM test_execution te "
+                    "JOIN test_execution_file_fp l ON l.test_execution_id = te.id "
+                    "WHERE te.test_name = ? LIMIT 1",
+                    (name,),
+                ).fetchone()
+                if found is None:
+                    problems.append(
+                        f"{overlay}: overlay test {name!r} is missing from the "
+                        "merged DB or carries no fingerprint links (it would "
+                        "select nothing)"
+                    )
+        if problems:
+            raise MergeError("; ".join(problems))
+    finally:
+        dst.close()
+
+
 def _verify(dst_path: Path, shards: list[Path]) -> dict[str, int]:
     """Strict contract checks — see the module docstring for the rationale."""
     dst = _connect(dst_path)
@@ -274,20 +426,21 @@ def _verify(dst_path: Path, shards: list[Path]) -> dict[str, int]:
     }
 
 
-def merge(out: Path, shards: list[Path]) -> dict[str, int]:
-    """Merge *shards* into a fresh *out* DB. Returns verification stats."""
+def merge(out: Path, shards: list[Path], overlays: list[Path] | None = None) -> dict[str, int]:
+    """Merge *shards* (and optional superset *overlays*) into a fresh *out*."""
+    overlays = list(overlays or [])
     if len(shards) < 2:
         raise MergeError("need at least 2 shard DBs to merge")
-    if out.resolve() in {p.resolve() for p in shards}:
-        raise MergeError(f"output path must differ from every shard: {out}")
-    for p in shards:
+    if out.resolve() in {p.resolve() for p in [*shards, *overlays]}:
+        raise MergeError(f"output path must differ from every input: {out}")
+    for p in [*shards, *overlays]:
         if not p.is_file():
-            raise MergeError(f"shard not found: {p}")
+            raise MergeError(f"input DB not found: {p}")
         _materialize(p)
-    versions = {p: _user_version(p) for p in shards}
+    versions = {p: _user_version(p) for p in [*shards, *overlays]}
     if len(set(versions.values())) != 1:
         raise MergeError(
-            f"pytest-testmon schema version mismatch across shards: "
+            f"pytest-testmon schema version mismatch across inputs: "
             f"{ {str(p): v for p, v in versions.items()} }"
         )
 
@@ -300,7 +453,17 @@ def merge(out: Path, shards: list[Path]) -> dict[str, int]:
                 _merge_one(dst, shard)
         finally:
             dst.close()
-        return _verify(out, shards)
+        stats = _verify(out, shards)
+        if overlays:
+            dst = _connect(out)
+            try:
+                added = sum(_merge_overlay(dst, overlay) for overlay in overlays)
+                stats["overlay_tests"] = added
+                stats["tests"] += added
+            finally:
+                dst.close()
+            _verify_overlays(out, overlays, stats["environments"])
+        return stats
     except Exception:
         # A half-merged DB must never be mistaken for a selection basis:
         # remove it so a caller that saves unconditionally saves nothing.
@@ -309,20 +472,42 @@ def merge(out: Path, shards: list[Path]) -> dict[str, int]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 3:
+    args = argv[1:]
+    overlays: list[Path] = []
+    positional: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--overlay":
+            if i + 1 >= len(args):
+                print("merge_testmon: --overlay needs a path", file=sys.stderr)
+                return 2
+            overlays.append(Path(args[i + 1]))
+            i += 2
+            continue
+        if arg.startswith("--overlay="):
+            overlays.append(Path(arg.split("=", 1)[1]))
+            i += 1
+            continue
+        positional.append(arg)
+        i += 1
+
+    if len(positional) < 2:
         print(__doc__.split("Usage::")[1].strip().splitlines()[0], file=sys.stderr)
         return 2
-    out = Path(argv[1])
-    shards = [Path(a) for a in argv[2:]]
+    out = Path(positional[0])
+    shards = [Path(a) for a in positional[1:]]
     try:
-        stats = merge(out, shards)
+        stats = merge(out, shards, overlays)
     except MergeError as exc:
         print(f"merge_testmon: FAILED — {exc}", file=sys.stderr)
         return 1
+    overlay_note = f", {stats['overlay_tests']} overlay tests" if "overlay_tests" in stats else ""
     print(
         f"merge_testmon: {len(shards)} shards -> {out} "
         f"({stats['tests']} tests, {stats['fingerprint_links']} links, "
-        f"{stats['files']} files, {stats['environments']} environments)"
+        f"{stats['files']} files, {stats['environments']} environments"
+        f"{overlay_note})"
     )
     return 0
 
