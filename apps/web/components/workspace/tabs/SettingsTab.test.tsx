@@ -89,19 +89,18 @@ describe('SettingsTab', () => {
 
   it('renders page header', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    expect(await screen.findByRole('heading', { name: 'Workspace settings' })).toBeTruthy()
   })
 
   it('shows loading skeleton initially', () => {
     mockApiGet.mockReturnValue(new Promise(() => {}))
-    render(<SettingsTab />)
-    // PageContainer always renders the title
-    expect(screen.getAllByText('Workspace Settings').length).toBeGreaterThanOrEqual(1)
+    const { container } = render(<SettingsTab />)
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
   })
 
   it('fetches settings, usage, and health on mount', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(mockApiGet).toHaveBeenCalledWith('/workspaces/ws-1/settings')
     expect(mockApiGet).toHaveBeenCalledWith('/workspaces/ws-1/usage')
     expect(mockApiGet).toHaveBeenCalledWith('/workspaces/ws-1/health')
@@ -109,7 +108,7 @@ describe('SettingsTab', () => {
 
   it('displays KPI stats from usage', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Members').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Training Jobs').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Datasets').length).toBeGreaterThanOrEqual(1)
@@ -118,7 +117,7 @@ describe('SettingsTab', () => {
 
   it('populates form fields from settings', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getByDisplayValue('Test Workspace')).toBeTruthy()
     expect(screen.getByDisplayValue('A test workspace')).toBeTruthy()
     expect(screen.getByDisplayValue('llama-3.1-8b')).toBeTruthy()
@@ -126,7 +125,7 @@ describe('SettingsTab', () => {
 
   it('renders retention sliders', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText(/Default Retention/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Training:/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Audit Logs:/).length).toBeGreaterThanOrEqual(1)
@@ -135,7 +134,7 @@ describe('SettingsTab', () => {
 
   it('renders allow sharing switch', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Allow Sharing').length).toBeGreaterThanOrEqual(1)
   })
 
@@ -149,32 +148,32 @@ describe('SettingsTab', () => {
 
   it('renders data retention card', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Data Retention').length).toBeGreaterThanOrEqual(1)
   })
 
   it('renders danger zone', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Danger Zone').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Delete Workspace').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows save button', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Save Changes').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows clone button', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Clone Workspace').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows cleanup button', async () => {
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
     expect(screen.getAllByText('Run Cleanup Now').length).toBeGreaterThanOrEqual(1)
   })
 
@@ -182,7 +181,7 @@ describe('SettingsTab', () => {
     const user = userEvent.setup()
     mockApiPut.mockResolvedValue({})
     render(<SettingsTab />)
-    await screen.findByText('Test Workspace — Settings')
+    await screen.findByText('General')
 
     // The save button should be present and initially disabled (no changes)
     const saveBtn = screen.getByRole('button', { name: /save changes/i })
@@ -196,6 +195,6 @@ describe('SettingsTab', () => {
     mockApiGet.mockReset()
     mockApiGet.mockResolvedValue(null)
     render(<SettingsTab />)
-    await screen.findByText('No workspace selected.')
+    await screen.findByText(/No workspace selected\./)
   })
 })
