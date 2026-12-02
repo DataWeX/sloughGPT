@@ -10,6 +10,27 @@ looks irrelevant?_
 Scope note: Python tests under `tests/` are analyzed in depth; web/Vitest
 suites are counted but not mapped here (separate follow-up).
 
+## Trim audit result (2026-12-02, card `20261117_112329`)
+
+The audit this map was written for ran in three slices; read this before
+acting on the snapshot numbers below.
+
+- **Finding 1 is a judgement problem, not a mechanical one.**
+  `test_shell_repl_more.py` holds 3,596 test functions (this map's 4,081 was
+  a count of `def test_*` occurrences, which included 18 tests later proven
+  duplicated and 78 shadowed definitions across the suite). Zero same-class
+  duplicate bodies, zero byte-identical class pairs: the bulk is genuine
+  one-assert-per-behaviour coverage. 18 same-input/same-assertion duplicates
+  were cut; the rest needs a per-test call, not a sweep.
+- **Finding 2's "TTY-gated" reading was stale.** The two shell files do run
+  under a pty. 33 of the 56/33 skips cited here were `@_STALE_REDRAW`
+  markers for a `graphics.py:431` composite bug that is now fixed — they were
+  restored and pass. The remaining skips are 2 missing-optional-dep imports
+  and 1 non-TTY guard with deterministic coverage elsewhere.
+- **Shadowed definitions were the real mechanical lever:** 78 tests in 11
+  files were defined twice in the same scope and never collected (Python
+  binds only the last). Removed.
+
 ## Top findings (read this first)
 
 1. **One file is 8.6% of the entire Python suite.**
