@@ -15,6 +15,7 @@ import {
 import { apiGet } from '@/lib/http-client'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/dev-log'
+import { asRecord } from './envelope'
 
 interface WorkspaceUsage {
   workspace_id: string
@@ -44,7 +45,8 @@ export function UsagePanel() {
     }
     try {
       const res = await apiGet<{ data: WorkspaceUsage }>(`/workspaces/${currentWorkspace.id}/usage`)
-      setUsage(res?.data ?? null)
+      // `[]` is a truthy envelope and `usage.members.total` would throw on it.
+      setUsage(asRecord<WorkspaceUsage>(res?.data))
     } catch {
       logger.warning('Could not fetch workspace usage')
     } finally {
