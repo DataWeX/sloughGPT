@@ -1,5 +1,5 @@
 {
-  "_comment": "Page Rule (AGENTS.md) baseline \u2014 mirrors main's tree EXACTLY (generated from git ls-tree, not a possibly-dirty worktree; the api-std checkout carries the crashed lane's staged mole->doctor page rename, which flips this gate red until that rename lands and its session updates the rows). grandfathered = pre-rule pages, no journey citation required \u2014 ratchet: list may only SHRINK (deleting a page = delete its entry + decrement GRANDFATHERED_CEILING). New pages go into journeys with a ux/<flow> citation from docs/UX_FLOWS.md, never into grandfathered.",
+  "_comment": "Page Rule (AGENTS.md) baseline — mirrors main's tree EXACTLY (generated from git ls-tree, not a possibly-dirty worktree; the api-std checkout carries the crashed lane's staged mole->doctor page rename, which flips this gate red until that rename lands and its session updates the rows). grandfathered = pre-rule pages, no journey citation required — ratchet: list may only SHRINK (deleting a page = delete its entry + decrement GRANDFATHERED_CEILING). New pages go into journeys with a ux/<flow> citation from docs/UX_FLOWS.md, never into grandfathered.",
   "grandfathered": [
     "app/(app)/adapters/page.tsx",
     "app/(app)/agents/[id]/page.tsx",
@@ -62,51 +62,7 @@
       "journeyId": "ux/kanban"
     },
     {
-      "path": "app/(app)/settings/workspace/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/users/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/(overview)/audit/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/(overview)/usage/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/data/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/data/search/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/members/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/members/permissions/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
       "path": "app/(app)/workspace/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/settings/api-keys/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/settings/notifications/page.tsx",
-      "journeyId": "ux/workspace"
-    },
-    {
-      "path": "app/(app)/workspace/settings/page.tsx",
       "journeyId": "ux/workspace"
     },
     {

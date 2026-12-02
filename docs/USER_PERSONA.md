@@ -147,17 +147,22 @@ company. Bought or self-hosted sloughGPT for a team; runs the monthly review.
 
 ### Workspace surface (Sam's charter)
 
-| Surface                       | Route                            | Backing contract                                  |
-| ----------------------------- | -------------------------------- | ------------------------------------------------- |
-| Workspace overview            | `/workspace`                     | `routers/workspaces.py` + `auth` Tenant/Workspace |
-| Members & roles               | `/workspace/members`             | `routers/workspaces.py`, `Users`                  |
-| Per-member permissions        | `/workspace/members/permissions` | `auth/_internal/rbac.py`                          |
-| Shared data                   | `/workspace/data`                | `routers/datasets.py`, `kb.py`                    |
-| Usage & cost                  | `/workspace/usage`               | `domain/billing` `TokenBillingService`            |
-| Audit trail                   | `/workspace/audit`               | `routers/users.py` (`users` audit)                |
-| Workspace settings / API keys | `/workspace/settings`            | `routers/settings.py`, `tokens.py`                |
-| Workspace switcher            | `/workspaces`                    | `routers/workspaces.py`                           |
-| Member directory              | `/users`                         | `routers/users.py`                                |
+One page, five tabs — the tab is URL state (`?tab=`), so every section is
+still a link. The old per-section routes are gone and 307 to their tab; the
+only route outside the page is `/workspaces`, the list of workspaces
+(create/delete) — a different noun from "the workspace you are in".
+
+| Surface                       | Route                     | Backing contract                                  |
+| ----------------------------- | ------------------------- | ------------------------------------------------- |
+| Workspace overview            | `/workspace`              | `routers/workspaces.py` + `auth` Tenant/Workspace |
+| Members & roles               | `/workspace?tab=members`  | `routers/workspaces.py`, `Users`                  |
+| Per-member permissions        | `/workspace?tab=members`  | `auth/_internal/rbac.py`                          |
+| Member directory              | `/workspace?tab=members`  | `routers/users.py`                                |
+| Shared data                   | `/workspace?tab=data`     | `routers/datasets.py`, `kb.py`                    |
+| Usage & cost                  | `/workspace?tab=usage`    | `domain/billing` `TokenBillingService`            |
+| Audit trail                   | `/workspace?tab=usage`    | `routers/users.py` (`users` audit)                |
+| Workspace settings / API keys | `/workspace?tab=settings` | `routers/settings.py`, `tokens.py`                |
+| Workspace switcher            | `/workspaces` (live page) | `routers/workspaces.py`                           |
 
 Not yet built (named here so the gaps are visible, not silently absorbed):
 self-serve signup/invite acceptance, SSO, a billing/invoice page, and

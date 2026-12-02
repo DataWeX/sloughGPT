@@ -44,7 +44,6 @@ interface MembersResponse {
 }
 
 export function MembersPanel() {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [selectedWs, setSelectedWs] = useState<string | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
@@ -61,16 +60,13 @@ export function MembersPanel() {
   const [showBulkImport, setShowBulkImport] = useState(false)
   const { currentWorkspace } = useAuthStore()
 
+  // The page header owns the workspace switcher. This panel only needs to know
+  // WHICH workspace to read, so it resolves one instead of drawing a second
+  // selector — the old page had both on screen at once.
   const fetchWorkspaces = useCallback(async () => {
     try {
       const res = await apiGet<WorkspacesResponse>('/workspaces')
-      setWorkspaces(res?.data ?? [])
-      // Auto-select current workspace
-      if (currentWorkspace?.id) {
-        setSelectedWs(currentWorkspace.id)
-      } else if ((res?.data ?? []).length > 0) {
-        setSelectedWs(res!.data[0].id)
-      }
+      setSelectedWs(currentWorkspace?.id ?? res?.data?.[0]?.id ?? null)
     } catch {
       logger.warning('Could not fetch workspaces')
     } finally {
@@ -211,31 +207,6 @@ export function MembersPanel() {
 
   return (
     <div className="space-y-4">
-      {/* Workspace selector */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-xs">Select Workspace</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-2">
-            {workspaces.map((ws) => (
-              <button
-                key={ws.id}
-                onClick={() => setSelectedWs(ws.id)}
-                className={`px-3 py-1.5 rounded-md text-xs transition-colors ${
-                  selectedWs === ws.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted hover:bg-muted/80 text-muted-foreground'
-                }`}
-              >
-                {ws.name}
-                <span className="ml-1.5 text-xs opacity-70">({ws.member_count})</span>
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
       {selectedWs && (
         <>
           {/* KPI grid */}

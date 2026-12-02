@@ -61,9 +61,9 @@ function getActivityLink(a: Activity): string | null {
   if (a.type === 'training') return '/training/queue'
   if (a.type === 'dataset') return '/datasets'
   if (a.type === 'knowledge') return '/knowledge'
-  if (a.type === 'member') return '/workspace/members'
-  if (a.type === 'audit') return '/workspace/audit'
-  if (a.type === 'api_key') return '/workspace/settings/api-keys'
+  if (a.type === 'member') return '/workspace?tab=members'
+  if (a.type === 'audit') return '/workspace?tab=usage'
+  if (a.type === 'api_key') return '/workspace?tab=settings'
   return null
 }
 

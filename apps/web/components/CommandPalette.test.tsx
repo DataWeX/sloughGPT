@@ -218,6 +218,6 @@ describe('CommandPalette', () => {
       expect(screen.getByText('guide.md')).toBeDefined()
     })
     fireEvent.click(screen.getByText('guide.md'))
-    expect(mockPush).toHaveBeenCalledWith('/workspace/data/search?q=guide.md')
+    expect(mockPush).toHaveBeenCalledWith('/workspace?tab=data&q=guide.md')
   })
 })

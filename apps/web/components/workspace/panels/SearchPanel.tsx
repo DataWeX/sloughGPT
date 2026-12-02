@@ -34,7 +34,7 @@ export function SearchPanel() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { currentWorkspace } = useAuthStore()
-  // Deep link: /workspace/data/search?q=... seeds the query (palette jumps).
+  // Deep link: /workspace?tab=data&q=... seeds the query (palette jumps).
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [partial, setPartial] = useState<string[]>([])

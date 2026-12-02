@@ -49,16 +49,31 @@ export const REDIRECTS: Record<string, string> = {
   '/vm': '/developer',
   '/workflow': '/feedback',
   '/tools': '/chat',
+  // The tenancy surface is ONE page with five tabs (card 20261201_102323).
+  // Every retired path lands on the tab that now carries its content — the
+  // legacy aliases AND the old /workspace/* sub-routes, because a 307 to a
+  // path that 307s again is two round-trips and a dead bookmark in between.
   '/workspace-dashboard': '/workspace',
-  '/usage': '/workspace/usage',
-  '/audit-trail': '/workspace/audit',
-  '/members': '/workspace/members',
-  '/permissions': '/workspace/members/permissions',
-  '/workspace-settings': '/workspace/settings',
-  '/api-keys': '/workspace/settings/api-keys',
-  '/notifications': '/workspace/settings/notifications',
-  '/shared-data': '/workspace/data',
-  '/workspace-search': '/workspace/data/search',
+  '/usage': '/workspace?tab=usage',
+  '/audit-trail': '/workspace?tab=usage',
+  '/members': '/workspace?tab=members',
+  '/permissions': '/workspace?tab=members',
+  '/users': '/workspace?tab=members',
+  '/workspace-settings': '/workspace?tab=settings',
+  '/settings/workspace': '/workspace?tab=settings',
+  '/api-keys': '/workspace?tab=settings',
+  '/notifications': '/workspace?tab=settings',
+  '/shared-data': '/workspace?tab=data',
+  '/workspace-search': '/workspace?tab=data',
+  '/workspace/usage': '/workspace?tab=usage',
+  '/workspace/audit': '/workspace?tab=usage',
+  '/workspace/members': '/workspace?tab=members',
+  '/workspace/members/permissions': '/workspace?tab=members',
+  '/workspace/data': '/workspace?tab=data',
+  '/workspace/data/search': '/workspace?tab=data',
+  '/workspace/settings': '/workspace?tab=settings',
+  '/workspace/settings/api-keys': '/workspace?tab=settings',
+  '/workspace/settings/notifications': '/workspace?tab=settings',
 }
 
 export function isIgnoredPath(pathname: string): boolean {

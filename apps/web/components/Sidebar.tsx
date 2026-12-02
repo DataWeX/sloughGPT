@@ -116,7 +116,8 @@ export function Sidebar({
             )}
           >
             {(() => {
-              // Longest-prefix match so /workspace/members highlights Members, not Dashboard
+              // Longest-prefix match — kept for nested nav routes (e.g. /training/runs
+              // must not also light up /training's parent entry).
               const allRoutes = NAV_SECTIONS.flatMap((s) => s.routes)
               let bestPath: string | null = null
               let bestLen = -1

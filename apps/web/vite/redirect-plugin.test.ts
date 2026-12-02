@@ -34,9 +34,13 @@ describe('resolveRedirect / splitTarget', () => {
     expect(splitTarget('/datasets')).toEqual({ path: '/datasets', search: '' })
   })
 
-  it('has 49 entries matching proxy table', () => {
+  it('has 60 entries matching proxy table', () => {
     // 2026-11-08: 48 -> 49 — /vm folded into /developer (route-map card 6/7).
-    expect(Object.keys(REDIRECTS).length).toBe(49)
+    // 2026-12-02: 49 -> 60 — the tenancy surface became one page with five tabs
+    // (card 20261201_102323). The 10 legacy aliases stay, retargeted at tabs;
+    // the 9 old /workspace/* sub-routes, /settings/workspace and /users were
+    // live pages, so they join the table now that their pages are gone.
+    expect(Object.keys(REDIRECTS).length).toBe(60)
   })
 
   it('redirects the retired /mole page to the plugin surface', () => {
@@ -54,17 +58,36 @@ describe('resolveRedirect / splitTarget', () => {
     expect(resolveRedirect('/files')).toBeNull()
   })
 
-  it('maps workspace legacy paths to consolidated routes', () => {
+  it('maps workspace legacy paths to the tab that now carries them', () => {
+    // One page, five tabs. Every retired path lands on its tab directly — a 307
+    // to a path that 307s again costs two round-trips and breaks the bookmark.
     expect(resolveRedirect('/workspace-dashboard')).toBe('/workspace')
-    expect(resolveRedirect('/usage')).toBe('/workspace/usage')
-    expect(resolveRedirect('/audit-trail')).toBe('/workspace/audit')
-    expect(resolveRedirect('/members')).toBe('/workspace/members')
-    expect(resolveRedirect('/permissions')).toBe('/workspace/members/permissions')
-    expect(resolveRedirect('/workspace-settings')).toBe('/workspace/settings')
-    expect(resolveRedirect('/api-keys')).toBe('/workspace/settings/api-keys')
-    expect(resolveRedirect('/notifications')).toBe('/workspace/settings/notifications')
-    expect(resolveRedirect('/shared-data')).toBe('/workspace/data')
-    expect(resolveRedirect('/workspace-search')).toBe('/workspace/data/search')
+    expect(resolveRedirect('/usage')).toBe('/workspace?tab=usage')
+    expect(resolveRedirect('/audit-trail')).toBe('/workspace?tab=usage')
+    expect(resolveRedirect('/members')).toBe('/workspace?tab=members')
+    expect(resolveRedirect('/permissions')).toBe('/workspace?tab=members')
+    expect(resolveRedirect('/users')).toBe('/workspace?tab=members')
+    expect(resolveRedirect('/workspace-settings')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/settings/workspace')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/api-keys')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/notifications')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/shared-data')).toBe('/workspace?tab=data')
+    expect(resolveRedirect('/workspace-search')).toBe('/workspace?tab=data')
+
+    // the old sub-routes themselves
+    expect(resolveRedirect('/workspace/usage')).toBe('/workspace?tab=usage')
+    expect(resolveRedirect('/workspace/audit')).toBe('/workspace?tab=usage')
+    expect(resolveRedirect('/workspace/members')).toBe('/workspace?tab=members')
+    expect(resolveRedirect('/workspace/members/permissions')).toBe('/workspace?tab=members')
+    expect(resolveRedirect('/workspace/data')).toBe('/workspace?tab=data')
+    expect(resolveRedirect('/workspace/data/search')).toBe('/workspace?tab=data')
+    expect(resolveRedirect('/workspace/settings')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/workspace/settings/api-keys')).toBe('/workspace?tab=settings')
+    expect(resolveRedirect('/workspace/settings/notifications')).toBe('/workspace?tab=settings')
+
+    // /workspace and /workspaces are both LIVE — never redirect sources
+    expect(resolveRedirect('/workspace')).toBeNull()
+    expect(resolveRedirect('/workspaces')).toBeNull()
   })
 })
 

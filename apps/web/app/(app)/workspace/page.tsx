@@ -1,12 +1,14 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useCallback, useState } from 'react'
 import { Button, SectionHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@sloughgpt/strui'
 import { RefreshCw } from 'lucide-react'
 import { PageContainer } from '@/components/PageContainer'
+import { SectionErrorBoundary } from '@/components/SectionErrorBoundary'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
-import { AuditPanel } from '@/components/workspace/panels/AuditPanel'
 import { ApiKeysPanel } from '@/components/workspace/panels/ApiKeysPanel'
+import { AuditPanel } from '@/components/workspace/panels/AuditPanel'
 import { DataPanel } from '@/components/workspace/panels/DataPanel'
 import { MembersPanel } from '@/components/workspace/panels/MembersPanel'
 import { NotificationsPanel } from '@/components/workspace/panels/NotificationsPanel'
@@ -23,9 +25,14 @@ import { useRouter, useSearchParams } from '@/vite/next-compat/navigation'
 /**
  * /workspace — one page, five tabs.
  *
- * The tenancy surface used to be thirteen routes, four of them sidebar
- * entries for one concept. Everything lives here now; the tab is URL state
+ * The tenancy surface used to be thirteen routes, four of them sidebar entries
+ * for one concept. Everything lives here now; the tab is URL state
  * (`?tab=members`) so a link into a section is still a link.
+ *
+ * The one route that stays outside this page is /workspaces: it is the list of
+ * workspaces (create / delete), a different noun from "the workspace you are
+ * in" — folding a CRUD list of workspaces into a workspace's Settings tab
+ * would be a different page wearing a tab's clothes.
  */
 
 const TABS = [
@@ -42,6 +49,15 @@ const DEFAULT_TAB: TabValue = 'overview'
 
 function asTab(value: string | null): TabValue {
   return TABS.some((tab) => tab.value === value) ? (value as TabValue) : DEFAULT_TAB
+}
+
+/**
+ * Each panel is its own failure domain. On the old routes a throwing panel
+ * blanked one page; stacked in a tab it would blank the whole section — so the
+ * boundary is per panel, not per page, and the Retry remounts only that panel.
+ */
+function Panel({ name, children }: { name: string; children: ReactNode }) {
+  return <SectionErrorBoundary sectionName={name}>{children}</SectionErrorBoundary>
 }
 
 export default function WorkspacePage() {
@@ -108,55 +124,77 @@ export default function WorkspacePage() {
 
         <TabsContent value="overview" className="space-y-6">
           <div key={panelKey} className="space-y-6">
-            <OverviewPanel />
+            <Panel name="Overview">
+              <OverviewPanel />
+            </Panel>
           </div>
         </TabsContent>
 
         <TabsContent value="members" className="space-y-6">
           <div key={panelKey} className="space-y-6">
-            <MembersPanel />
+            <Panel name="Members">
+              <MembersPanel />
+            </Panel>
             <SectionHeader
               title="Permissions"
               description="What each role can do in this workspace."
             />
-            <PermissionsPanel />
+            <Panel name="Permissions">
+              <PermissionsPanel />
+            </Panel>
             <SectionHeader
               title="All user accounts"
               description="Every account on this installation."
             />
-            <UsersPanel />
+            <Panel name="User accounts">
+              <UsersPanel />
+            </Panel>
           </div>
         </TabsContent>
 
         <TabsContent value="data" className="space-y-6">
           <div key={panelKey} className="space-y-6">
-            <DataPanel />
+            <Panel name="Shared data">
+              <DataPanel />
+            </Panel>
             <SectionHeader title="Search" description="Find a dataset or knowledge item by name." />
-            <SearchPanel />
+            <Panel name="Search">
+              <SearchPanel />
+            </Panel>
           </div>
         </TabsContent>
 
         <TabsContent value="usage" className="space-y-6">
           <div key={panelKey} className="space-y-6">
-            <UsagePanel />
+            <Panel name="Usage">
+              <UsagePanel />
+            </Panel>
             <SectionHeader
               title="Audit trail"
               description="Every action taken in this workspace."
             />
-            <AuditPanel />
+            <Panel name="Audit trail">
+              <AuditPanel />
+            </Panel>
           </div>
         </TabsContent>
 
         <TabsContent value="settings" className="space-y-6">
           <div key={panelKey} className="space-y-6">
-            <SettingsPanel />
+            <Panel name="Workspace settings">
+              <SettingsPanel />
+            </Panel>
             <SectionHeader title="API keys" description="Programmatic access to this workspace." />
-            <ApiKeysPanel />
+            <Panel name="API keys">
+              <ApiKeysPanel />
+            </Panel>
             <SectionHeader
               title="Notifications"
               description="What this workspace tells you about."
             />
-            <NotificationsPanel />
+            <Panel name="Notifications">
+              <NotificationsPanel />
+            </Panel>
           </div>
         </TabsContent>
       </Tabs>
