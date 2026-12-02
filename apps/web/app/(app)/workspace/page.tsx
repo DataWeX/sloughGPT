@@ -80,7 +80,10 @@ export default function WorkspacePage() {
       }
       headerRight={
         <div className="flex items-center gap-2">
-          <WorkspaceSwitcher />
+          {/* the mobile app header carries its own switcher below lg */}
+          <div className="hidden lg:block">
+            <WorkspaceSwitcher />
+          </div>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -95,10 +98,7 @@ export default function WorkspacePage() {
       maxWidth="max-w-6xl"
     >
       <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList
-          aria-label="Workspace sections"
-          className="flex w-full justify-start overflow-x-auto sm:w-auto"
-        >
+        <TabsList aria-label="Workspace sections" className="max-w-full overflow-x-auto">
           {TABS.map((item) => (
             <TabsTrigger key={item.value} value={item.value}>
               {item.label}
@@ -107,13 +107,13 @@ export default function WorkspacePage() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div key={panelKey}>
+          <div key={panelKey} className="space-y-6">
             <OverviewPanel />
           </div>
         </TabsContent>
 
         <TabsContent value="members" className="space-y-6">
-          <div key={panelKey}>
+          <div key={panelKey} className="space-y-6">
             <MembersPanel />
             <SectionHeader
               title="Permissions"
@@ -129,7 +129,7 @@ export default function WorkspacePage() {
         </TabsContent>
 
         <TabsContent value="data" className="space-y-6">
-          <div key={panelKey}>
+          <div key={panelKey} className="space-y-6">
             <DataPanel />
             <SectionHeader title="Search" description="Find a dataset or knowledge item by name." />
             <SearchPanel />
@@ -137,7 +137,7 @@ export default function WorkspacePage() {
         </TabsContent>
 
         <TabsContent value="usage" className="space-y-6">
-          <div key={panelKey}>
+          <div key={panelKey} className="space-y-6">
             <UsagePanel />
             <SectionHeader
               title="Audit trail"
@@ -148,7 +148,7 @@ export default function WorkspacePage() {
         </TabsContent>
 
         <TabsContent value="settings" className="space-y-6">
-          <div key={panelKey}>
+          <div key={panelKey} className="space-y-6">
             <SettingsPanel />
             <SectionHeader title="API keys" description="Programmatic access to this workspace." />
             <ApiKeysPanel />

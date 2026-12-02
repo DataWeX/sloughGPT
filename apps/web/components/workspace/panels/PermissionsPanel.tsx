@@ -3,7 +3,7 @@
 'use client'
 import { notify } from '@/lib/notify'
 
-import { useState, useEffect, useCallback } from 'react'
+import { Fragment, useState, useEffect, useCallback } from 'react'
 import { Card, CardHeader, CardTitle, CardContent, Skeleton } from '@sloughgpt/strui'
 import { apiGet } from '@/lib/http-client'
 import { useAuthStore } from '@/lib/auth'
@@ -56,9 +56,9 @@ export function PermissionsPanel() {
         `/workspaces/${currentWorkspace.id}/permissions`,
       )
       if (res?.data) {
-        setRoles(res.data.roles)
-        setAllPermissions(res.data.all_permissions)
-        setMemberPerms(res.data.member_permissions)
+        setRoles(res.data.roles ?? {})
+        setAllPermissions(res.data.all_permissions ?? {})
+        setMemberPerms(res.data.member_permissions ?? [])
       }
     } catch {
       notify.toast('Could not load permissions', { type: 'error' })
@@ -108,7 +108,7 @@ export function PermissionsPanel() {
               </thead>
               <tbody>
                 {Object.entries(allPermissions).map(([category, perms]) => (
-                  <>
+                  <Fragment key={category}>
                     <tr key={`cat-${category}`} className="border-b bg-muted/30">
                       <td
                         colSpan={Object.keys(roles).length + 1}
@@ -131,7 +131,7 @@ export function PermissionsPanel() {
                         ))}
                       </tr>
                     ))}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
