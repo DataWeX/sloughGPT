@@ -123,8 +123,10 @@ jobs:
       # 23 tests emulate an x86 machine for millions of interpreter steps,
       # and the shards ran them TWICE (coverage pass + record pass) — the
       # coverage pass is pure waste for a module marked no_cover. PRs keep
-      # the file in their affected-closure run (scripts/slow_paths.txt
-      # already lists it, so run_affected runs it in the foreground phase).
+      # the file in scope (never ignored), and it re-enters the testmon DB
+      # through test-vm-life's select-and-record step — so a PR now runs it
+      # only when its dependencies changed (scripts/slow_paths.txt keeps it
+      # in the foreground phase when it is selected).
       SLO_IGNORE_VM_LIFE: ${{ github.event_name != 'pull_request' && '--ignore=tests/core-py/test_vm_life_program.py' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -349,30 +351,41 @@ jobs:
   # no extra runner and no shard trick fixes it; the tracer has to be off
   # the path.
   #
-  # Main pushes therefore run the file exactly once, alone, untraced, in
-  # parallel with the shards. One process, no xdist: the file is one unit
-  # and a worker pool would only split 2 CPUs with its own siblings.
+  # Main pushes run the file TWICE, deliberately, in one job:
+  #   1. select-and-record (`--testmon-forceselect`) against main's freshest
+  #      recording. Unchanged inputs select nothing (~seconds); the file's
+  #      rows are then carried forward by the merge. When a dependency really
+  #      changed, the tracer runs — the only time it should.
+  #   2. the untraced backstop, exactly what this job ran before. Recording
+  #      must never replace running: if step 1 selected nothing, step 2 is
+  #      why a main push still exercises the emulator.
   #
-  # What this buys and what it costs, stated honestly:
-  #   + ~1330s off the critical path of every main push (shard 4's pytest
-  #     time falls to the rest of its quarter; this job is ~90s);
-  #   + coverage is unaffected — the module is no_cover, so no measured
-  #     line lives in it;
-  #   - the file no longer enters the testmon DB, so a PR does not select
-  #     it by dependency. It still runs on EVERY main push (the backstop),
-  #     and the same modules are recorded by the ~600 other core-py VM
-  #     tests, so a vm.py change still selects plenty of coverage on the
-  #     PR. Recording it costs 40x a bare run to buy one file's selection;
-  #     a follow-up card owns bringing it back without the tracer (nightly
-  #     record, or restore-and-select only when its inputs changed).
+  # The tracer bill this pays off is on PRs, not main (card 20261130_132042):
+  # a test with no row in the DB is "new" to testmon and gets executed, so
+  # this file's absence from the recording made EVERY PR pay its >22-min
+  # tracer. With rows restored, an unrelated PR selects nothing from it
+  # (measured: 0 tests, exit 0, rows retained across the select run).
+  #
+  # ── The invariant this job must not break: ONE environment fingerprint ──
+  # testmon keys the DB's identity on (environment_name, system_packages,
+  # python_version). A writer with a different package set does not merge:
+  # fetch_or_create_environment (testmon/db.py) inserts a new environment row
+  # and DELETEs the old one, and test_execution cascades away with it — the
+  # whole recording, wiped, followed by "All tests have to be re-executed".
+  # So this job's install step is IDENTICAL to test-core-py's, tracers
+  # included (installing pytest-cov does not enable coverage; it only keeps
+  # the fingerprint equal). tests/test_workflow_testmon_split.py fails if
+  # the two pip lists drift.
   test-vm-life:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # Nothing here is slow once the tracer is off (29s local, ~90s with
-    # install). 20 min is a hang guard with 10x headroom, not a budget —
-    # pytest-timeout(600) per test would otherwise let one hang hold the
-    # workflow's concurrency group for hours.
-    timeout-minutes: 20
+    # 45 min, not 20: the traced run is the exception the design spends on
+    # purpose. The first main push after this lands has no rows for the file
+    # in the cache (so all 23 are "new"), and a push that edits an emulator
+    # dependency re-runs whatever it selects — >22 min measured for all 23
+    # under the tracer. Unchanged inputs cost install + ~30s (acceptance:
+    # under 5 min).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -383,18 +396,56 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # Same runtime set as the shard job, minus every tracer: no
-          # pytest-cov (the module is no_cover) and no pytest-testmon (its
-          # tracer is the 40x this job exists to avoid). No pytest-xdist:
-          # the file is a single unit.
+          # MUST equal test-core-py's install step — see the fingerprint
+          # invariant above. pytest-testmon is required to select at all
+          # (and is the one package testmon ignores in the fingerprint);
+          # pytest-cov/xdist/timeout are installed but not used by the run
+          # below.
           python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml
-          python -m pip install pytest pytest-asyncio pytest-timeout
-      - name: Run the x86 life program (one pass, no tracer)
+          python -m pip install pytest pytest-cov pytest-asyncio pytest-xdist pytest-timeout pytest-testmon
+          python -m pip install lz4
+      # The same restore the PR job uses: main's freshest merged recording is
+      # both the selection basis and the rows step 1 carries forward.
+      - name: Restore testmon DB (selection basis)
+        uses: actions/cache/restore@v4
+        with:
+          path: .testmondata
+          key: testmon-v1-${{ github.sha }}
+          restore-keys: |
+            testmon-v1-
+      - name: Select, record and carry forward (traced only when affected)
         run: |
-          # --durations=10: keep the straggler profile visible in the log so
-          # the next rebalance has evidence instead of a feeling.
+          # --testmon-forceselect, not --testmon: pytest.ini's addopts carry
+          # `-m "not slow"`, and testmon silently DISABLES selection under
+          # -m/-k/--lf (configure.py::_get_noselect_reasons). forceselect
+          # overrides that; the marker filter still applies (this file's
+          # tests are not marked slow, so nothing is dropped).
+          # No --cov and no -n: the file is one unit, and a second tracer on
+          # this path is the 40x this job exists to avoid.
+          python -m pytest tests/core-py/test_vm_life_program.py \
+            -q --tb=short --durations=10 --testmon-forceselect
+      - name: Run the x86 life program (untraced backstop)
+        run: |
+          # Plain pytest writes no testmon data: the plugin only initialises
+          # under --testmon-* (`if tm_conf.select or tm_conf.collect`), so
+          # this pass neither traces nor rewrites the DB. --durations=10
+          # keeps the straggler profile visible so the next rebalance has
+          # evidence instead of a feeling.
           python -m pytest tests/core-py/test_vm_life_program.py \
             -q --tb=short --durations=10
+      # The fragment is a SUPERSET of the DB (the job had to restore the
+      # whole thing to select against it): fresh rows for this file, stale
+      # rows for everything else. merge_testmon.py --overlay folds only the
+      # tests the shards did not record, so a stale row can never overwrite
+      # a fresh one.
+      - name: Upload the vm-life recording fragment
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-life-testmondata
+          path: .testmondata*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   # ─── Whole-suite coverage floor (shards measure, this decides) ──
   # Card 20261107_112103: each shard measures only its quarter of the
@@ -440,8 +491,14 @@ jobs:
   # the safe direction). Cache save keeps the original single-writer
   # rule verbatim: main only, continue-on-error for re-run keys — a
   # missed save merely over-selects on the next PR.
+  #
+  # The vm-life fragment is a SUPERSET (that job restored the whole DB to
+  # select against it), so it rides in through --overlay: only tests the
+  # shards did not record are added, a fresh shard row always wins, and the
+  # overlay may not introduce an environment (testmon would delete the
+  # recording on a fingerprint mismatch). Card 20261130_132042.
   test-core-py-record-merge:
-    needs: [test-core-py]
+    needs: [test-core-py, test-vm-life]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -457,8 +514,23 @@ jobs:
           # Deliberately NOT merge-multiple: every artifact holds a file
           # named .testmondata — merged into one dir they would overwrite
           # each other. Each lands in its own artifact-named dir instead.
+      - name: Download the vm-life overlay fragment
+        uses: actions/download-artifact@v8
+        with:
+          name: vm-life-testmondata
+          # path is REQUIRED, not decoration: with `name` set, download-artifact
+          # extracts the artifact's contents straight into `path` (default
+          # $GITHUB_WORKSPACE) and does NOT create an artifact-named subdir.
+          # Left at the default, the fragment's .testmondata would land on the
+          # merge's own output path and merge_testmon.py would refuse it
+          # ("output path must differ from every input"). Its own dir, like the
+          # shards, so nothing overwrites the shard DBs or the result.
+          path: vm-life-testmondata
       - name: Merge shards into .testmondata (verified exact)
-        run: python scripts/merge_testmon.py .testmondata testmondata-*/.testmondata
+        run: |
+          python scripts/merge_testmon.py .testmondata \
+            --overlay vm-life-testmondata/.testmondata \
+            testmondata-*/.testmondata
       - name: "Save testmon DB (single writer: main only)"
         if: github.ref == 'refs/heads/main'
         continue-on-error: true

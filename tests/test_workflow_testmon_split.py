@@ -118,23 +118,46 @@ def test_the_emulator_bound_file_runs_once_off_the_shard_path() -> None:
         for step in jobs["test-vm-life"]["steps"]
         if "run" in step and "-m pytest" in step.get("run", "")
     ]
-    assert len(lifers) == 1, (
-        f"test-vm-life must run the file in exactly one pytest pass, found "
-        f"{[n for n, _ in lifers]} — a second pass is the duplicate work this "
-        "job exists to remove"
+    # Two passes, deliberately (card 20261130_132042): select-and-record puts
+    # the file's rows into the DB PRs select against, and the untraced
+    # backstop keeps a main push exercising the emulator regardless.
+    assert len(lifers) == 2, (
+        "test-vm-life must run the file in exactly two passes — select-and-record "
+        f"plus the untraced backstop — found {[n for n, _ in lifers]}"
     )
-    name, run = lifers[0]
+    select = [(n, r) for n, r in lifers if "--testmon-forceselect" in r]
+    backstop = [(n, r) for n, r in lifers if "--testmon-forceselect" not in r]
+    assert len(select) == 1 and len(backstop) == 1, (
+        f"expected one select-and-record and one untraced pass, found {[n for n, _ in lifers]}"
+    )
+
+    name, run = select[0]
     command = _shell_lines(run)
     assert VM_LIFE in command, f"step {name!r} does not run {VM_LIFE}"
+    assert "--testmon-forceselect" in command, (
+        f"step {name!r} must force selection: pytest.ini's addopts carry "
+        '`-m "not slow"`, and testmon silently DISABLES selection under '
+        "-m/-k/--lf. A plain --testmon here records everything again and "
+        "looks like a fix while paying the full 40x tracer"
+    )
+    assert "--testmon-noselect" not in command, (
+        f"step {name!r} records everything. Measured on the same 23 tests: "
+        "29s bare vs >20 min traced — recording all of them is the cost this "
+        "job exists to remove; only a dependency change may select them"
+    )
     assert "--cov" not in command, (
         f"step {name!r} measures coverage — the module is marked no_cover, so "
         "the tracer is pure waste on the most CPU-bound file we have"
     )
+
+    name, run = backstop[0]
+    command = _shell_lines(run)
+    assert VM_LIFE in command, f"step {name!r} does not run {VM_LIFE}"
     assert "--testmon" not in command, (
-        f"step {name!r} turns on the testmon tracer. Measured on the same 23 "
-        "tests: 29s bare vs >20 min traced — this file's cost IS the tracer, "
-        "so recording it here reintroduces the entire 20 minutes the job "
-        "exists to remove"
+        f"step {name!r} turns on the testmon tracer. Plain pytest writes no "
+        "testmon data (the plugin only initialises under --testmon-*), so "
+        "this pass is the 29s run; adding --testmon-* here reintroduces the "
+        "entire 20 minutes the job exists to remove"
     )
     assert "--durations" in command, (
         f"step {name!r} drops the straggler profile — the next rebalance "
@@ -142,6 +165,100 @@ def test_the_emulator_bound_file_runs_once_off_the_shard_path() -> None:
     )
     assert jobs["test-vm-life"].get("timeout-minutes"), (
         "test-vm-life has no timeout-minutes (tests/test_workflow_timeouts.py)"
+    )
+    # 45, not 20: a dependency change selects the file and the tracer runs.
+    # 20 would turn the design's one legitimate slow path into a red job.
+    assert int(jobs["test-vm-life"]["timeout-minutes"]) >= 45, (
+        "test-vm-life's timeout cannot cover the traced select pass (>22 min "
+        "measured for all 23) — a real dependency change would fail the job"
+    )
+
+
+def _pip_packages(job: dict) -> set[str]:
+    """Packages a job's pip-install steps pin (comments excluded)."""
+    packages: set[str] = set()
+    for step in job["steps"]:
+        for line in _shell_lines(step.get("run", "")).splitlines():
+            tokens = line.split()
+            if "pip" not in tokens or "install" not in tokens:
+                continue
+            tail = tokens[tokens.index("install") + 1 :]
+            for token in tail:
+                if token.startswith("-") or token.startswith("$"):
+                    continue
+                packages.add(token.split("==")[0])
+    return packages
+
+
+def test_the_two_testmon_writers_share_one_environment_fingerprint() -> None:
+    """testmon keys the DB on (environment_name, system_packages,
+    python_version). A writer with a different package set inserts a NEW
+    environment and DELETEs the old one — ``test_execution`` cascades away
+    and the whole recording is wiped ("All tests have to be re-executed").
+    The vm-life job writes into the same DB, so its install list must be the
+    shards' install list, tracers included."""
+    jobs = _jobs()
+    shard_pkgs = _pip_packages(jobs["test-core-py"])
+    life_pkgs = _pip_packages(jobs["test-vm-life"])
+    assert shard_pkgs, "test-core-py has no pip install step to compare"
+    assert life_pkgs == shard_pkgs, (
+        "test-vm-life installs a different package set than test-core-py — "
+        "testmon would delete the canonical recording on the next select "
+        f"(only in one: {sorted(life_pkgs ^ shard_pkgs)})"
+    )
+
+
+def test_the_vm_life_recording_reaches_the_db_prs_select() -> None:
+    """The fragment is worthless unless main's merge folds it into the DB PRs
+    restore — otherwise the file stays 'new' to testmon and every PR pays the
+    >22 min tracer again (card 20261130_132042)."""
+    jobs = _jobs()
+    life = jobs["test-vm-life"]
+    restores = [s for s in life["steps"] if s.get("uses") == "actions/cache/restore@v4"]
+    assert restores, "test-vm-life restores no testmon DB to select against"
+    assert restores[0]["with"]["path"] == ".testmondata"
+    uploads = [
+        s
+        for s in life["steps"]
+        if s.get("uses", "").startswith("actions/upload-artifact")
+        and s.get("with", {}).get("name") == "vm-life-testmondata"
+    ]
+    assert uploads, "test-vm-life uploads no recording fragment"
+
+    merge = jobs["test-core-py-record-merge"]
+    assert "test-vm-life" in (merge.get("needs") or []), (
+        "the merge job does not wait for test-vm-life — its fragment would "
+        "never be in the run that saves the selection DB"
+    )
+    downloads = [
+        s
+        for s in merge["steps"]
+        if s.get("uses", "").startswith("actions/download-artifact")
+        and s.get("with", {}).get("name") == "vm-life-testmondata"
+    ]
+    assert downloads, "the merge job never downloads the vm-life fragment"
+    # With `name` set, download-artifact extracts the artifact's contents
+    # directly into `path` (default $GITHUB_WORKSPACE) — it does NOT create an
+    # artifact-named subdir. A default path would therefore drop the fragment's
+    # .testmondata onto the merge's own output file.
+    dest = downloads[0].get("with", {}).get("path")
+    assert dest and dest not in (".", "${{ github.workspace }}"), (
+        "the vm-life artifact download must set a dedicated path — "
+        "download-artifact with `name` writes into `path` directly, so the "
+        "default would place the fragment's .testmondata on the merge's own "
+        f"output path; got path={dest!r}"
+    )
+    command = _shell_lines(
+        "\n".join(step.get("run", "") for step in merge["steps"] if "run" in step)
+    )
+    assert f"--overlay {dest}/.testmondata" in command, (
+        f"the merge does not read the fragment from where it was downloaded "
+        f"({dest}/.testmondata) — a mismatch silently merges the wrong file "
+        "or nothing at all"
+    )
+    assert "--overlay vm-life-testmondata/.testmondata" in command, (
+        "the fragment is downloaded but not merged — merge_testmon.py --overlay "
+        "folds it in without letting a stale row overwrite a fresh shard row"
     )
 
 
