@@ -12,7 +12,6 @@ import {
   IconSparkle,
   IconThumbUp,
   IconGrid,
-  IconUsers,
   IconClock,
 } from '@/components/icons/NavIcons'
 import type { ComponentType } from 'react'
@@ -162,25 +161,7 @@ export const NAV_SECTIONS: NavSectionDef[] = [
         path: '/workspace',
         labelKey: 'nav.workspace_dashboard',
         icon: 'activity',
-        description: 'Workspace overview, usage & audit',
-      },
-      {
-        path: '/workspace/members',
-        labelKey: 'nav.members',
-        icon: 'agents',
-        description: 'Members & permissions',
-      },
-      {
-        path: '/workspace/settings',
-        labelKey: 'nav.settings_workspace',
-        icon: 'settings',
-        description: 'Settings, API keys & notifications',
-      },
-      {
-        path: '/workspace/data',
-        labelKey: 'nav.shared_data',
-        icon: 'users',
-        description: 'Shared data & search',
+        description: 'Members, data, usage & settings',
       },
     ],
   },
@@ -213,9 +194,6 @@ export const SIDEBAR_ICONS: Record<string, ComponentType<{ className?: string }>
   '/feedback': IconThumbUp,
   '/planner': IconGrid,
   '/workspace': IconActivity,
-  '/workspace/members': IconAgents,
-  '/workspace/settings': IconSettings,
-  '/workspace/data': IconUsers,
   '/plugins-cloud': IconSettings,
   '/shortcuts': IconSettings,
 }

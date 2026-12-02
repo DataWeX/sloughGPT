@@ -248,7 +248,7 @@ export function CommandPalette() {
         // open in the search results page seeded with their title.
         run: () =>
           isFile
-            ? router.push(`/workspace/data/search?q=${encodeURIComponent(h.title)}`)
+            ? router.push(`/workspace?tab=data&q=${encodeURIComponent(h.title)}`)
             : router.push(h.locator.slice('route:'.length)),
       }
     }

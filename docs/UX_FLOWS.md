@@ -606,6 +606,44 @@ growth.
 - Ghost activity — a station still showing "working" after its run ended,
   or two sources disagreeing about a run's state (one write authority)
 
+### Workspace & Team — ux/workspace
+
+**Persona:** Sam the workspace owner (`USER_PERSONA.md`) — the person
+accountable for seats, spend, and audit in one team deployment. Not a model
+builder: the training journeys belong to Alex/Maya/Jon.
+
+**What the user sees:**
+
+- A workspace overview: members, datasets, training jobs and usage for the
+  workspace they are in, with a switcher when they belong to more than one
+- A member list with role and status (invited / active / suspended), plus a
+  per-member permissions view
+- Usage by member and by period, next to the quota that will enforce
+- An audit trail of invitations, permission changes and key changes
+- Settings for the workspace itself: name, shared data, API keys, notifications
+
+**User flow:**
+
+1. **Open the workspace** (click 1) — the overview lands on the current
+   workspace; nothing personal, nothing global
+2. **Invite a member** (click 2) — enter an email or copy the invite link; the
+   member appears as "invited" immediately
+3. **Set what they can do** (click 3) — pick a role; the row updates without a
+   reload and the audit trail records who changed it
+4. **Check the spend** (click 4) — usage per member for the period, next to the
+   limit that will enforce
+5. **Read the trail** (click 5) — the audit page answers "who changed this and
+   when" without a database console
+
+**What they should NOT see:**
+
+- A role change that silently fails; every change is visible and reversible
+- Usage numbers that disagree between overview and usage page (one source:
+  `TokenBillingService`)
+- Tenant internals, raw permission bitmasks, or JSON payloads
+- An admin action that exists only in the CLI — if it is in the journey, it is
+  on the page
+
 ---
 
 ## Mobile Journeys

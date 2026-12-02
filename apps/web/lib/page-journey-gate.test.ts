@@ -39,8 +39,14 @@ const APP_ROOT = join(WEB_ROOT, 'app')
  * 2026-11-08: 69 -> 68 — `/knowledge/[id]` was composed into `/knowledge` as
  * a ?id=-driven detail fold (route-map card 7/7, 20261101_154056); the old
  * path's list click now pushes `/knowledge?id=<item>`.
+ * 2026-12-01: 68 -> 54 — the workspace surface was chartered rather than
+ * pruned: `ux/workspace` (docs/UX_FLOWS.md) + Sam the workspace owner
+ * (docs/USER_PERSONA.md) cite the 13 tenancy pages that already existed
+ * (`/workspace/*`, `/workspaces`, `/users`, `/settings/workspace`), so they
+ * move from grandfathered to journeys. No page was added or deleted — this is
+ * the citation the page rule was missing, not new surface area.
  */
-const GRANDFATHERED_CEILING = 68
+const GRANDFATHERED_CEILING = 54
 
 interface PageBaseline {
   grandfathered: string[]
