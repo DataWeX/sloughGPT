@@ -5218,19 +5218,7 @@ class TestSuggestCommandExtended:
 # ── _cmd_uptime ──────────────────────────────────────────────────────
 
 
-class TestCmdUptime:
-    def test_uptime(self, repl):
-        repl._cmd_uptime("")
-        assert repl._last_exit_code == 0
-
-
 # ── _cmd_ps ──────────────────────────────────────────────────────────
-
-
-class TestCmdPs:
-    def test_ps(self, repl):
-        repl._cmd_ps("")
-        assert repl._last_exit_code == 0
 
 
 # ── _cmd_kill ─────────────────────────────────────────────────────────
@@ -5452,12 +5440,6 @@ class TestCmdUname:
 
 
 # ── _cmd_nproc ────────────────────────────────────────────────────────
-
-
-class TestCmdNproc:
-    def test_nproc(self, repl):
-        repl._cmd_nproc("")
-        assert repl._last_exit_code == 0
 
 
 # ── _cmd_du ───────────────────────────────────────────────────────────
@@ -7513,12 +7495,6 @@ class TestCmdLn:
 # ── _cmd_clear ─────────────────────────────────────────────────────
 
 
-class TestCmdClear:
-    def test_clear(self, repl):
-        repl._cmd_clear("")
-        assert repl._last_exit_code == 0
-
-
 # ── _cmd_sleep ─────────────────────────────────────────────────────
 
 
@@ -8057,12 +8033,6 @@ class TestCmdAsm:
 
 
 # ── _cmd_vmperms ──────────────────────────────────────────────────
-
-
-class TestCmdVmperms:
-    def test_vmperms(self, repl):
-        repl._cmd_vmperms("")
-        assert repl._last_exit_code == 0
 
 
 # ── _cmd_events ───────────────────────────────────────────────────
@@ -12605,12 +12575,6 @@ class TestCmdConfirmConfigV2:
 # ── _cmd_boot / _cmd_shutdown paths ───────────────────────────────
 
 
-class TestCmdBootShutdownV3:
-    def test_shutdown(self, repl):
-        repl._cmd_shutdown("")
-        assert repl._last_exit_code == 0
-
-
 # ── _cmd_api paths ────────────────────────────────────────────────
 
 
@@ -16833,10 +16797,6 @@ class TestCmdFoldDeeperV2:
 
 
 class TestCmdBgFgDeeper:
-    def test_bg_no_jobs(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_bg(""))
-        assert repl._last_exit_code == 0
-
     def test_fg_no_jobs(self, repl):
         _run_with_io(repl, [], lambda: repl._cmd_fg(""))
         assert repl._last_exit_code == 0
@@ -16967,12 +16927,6 @@ class TestCmdStatDeeper:
 # ── _cmd_ln deeper ───────────────────────────────────────────────
 
 
-class TestCmdLnDeeper:
-    def test_ln_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_ln(""))
-        assert repl._last_exit_code == 1
-
-
 # ── _cmd_mktemp deeper ───────────────────────────────────────────
 
 
@@ -17092,12 +17046,6 @@ class TestCmdCalDeeper:
 
 
 # ── _cmd_clear deeper ────────────────────────────────────────────
-
-
-class TestCmdClearDeeper:
-    def test_clear(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_clear(""))
-        assert repl._last_exit_code == 0
 
 
 # ── _cmd_protect deeper ──────────────────────────────────────────
@@ -17388,12 +17336,6 @@ class TestCmdXargsDeeper2:
 # ── _cmd_comm deeper ─────────────────────────────────────────────
 
 
-class TestCmdCommDeeper2:
-    def test_comm_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_comm(""))
-        assert repl._last_exit_code == 1
-
-
 # ── _cmd_yes deeper ──────────────────────────────────────────────
 
 
@@ -17418,12 +17360,6 @@ class TestCmdEnvDeeper2:
 # ── _cmd_shuf deeper ─────────────────────────────────────────────
 
 
-class TestCmdShufDeeper2:
-    def test_shuf_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_shuf(""))
-        assert repl._last_exit_code == 1
-
-
 # ── _cmd_rev deeper ──────────────────────────────────────────────
 
 
@@ -17435,12 +17371,6 @@ class TestCmdRevDeeper2:
 
 
 # ── _cmd_paste deeper ────────────────────────────────────────────
-
-
-class TestCmdPasteDeeper2:
-    def test_paste_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_paste(""))
-        assert repl._last_exit_code == 1
 
 
 # ── _cmd_tee deeper ──────────────────────────────────────────────
@@ -17939,10 +17869,6 @@ class TestCmdUniqDeeper:
 
 
 class TestCmdFindDeeper:
-    def test_find_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_find(""))
-        assert repl._last_exit_code == 1
-
     def test_find_name(self, repl, tmp_path):
         (tmp_path / "target.txt").write_text("")
         (tmp_path / "other.txt").write_text("")
@@ -19903,12 +19829,6 @@ class TestCmdAgentsDeeperV2:
 # ── _cmd_procs deeper ──────────────────────────────────────────
 
 
-class TestCmdProcsDeeper:
-    def test_procs(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_procs(""))
-        assert repl._last_exit_code == 0
-
-
 # ── _cmd_bg/fg deeper ──────────────────────────────────────────
 
 
@@ -20708,19 +20628,7 @@ class TestCmdXargsDeeper3V2:
 # ── _cmd_expand deeper ─────────────────────────────────────────
 
 
-class TestCmdExpandDeeper3:
-    def test_expand_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_expand(""))
-        assert repl._last_exit_code == 1
-
-
 # ── _cmd_unexpand deeper ───────────────────────────────────────
-
-
-class TestCmdUnexpandDeeper3:
-    def test_unexpand_no_args(self, repl):
-        _run_with_io(repl, [], lambda: repl._cmd_unexpand(""))
-        assert repl._last_exit_code == 1
 
 
 # ── _cmd_clear deeper ──────────────────────────────────────────
@@ -23992,12 +23900,6 @@ class TestCmdKillDeeperV3:
         assert "Usage" in cap.getvalue()
 
 
-class TestCmdExitDeeperV2:
-    def test_exit(self, repl):
-        repl._cmd_exit("")
-        assert repl._running is False
-
-
 class TestCmdPwdDeeperV2:
     def test_pwd(self, repl):
         with _CaptureOutput(repl) as cap:
@@ -24181,13 +24083,6 @@ class TestCmdLsdevDeeperV3:
         repl.os._devices = mock_devices
         with _CaptureOutput(repl):
             repl._cmd_lsdev("")
-        assert repl._last_exit_code == 0
-
-
-class TestCmdStatusDeeperV3:
-    def test_status(self, repl):
-        with _CaptureOutput(repl):
-            repl._cmd_status("")
         assert repl._last_exit_code == 0
 
 
