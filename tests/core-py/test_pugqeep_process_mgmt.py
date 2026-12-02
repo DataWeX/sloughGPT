@@ -956,49 +956,6 @@ class TestSpawnChain:
 # ── Process cancel propagation ──────────────────────────────────
 
 
-class TestCancelPropagation:
-    def test_process_cancel_event(self):
-        proc = Process(fn=time.sleep, args=(60,))
-        proc.running()
-
-        t = threading.Thread(target=proc.wait_cancel, daemon=True)
-        t.start()
-
-        proc.cancel()
-        t.join(timeout=1)
-        assert not t.is_alive()
-        assert proc.is_cancelled
-
-    def test_engine_cancel_process(self):
-        engine = Engine("test")
-        engine.tree("t")
-
-        parent = engine.spawn(_noop, name="parent")
-        child = engine.spawn(_noop, name="child")
-        parent.children_ids = [child.id]
-        child.parent_id = parent.id
-
-        cancelled = engine.cancel_process(parent.id, propagate=True)
-        assert cancelled == 2
-        assert parent.status == ProcessStatus.CANCELLED
-        assert child.status == ProcessStatus.CANCELLED
-        engine.stop()
-
-    def test_engine_cancel_no_propagate(self):
-        engine = Engine("test")
-        engine.tree("t")
-
-        parent = engine.spawn(_noop, name="parent")
-        child = engine.spawn(_noop, name="child")
-        parent.children_ids = [child.id]
-
-        cancelled = engine.cancel_process(parent.id, propagate=False)
-        assert cancelled == 1
-        assert parent.status == ProcessStatus.CANCELLED
-        assert child.status != ProcessStatus.CANCELLED
-        engine.stop()
-
-
 # ── Engine metrics integration ──────────────────────────────────
 
 

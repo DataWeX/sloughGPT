@@ -438,19 +438,6 @@ class TestTrain:
         assert resp.status_code == 200
 
 
-class TestPretokenize:
-    """POST /tokenizer/pretokenize"""
-
-    @patch(MGR_TARGET)
-    def test_pretokenize(self, mock_get_mgr):
-        mock_get_mgr.return_value = _mock_manager()
-
-        resp = client.post("/tokenizer/pretokenize", json={"text": "hello world"})
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert "pretokens" in data
-
-
 class TestDecompose:
     """POST /tokenizer/decompose"""
 

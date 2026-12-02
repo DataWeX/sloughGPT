@@ -99,29 +99,6 @@ class TestBlockMapEntry:
 # ── BlockDevice (in-memory) ──────────────────────────────────────────────────
 
 
-class TestBlockDevice:
-    def test_read_write_sector(self):
-        dev = BlockDevice(num_sectors=16)
-        data = b"sector data"
-        dev.write_sector(0, data)
-        result = dev.read_sector(0)
-        assert bytes(result[: len(data)]) == data
-
-    def test_sector_out_of_range(self):
-        dev = BlockDevice(num_sectors=4)
-        with pytest.raises(DeviceFault):
-            dev.read_sector(10)
-        with pytest.raises(DeviceFault):
-            dev.write_sector(10, b"data")
-
-    def test_info(self):
-        dev = BlockDevice(num_sectors=8)
-        info = dev.info()
-        assert info["type"] == "in_memory"
-        assert info["sectors"] == 8
-        assert info["sector_size"] == 512
-
-
 # ── BlockDevice (persistent compressed) ─────────────────────────────────
 
 

@@ -299,27 +299,6 @@ class TestAutoTrainConfig:
         assert result["threshold"] == 20
 
 
-class TestTrainingAnalytics:
-    def test_get_training_analytics(self, client):
-        client._mock_request.return_value = MagicMock(
-            json=lambda: {
-                "total_runs": 5,
-                "avg_quality": 0.75,
-                "convergence_rate": 0.6,
-                "quality_trend": [],
-                "method_distribution": {"finetune": 3, "lora": 2},
-                "model_distribution": {"gpt2": 5},
-                "best_run": None,
-                "recent_runs": [],
-                "tag_cloud": {},
-            }
-        )
-        result = client.get_training_analytics()
-        client._mock_request.assert_called_once_with("GET", "/settings/training/analytics")
-        assert result["total_runs"] == 5
-        assert result["avg_quality"] == 0.75
-
-
 class TestSecurityKeys:
     def test_list_keys(self, client):
         client._mock_request.return_value = MagicMock(

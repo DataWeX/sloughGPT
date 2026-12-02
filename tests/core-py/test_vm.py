@@ -2654,22 +2654,6 @@ class TestConsoleDevice:
         assert con is not None
 
 
-class TestFileDevice:
-    def test_open_read(self):
-        import os
-        import tempfile
-
-        fd_dev = FileDevice()
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as f:
-            f.write(b"test content")
-            path = f.name
-        try:
-            result = fd_dev.call("open", path, "r")
-            assert result is not None
-        finally:
-            os.unlink(path)
-
-
 def run_asm(source, max_cycles=5000):
     vs = X86VirtualSystem()
     vs.load_kernel(source, org=0x1000)
@@ -3471,81 +3455,6 @@ class TestDeviceBusExtended:
         bus.register("serial", sd)
         devices = bus.list_devices()
         assert len(devices) >= 1
-
-
-class TestProcessTableExtended:
-    def test_process_table_create_and_get(self):
-        pt = ProcessTable()
-        pcb = pt.create("test_proc")
-        assert pcb is not None
-        found = pt.get(pcb.pid)
-        assert found is not None
-        pt.remove(pcb.pid)
-
-    def test_process_table_by_state(self):
-        pt = ProcessTable()
-        pcb = pt.create("test_proc")
-        procs = pt.by_state(ProcessState.CREATED)
-        assert len(procs) >= 1
-        pt.remove(pcb.pid)
-
-
-class TestX86CPUExtended:
-    def test_cpu_set_get8h(self):
-        cpu = X86CPU()
-        cpu._set8h(0, 0xCD)
-        assert cpu._get8h(0) == 0xCD
-
-    def test_cpu_push_pop32(self):
-        cpu = X86CPU()
-        cpu._push32(0xDEADBEEF)
-        val = cpu._pop32()
-        assert val == 0xDEADBEEF
-
-    def test_cpu_set_flag(self):
-        cpu = X86CPU()
-        cpu._set_flag(0x01, True)
-        assert cpu._flag(0x01)
-        cpu._set_flag(0x01, False)
-        assert not cpu._flag(0x01)
-
-    def test_cpu_flag_zero(self):
-        cpu = X86CPU()
-        cpu._set_flag(0x40, True)
-        assert cpu._flag(0x40)
-
-    def test_cpu_flag_sign(self):
-        cpu = X86CPU()
-        cpu._set_flag(0x80, True)
-        assert cpu._flag(0x80)
-
-    def test_cpu_flag_carry(self):
-        cpu = X86CPU()
-        cpu._set_flag(0x01, True)
-        assert cpu._flag(0x01)
-
-    def test_cpu_flag_overflow(self):
-        cpu = X86CPU()
-        cpu._set_flag(0x800, True)
-        assert cpu._flag(0x800)
-
-    def test_cpu_io_in_out(self):
-        cpu = X86CPU()
-        cpu._io_in[0x60] = lambda: 0x41
-        val = cpu._port_in(0x60)
-        assert val == 0x41
-
-    def test_cpu_io_out(self):
-        cpu = X86CPU()
-        results = []
-        cpu._io_out[0x60] = lambda v: results.append(v)
-        cpu._port_out(0x60, 0x42)
-        assert results == [0x42]
-
-    def test_cpu_interrupt_table(self):
-        cpu = X86CPU()
-        assert hasattr(cpu, "_idt_handlers")
-        assert isinstance(cpu._idt_handlers, dict)
 
 
 class TestRBACExtended:

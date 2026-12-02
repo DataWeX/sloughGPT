@@ -18,41 +18,6 @@ except (ImportError, ModuleNotFoundError):
 
 
 class TestSloughGPTModel:
-    """Tests for SloughGPTModel."""
-
-    def test_model_creation(self):
-        """Test SloughGPTModel can be created."""
-        from domain.models._internal import SloughGPTModel
-
-        model = SloughGPTModel(vocab_size=100, n_embed=64, n_layer=2, n_head=2, block_size=32)
-
-        assert model is not None
-        assert model.num_parameters() > 0
-
-    def test_forward_pass(self):
-        """Test forward pass."""
-        from domain.models._internal import SloughGPTModel
-
-        model = SloughGPTModel(vocab_size=100, n_embed=64, n_layer=2, n_head=2, block_size=32)
-
-        x = torch.randint(0, 100, (2, 10))
-        logits, loss = model(x)
-
-        assert logits.shape == (2, 10, 100)
-
-    def test_generation(self):
-        """Test text generation."""
-        from domain.models._internal import SloughGPTModel
-
-        model = SloughGPTModel(vocab_size=100, n_embed=64, n_layer=2, n_head=2, block_size=32)
-
-        idx = torch.tensor([[1]])
-        output = model.generate(idx, max_new_tokens=10)
-
-        assert output.shape[1] == 11
-
-
-class TestSloughGPTModel:
     """Tests for SloughGPTModel - OUR architecture."""
 
     def test_model_creation(self):

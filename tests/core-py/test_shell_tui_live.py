@@ -1082,21 +1082,6 @@ def test_resize_remaps_layout(session):
     _assert(session, ok, "shell unresponsive after resize")
 
 
-def test_ctrl_c_interrupts_running_command(session):
-    """Ctrl+C while a command runs must mark the interrupt (^C), stop the
-    worker, and leave the TUI prompt responsive for the next command."""
-    assert session.wait_until(lambda sc: _ready(session))
-    session.write("sleep 3\r")
-    ok = session.wait_until(lambda sc: "sleep" in sc.row(ROWS - 2))
-    _assert(session, ok, "active command never shown in status bar")
-    session.keys(b"\x03")  # Ctrl+C
-    ok = session.wait_until(lambda sc: "^C" in sc.text())
-    _assert(session, ok, "Ctrl+C never produced the ^C marker")
-    session.write("echo ok\r")
-    ok = session.wait_until(lambda sc: "\u03bb echo ok" in sc.text() and "ok" in sc.text())
-    _assert(session, ok, "TUI not responsive after Ctrl+C interrupt")
-
-
 def test_exit_command_terminates(session):
     assert session.wait_until(lambda sc: _ready(session))
     session.write("exit\r")

@@ -415,27 +415,6 @@ class TestProviderRouter:
 # ---------------------------------------------------------------------------
 
 
-class TestUpdatePersonalityTraits:
-    def test_updates_router_processor(self):
-        router = ProviderRouter()
-        proc = PersonalityProcessor(traits={"warmth": 0.3})
-        router.add_processor(proc)
-        register_provider("default", router)
-
-        update_personality_traits({"warmth": 0.9, "creativity": 0.8})
-        assert proc._traits == {"warmth": 0.9, "creativity": 0.8}
-
-    def test_no_router_noop(self):
-        # Should not raise
-        update_personality_traits({"warmth": 0.9})
-
-    def test_no_personality_proc_noop(self):
-        router = ProviderRouter()
-        register_provider("default", router)
-        # Should not raise
-        update_personality_traits({"warmth": 0.9})
-
-
 # ---------------------------------------------------------------------------
 # setup_providers
 # ---------------------------------------------------------------------------

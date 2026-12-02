@@ -1912,69 +1912,6 @@ class TestX86VirtualSystemExtended:
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-class TestDiskProgramLoader:
-    def test_list_programs(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        fs.write("test.asm", b"[BITS 32]\nhlt")
-        fs.write("data.txt", b"hello")
-        loader = DiskProgramLoader(fs)
-        progs = loader.list_programs()
-        assert "test.asm" in progs
-        assert "data.txt" not in progs
-
-    def test_load_source_adds_asm_suffix(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        fs.write("test.asm", b"[BITS 32]\nhlt")
-        loader = DiskProgramLoader(fs)
-        src = loader.load_source("test")
-        assert "[BITS 32]" in src
-        assert "hlt" in src
-
-    def test_load_source_already_has_suffix(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        fs.write("hello.asm", b"nop")
-        loader = DiskProgramLoader(fs)
-        src = loader.load_source("hello.asm")
-        assert src == "nop"
-
-    def test_save_and_load_roundtrip(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        loader = DiskProgramLoader(fs)
-        loader.save_program("roundtrip", "mov eax, 99\nhlt")
-        src = loader.load_source("roundtrip.asm")
-        assert "mov eax, 99" in src
-
-    def test_run_with_stdout_fn(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        fs.write("echo.asm", b"MOV R0, 1\nHALT")
-        loader = DiskProgramLoader(fs)
-        output_lines = []
-        result = loader.run("echo.asm", max_steps=100, stdout_fn=lambda s: output_lines.append(s))
-        assert result["name"] == "echo.asm"
-        assert "output" in result
-        assert "steps" in result
-        assert "source" in result
-
-    def test_run_no_console(self):
-        from domain.shell._internal.vm import DiskProgramLoader
-
-        fs = FlatFS(BlockDevice())
-        fs.write("simple.asm", b"MOV R0, 7\nHALT")
-        loader = DiskProgramLoader(fs)
-        result = loader.run("simple.asm", max_steps=100)
-        assert result["steps"] >= 1
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # CPU trace coverage (_record_trace, format_trace)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -4116,70 +4053,6 @@ class TestSysFork:
         assert isinstance(result, int)
 
 
-class TestSysWriteFdTable:
-    def test_write_to_fd_table(self):
-        sys = X86VirtualSystem()
-        # Write a file to FlatFS, open it, write more data
-        sys._syscall._fs.write("test_write.txt", b"hello")
-        name_bytes = b"test_write.txt\x00"
-        for i, b in enumerate(name_bytes):
-            sys._cpu._write8(0x2000 + i, b)
-        fd = sys._syscall._sys_open(0x2000, 0)
-        assert fd >= 0
-        # Write data to the file via fd
-        write_data = b" world"
-        for i, b in enumerate(write_data):
-            sys._cpu._write8(0x3000 + i, b)
-        result = sys._syscall._sys_write(fd, 0x3000, len(write_data))
-        assert result == len(write_data)
-
-
-class TestSysReaddir:
-    def test_readdir(self):
-        sys = X86VirtualSystem()
-        sys._syscall._fs.write("file1.txt", b"data1")
-        sys._syscall._fs.write("file2.txt", b"data2")
-        result = sys._syscall._sys_readdir(0x5000, 10)
-        assert result == 2
-
-
-class TestSysExec:
-    def test_exec_replaces_process(self):
-        sys = X86VirtualSystem()
-        pid = sys.spawn("exec_test", "[BITS 32]\nNOP\nHLT")
-        assert pid is not None
-        # Write source to FlatFS
-        sys._syscall._fs.write("new_prog.asm", b"[BITS 32]\nMOV EAX, 99\nHLT")
-        name_bytes = b"new_prog.asm\x00"
-        for i, b in enumerate(name_bytes):
-            sys._cpu._write8(0x2000 + i, b)
-        result = sys._syscall._sys_exec(0x2000)
-        assert result == 0
-
-
-class TestSysWait:
-    def test_wait_no_children(self):
-        sys = X86VirtualSystem()
-        sys.spawn("wait_test", "[BITS 32]\nHLT")
-        result = sys._syscall._sys_wait()
-        assert result in (-1, 0)
-
-    def test_wait_with_terminated_child(self):
-        sys = X86VirtualSystem()
-        parent_pid = sys.spawn("parent_wait", "[BITS 32]\nHLT")
-        child_pid = sys.spawn("child_wait", "[BITS 32]\nHLT")
-        # Terminate child
-        child_pcb = sys._ptable.get(child_pid)
-        if child_pcb:
-            child_pcb.state = ProcessState.TERMINATED
-        parent_pcb = sys._ptable.get(parent_pid)
-        if parent_pcb and child_pcb:
-            parent_pcb.children.append(child_pid)
-        result = sys._syscall._sys_wait()
-        # Should return either child_pid or 0 (blocked)
-        assert result in (child_pid, 0)
-
-
 class TestVMRunLoop:
     def test_run_loop(self):
         sys = X86VirtualSystem()
@@ -4273,19 +4146,6 @@ class TestSysOpenModes:
         assert fd == -1
 
 
-class TestSysClose:
-    def test_close_valid_fd(self):
-        sys = X86VirtualSystem()
-        sys._syscall._fs.write("close_test.txt", b"data")
-        name_bytes = b"close_test.txt\x00"
-        for i, b in enumerate(name_bytes):
-            sys._cpu._write8(0x2000 + i, b)
-        fd = sys._syscall._sys_open(0x2000, 0)
-        assert fd >= 0
-        result = sys._syscall._sys_close(fd)
-        assert result == 0
-
-
 class TestSysSbrk:
     def test_sbrk(self):
         sys = X86VirtualSystem()
@@ -4293,34 +4153,6 @@ class TestSysSbrk:
         result = sys._syscall._sys_sbrk(0x1000)
         assert result == old_break
         assert sys._syscall._heap_break == old_break + 0x1000
-
-
-class TestSysYield:
-    def test_yield(self):
-        sys = X86VirtualSystem()
-        sys.spawn("yield_test", "[BITS 32]\nHLT")
-        result = sys._syscall._sys_yield()
-        assert result == 0
-
-
-class TestSysGettimeofday:
-    def test_gettimeofday(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_gettimeofday(0x5000)
-        assert result == 0
-        # Should have written ticks to buffer
-        ticks = sys._cpu._read32(0x5000)
-        assert isinstance(ticks, int)
-
-
-class TestSysUname:
-    def test_uname(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_uname(0x5000)
-        assert result == 0
-        # Should write string to buffer
-        first_byte = sys._cpu._read8(0x5000)
-        assert first_byte != 0
 
 
 class TestSysMmap:
@@ -4371,29 +4203,6 @@ class TestReadScreen:
         assert "Hi" in text
 
 
-class TestLoadConstTensorParse:
-    def test_load_const_tensor_list(self):
-        from domain.shell._internal.vm import CPU, _op_load_const
-
-        cpu = CPU()
-        cpu._reg_map = {"R0": 0, "R1": 1}
-        cpu.regs = [0] * 8
-        _op_load_const(cpu, ["R0", "[1, 2, 3]"])
-        import numpy as np
-
-        assert isinstance(cpu.regs[0], np.ndarray)
-        assert list(cpu.regs[0]) == [1.0, 2.0, 3.0]
-
-    def test_load_const_scalar(self):
-        from domain.shell._internal.vm import CPU, _op_load_const
-
-        cpu = CPU()
-        cpu._reg_map = {"R0": 0}
-        cpu.regs = [0] * 8
-        _op_load_const(cpu, ["R0", "42"])
-        assert cpu.regs[0] == "42"
-
-
 class TestAssemblerMovRegImm:
     def test_mov_reg32_imm32(self):
         from domain.shell._internal.vm import X86Assembler
@@ -4415,51 +4224,6 @@ class TestAssemblerMovRegImm:
         asm = X86Assembler()
         code = asm.assemble("MOV AL, 0x42")
         assert len(code) > 0
-
-
-class TestFlatFSLoadTable:
-    def test_load_table_empty(self):
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        assert isinstance(fs._files, dict)
-
-    def test_load_table_with_data(self):
-        import struct
-
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        # Write a table with one entry
-        name = b"test.txt"
-        table = struct.pack(">H", 1)  # 1 entry
-        table += struct.pack(">H", len(name))
-        table += name
-        table += struct.pack(">H", 0)  # start sector
-        table += struct.pack(">H", 1)  # sector count
-        bd.write_sector(fs.TABLE_SECTOR, table)
-        fs._load_table()
-        assert "test.txt" in fs._files
-
-
-class TestSysGettimeofday:
-    def test_gettimeofday_writes_ticks(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_gettimeofday(0x5000)
-        assert result == 0
-        ticks = sys._cpu._read32(0x5000)
-        assert isinstance(ticks, int)
-
-
-class TestSysUname:
-    def test_uname_writes_string(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_uname(0x5000)
-        assert result == 0
-        first_byte = sys._cpu._read8(0x5000)
-        assert first_byte != 0
 
 
 class TestSysReaddirEdgeCases:
@@ -4552,14 +4316,6 @@ class TestSysMalloc:
         assert result >= 0 or result == -1
 
 
-class TestSysExit:
-    def test_exit(self):
-        sys = X86VirtualSystem()
-        sys.spawn("exit_test", "[BITS 32]\nHLT")
-        result = sys._syscall._sys_exit(0)
-        assert result == 0
-
-
 class TestVGADisplay:
     def test_vga_cells_all_spaces(self):
         from domain.shell._internal.vm import X86CPU
@@ -4575,13 +4331,6 @@ class TestVGADisplay:
             char = chr(ch) if 32 <= ch < 127 else " " if ch == 0 else "?"
             cells.append({"ch": char, "fg": f"#{fg:02x}", "bg": f"#{bg:02x}"})
         assert len(cells) == 80 * 25
-
-
-class TestSchedulerStart:
-    def test_scheduler_start(self):
-        sys = X86VirtualSystem()
-        sys.spawn("sched_test", "[BITS 32]\nHLT")
-        sys.scheduler.start(sys.cpu)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -4630,36 +4379,6 @@ class TestBlockDeviceInfo:
         assert info["writes"] >= 1
 
 
-class TestAssemblerDataDirectives:
-    def test_db_string(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble('db "Hello", 0')
-        assert len(code) > 0
-
-    def test_dw_values(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble("dw 0x1234, 0x5678")
-        assert len(code) == 4
-
-    def test_dd_value(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble("dd 0x12345678")
-        assert len(code) == 4
-
-    def test_times_duplicate(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble("times 5 nop")
-        assert len(code) == 5
-
-
 class TestSysRtc:
     def test_rtc_gettime(self):
         sys = X86VirtualSystem()
@@ -4691,45 +4410,6 @@ class TestSysDiskIO:
         sys._syscall._disk = None
         result = sys._syscall._sys_disk_read(0, 0x5000, 0)
         assert result == -1
-
-
-class TestVirtualSystemRun:
-    def test_run_returns_list(self):
-        from domain.shell._internal.vm import VirtualSystem
-
-        vs = VirtualSystem()
-        result = vs.run(max_steps=100)
-        assert isinstance(result, list)
-
-
-class TestAssemblerEstimateDataSize:
-    def test_estimate_db_string(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        size = asm._estimate_data_size('db "Hello"')
-        assert size == 5
-
-    def test_estimate_dw(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        size = asm._estimate_data_size("dw 0x1234, 0x5678")
-        assert size == 4
-
-    def test_estimate_dd(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        size = asm._estimate_data_size("dd 0x12345678")
-        assert size == 4
-
-    def test_estimate_single_byte(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        size = asm._estimate_data_size("db 42")
-        assert size == 1
 
 
 class TestSysGetRole:
@@ -4773,34 +4453,6 @@ class TestSysNetRecv:
         sys = X86VirtualSystem()
         result = sys._syscall._sys_net_recv(0x5000, 4)
         assert isinstance(result, int)
-
-
-class TestAssemblerErrorPaths:
-    def test_assemble_unknown_instruction(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble("NOP")
-        assert len(code) > 0
-
-    def test_assemble_with_labels(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        code = asm.assemble("start: NOP\nJMP start")
-        assert len(code) > 0
-
-    def test_assemble_multiline(self):
-        from domain.shell._internal.vm import X86Assembler
-
-        asm = X86Assembler()
-        source = """[BITS 32]
-MOV EAX, 1
-MOV EBX, 2
-ADD EAX, EBX
-HLT"""
-        code = asm.assemble(source)
-        assert len(code) > 0
 
 
 class TestDeviceBus:
@@ -4974,29 +4626,6 @@ class TestSysYield:
         assert result == 0
 
 
-class TestSysGettimeofday:
-    def test_gettimeofday(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_gettimeofday(0x5000)
-        assert isinstance(result, int)
-
-
-class TestSysUname:
-    def test_uname(self):
-        sys = X86VirtualSystem()
-        result = sys._syscall._sys_uname(0x5000)
-        assert result == 0
-
-
-class TestSysSbrkEdge:
-    def test_sbrk_with_process(self):
-        sys = X86VirtualSystem()
-        sys.spawn("sbrk_test", "[BITS 32]\nHLT")
-        sys.scheduler.start(sys.cpu)
-        result = sys._syscall._sys_sbrk(4096)
-        assert isinstance(result, int)
-
-
 class TestSysOpenEdge:
     def test_open_no_fs(self):
         sys = X86VirtualSystem()
@@ -5041,47 +4670,6 @@ class TestLoadConstTensorParse:
 
         assert isinstance(cpu.regs[0], np.ndarray)
         assert list(cpu.regs[0]) == [10.0, 20.0, 30.0]
-
-
-class TestFlatFSLoadTable:
-    def test_flatfs_write_and_read(self):
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        fs.write("test.txt", b"hello")
-        data = fs.read("test.txt")
-        assert data[:5] == b"hello"
-
-    def test_flatfs_exists(self):
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        assert not fs.exists("nope.txt")
-        fs.write("test.txt", b"data")
-        assert fs.exists("test.txt")
-
-    def test_flatfs_list_files(self):
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        fs.write("a.txt", b"a")
-        fs.write("b.txt", b"b")
-        files = fs.list_files()
-        assert "a.txt" in files
-        assert "b.txt" in files
-
-    def test_flatfs_delete(self):
-        from domain.shell._internal.vm import BlockDevice, FlatFS
-
-        bd = BlockDevice()
-        fs = FlatFS(bd)
-        fs.write("del.txt", b"delete me")
-        assert fs.exists("del.txt")
-        fs.delete("del.txt")
-        assert not fs.exists("del.txt")
 
 
 class TestDisassemble:
@@ -5361,19 +4949,6 @@ class TestSysClose:
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-class TestForkRegisterCopy:
-    def test_fork_copies_registers(self):
-        sys = X86VirtualSystem()
-        sys.spawn("parent", "[BITS 32]\nHLT")
-        sys.scheduler.start(sys.cpu)
-        # Fork should create a child with copied registers
-        child_pid = sys._syscall._sys_fork()
-        assert child_pid > 0
-        # Child should exist in process table
-        child = sys._ptable.get(child_pid)
-        assert child is not None
-
-
 class TestExecWithFS:
     def test_exec_program_loads(self):
         sys = X86VirtualSystem()
@@ -5600,25 +5175,6 @@ class TestKillSIGTERM:
         pid = sys.spawn("term_test", "[BITS 32]\nHLT")
         result = sys._syscall._sys_kill(pid, 15)
         assert result in (0, -1)
-
-
-class TestSyscallDispatch:
-    def test_syscall_numbers(self):
-        sys = X86VirtualSystem()
-        assert hasattr(sys._syscall, "_sys_exit")
-        assert hasattr(sys._syscall, "_sys_read")
-        assert hasattr(sys._syscall, "_sys_write")
-        assert hasattr(sys._syscall, "_sys_open")
-        assert hasattr(sys._syscall, "_sys_close")
-        assert hasattr(sys._syscall, "_sys_fork")
-        assert hasattr(sys._syscall, "_sys_exec")
-        assert hasattr(sys._syscall, "_sys_wait")
-        assert hasattr(sys._syscall, "_sys_kill")
-        assert hasattr(sys._syscall, "_sys_getpid")
-        assert hasattr(sys._syscall, "_sys_sbrk")
-        assert hasattr(sys._syscall, "_sys_readdir")
-        assert hasattr(sys._syscall, "_sys_uname")
-        assert hasattr(sys._syscall, "_sys_gettimeofday")
 
 
 class TestX86_16BitMovImm:

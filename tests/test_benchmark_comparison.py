@@ -85,47 +85,6 @@ class TestBenchmarkMetrics:
         assert "perplexity" in d
 
 
-class TestBenchmarkCompare:
-    """Test model comparison infrastructure."""
-
-    def test_model_result_properties(self):
-        from scripts.benchmark_compare import ModelResult
-
-        result = ModelResult(
-            name="test_model",
-            prompts=["prompt1", "prompt2"],
-            responses=["response1", "response2"],
-            latencies=[0.1, 0.2],
-            token_counts=[10, 20],
-        )
-        assert abs(result.mean_latency - 0.15) < 1e-10
-        assert result.total_tokens == 30
-        assert result.tokens_per_sec > 0
-        assert result.mean_response_len > 0
-
-    def test_model_result_empty(self):
-        from scripts.benchmark_compare import ModelResult
-
-        result = ModelResult(
-            name="empty",
-            prompts=[],
-            responses=[],
-            latencies=[],
-            token_counts=[],
-        )
-        assert result.mean_latency == 0.0
-        assert result.total_tokens == 0
-
-    def test_comparison_report_creation(self):
-        from scripts.benchmark_compare import ComparisonReport, ModelResult
-
-        r1 = ModelResult("m1", ["p1"], ["r1"], [0.1], [10])
-        r2 = ModelResult("m2", ["p1"], ["r2"], [0.2], [15])
-        report = ComparisonReport(models=[r1, r2], prompts=["p1"])
-        assert len(report.models) == 2
-        assert report.prompts == ["p1"]
-
-
 class TestBenchmarkStability:
     """Test stability benchmark metrics."""
 

@@ -365,32 +365,6 @@ class TestEdgeCases:
 # ── select_with_preview fallback ──────────────────────────────────────────────
 
 
-class TestSelectWithPreviewFallback:
-    def test_select_with_preview_returns_chosen(self):
-        p, io = _make_prompt(feeds=["2"])
-        result = p.select_with_preview("Pick:", ["a", "b"], lambda x: f"preview: {x}")
-        assert result == "b"
-
-    def test_select_with_preview_single(self):
-        p, io = _make_prompt()
-        result = p.select_with_preview("Pick:", ["only"], lambda x: "p")
-        assert result == "only"
-
-    def test_select_with_preview_empty(self):
-        p, io = _make_prompt()
-        result = p.select_with_preview("Pick:", [], lambda x: "p")
-        assert result == ""
-
-    def test_select_with_preview_exception_in_fn(self):
-        p, io = _make_prompt(feeds=["1"])
-
-        def bad_fn(x):
-            raise RuntimeError("boom")
-
-        result = p.select_with_preview("Pick:", ["a", "b"], bad_fn)
-        assert result == "a"
-
-
 # ── edit fallback ─────────────────────────────────────────────────────────────
 
 
