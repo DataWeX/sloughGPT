@@ -19,3 +19,5 @@ tests/core-py/test_ui_journey_library.py
 tests/core-py/test_comprehensive_journeys.py
 tests/core-py/test_comprehensive_training_journeys.py
 tests/core-py/test_user_journeys.py
+# shell TUI live: real pty + ANSI terminal emulator, up to 12s/test (measured 2026-12-02)
+tests/core-py/test_shell_tui_live.py
