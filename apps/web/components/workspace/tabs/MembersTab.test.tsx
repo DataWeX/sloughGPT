@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, cleanup } from '@testing-library/react'
 
 const mockApiGet = vi.fn()
 const mockApiPost = vi.fn()

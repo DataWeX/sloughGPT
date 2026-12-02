@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, cleanup } from '@testing-library/react'
 
 const mockApiGet = vi.fn()
 const mockApiPut = vi.fn()
@@ -178,7 +177,6 @@ describe('SettingsTab', () => {
   })
 
   it('saves settings on button click', async () => {
-    const user = userEvent.setup()
     mockApiPut.mockResolvedValue({})
     render(<SettingsTab />)
     await screen.findByText('General')

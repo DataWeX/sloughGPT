@@ -11,7 +11,7 @@ import {
   StatCard,
   KpiGrid,
 } from '@sloughgpt/strui'
-import { IconPlus, IconTrash, IconRefresh } from '@/components/icons/NavIcons'
+import { IconTrash, IconRefresh } from '@/components/icons/NavIcons'
 import { apiGet, apiPost, apiPut, apiDelete } from '@/lib/http-client'
 import { notify } from '@/lib/notify'
 import { logger } from '@/lib/dev-log'
