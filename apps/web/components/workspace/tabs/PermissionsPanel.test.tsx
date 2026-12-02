@@ -156,4 +156,13 @@ describe('PermissionsPanel', () => {
     render(<PermissionsPanel />)
     await screen.findByText('Roles & permissions')
   })
+
+  it('survives an empty-list envelope instead of throwing on Object.keys', async () => {
+    // The same envelope, one tab over: `if (res.data)` is truthy for `[]`, so
+    // roles became undefined and `Object.keys(roles)` threw during render.
+    mockApiGet.mockResolvedValue({ data: [] })
+    render(<PermissionsPanel />)
+    await screen.findByText('Role Permissions')
+    expect(screen.getByText('Permission')).toBeTruthy()
+  })
 })

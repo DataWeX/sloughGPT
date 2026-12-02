@@ -55,9 +55,11 @@ export function PermissionsPanel() {
         `/workspaces/${currentWorkspace.id}/permissions`,
       )
       if (res?.data) {
-        setRoles(res.data.roles)
-        setAllPermissions(res.data.all_permissions)
-        setMemberPerms(res.data.member_permissions)
+        // `if (res.data)` is truthy for an empty-list envelope too; the fields
+        // inside it are then undefined and Object.keys threw during render.
+        setRoles(res.data.roles ?? {})
+        setAllPermissions(res.data.all_permissions ?? {})
+        setMemberPerms(res.data.member_permissions ?? [])
       }
     } catch {
       notify.toast('Could not load permissions', { type: 'error' })

@@ -104,4 +104,15 @@ describe('UsageTab', () => {
     await screen.findByText('Members')
     expect(screen.getAllByText('Members').length).toBeGreaterThanOrEqual(1)
   })
+
+  it('renders its empty state when the API answers an empty-list envelope', async () => {
+    // GET /workspaces/{id}/usage answers { data: [] } on a degraded or
+    // unauthorised API. `[] ?? null` is still `[]` (a truthy non-object), so
+    // `usage.members.total` threw and took the whole tab down.
+    mockApiGet.mockResolvedValue({ data: [] })
+    render(<UsageTab />)
+    await screen.findByText('Members')
+    expect(screen.getAllByText('Members').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Training Jobs')).toBeTruthy()
+  })
 })
