@@ -12,7 +12,6 @@ import {
   IconSparkle,
   IconThumbUp,
   IconGrid,
-  IconUsers,
   IconClock,
 } from '@/components/icons/NavIcons'
 import type { ComponentType } from 'react'
@@ -199,9 +198,6 @@ export const SIDEBAR_ICONS: Record<string, ComponentType<{ className?: string }>
   '/feedback': IconThumbUp,
   '/planner': IconGrid,
   '/workspace': IconActivity,
-  '/workspace/members': IconAgents,
-  '/workspace/settings': IconSettings,
-  '/workspace/data': IconUsers,
   '/plugins-cloud': IconSettings,
   '/shortcuts': IconSettings,
 }
