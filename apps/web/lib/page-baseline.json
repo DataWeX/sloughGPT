@@ -1,5 +1,5 @@
 {
-  "_comment": "Page Rule (AGENTS.md) baseline \u2014 mirrors main's tree EXACTLY (generated from git ls-tree, not a possibly-dirty worktree; the api-std checkout carries the crashed lane's staged mole->doctor page rename, which flips this gate red until that rename lands and its session updates the rows). grandfathered = pre-rule pages, no journey citation required \u2014 ratchet: list may only SHRINK (deleting a page = delete its entry + decrement GRANDFATHERED_CEILING). New pages go into journeys with a ux/<flow> citation from docs/UX_FLOWS.md, never into grandfathered.",
+  "_comment": "Page Rule (AGENTS.md) baseline — mirrors main's tree EXACTLY (generated from git ls-tree, not a possibly-dirty worktree; the api-std checkout carries the crashed lane's staged mole->doctor page rename, which flips this gate red until that rename lands and its session updates the rows). grandfathered = pre-rule pages, no journey citation required — ratchet: list may only SHRINK (deleting a page = delete its entry + decrement GRANDFATHERED_CEILING). New pages go into journeys with a ux/<flow> citation from docs/UX_FLOWS.md, never into grandfathered.",
   "grandfathered": [
     "app/(app)/adapters/page.tsx",
     "app/(app)/agents/[id]/page.tsx",
@@ -48,31 +48,22 @@
     "app/(app)/plugins-cloud/page.tsx",
     "app/(app)/profile/page.tsx",
     "app/(app)/settings/page.tsx",
-    "app/(app)/settings/workspace/page.tsx",
     "app/(app)/shortcuts/page.tsx",
     "app/(app)/souls/page.tsx",
     "app/(app)/tokenizer/page.tsx",
     "app/(app)/training/job/[id]/page.tsx",
     "app/(app)/training/page.tsx",
     "app/(app)/training/runs/page.tsx",
-    "app/(app)/users/page.tsx",
-    "app/(app)/vector/page.tsx",
-    "app/(app)/workspace/(overview)/audit/page.tsx",
-    "app/(app)/workspace/(overview)/page.tsx",
-    "app/(app)/workspace/(overview)/usage/page.tsx",
-    "app/(app)/workspace/data/page.tsx",
-    "app/(app)/workspace/data/search/page.tsx",
-    "app/(app)/workspace/members/page.tsx",
-    "app/(app)/workspace/members/permissions/page.tsx",
-    "app/(app)/workspace/settings/api-keys/page.tsx",
-    "app/(app)/workspace/settings/notifications/page.tsx",
-    "app/(app)/workspace/settings/page.tsx",
-    "app/(app)/workspaces/page.tsx"
+    "app/(app)/vector/page.tsx"
   ],
   "journeys": [
     {
       "path": "app/(app)/kanban/page.tsx",
       "journeyId": "ux/kanban"
+    },
+    {
+      "path": "app/(app)/workspace/page.tsx",
+      "journeyId": "ux/workspace"
     }
   ]
 }

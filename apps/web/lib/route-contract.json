@@ -27,8 +27,10 @@
     "",
     "Workspace is a SCOPE, not a location: you are IN one, everything else is",
     "scoped by it. It belongs in a selector + a nav grouping LABEL, not a path",
-    "prefix. MAY ONLY SHRINK \u2014 adding an entry here is a new concept-namespaced",
-    "MAY ONLY SHRINK \u2014 adding an entry here is a new concept-namespaced route, which is what this ruling forbids. Shrunk 2026-12-01 (card 20261201_102959: the 13 tenancy pages collapsed into ONE /workspace page with five ?tab= tabs), so only /workspace remains."
+    "prefix. MAY ONLY SHRINK — adding an entry here is a new concept-namespaced",
+    "route, which is what this ruling forbids. Shrunk 2026-12-01 (card",
+    "20261201_102959): the 13 tenancy pages collapsed into ONE /workspace page",
+    "with five ?tab= tabs, so only /workspace remains."
   ],
   "redirects": {
     "/admin": "/settings",
