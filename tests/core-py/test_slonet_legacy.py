@@ -553,6 +553,14 @@ class TestLSTMNumbaFallback:
 
 
 class TestAccelOpDispatch:
+    """Seam policy: elementwise/reduction ops never cross to the accelerator.
+
+    Card 20261201_094517 — an elementwise op is memory-bound, so h2d+d2h costs
+    3-14x its compute at every size we run (measured 0.07x-0.34x of numpy from
+    0.5 MB to 134 MB). `_matmul` is the only op that dispatches; parity for
+    that path is gated separately by test_train_device_parity.py.
+    """
+
     class _FakeAcc:
         name = "gpu"
 
@@ -565,38 +573,26 @@ class TestAccelOpDispatch:
         def from_device(self, r):
             return r
 
-    def test_dispatch_uses_accel(self, monkeypatch):
+    def test_elementwise_stays_on_cpu_even_with_an_accelerator(self, monkeypatch):
+        from domain.slolib._internal.gpu import dispatch_stats
+
         monkeypatch.setattr(slonet, "_get_accelerator", lambda: self._FakeAcc())
         arr = np.array([1.0, 2.0], dtype=np.float32)
+        before = dispatch_stats()["cpu_elementwise"]
+        # threshold=1 would have dispatched before the policy; it must not now.
         out = _accel_op("silu", arr, lambda d: d, threshold=1)
-        assert np.allclose(out, arr * 2)
+        assert np.array_equal(out, arr)  # numpy lambda, not _FakeAcc.silu
+        assert dispatch_stats()["cpu_elementwise"] == before + 1
 
-    def test_missing_acc_fn_falls_back(self, monkeypatch):
-        class _NoOp:
-            name = "gpu"
+    def test_policy_ignores_tensor_size(self, monkeypatch):
+        from domain.slolib._internal.gpu import dispatch_stats
 
-        monkeypatch.setattr(slonet, "_get_accelerator", lambda: _NoOp())
-        arr = np.array([1.0, 2.0], dtype=np.float32)
-        out = _accel_op("silu", arr, lambda d: d * 3, threshold=1)
-        assert np.allclose(out, arr * 3)
-
-    def test_accel_exception_falls_back(self, monkeypatch):
-        class _Boom:
-            name = "gpu"
-
-            def silu(self, d):
-                raise RuntimeError("boom")
-
-            def to_device(self, a):
-                return a
-
-            def from_device(self, r):
-                return r
-
-        monkeypatch.setattr(slonet, "_get_accelerator", lambda: _Boom())
-        arr = np.array([1.0, 2.0], dtype=np.float32)
-        out = _accel_op("silu", arr, lambda d: d * 3, threshold=1)
-        assert np.allclose(out, arr * 3)
+        monkeypatch.setattr(slonet, "_get_accelerator", lambda: self._FakeAcc())
+        big = np.ones(1_000_000, dtype=np.float32)
+        before = dispatch_stats()["cpu_elementwise"]
+        out = _accel_op("add", big, big, lambda x, y: x + y)
+        assert np.array_equal(out, big + big)
+        assert dispatch_stats()["cpu_elementwise"] == before + 1
 
 
 class TestNormalize:

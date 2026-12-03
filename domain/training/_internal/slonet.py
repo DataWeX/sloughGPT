@@ -344,38 +344,35 @@ def _get_accelerator():
     return _ACCELERATOR
 
 
-# Minimum elements to justify accelerator dispatch overhead
+# Minimum elements for the one fused crossing the seam audit did NOT cover
+# (`_rmsnorm` -> ``acc.rms_norm``; SloRMSNorm and voice TTS use it, SloNet's own
+# transformer uses LayerNorm). The matmul path has its own inline gate at 16384
+# out-elements; ``_accel_op`` no longer gates because it no longer dispatches.
 _ACCEL_THRESHOLD = 4096
 
 
 def _accel_op(op_name: str, *args, threshold: int = _ACCEL_THRESHOLD):
-    """Run an accelerator operation with numpy fallback.
+    """Elementwise/reduction seam — the CPU is the engine by policy.
 
-    Returns the numpy result if the accelerator is available and tensor
-    size exceeds the threshold, otherwise runs the numpy fallback.
-    The numpy fallback is provided as the last positional argument.
+    ``_matmul`` is the one op that crosses to the accelerator; everything that
+    runs through here (add/mul/pow/neg/sigmoid/tanh/sum/mean) is memory-bound
+    and loses to numpy once the host<->device round trip is counted.
+
+    Measured 2026-12-01 on GTX 1050 / PCIe 3.0 x16: an elementwise op costs
+    3-14x more on the accelerator than in numpy at every size we run (0.07x to
+    0.34x of numpy, 0.5 MB to 134 MB), while matmul still wins 1.6-3.3x. In one
+    fwd+bwd at block 512 the elementwise crossing was 44.1 MB h2d + 34.1 MB d2h
+    and 59% of all seam time.
+
+    Kept as the single seam entry point so the decision is one line to revisit
+    and so declined dispatches stay counted (``cpu_elementwise``) instead of
+    the seam going silent. ``op_name``/``threshold`` are part of that contract,
+    not dispatch hints — the test passes ``threshold=1`` to prove it is ignored.
     """
-    numpy_fn = args[-1]
-    data_args = args[:-1]
-    total_elems = 0
-    for a in data_args:
-        if isinstance(a, np.ndarray):
-            total_elems = max(total_elems, a.size)
-    if total_elems < threshold:
-        return numpy_fn(*data_args)
-    acc = _get_accelerator()
-    if acc is None:
-        return numpy_fn(*data_args)
-    try:
-        acc_fn = getattr(acc, op_name, None)
-        if acc_fn is None:
-            return numpy_fn(*data_args)
-        device_args = [acc.to_device(a) if isinstance(a, np.ndarray) else a for a in data_args]
-        result = acc_fn(*device_args)
-        return acc.from_device(result)
-    except Exception as e:
-        logger.debug("Accelerator op '%s' failed, falling back to numpy: %s", op_name, e)
-        return numpy_fn(*data_args)
+    from domain.slolib._internal.gpu import count_dispatch
+
+    count_dispatch("cpu_elementwise")
+    return args[-1](*args[:-1])
 
 
 # =============================================================================

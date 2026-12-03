@@ -49,6 +49,10 @@ _DISPATCH_STATS: dict[str, int] = {
     "fallbacks": 0,  # accelerator attempts that raised and degraded to CPU
     "h2d_bytes": 0,  # host->device transfer payload (matmul path, v1 scope)
     "d2h_bytes": 0,  # device->host transfer payload (matmul path, v1 scope)
+    # Elementwise/reduction ops kept on the CPU by seam policy (card
+    # 20261201_094517). Counted so a policy change reads as a moving number
+    # in StepTrace instead of a silent seam.
+    "cpu_elementwise": 0,
 }
 
 
