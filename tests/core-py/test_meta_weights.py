@@ -121,13 +121,12 @@ class TestSimpleEmbed:
         )
         # The child must import the SAME tree as the parent. Mirroring the
         # worker's whole live `sys.path` (the previous approach) leaked paths
-        # other test modules append at import time: `tests/` carries a
-        # `mogdb/` fixture stub, so with `tests/` ahead of
-        # `packages/mogdb/src` the child resolved `mogdb` to the fixture and
-        # died with "cannot import name 'MogDB'". That red only appeared
-        # inside a shard, never in isolation, and `check=True` hid the cause.
-        # The declarative source is pytest.ini's `pythonpath`: exactly the
-        # import roots the suite is configured with, and nothing else.
+        # other test modules append at import time (a `tests/mogdb/` fixture
+        # stub once shadowed `packages/mogdb/src` under `tests/`, dying with
+        # "cannot import name 'MogDB'"). That red only appeared inside a
+        # shard, never in isolation, and `check=True` hid the cause. The
+        # declarative source is pytest.ini's `pythonpath`: exactly the import
+        # roots the suite is configured with, and nothing else.
         rootdir = Path(request.config.rootpath)
         import_roots = [str(rootdir / p) for p in request.config.getini("pythonpath") if p]
         child_pythonpath = os.pathsep.join(dict.fromkeys(import_roots))
