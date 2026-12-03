@@ -131,6 +131,9 @@ _LAZY_IMPORTS = {
     "_turbo_lock": ("._internal.turbo", "_turbo_lock"),
     "_turbo_state": ("._internal.turbo", "_turbo_state"),
     "VideoTrainConfig": ("._internal.video_trainer", "VideoTrainConfig"),
+    # A run's name identifies the run (card 20261203_074748): the API's SSE
+    # stream jobs and turbo jobs both name themselves through this.
+    "run_label": ("._internal.naming", "run_label"),
 }
 
 

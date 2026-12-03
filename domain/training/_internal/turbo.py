@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .helpers import _finite_payload, log_experiment_metric, resolve_dataset_path
+from .naming import run_label
 from .runtime_protocol import update_job
 from .state import (
     CHECKPOINTS_DIR,
@@ -143,7 +144,10 @@ def start_turbo_training(config: dict) -> dict:
     experiment_id = config.get("experiment_id")
     runtime_job = {
         "id": job_id,
-        "name": config.get("name", None) or "turbo",
+        # An explicitly requested name wins; otherwise the run id is the
+        # name — every turbo run used to be called "turbo", so two of them
+        # rendered as identical notification cards (card 20261203_074748).
+        "name": config.get("name", None) or run_label("turbo", job_id),
         "model": method or "sloughgpt",
         "dataset": config.get("dataset_id") or data_path,
         "data_path": data_path,
