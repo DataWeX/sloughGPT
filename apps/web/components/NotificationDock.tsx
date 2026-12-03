@@ -76,7 +76,10 @@ const DockEntry = memo(function DockEntry({ note }: { note: ProcessNotification 
         </Button>
       </div>
 
-      {note.name && <p className="truncate text-[11px] text-muted-foreground">{note.name}</p>}
+      {/* Identity: every event has a process id, not every event has a name.
+          A nameless card used to render title + actions only, so two of them
+          were byte-identical (card 20261203_074748). */}
+      <p className="truncate text-[11px] text-muted-foreground">{note.name || note.process_id}</p>
       {note.reason && <p className="text-[11px] text-muted-foreground">{note.reason}</p>}
 
       {/* Lifecycle feedback — explicit, never inferred from content. */}

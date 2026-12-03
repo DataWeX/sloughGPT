@@ -56,6 +56,30 @@ describe('NotificationDock', () => {
     expect(container.firstChild).toBeNull()
   })
 
+  it('names a run that arrived without one, so two cards cannot look alike', () => {
+    // A row that carries no name used to render title + actions only: two
+    // such cards were byte-identical (card 20261203_074748). The process id
+    // is the one identifier every event always has.
+    ingestProcessEvents([
+      event({
+        event_id: 'training:job_18ab3159:interrupted',
+        process_id: 'job_18ab3159',
+        process_link: '/training/job/job_18ab3159',
+        name: undefined,
+      }),
+      event({
+        event_id: 'training:job_2f00aa11:interrupted',
+        process_id: 'job_2f00aa11',
+        process_link: '/training/job/job_2f00aa11',
+        name: undefined,
+      }),
+    ])
+    render(<NotificationDock />)
+
+    expect(screen.getByText('job_18ab3159')).toBeInTheDocument()
+    expect(screen.getByText('job_2f00aa11')).toBeInTheDocument()
+  })
+
   it('renders an event title and the process link', () => {
     ingestProcessEvents([event()])
     render(<NotificationDock />)
