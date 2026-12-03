@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "26284b3c88a2111e4f1b93f9c0d22105781a1208",
+    "recorded_commit": "a8336509f4d51cb4d46942ccbfd64ddec35ec334",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -161,7 +161,7 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "c69172876079b75774dd6d8f3fb61f1f1da213df"
+      "tree_hash": "d6470f7907a6faf16ea5c7fbece3bda1cc0936d0"
     },
     "infrastructure": {
       "class": "core-capability",
@@ -169,7 +169,7 @@
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/training/", "domain/core/"],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "78ccafd7c581961f4f810cf67df331ca60c0f36f"
+      "tree_hash": "09b1a661b674ad78d20c788269ad5985a389b7ab"
     },
     "knowledge": {
       "class": "core-capability",
@@ -293,7 +293,7 @@
       "consumers": ["tests/", "apps/api/", "packages/core-py/", "scripts/", "domain/training/"],
       "note": "performance kernels (AVX2/numba) for inference+training",
       "debt": null,
-      "tree_hash": "3750d7edda5e88539b6e51e83677fdc615c72e66"
+      "tree_hash": "8f7cb3e0c23a6ce2ee2ea15efb44699db751a91f"
     },
     "soul": {
       "class": "feature",
@@ -325,7 +325,7 @@
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/infrastructure/", "apps/cli/"],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "0c21e1e97261fd59198f1a717f64405f34b3e882"
+      "tree_hash": "04fc79b41bb4c066693648da7c97dcc386cdaefd"
     },
     "voice": {
       "class": "core-capability",
