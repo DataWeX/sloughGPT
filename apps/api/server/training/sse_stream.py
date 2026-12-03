@@ -23,6 +23,8 @@ from typing import Any
 
 from starlette.responses import StreamingResponse
 
+from domain.training import run_label
+
 logger = logging.getLogger("slo")
 
 # Re-export SSE helpers (available in API layer)
@@ -116,7 +118,10 @@ def build_training_sse_response(
 
         runtime_job = {
             "id": task_id,
-            "name": task_name,
+            # A run's name identifies the run: every auto-train job used to
+            # be called "auto-train", so N interrupted runs projected N
+            # identical cards (card 20261203_074748).
+            "name": run_label(task_name, task_id),
             "model": runtime_model,
             "dataset": config.get("data_path") or "",
             "data_path": config.get("data_path") or "",

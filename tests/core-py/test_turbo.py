@@ -155,6 +155,38 @@ class TestStartTurboTraining:
             data_file.unlink(missing_ok=True)
 
     @patch("domain.training._internal.runtime_protocol.get_training_runtime")
+    def test_runtime_job_name_identifies_the_run(self, mock_get_rt):
+        # Every turbo run used to be named "turbo", so the dock and the job
+        # list rendered identical twins for distinct runs (card 20261203_074748).
+        mock_rt = MagicMock()
+        mock_get_rt.return_value = mock_rt
+        datasets_dir = REPO_ROOT / "datasets"
+        datasets_dir.mkdir(parents=True, exist_ok=True)
+        data_file = datasets_dir / "turbo_naming.jsonl"
+        data_file.write_text('{"text": "hello"}\n')
+        try:
+            result = start_turbo_training({"data_path": str(data_file)})
+            job = mock_rt.register.call_args.args[1]
+            assert job["name"] == f"turbo-{result['job_id'].rsplit('_', 1)[-1]}"
+            assert job["name"] != "turbo"
+        finally:
+            data_file.unlink(missing_ok=True)
+
+    @patch("domain.training._internal.runtime_protocol.get_training_runtime")
+    def test_a_requested_name_still_wins(self, mock_get_rt):
+        mock_rt = MagicMock()
+        mock_get_rt.return_value = mock_rt
+        datasets_dir = REPO_ROOT / "datasets"
+        datasets_dir.mkdir(parents=True, exist_ok=True)
+        data_file = datasets_dir / "turbo_named.jsonl"
+        data_file.write_text('{"text": "hello"}\n')
+        try:
+            start_turbo_training({"data_path": str(data_file), "name": "my-run"})
+            assert mock_rt.register.call_args.args[1]["name"] == "my-run"
+        finally:
+            data_file.unlink(missing_ok=True)
+
+    @patch("domain.training._internal.runtime_protocol.get_training_runtime")
     def test_resume(self, mock_get_rt):
         mock_rt = MagicMock()
         mock_get_rt.return_value = mock_rt
