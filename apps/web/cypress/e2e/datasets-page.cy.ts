@@ -131,6 +131,8 @@ describe('Dataset Import Modal - layout', () => {
         const input = doc.querySelector('#github-search') as HTMLElement
         const dlg = label.closest('[role="dialog"]') as HTMLElement
         const title = dlg.querySelector('h2') as HTMLElement
+        const section = label.closest('section[aria-label="Source details"]') as HTMLElement
+        const heading = section.querySelector('h3') as HTMLElement
         const inner = label.parentElement!.parentElement!.parentElement as HTMLElement
         const r = (el: HTMLElement) => el.getBoundingClientRect()
         const d = r(dlg)
@@ -157,6 +159,8 @@ describe('Dataset Import Modal - layout', () => {
           labelX: r(label).x,
           inputX: r(input).x,
           titleX: r(title).x,
+          cardX: r(section).x,
+          headingX: r(heading).x,
           inBody: dlg.parentElement === doc.body,
           culprits,
           vw: AUT.innerWidth,
@@ -179,7 +183,11 @@ describe('Dataset Import Modal - layout', () => {
         expect(m.innerDelta, 'no horizontal overflow inside dialog scroller').to.be.at.most(1)
         expect(m.innerSl, 'dialog scroller is not scrolled horizontally').to.be.eq(0)
         expect(m.labelX, 'label aligned with input').to.be.closeTo(m.inputX, 0.5)
-        expect(m.labelX, 'label aligned with title').to.be.closeTo(m.titleX, 0.5)
+        // Dialog-body nesting ladder (docs/design/DESIGN_SYSTEM.md → Dialogs):
+        // the bordered card's border box shares the dialog gutter, and content
+        // inside it shares the card's own content edge — not the title's.
+        expect(m.cardX, 'card aligned with dialog gutter').to.be.closeTo(m.titleX, 0.5)
+        expect(m.labelX, 'label aligned with section heading').to.be.closeTo(m.headingX, 0.5)
         expect(m.culprits, 'no overflowing elements').to.have.length(0)
         expect(m.inBody, 'dialog is portaled to body').to.equal(true)
       })

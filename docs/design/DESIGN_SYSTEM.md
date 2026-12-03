@@ -224,6 +224,35 @@ import { Card, CardHeader, CardTitle, CardContent } from '@anthropic/strui/card'
 </Card>
 ```
 
+### Dialogs
+
+A dialog body is a **nesting ladder**, not a single left edge. `DialogContent`
+supplies the gutter (`p-6` → **24px**). A bordered container inside the body
+aligns its _border box_ to that gutter and establishes its own content edge;
+content inside it aligns to the container, never back to the dialog title.
+
+| level | element                                                      | left edge |
+| ----- | ------------------------------------------------------------ | --------- |
+| 0     | dialog gutter (`DialogContent` `p-6`)                        | 24px      |
+| 1     | bordered container, border box                               | 24px      |
+| 1     | bordered container, content edge (`border` 1px + `p-3` 12px) | 37px      |
+| 2     | label / heading inside the container                         | 37px      |
+
+So a label inside a bordered card is **+13px** from the dialog title by design
+(1px border + 12px padding) — that is the ladder working, not drift.
+
+Rules:
+
+- A container may inset its _own content_; it never adds a margin on top of the
+  gutter — its border box is flush with the dialog body's content edge.
+- Content inside a container aligns with the container's own heading, not with
+  the dialog title. Assert the chain (`card ≡ title`, `label ≡ heading`,
+  `label ≡ input`), not a single leaf-vs-root edge.
+- Never flatten a dialog body to one edge by deleting containers; that is a
+  design change, not an alignment fix.
+- This ladder is dialog-body only. Cards in page bodies follow the page gutter
+  (`sl-page`), which is a different ladder.
+
 ### Buttons
 
 ```tsx
