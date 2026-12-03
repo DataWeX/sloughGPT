@@ -89,9 +89,12 @@ describe('WorkspacePage', () => {
     ])
   })
 
-  it('keeps the workspace switcher in the header, not in a tab', () => {
+  it('does not duplicate the workspace switcher inside the page', () => {
     render(<WorkspacePage />)
-    // WorkspaceSwitcher shows the current workspace next to the title.
-    expect(screen.getAllByText('Test Workspace').length).toBeGreaterThanOrEqual(1)
+    // The sidebar owns the one switcher (AppLayout); repeating it in the page
+    // header put two identical controls on screen. The page names the current
+    // workspace in its subtitle instead.
+    expect(screen.queryByRole('button', { name: /select workspace/i })).toBeNull()
+    expect(screen.getAllByText(/Test Workspace/).length).toBeGreaterThanOrEqual(1)
   })
 })

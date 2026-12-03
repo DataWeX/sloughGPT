@@ -69,19 +69,19 @@ describe('OverviewTab', () => {
 
   it('renders page header', async () => {
     render(<OverviewTab />)
-    await screen.findAllByText('Workspace dashboard')
+    expect(await screen.findByRole('region', { name: 'Workspace overview' })).toBeInTheDocument()
   })
 
   it('shows loading skeleton initially', async () => {
     mockApiGet.mockReturnValue(new Promise(() => {}))
     render(<OverviewTab />)
-    // PageContainer renders title even during loading
-    expect(screen.getAllByText('Workspace dashboard').length).toBeGreaterThanOrEqual(1)
+    // The section landmark renders during loading; the page title lives in PageContainer.
+    expect(screen.getByRole('region', { name: 'Workspace overview' })).toBeInTheDocument()
   })
 
   it('fetches dashboard data on mount', async () => {
     render(<OverviewTab />)
-    await screen.findByText('Workspace dashboard')
+    await screen.findByRole('region', { name: 'Workspace overview' })
     expect(mockApiGet).toHaveBeenCalled()
   })
 

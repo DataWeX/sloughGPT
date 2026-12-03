@@ -164,29 +164,15 @@ export function OverviewTab() {
     ? activities
     : activities.slice(0, ACTIVITY_PREVIEW_ROWS)
 
-  const heading = (
-    <div className="space-y-1">
-      <h2 id="workspace-overview-heading" className="text-sm font-semibold text-foreground">
-        Workspace dashboard
-      </h2>
-      <p className="text-xs text-muted-foreground">
-        {currentWorkspace?.name
-          ? `Activity and health for ${currentWorkspace.name}`
-          : 'Activity and health for your workspace'}
-      </p>
-    </div>
-  )
-
   if (loading) {
     return (
       <section
-        aria-labelledby="workspace-overview-heading"
+        aria-label="Workspace overview"
         className="space-y-4"
         data-testid="workspace-overview-loading"
       >
-        {heading}
         <Skeleton className="h-8 w-64" />
-        <KpiGrid>
+        <KpiGrid columns={3}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Card key={i}>
               <CardContent className="p-4 space-y-2">
@@ -227,10 +213,9 @@ export function OverviewTab() {
   }
 
   return (
-    <section aria-labelledby="workspace-overview-heading" className="space-y-4">
-      {heading}
+    <section aria-label="Workspace overview" className="space-y-4">
       {/* KPIs — six, the ceiling for a scannable overview */}
-      <KpiGrid>
+      <KpiGrid columns={3}>
         <StatCard label="Members" value={stats?.member_count ?? 0} />
         <StatCard label="Training Jobs" value={stats?.training_jobs ?? 0} />
         <StatCard label="Active Jobs" value={stats?.active_training_jobs ?? 0} />

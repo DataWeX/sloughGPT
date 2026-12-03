@@ -50,16 +50,16 @@ describe('companion resolution (loading/error wiring)', () => {
   it('inherits the nearest ancestor when a route has no local companion', () => {
     const profile = byPath.get('/profile') // local error.tsx, NO loading.tsx
     const kanban = byPath.get('/kanban') // neither
-    const workspaceSettings = byPath.get('/workspace/settings') // neither
+    const workspace = byPath.get('/workspace') // neither
     expect(profile).toBeTruthy()
-    expect(workspaceSettings).toBeTruthy()
+    expect(workspace).toBeTruthy()
     // loading: profile and kanban both inherit app/(app)/loading.tsx;
     // chat's is local — a different component.
     expect(profile?.Loading).toBe(kanban?.Loading)
     expect(kanban?.Loading).not.toBe(byPath.get('/chat')?.Loading)
-    // error: kanban and workspace/settings both inherit app/(app)/error.tsx;
+    // error: kanban and /workspace both inherit app/(app)/error.tsx;
     // profile's is its own app/(app)/profile/error.tsx — a different component.
-    expect(kanban?.ErrorComponent).toBe(workspaceSettings?.ErrorComponent)
+    expect(kanban?.ErrorComponent).toBe(workspace?.ErrorComponent)
     expect(profile?.ErrorComponent).not.toBe(kanban?.ErrorComponent)
   })
 })
