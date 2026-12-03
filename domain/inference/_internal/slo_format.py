@@ -579,6 +579,7 @@ def create_soul_profile(
     tags: list[str] | None = None,
     lineage: str = "nanogpt",
     dataset_signature: str = "",
+    version_metadata: dict[str, Any] | None = None,
     **kwargs,
 ) -> SloProfile:
     """Create a Slo Profile from training results."""
@@ -597,6 +598,11 @@ def create_soul_profile(
         tags=tags or [],
         created_by="SloughGPT Training Pipeline",
     )
+    # Stamped before the hash so the profile's integrity_hash covers the
+    # version record — assigning after would leave a window where the profile
+    # disagrees with its own hash (same rule as dataset_signature above).
+    if version_metadata is not None:
+        sp.metadata["version"] = version_metadata
     sp.integrity_hash = sp.compute_hash()
     return sp
 

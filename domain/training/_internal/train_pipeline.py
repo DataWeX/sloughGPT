@@ -902,6 +902,13 @@ def _load_soul_checkpoint(path: str) -> dict[str, Any] | None:
         "epoch": 0,
     }
 
+    # Carry the content-addressed version record so a resumed run can name its
+    # parent (the checkpoint it continued from) instead of claiming "genesis".
+    metadata = soul_profile.metadata or {}
+    version = metadata.get("version")
+    if isinstance(version, dict) and version.get("id"):
+        result["version"] = version
+
     # Extract training state embedded in metadata. base_dir = the soul's own
     # directory: since phase 2 the header carries a hash-pinned state_ref and
     # the bytes live in the sibling .optimizer.dat — without the directory
@@ -1488,6 +1495,10 @@ class SloughGPTTrainer:
         self._ema_alpha = 0.3  # smoothing factor (0=ignore new, 1=no smoothing)
         self._last_checkpoint_path = None  # path of last saved checkpoint
         self._last_train_loss = None  # last raw train loss for fallback
+        # Version id of the checkpoint this run resumed from (content hash,
+        # see model_versions.py). The next save records it as ``parent`` so a
+        # resume chain is a real lineage graph, not a free-text string.
+        self._parent_version_id: str | None = None
         self._patience_counter = 0  # early stopping: evals since last improvement
         self._best_model_path = None  # path to best checkpoint
         self._best_checkpoint_loss = float("inf")  # best train loss for save_best_only
@@ -2212,6 +2223,9 @@ class SloughGPTTrainer:
     def _restore_from_checkpoint_bundle(self, checkpoint: dict[str, Any]) -> None:
         """Load weights (required) and best-effort training state from a loaded checkpoint dict."""
         normalized = normalize_raw_checkpoint(checkpoint)
+        version = normalized.get("version")
+        if isinstance(version, dict) and version.get("id"):
+            self._parent_version_id = str(version["id"])
         state = extract_state_dict(normalized)
         try:
             self.model.load_state_dict(state, strict=True)
@@ -3253,6 +3267,22 @@ class SloughGPTTrainer:
         # mid-epoch stop reports the completed epochs, not the entered count.
         epochs_trained = self._completed_epochs
 
+        # Content-addressed identity (card 20261125_124628): the artifact's
+        # version id is a hash of the weights as written, plus a parent pointer
+        # to the checkpoint it continued from. Metadata-only — no serving path
+        # changes, and checkpoints written before this record still load (the
+        # field is simply absent). Adapter saves are separable (merged=False);
+        # the reader merges on load, which is deterministic.
+        from .model_versions import version_metadata
+
+        _use_lora = bool(getattr(self.config, "use_lora", False))
+        version = version_metadata(
+            self.model.state_dict() if hasattr(self.model, "state_dict") else {},
+            parent=self._parent_version_id or "genesis",
+            kind="adapter" if _use_lora else "fine-tune",
+            merged=not _use_lora,
+        )
+
         soul = create_soul_profile(
             name=self.soul_name,
             base_model="sloughgpt",
@@ -3271,6 +3301,7 @@ class SloughGPTTrainer:
             # function — already covers it. Assigning afterwards would leave a
             # window where the profile's own hash disagrees with its fields.
             dataset_signature=self.dataset_signature,
+            version_metadata=version,
             tags=["sloughgpt", "trained", "soul"],
         )
         # Why a live source recorded no signature — otherwise "" looks like an
