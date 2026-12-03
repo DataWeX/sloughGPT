@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { PageContainer } from '@/components/PageContainer'
+import { SectionErrorBoundary } from '@/components/SectionErrorBoundary'
 import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar'
 import type { WorkspaceTabId } from '@/components/workspace/workspace-tabs'
 import { useAuthStore } from '@/lib/auth'
@@ -35,36 +36,71 @@ import { NotificationsPanel } from '@/components/workspace/tabs/NotificationsPan
  * than nested in more chrome; only the active tab's panels mount, so opening
  * the page does not fetch all five surfaces at once.
  */
+/**
+ * Each panel is its own failure domain. A tab stacks two to four panels, so one
+ * thrower used to blank the whole section; the boundary's Retry remounts only
+ * the panel that failed.
+ */
+function Panel({ name, children }: { name: string; children: ReactNode }) {
+  return <SectionErrorBoundary sectionName={name}>{children}</SectionErrorBoundary>
+}
+
 export default function WorkspacePage() {
   const { currentWorkspace } = useAuthStore()
 
   const panels: Record<WorkspaceTabId, ReactNode> = {
-    overview: <OverviewTab />,
+    overview: (
+      <Panel name="Overview">
+        <OverviewTab />
+      </Panel>
+    ),
     members: (
       <div className="space-y-6">
-        <MembersTab />
-        <PermissionsPanel />
-        <UsersPanel />
+        <Panel name="Members">
+          <MembersTab />
+        </Panel>
+        <Panel name="Permissions">
+          <PermissionsPanel />
+        </Panel>
+        <Panel name="User accounts">
+          <UsersPanel />
+        </Panel>
       </div>
     ),
     data: (
       <div className="space-y-6">
-        <DataTab />
-        <SearchPanel />
+        <Panel name="Shared data">
+          <DataTab />
+        </Panel>
+        <Panel name="Search">
+          <SearchPanel />
+        </Panel>
       </div>
     ),
     usage: (
       <div className="space-y-6">
-        <UsageTab />
-        <AuditPanel />
+        <Panel name="Usage">
+          <UsageTab />
+        </Panel>
+        <Panel name="Audit trail">
+          <AuditPanel />
+        </Panel>
       </div>
     ),
     settings: (
       <div className="space-y-6">
-        <SettingsTab />
-        <WorkspacesPanel />
-        <ApiKeysPanel />
-        <NotificationsPanel />
+        <Panel name="Workspace settings">
+          <SettingsTab />
+        </Panel>
+        <Panel name="Your workspaces">
+          <WorkspacesPanel />
+        </Panel>
+        <Panel name="API keys">
+          <ApiKeysPanel />
+        </Panel>
+        <Panel name="Notifications">
+          <NotificationsPanel />
+        </Panel>
       </div>
     ),
   }

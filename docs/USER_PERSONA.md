@@ -134,7 +134,7 @@ company. Bought or self-hosted sloughGPT for a team; runs the monthly review.
 **How they interact:**
 
 - 50% members & permissions, 30% usage/cost review, 20% audit
-- Lives in `/workspace/*`, `/users`, `/settings/workspace` — web, not CLI
+- Lives in `/workspace` (five tabs: `?tab=members|data|usage|settings`) — web, not CLI
 - Does not train models personally; the team's Maya or Jon does
 
 **Success criteria:**
@@ -147,17 +147,21 @@ company. Bought or self-hosted sloughGPT for a team; runs the monthly review.
 
 ### Workspace surface (Sam's charter)
 
-| Surface                       | Route                            | Backing contract                                  |
-| ----------------------------- | -------------------------------- | ------------------------------------------------- |
-| Workspace overview            | `/workspace`                     | `routers/workspaces.py` + `auth` Tenant/Workspace |
-| Members & roles               | `/workspace/members`             | `routers/workspaces.py`, `Users`                  |
-| Per-member permissions        | `/workspace/members/permissions` | `auth/_internal/rbac.py`                          |
-| Shared data                   | `/workspace/data`                | `routers/datasets.py`, `kb.py`                    |
-| Usage & cost                  | `/workspace/usage`               | `domain/billing` `TokenBillingService`            |
-| Audit trail                   | `/workspace/audit`               | `routers/users.py` (`users` audit)                |
-| Workspace settings / API keys | `/workspace/settings`            | `routers/settings.py`, `tokens.py`                |
-| Workspace switcher            | `/workspaces`                    | `routers/workspaces.py`                           |
-| Member directory              | `/users`                         | `routers/users.py`                                |
+One page, five tabs, since card `20261201_102959` (`06b10ae2c`). The tab is URL
+state (`?tab=`), so every section is still a link and every retired route 307s
+into its tab — the table names the tab, not the deleted path.
+
+| Surface                       | Route                     | Backing contract                                  |
+| ----------------------------- | ------------------------- | ------------------------------------------------- |
+| Workspace overview            | `/workspace`              | `routers/workspaces.py` + `auth` Tenant/Workspace |
+| Members & roles               | `/workspace?tab=members`  | `routers/workspaces.py`, `Users`                  |
+| Per-member permissions        | `/workspace?tab=members`  | `auth/_internal/rbac.py`                          |
+| Member directory              | `/workspace?tab=members`  | `routers/users.py`                                |
+| Shared data                   | `/workspace?tab=data`     | `routers/datasets.py`, `kb.py`                    |
+| Usage & cost                  | `/workspace?tab=usage`    | `domain/billing` `TokenBillingService`            |
+| Audit trail                   | `/workspace?tab=usage`    | `routers/users.py` (`users` audit)                |
+| Workspace settings / API keys | `/workspace?tab=settings` | `routers/settings.py`, `tokens.py`                |
+| Workspace switcher / manager  | `/workspace?tab=settings` | `routers/workspaces.py`                           |
 
 Not yet built (named here so the gaps are visible, not silently absorbed):
 self-serve signup/invite acceptance, SSO, a billing/invoice page, and
