@@ -29,7 +29,7 @@ from fastapi.responses import StreamingResponse
 from infrastructure.contract import RouteSpec, create_router
 
 from domain.agents import ToolSpec, get_routine_runner
-from domain.api import sse_complete, sse_error, sse_event
+from domain.infrastructure.sse_envelope import sse_complete, sse_error, sse_event
 
 logger = logging.getLogger("slo.routers.agent_routines")
 

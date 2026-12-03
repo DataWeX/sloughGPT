@@ -12,7 +12,7 @@
   "ratchet": {
     "misfiled": 0,
     "projection": 0,
-    "debt": 4
+    "debt": 3
   },
   "dirs": {
     "agents": {
@@ -30,14 +30,6 @@
       "note": "persona config/behavior projection for chat",
       "debt": null,
       "tree_hash": "583c8e7e9dbf856516d21d5d3c7b6fb76cc80689"
-    },
-    "api": {
-      "class": "core-capability",
-      "facets": ["gateway"],
-      "consumers": ["apps/api/", "tests/", "domain/infrastructure/"],
-      "note": "HTTP endpoint projections of core contracts (edge exposure)",
-      "debt": "overlap with infrastructure/ops — client/core boundary review pending",
-      "tree_hash": "efc636c0c716b1e54ef7d6ea155a421122d2d704"
     },
     "auth": {
       "class": "core-capability",
@@ -167,9 +159,9 @@
       "class": "core-capability",
       "facets": ["core"],
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/training/", "domain/core/"],
-      "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
-      "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "09b1a661b674ad78d20c788269ad5985a389b7ab"
+      "note": "runtime plumbing/hosting (173 py); owns the SSE frame grammar + W&B launcher (card 20261101_045925)",
+      "debt": "ops/ duplicates numpy_ops math — canonical-owner ruling pending",
+      "tree_hash": "78ccafd7c581961f4f810cf67df331ca60c0f36f"
     },
     "knowledge": {
       "class": "core-capability",
@@ -235,10 +227,10 @@
     },
     "ops": {
       "class": "core-capability",
-      "facets": ["gateway"],
-      "consumers": ["tests/", "apps/api/"],
-      "note": "operator/health surface — overlap with api/infrastructure under review",
-      "debt": "overlap with api/infrastructure — client/core boundary review pending",
+      "facets": ["core", "training"],
+      "consumers": ["tests/"],
+      "note": "fused NumPy kernels (layer/rms norm, attention, CE, embeddings) — no production importer; duplicates infrastructure/_internal/numpy_ops.py",
+      "debt": "duplicate math of infrastructure/_internal/numpy_ops.py — canonical-owner ruling pending",
       "tree_hash": "37c61baa5098cc7a607ae0b2cc87a73adc5ec48c"
     },
     "plugins": {

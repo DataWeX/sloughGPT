@@ -27,7 +27,6 @@ never a new module beside it. Descriptions below are each package's own
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `domain/agents`         | agents — Agentic infrastructure for safe internal tool execution.             |
 | `domain/ai_personality` | ai_personality — Personality system for model outputs.                        |
-| `domain/api`            | api — SSE envelope and streaming utilities.                                   |
 | `domain/benchmark`      | benchmark — Benchmark domain for performance testing.                         |
 | `domain/chat`           | chat — Chat domain for message handling.                                      |
 | `domain/cognition`      | cognition — Reasoning, thinking, creativity, RAG, and consciousness.          |
