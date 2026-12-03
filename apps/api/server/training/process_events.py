@@ -18,12 +18,22 @@ underlying process event.
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger("slo")
 
 CONTRACT_VERSION = 1
 PROJECTOR_KIND = "training"
+
+# The dock is a "needs attention now" surface, not an archive. A row that has
+# not moved for this long stops projecting a boot notification — it stays
+# recoverable (``GET /training/recoverable-jobs`` and the job list stay
+# unbounded on purpose), the user just stops being told about it at every
+# boot. Measured 2026-12-03: the live store held 10 interrupted ``turbo`` rows
+# at once, every one of them projecting the same "Training interrupted" card.
+NOTIFY_MAX_AGE_HOURS = 24
+_NOTIFY_MAX_AGE_SECONDS = NOTIFY_MAX_AGE_HOURS * 3600
 
 # ── Vocabularies (card 20261102_110421) — the closed sets a projected
 # event may draw from. The TS projection (contracts.gen.ts) and the
@@ -183,6 +193,31 @@ def action_ids(event: dict[str, Any]) -> list[str]:
     return [a["id"] for a in event.get("actions", [])]
 
 
+def seconds_since_activity(row: dict[str, Any], now: datetime | None = None) -> float | None:
+    """Seconds since the row last moved; ``None`` when it carries no usable stamp.
+
+    Freshness is the LAST activity, not creation: a three-day run that died a
+    minute ago must still prompt. ``None`` means "cannot tell", and callers
+    fail OPEN — hiding a live prompt because a timestamp is missing or odd is
+    the risky direction; showing a stale one is merely noisy.
+    """
+    now = now or datetime.now(UTC)
+    for field in ("updated_at", "last_heartbeat", "created_at"):
+        raw = row.get(field)
+        if not raw:
+            continue
+        try:
+            stamp = datetime.fromisoformat(str(raw))
+        except (TypeError, ValueError):
+            continue
+        if stamp.tzinfo is None:
+            # The store writes naive local ISO (`datetime.now().isoformat()`);
+            # interpret it as local rather than pretending it is UTC.
+            stamp = stamp.astimezone()
+        return (now - stamp).total_seconds()
+    return None
+
+
 def boot_snapshot(store: Any) -> list[dict[str, Any]]:
     """Project the durable recoverable set into contract events.
 
@@ -196,8 +231,12 @@ def boot_snapshot(store: Any) -> list[dict[str, Any]]:
     except Exception as e:
         logger.warning("Process-event snapshot failed: %s", e, extra={"tag": "TRAIN"})
         return []
+    now = datetime.now(UTC)
     events: list[dict[str, Any]] = []
     for row in rows:
+        age = seconds_since_activity(row, now)
+        if age is not None and age > _NOTIFY_MAX_AGE_SECONDS:
+            continue
         ev = project_job_event(row)
         if ev is not None:
             events.append(ev)
