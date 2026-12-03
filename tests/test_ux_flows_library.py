@@ -20,16 +20,20 @@ _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
 
 # Ratchet: web flows grandfathered without mapped tests. May only shrink.
-_UNMAPPED_WEB_BASELINE = 12
+# The tool-mode chat journeys (2-write … 11-wellness) were retired with the
+# plain-composer change (b336a7955); only 0-home, 1-chat, 7-talk, 12-training
+# remain. Of those, 1-chat has tests; 0-home/7-talk/12-training are unmapped.
+_UNMAPPED_WEB_BASELINE = 3
 
 
-def test_thirteen_flows_home_plus_twelve_features():
-    assert len(FLOWS) == 13
-    assert len({f.id for f in FLOWS}) == 13, "flow ids must be unique"
+def test_four_web_flows_remain():
+    assert len(FLOWS) == 4
+    assert len({f.id for f in FLOWS}) == 4, "flow ids must be unique"
+    assert {f.id for f in FLOWS} == {"0-home", "1-chat", "7-talk", "12-training"}
 
 
 def test_get_flow_lookup():
-    assert get_flow("2-write").label == "Writing Assistant"
+    assert get_flow("7-talk").label == "Talk Out Loud"
     with pytest.raises(KeyError):
         get_flow("does-not-exist")
 

@@ -2,7 +2,7 @@
 
 Usage:
     .venv/bin/python -m journeys                # all journeys
-    .venv/bin/python -m journeys --flow 2-write
+    .venv/bin/python -m journeys --flow 1-chat
     .venv/bin/python -m journeys --list
     .venv/bin/python -m journeys --strict-errors
     .venv/bin/python -m journeys --record       # record run + diff vs previous run
