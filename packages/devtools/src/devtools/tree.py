@@ -229,6 +229,17 @@ def rollback_files(
     if not dirty:
         return []
 
+    history_sources = ["HEAD"]
+    # On a lane branch a rollback commonly restores *origin/main* content,
+    # which is not in HEAD's history once the branch has diverged (card
+    # 20261203_114042, occurrence 3). Walk origin/main's history too so a
+    # dirty blob that matches main is flagged as a rollback, not an edit.
+    branch = _git(path, "rev-parse", "--abbrev-ref", "HEAD") or "HEAD"
+    if branch not in MAIN_BRANCHES and _git(
+        path, "rev-parse", "--verify", "--quiet", "origin/main"
+    ):
+        history_sources.append("origin/main")
+
     history = _git_nul(
         path,
         "log",
@@ -239,7 +250,7 @@ def rollback_files(
         "--no-renames",
         "-n",
         str(depth),
-        "HEAD",
+        *history_sources,
         "--",
         *(rel for _, _, rel in dirty),
     )

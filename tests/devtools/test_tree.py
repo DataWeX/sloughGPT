@@ -499,6 +499,30 @@ class TestRollbackDetection:
 
         assert tree.rollback_files(root) == []
 
+    def test_lane_file_reverted_to_origin_main_is_flagged(self, tmp_path):
+        """Occurrence 3 (card 20261203_114042): a lane-branch file restored to
+        *origin/main* content. That blob is not in the lane's HEAD history once
+        the branch has diverged, so a HEAD-only comparison misses it."""
+        from devtools import tree
+
+        root = make_checkout(tmp_path / "lane", commits=3)  # main at commit 2
+        _git(root, "checkout", "-q", "-b", "lane")  # fork off main
+        # Advance origin/main one commit past HEAD (file.txt becomes "3\n").
+        (root / "file.txt").write_text("3\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "origin main move")
+        origin = _git(root, "rev-parse", "HEAD")
+        _git(root, "update-ref", "refs/remotes/origin/main", origin)
+        # Back on the lane branch, HEAD at the fork point (commit 2).
+        _git(root, "reset", "-q", "--hard", "HEAD~1")
+        assert _git(root, "rev-parse", "--abbrev-ref", "HEAD") == "lane"
+
+        # Restore file.txt to the origin/main blob ("3\n") — not in lane history.
+        (root / "file.txt").write_text("3\n", encoding="utf-8")
+
+        findings = tree.rollback_files(root)
+        assert [f.path for f in findings] == ["file.txt"], "origin/main revert must be flagged"
+
     def test_tree_info_carries_findings_only_when_asked(self, tmp_path):
         from devtools import tree
 
