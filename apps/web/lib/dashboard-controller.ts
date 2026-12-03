@@ -18,21 +18,24 @@ export interface DashboardSummary {
     memory_used_mb: number
   }
   active_processes: number
-  processes: Record<string, {
-    type: string
-    status: string
-    label: string
-    detail: string
-    progress: number
-  }>
+  processes: Record<
+    string,
+    {
+      type: string
+      status: string
+      label: string
+      detail: string
+      progress: number
+    }
+  >
   services: { total: number; healthy: number }
 }
 
 export interface DashboardEvent {
+  /** Unix seconds (server EventBuffer timestamp). */
   ts: number
-  level: string
+  category: string
   message: string
-  source?: string
 }
 
 export const dashboardController = {

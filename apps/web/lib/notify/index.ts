@@ -23,12 +23,18 @@
  * command execution) — notifications are not commands.
  */
 
+import { recordAction } from '@/lib/action-history'
 import { ingestProcessEvents, type ProcessEvent } from '@/lib/process-notifications'
 import { banner, dismissBanner } from './banner'
 import { clearToasts, dismissToast, toast } from './toast'
 
 function process(event: ProcessEvent): void {
   ingestProcessEvents([event])
+  recordAction({
+    category: 'PROCESS',
+    message: event.title,
+    tone: event.event === 'failed' ? 'error' : event.event === 'interrupted' ? 'warning' : 'info',
+  })
 }
 
 export const notify = { toast, dismissToast, clearToasts, banner, dismissBanner, process }

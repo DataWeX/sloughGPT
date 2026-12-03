@@ -8,6 +8,7 @@
  * the only one that exists.
  */
 
+import { recordAction } from '@/lib/action-history'
 import { createChannel } from './channel'
 import { expiryAt } from './engine'
 import type { Banner, BannerInput } from './types'
@@ -35,6 +36,11 @@ export function banner(input: BannerInput): string {
     id,
     sticky: timed ? false : undefined,
     dismissAt: timed ? expiryAt(Date.now(), ttlMs) : undefined,
+  })
+  recordAction({
+    category: 'BANNER',
+    message: rest.message ? `${rest.title} — ${rest.message}` : rest.title,
+    tone: rest.tone === 'destructive' ? 'error' : rest.tone,
   })
   return id
 }
