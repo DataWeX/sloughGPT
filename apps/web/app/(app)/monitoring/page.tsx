@@ -40,6 +40,7 @@ import { SessionInspectorGrid } from '@/components/session/SessionInspectorGrid'
 import { SessionMessages } from '@/components/session/SessionMessages'
 import { sessionController, type SessionInspector } from '@/lib/session-controller'
 import { ModelEventsCard } from '@/components/monitoring/ModelEventsCard'
+import { ActionHistoryCard } from '@/components/monitoring/ActionHistoryCard'
 import { RateViolationsCard } from '@/components/monitoring/RateViolationsCard'
 import { ResourceCard } from '@/components/monitoring/ResourceCard'
 import { LatencyCard } from '@/components/monitoring/LatencyCard'
@@ -591,6 +592,10 @@ export default function SystemHealthPage() {
 
       {/* Row 2: Server errors — always visible */}
       {loaded && <ServerErrorsCard liveHealth={liveHealth} />}
+
+      {/* Persistent action history — what happened while you were away
+          (card 20261115_133512): local notifications + the API's durable log. */}
+      {loaded && <ActionHistoryCard />}
 
       {/* Test-run summaries from the stored artifacts (card 20261111_110106) */}
       {loaded && <TestRunsCard />}

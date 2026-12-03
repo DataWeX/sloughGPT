@@ -6,6 +6,7 @@
  * re-announcement, bounded stack via the channel's `push`.
  */
 
+import { recordAction } from '@/lib/action-history'
 import { createChannel } from './channel'
 import { defaultTtl, expiryAt, MAX_VISIBLE_TOASTS, resolveTag } from './engine'
 import type { Toast, ToastOptions } from './types'
@@ -40,6 +41,7 @@ export function toast(message: string, opts: ToastOptions = {}): string {
       sticky: nextSticky,
       dismissAt: nextSticky ? undefined : expiryAt(Date.now(), ttl),
     })
+    recordAction({ category: 'TOAST', message, tone: type, detail: verbose })
     return existing.id
   }
 
@@ -54,6 +56,7 @@ export function toast(message: string, opts: ToastOptions = {}): string {
     sticky,
     dismissAt: sticky ? undefined : expiryAt(Date.now(), ttlMs ?? defaultTtl(onUndo)),
   })
+  recordAction({ category: 'TOAST', message, tone: type, detail: verbose })
   return id
 }
 
