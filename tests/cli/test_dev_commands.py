@@ -1073,15 +1073,32 @@ class TestApiOnlySignalHandling:
             patch("commands.dev.time"),
         ]
 
+    @staticmethod
+    def _set_budget(monkeypatch, _cmd_api_only, budget):
+        """Set the budget on the module the function actually reads.
+
+        `monkeypatch.setattr(mod, "API_STARTUP_TIMEOUT", n)` reads as correct but
+        silently measures nothing when two module objects exist for one file:
+        `tests/cli/conftest.py` puts `apps/cli/src` on sys.path (→ `commands.dev`),
+        while root-collection files import `apps.cli.src.commands.*` (→ a second
+        object, same source). Then the patched attribute and the attribute the
+        loop reads are different dicts. CI caught exactly that: this test asked
+        for 3 and the loop ran 10 — the neighbouring test's budget.
+
+        Patching `_cmd_api_only.__globals__` is dict-identity-proof: it is the
+        dict the loop reads, by definition.
+        """
+        monkeypatch.setitem(_cmd_api_only.__globals__, "API_STARTUP_TIMEOUT", budget)
+        assert _cmd_api_only.__globals__["API_STARTUP_TIMEOUT"] == budget
+
     def test_startup_timeout_terminates_spawned_api(self, mock_log, monkeypatch):
         """Budget exhausted → the spawned uvicorn is terminated, port freed."""
         import time as real_time
 
-        import commands.dev as mod
         from commands.dev import _cmd_api_only
 
         proc = self._mock_proc()
-        monkeypatch.setattr(mod, "API_STARTUP_TIMEOUT", 2)
+        self._set_budget(monkeypatch, _cmd_api_only, 2)
 
         with ExitStack() as stack:
             subs, kp, t = (stack.enter_context(c) for c in self._ctx()[3:])
@@ -1099,11 +1116,10 @@ class TestApiOnlySignalHandling:
         import os
         import time as real_time
 
-        import commands.dev as mod
         from commands.dev import _cmd_api_only
 
         proc = self._mock_proc()
-        monkeypatch.setattr(mod, "API_STARTUP_TIMEOUT", 10)
+        self._set_budget(monkeypatch, _cmd_api_only, 10)
         ready_calls = {"n": 0}
 
         def ready(port):
@@ -1145,12 +1161,11 @@ class TestApiOnlySignalHandling:
         import os
         import time as real_time
 
-        import commands.dev as mod
         from commands.dev import _cmd_api_only
 
         proc = self._mock_proc()
         budget = 3
-        monkeypatch.setattr(mod, "API_STARTUP_TIMEOUT", budget)
+        self._set_budget(monkeypatch, _cmd_api_only, budget)
         sleeps = {"n": 0}
 
         def sleep_and_signal(_seconds):
