@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "ab65012ffc0c27d56cfb4cd388320b4ab2ebfd32",
+    "recorded_commit": "bec4b9e1941404bcb7ecd941b29f593ef3dded99",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -161,7 +161,7 @@
       "consumers": ["tests/", "apps/api/", "scripts/", "domain/training/", "domain/core/"],
       "note": "runtime plumbing/hosting (173 py); owns the SSE frame grammar + W&B launcher (card 20261101_045925)",
       "debt": "ops/ duplicates numpy_ops math — canonical-owner ruling pending",
-      "tree_hash": "d0201cfded65d8ad1a9969a1056a2ed74612ef10"
+      "tree_hash": "ba78aff19eaa28b660eb54625c731d324c29e30b"
     },
     "knowledge": {
       "class": "core-capability",
