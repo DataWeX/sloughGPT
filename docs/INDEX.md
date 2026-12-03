@@ -12,6 +12,7 @@ Single source of truth for navigation. Read this first.
 | **PRODUCT_ENGINEERING.md** | What we build and why                                      |
 | **ROADMAP.md**             | What's done, what's next                                   |
 | **AGENT_SYNC.md**          | Cross-session work sync — read first, update when you push |
+| **AGENT_V3.md**            | Agent v3 plan — resources we own vs. gaps to build (product knowledge) |
 | **AGENTS.md**              | Rules for AI agents (root)                                 |
 
 ## Architecture
