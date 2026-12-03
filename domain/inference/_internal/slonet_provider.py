@@ -778,10 +778,12 @@ class SloNetChatProvider:
                         continue
                     meta = engine._error_report.get(pname)
                     if meta is not None:
-                        arr = param.data.copy()
+                        # No copy: Quantine.quantize_with_scale reads the array
+                        # only, and this parameter is freed right after its
+                        # quantized array exists (interleaved free below).
                         info = engine.quantize_with_scale(
                             pname,
-                            arr,
+                            param.data,
                             meta.scale,
                             meta.zero_point,
                         )
@@ -805,8 +807,11 @@ class SloNetChatProvider:
                 for pname, param in param_names.items():
                     if pname not in param_to_module:
                         continue
-                    arr = param.data.copy()
-                    info = engine.quantize(pname, arr)
+                    # No copy: Quantine.quantize reads the array only (and
+                    # never mutates it), and the float32 parameter is freed
+                    # right after its quantized array exists. Copying the
+                    # largest tensor here was ~0.5 GB of the load peak.
+                    info = engine.quantize(pname, param.data)
                     if info.is_quantized:
                         mod_name = param_to_module[pname]
                         linear_map[mod_name].set_quantized_weight(info)

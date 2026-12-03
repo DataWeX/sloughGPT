@@ -32,10 +32,17 @@ eager load into two attributed phases:
   manager. Reported, not gated on its own, because its two movements oppose
   each other: the retained delta is *negative* (``free_quantized_originals``
   drops each float32 weight once its int8 copy exists, ~1.3 GB) while the peak
-  still rises by the largest single tensor copy (~470 MB — the 544 MB embedding
-  copied whole before it is quantized and freed). Both are printed; the
-  whole-process peak gate (``--max-peak-ratio``, 1.35×) is what bounds them, and
-  a return of the old staging shows up in the weights phase first.
+  rises by whatever the quantize pass holds on top of the weight. That rise was
+  ~470 MB (the 544 MB embedding copied whole and then quantized with
+  whole-matrix temporaries, measured at 9.25× the tensor) until card
+  `20261202_141322` chunked the pass: measured 2026-12-03 on a cache-less
+  artifact, post-load peak +114 MB and whole-load peak 1.04× artifact, against
+  2.71× before. Both are printed; the whole-process peak gate
+  (``--max-peak-ratio``, 1.10×) is what bounds them, and a return of the old
+  staging shows up in the weights phase first. The gate was 1.35× until the
+  chunked pass landed (measured 1.04× cache-less, 1.02× cached); 1.10× locks
+  that in with room for writeback and allocator noise, where 1.05× would flake
+  on a cold page cache.
 
 ``first_token_ms`` is measured after the load and reported, not gated: it is the
 number a load-time warm-up would buy, and on this box it swings between runs
@@ -315,8 +322,8 @@ def main() -> int:
     ap.add_argument(
         "--max-peak-ratio",
         type=float,
-        default=1.35,
-        help="whole-process peak RSS gate as a multiple of the artifact size (default 1.35×)",
+        default=1.10,
+        help="whole-process peak RSS gate as a multiple of the artifact size (default 1.10×)",
     )
     ap.add_argument(
         "--max-weights-peak-ratio",

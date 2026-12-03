@@ -45,7 +45,6 @@ from domain.infrastructure._internal.quant_core.numeric import (
     encode_round_div_zp,
     pack_int4_rows,
     symmetric_scale,
-    symmetric_scale_rows,
 )
 from domain.infrastructure._internal.quant_core.numeric import (
     pack_int4 as _pack_int4,
@@ -190,6 +189,17 @@ def _crossover_k() -> int:
 
 
 QUANT_CROSSOVER_K = _crossover_k()
+
+# Element budget for one chunk of the per-channel quantize pass (card
+# 20261202_141322). The quantize loop used to build whole-matrix float32
+# copies of the weight alongside the int8 result — measured at 9.25x the
+# matrix on Qwen2.5-0.5B's 544 MB embedding — which the eager loader paid out
+# of its peak while the float32 parameter still had to be freed after. Row
+# scales and the encoding are row-local and element-wise, so chunking is
+# bit-identical (test_chunked_pass_is_bit_identical_to_whole_matrix pins the
+# bytes) and the transient cost becomes one chunk instead of the tensor.
+# 4 Mi elements = 16 MB float32.
+_QUANTIZE_CHUNK_ELEMENTS = 4 * 1024 * 1024
 
 
 def should_quantize_row(k: int, crossover_k: int = QUANT_CROSSOVER_K) -> bool:
@@ -547,6 +557,85 @@ class Quantine:
 
         return TensorInfo(name=name, array=quantized_reshaped, meta=meta)
 
+    @staticmethod
+    def _row_scales(arr: np.ndarray, qmax: int) -> np.ndarray:
+        """Per-output-row symmetric scale, ``(N, 1)`` float32, computed in chunks.
+
+        Row max comes from the TRUE row maximum (no percentile clipping — see
+        ``_quantize_per_channel``: clipping then overflowing the grid destroys
+        outlier channels). The chunking keeps the ``|x|`` temporary block-sized
+        instead of tensor-sized.
+        """
+        rows_per_chunk = max(1, _QUANTIZE_CHUNK_ELEMENTS // max(arr.shape[1], 1))
+        scale = np.empty((arr.shape[0], 1), dtype=np.float32)
+        for start in range(0, arr.shape[0], rows_per_chunk):
+            block = arr[start : start + rows_per_chunk]
+            row_max = np.maximum(np.max(np.abs(block), axis=1, keepdims=True), 1e-10)
+            scale[start : start + rows_per_chunk] = (row_max / qmax).astype(np.float32)
+        return scale
+
+    def _encode_rows_measured(
+        self,
+        arr: np.ndarray,
+        scale: np.ndarray,
+        qmin: int,
+        qmax: int,
+        zero_point: int = 0,
+    ) -> tuple[np.ndarray, float, float, float, float]:
+        """Quantize ``(N, K)`` rows in chunks; return codes and error metrics.
+
+        Row scales are row-local and the encoding is element-wise, so a chunk
+        boundary is invisible in the output: the codes and the scale are
+        bit-identical to one whole-matrix pass (pinned by
+        ``test_chunked_pass_is_bit_identical_to_whole_matrix``). The metrics are
+        the same quantities accumulated per block in float64, so no full-size
+        float32 or float64 temporary ever co-resides with the weight.
+
+        Returns:
+            ``(codes (N, K) int8, mse, max_abs_error, cosine_sim, variance)``
+        """
+        rows_per_chunk = max(1, _QUANTIZE_CHUNK_ELEMENTS // max(arr.shape[1], 1))
+        quantized = np.empty(arr.shape, dtype=np.int8)
+        sum_sq = 0.0
+        sum_x = 0.0
+        sum_a2 = 0.0
+        sum_b2 = 0.0
+        sum_ab = 0.0
+        max_err = 0.0
+        for start in range(0, arr.shape[0], rows_per_chunk):
+            block = arr[start : start + rows_per_chunk]
+            block_scale = scale[start : start + rows_per_chunk]
+            if self._mode == QuantMode.SYMMETRIC:
+                codes = encode_round_div(block, block_scale, qmin, qmax).astype(np.int8)
+            else:
+                codes = encode_round_div_zp(block, block_scale, zero_point, qmin, qmax).astype(
+                    np.int8
+                )
+            quantized[start : start + rows_per_chunk] = codes
+            if self._mode == QuantMode.SYMMETRIC:
+                block_deq = codes.astype(np.float32) * block_scale
+            else:
+                # decode is (q - zero_point) * scale, matching _dequantize
+                block_deq = (codes.astype(np.float32) - zero_point) * block_scale
+            b64 = block.astype(np.float64).ravel()
+            d64 = block_deq.astype(np.float64).ravel()
+            diff = b64 - d64
+            sum_sq += float(diff @ diff)
+            max_err = max(max_err, float(np.max(np.abs(diff))))
+            sum_x += float(np.sum(b64))
+            sum_a2 += float(b64 @ b64)
+            sum_b2 += float(d64 @ d64)
+            sum_ab += float(b64 @ d64)
+
+        n = float(arr.size)
+        mse = sum_sq / n
+        norm_a = float(np.sqrt(sum_a2))
+        norm_b = float(np.sqrt(sum_b2))
+        denom = norm_a * norm_b
+        cos_sim = 1.0 if denom < 1e-10 else float(sum_ab / denom)
+        var = max(sum_a2 / n - (sum_x / n) ** 2, 0.0)
+        return quantized, mse, max_err, cos_sim, var
+
     def _quantize_per_channel(self, name: str, arr: np.ndarray) -> TensorInfo:
         """Quantize a 2D weight matrix with one scale per output row.
 
@@ -566,7 +655,10 @@ class Quantine:
             TensorInfo with int8 ``(N, K)`` or packed int4 ``(N, K // 2)``
             array and per-row scale metadata
         """
-        arr = arr.astype(np.float32)
+        # Never copy the weight: callers pass the parameter's own buffer and
+        # free it after the quantized array exists, so a full float32 copy here
+        # is spent out of the load peak for nothing.
+        arr = np.asarray(arr, dtype=np.float32)
 
         # Per-row scale from the TRUE row maximum (no percentile clipping).
         # Clipping here would clamp outlier weights to the 99.9th percentile,
@@ -576,33 +668,26 @@ class Quantine:
         # drop 0.9999 -> 0.67 on Qwen FFN down-projections).
         qmax = (2 ** (self._bits - 1)) - 1  # 127 for int8, 7 for int4
         qmin = -qmax - 1  # -128 for int8, -8 for int4
-        scale = symmetric_scale_rows(arr, qmax)  # (N, 1)
 
-        quantized = encode_round_div(arr, scale, qmin, qmax).astype(np.int8)
+        # Chunked, so no full-size float32 temporary ever co-resides with the
+        # weight: row scales are row-local and the encoding is element-wise, so
+        # a row block quantizes to exactly the bytes the whole-matrix pass would
+        # produce (bit-identical; pinned by
+        # test_chunked_pass_is_bit_identical_to_whole_matrix). The error
+        # metrics are the same quantities accumulated per block in float64.
+        scale = self._row_scales(arr, qmax)
+        quantized, mse, max_err, cos_sim, var = self._encode_rows_measured(arr, scale, qmin, qmax)
+
         if self._bits == 4:
             # Pack per row: two signed int4 values per byte (pack_int4_rows
             # preserves the low-nibble-even / high-nibble-odd layout that
             # int4_matmul and the C kernel expect, so per-channel int4 stays
             # fused-path compatible).
             quantized = pack_int4_rows(quantized)
-            dequantized = _dequantize(
-                quantized,
-                scale,
-                0,
-                self._bits,
-                arr.shape,
-                signed=True,
-            )
-        else:
-            dequantized = quantized.astype(np.float32) * scale
 
-        flat = arr.flatten()
-        dequantized_flat = dequantized.flatten()
-        mse = float(np.mean((flat - dequantized_flat) ** 2))
-        max_err = float(np.max(np.abs(flat - dequantized_flat)))
-        cos_sim = float(_cosine_similarity(flat, dequantized_flat))
-
-        var = float(np.var(flat))
+        # Variance from the accumulated sums (E[x²] − E[x]²): np.var on the
+        # float32 matrix materialises a whole-matrix `x - mean` copy, which is
+        # exactly the transient this pass removes.
         relative_mse = mse / max(var, 1e-10)
         if relative_mse > self._error_threshold:
             logger.warning(
@@ -658,8 +743,41 @@ class Quantine:
         if self.should_skip(name):
             return TensorInfo(name=name, array=arr)
 
-        arr = arr.astype(np.float32)
+        # Read-only: never copy the weight (see ``_quantize_per_channel``).
+        arr = np.asarray(arr, dtype=np.float32)
         _signed = self._mode == QuantMode.SYMMETRIC
+
+        if isinstance(scale, np.ndarray) and arr.ndim == 2:
+            # Per-channel re-apply through the same chunked core as a fresh
+            # quantization, so the pre-quantized-cache paths (Priority 2/3 in
+            # SloNetChatProvider) do not pay the old whole-matrix transients.
+            if self._mode == QuantMode.SYMMETRIC:
+                qmax = (2 ** (self._bits - 1)) - 1
+                qmin = -qmax - 1
+            elif self._bits == 4:
+                qmin, qmax = 0, 15
+            else:
+                qmin, qmax = -128, 127
+            scale_row = np.asarray(scale, dtype=np.float32).reshape(-1, 1)
+            quantized, mse, max_err, cos_sim, _var = self._encode_rows_measured(
+                arr, scale_row, qmin, qmax, zero_point
+            )
+            if self._bits == 4:
+                quantized = pack_int4_rows(quantized)
+            meta = QuantMeta(
+                scale=scale,
+                zero_point=zero_point,
+                bits=self._bits,
+                mode=self._mode.value,
+                dtype_code=5,
+                original_shape=arr.shape,
+                original_dtype=str(arr.dtype),
+                mse=mse,
+                max_abs_error=max_err,
+                cosine_sim=cos_sim,
+            )
+            self._error_report[name] = meta
+            return TensorInfo(name=name, array=quantized, meta=meta)
 
         if isinstance(scale, np.ndarray):
             # Per-channel re-apply: keep 2D layout so per-row scales align.

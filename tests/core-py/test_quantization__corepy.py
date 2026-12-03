@@ -318,6 +318,53 @@ class TestQuantinePerChannel:
         cosine = _cosine_similarity(arr.flatten(), deq.flatten())
         assert cosine > 0.90
 
+    @pytest.mark.parametrize("bits", [8, 4])
+    def test_chunked_pass_is_bit_identical_to_whole_matrix(self, monkeypatch, bits):
+        """The chunked quantize loop (card 20261202_141322) must not change bytes.
+
+        Row scales and the encoding are row-local and element-wise, so a chunk
+        boundary is invisible in the result. Pin that: a deliberately tiny
+        chunk budget must produce the same codes, the same scales, and the same
+        error metrics as one whole-matrix pass, or the memory fix silently
+        changed what the model loads.
+        """
+        import domain.infrastructure._internal.quantization as quant_mod
+        from domain.infrastructure._internal.quant_core.numeric import pack_int4_rows
+
+        rng = np.random.default_rng(7)
+        arr = rng.standard_normal((64, 64), dtype=np.float32)
+        arr[5] *= 23.0  # outlier row: scale must stay row-local across chunks
+
+        qmax = (2 ** (bits - 1)) - 1
+        qmin = -qmax - 1
+        ref_scale = np.maximum(np.max(np.abs(arr), axis=1, keepdims=True), 1e-10) / qmax
+        ref_scale = ref_scale.astype(np.float32)
+        ref_codes = np.clip(np.round(arr / ref_scale), qmin, qmax).astype(np.int8)
+        ref_deq = ref_codes.astype(np.float32) * ref_scale
+        ref_mse = float(np.mean((arr - ref_deq) ** 2))
+        ref_cos = _cosine_similarity(arr, ref_deq)
+
+        # 1024 elements / 64 columns = 16 rows per chunk → 4 chunks over 64 rows.
+        monkeypatch.setattr(quant_mod, "_QUANTIZE_CHUNK_ELEMENTS", 1024)
+        info = Quantine(bits=bits, mode="symmetric").quantize("blocks.0.w.weight", arr)
+
+        if bits == 4:
+            expected = pack_int4_rows(ref_codes)
+        else:
+            expected = ref_codes
+        np.testing.assert_array_equal(info.array, expected)
+        np.testing.assert_array_equal(np.asarray(info.meta.scale), ref_scale[:, 0])
+        assert info.meta.mse == pytest.approx(ref_mse, rel=1e-5)
+        assert info.meta.cosine_sim == pytest.approx(ref_cos, rel=1e-9)
+
+        # The pre-quantized-cache path (quantize_with_scale) re-applies the same
+        # scales through the same chunked core; it must land on the same bytes.
+        reapplied = Quantine(bits=bits, mode="symmetric").quantize_with_scale(
+            "blocks.0.w.weight", arr, np.asarray(info.meta.scale), 0
+        )
+        np.testing.assert_array_equal(reapplied.array, expected)
+        assert reapplied.meta.mse == pytest.approx(ref_mse, rel=1e-5)
+
 
 # ---------------------------------------------------------------------------
 # Sensitive / skip prefixes
