@@ -29,6 +29,16 @@ export interface ModelStatus {
   device: string | null
 }
 
+/** `/models/conversion-status` — .slnc conversion progress for one model. */
+export interface ConversionStatus {
+  model_id: string
+  stage: 'idle' | 'downloading' | 'converting' | 'protecting' | 'loading' | 'ready' | 'error'
+  progress: number
+  message: string
+  error?: string
+  elapsed_s: number
+}
+
 export interface HealthStatus {
   status: string
   model_loaded: boolean
@@ -75,14 +85,17 @@ export interface QuantizationResult {
 }
 
 export interface ProviderDiagnostics {
-  providers: Record<string, {
-    type: string
-    module: string
-    text_provider?: string
-    processors?: string[]
-    model_id?: string
-    server?: { type: string; has_circuit_breaker: boolean }
-  }>
+  providers: Record<
+    string,
+    {
+      type: string
+      module: string
+      text_provider?: string
+      processors?: string[]
+      model_id?: string
+      server?: { type: string; has_circuit_breaker: boolean }
+    }
+  >
   default_provider: string | null
   model_state: {
     model: string | null
@@ -105,7 +118,9 @@ export const modelController = {
 
   async list(): Promise<ModelInfo[]> {
     if (this._listInFlight) return this._listInFlight
-    this._listInFlight = this._listImpl().finally(() => { this._listInFlight = null })
+    this._listInFlight = this._listImpl().finally(() => {
+      this._listInFlight = null
+    })
     return this._listInFlight
   },
 
@@ -139,7 +154,11 @@ export const modelController = {
 
   async status(): Promise<ModelStatus> {
     try {
-      const data = await apiGet<{ model_loaded?: boolean; model_type?: string; device?: string }>('/health', undefined, { silent: true })
+      const data = await apiGet<{ model_loaded?: boolean; model_type?: string; device?: string }>(
+        '/health',
+        undefined,
+        { silent: true },
+      )
       return {
         loaded: data.model_loaded ?? false,
         model_type: data.model_type ?? null,
@@ -151,12 +170,23 @@ export const modelController = {
     }
   },
 
+  /** Poll one model's .slnc conversion stage (silent: this is a 2s poll). */
+  async conversionStatus(modelId: string): Promise<ConversionStatus> {
+    const data = await apiGet<{ data?: ConversionStatus } | ConversionStatus>(
+      `/models/conversion-status?model_id=${encodeURIComponent(modelId)}`,
+      undefined,
+      { silent: true },
+    )
+    const inner = (data as { data?: ConversionStatus }).data
+    return inner ?? (data as ConversionStatus)
+  },
+
   async waitForReady(timeoutMs = 90_000, pollMs = 2_000): Promise<ModelStatus> {
     const start = serverNow()
     while (serverNow() - start < timeoutMs) {
       const s = await this.status()
       if (s.loaded) return s
-      await new Promise(r => setTimeout(r, pollMs))
+      await new Promise((r) => setTimeout(r, pollMs))
     }
     return this.status()
   },
@@ -186,11 +216,27 @@ export const modelController = {
     return true
   },
 
-  async loadVisualModel(modelDir: string, modelId = 'visual'): Promise<{ status: string; model_id: string; type: string; vision_encoder?: string; llm?: string }> {
-    return apiPost(`/models/visual-load?model_dir=${encodeURIComponent(modelDir)}&model_id=${encodeURIComponent(modelId)}`)
+  async loadVisualModel(
+    modelDir: string,
+    modelId = 'visual',
+  ): Promise<{
+    status: string
+    model_id: string
+    type: string
+    vision_encoder?: string
+    llm?: string
+  }> {
+    return apiPost(
+      `/models/visual-load?model_dir=${encodeURIComponent(modelDir)}&model_id=${encodeURIComponent(modelId)}`,
+    )
   },
 
-  async getCacheUsage(): Promise<{ total_bytes: number; total_gb: number; model_count: number; cache_dir: string }> {
+  async getCacheUsage(): Promise<{
+    total_bytes: number
+    total_gb: number
+    model_count: number
+    cache_dir: string
+  }> {
     return apiGet('/models/cache-usage')
   },
 
@@ -206,7 +252,13 @@ export const modelController = {
     return apiGet<Record<string, string>>('/models/export/formats')
   },
 
-  async getCurrentModel(): Promise<{ model_id: string; model_type: string; device: string; loaded_at: number; quantization?: Record<string, unknown> } | null> {
+  async getCurrentModel(): Promise<{
+    model_id: string
+    model_type: string
+    device: string
+    loaded_at: number
+    quantization?: Record<string, unknown>
+  } | null> {
     try {
       return await apiGet('/models/current')
     } catch (e) {
@@ -215,7 +267,17 @@ export const modelController = {
     }
   },
 
-  async getCatalog(): Promise<{ models: Array<{ id: string; name: string; type: string; size_gb: number; cached: boolean; source: string }>; count: number }> {
+  async getCatalog(): Promise<{
+    models: Array<{
+      id: string
+      name: string
+      type: string
+      size_gb: number
+      cached: boolean
+      source: string
+    }>
+    count: number
+  }> {
     try {
       return await apiGet('/models/catalog')
     } catch (e) {
@@ -224,7 +286,12 @@ export const modelController = {
     }
   },
 
-  async getCatalogStats(): Promise<{ total_models: number; total_size_gb: number; cached_count: number; sources: Record<string, number> }> {
+  async getCatalogStats(): Promise<{
+    total_models: number
+    total_size_gb: number
+    cached_count: number
+    sources: Record<string, number>
+  }> {
     try {
       return await apiGet('/models/catalog/stats')
     } catch (e) {
@@ -233,24 +300,67 @@ export const modelController = {
     }
   },
 
-  async startDownload(modelId: string, totalBytesHint = 0): Promise<{ status: string; model_id: string }> {
+  async startDownload(
+    modelId: string,
+    totalBytesHint = 0,
+  ): Promise<{ status: string; model_id: string }> {
     return apiPost('/models/download', { model_id: modelId, total_bytes_hint: totalBytesHint })
   },
 
-  async getDownloadStatus(modelId: string): Promise<{ model_id: string; status: string; progress: number; bytes_downloaded: number; total_bytes: number; speed_bps: number; error?: string }> {
+  async getDownloadStatus(modelId: string): Promise<{
+    model_id: string
+    status: string
+    progress: number
+    bytes_downloaded: number
+    total_bytes: number
+    speed_bps: number
+    error?: string
+  }> {
     return apiGet(`/models/download/${encodeURIComponent(modelId)}`)
   },
 
-  async listDownloads(): Promise<{ downloads: Array<{ model_id: string; status: string; progress: number; bytes_downloaded: number; total_bytes: number; speed_bps: number }>; count: number }> {
+  async listDownloads(): Promise<{
+    downloads: Array<{
+      model_id: string
+      status: string
+      progress: number
+      bytes_downloaded: number
+      total_bytes: number
+      speed_bps: number
+    }>
+    count: number
+  }> {
     try {
       const raw = await apiGet<unknown>('/models/downloads')
       const d = raw as Record<string, unknown>
       if (d && typeof d === 'object' && Array.isArray((d as { downloads?: unknown }).downloads)) {
-        const arr = (d as { downloads: Array<{ model_id: string; status: string; progress: number; bytes_downloaded: number; total_bytes: number; speed_bps: number }> }).downloads
+        const arr = (
+          d as {
+            downloads: Array<{
+              model_id: string
+              status: string
+              progress: number
+              bytes_downloaded: number
+              total_bytes: number
+              speed_bps: number
+            }>
+          }
+        ).downloads
         return { downloads: arr, count: arr.length }
       }
       if (d && typeof d === 'object' && !Array.isArray(d)) {
-        const downloads = Object.values(d).filter((v): v is { model_id: string; status: string; progress: number; bytes_downloaded: number; total_bytes: number; speed_bps: number } => v != null && typeof v === 'object' && 'model_id' in (v as object))
+        const downloads = Object.values(d).filter(
+          (
+            v,
+          ): v is {
+            model_id: string
+            status: string
+            progress: number
+            bytes_downloaded: number
+            total_bytes: number
+            speed_bps: number
+          } => v != null && typeof v === 'object' && 'model_id' in (v as object),
+        )
         return { downloads, count: downloads.length }
       }
       return { downloads: [], count: 0 }
@@ -268,11 +378,19 @@ export const modelController = {
     return apiPost(`/models/download/${encodeURIComponent(modelId)}/retry`)
   },
 
-  async verifyDownload(modelId: string): Promise<{ verified: boolean; model_id: string; error?: string }> {
+  async verifyDownload(
+    modelId: string,
+  ): Promise<{ verified: boolean; model_id: string; error?: string }> {
     return apiPost(`/models/download/${encodeURIComponent(modelId)}/verify`)
   },
 
-  async getEngineStatus(): Promise<{ engine: string; version: string; models_loaded: number; uptime_s: number; memory_usage_mb: number } | null> {
+  async getEngineStatus(): Promise<{
+    engine: string
+    version: string
+    models_loaded: number
+    uptime_s: number
+    memory_usage_mb: number
+  } | null> {
     try {
       return await apiGet('/models/engine/status')
     } catch (e) {
@@ -306,8 +424,16 @@ export const modelController = {
     return apiPost('/models/precision', { mode })
   },
 
-  async exportModel(outputPath: string, format: 'sou' | 'safetensors' | 'onnx' | 'gguf' = 'sou', includeTokenizer = true): Promise<{ status: string; output_path: string }> {
-    return apiPost('/models/export', { output_path: outputPath, format, include_tokenizer: includeTokenizer })
+  async exportModel(
+    outputPath: string,
+    format: 'sou' | 'safetensors' | 'onnx' | 'gguf' = 'sou',
+    includeTokenizer = true,
+  ): Promise<{ status: string; output_path: string }> {
+    return apiPost('/models/export', {
+      output_path: outputPath,
+      format,
+      include_tokenizer: includeTokenizer,
+    })
   },
 }
 
@@ -317,7 +443,12 @@ export async function* streamModelEvents(
   const { apiGet } = await import('./http-client')
   while (true) {
     try {
-      const data = await apiGet<{ model_id: string; cached?: boolean; status?: string; progress?: number }>(`/models/download/${encodeURIComponent(modelId)}`)
+      const data = await apiGet<{
+        model_id: string
+        cached?: boolean
+        status?: string
+        progress?: number
+      }>(`/models/download/${encodeURIComponent(modelId)}`)
       if (data.cached) {
         yield { phase: 'ready', progress: 100 }
         return
@@ -330,6 +461,6 @@ export async function* streamModelEvents(
       yield { phase: 'downloading', progress: 0 }
       return
     }
-    await new Promise(r => setTimeout(r, 1000))
+    await new Promise((r) => setTimeout(r, 1000))
   }
 }

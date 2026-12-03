@@ -23,11 +23,23 @@ describe('learnerController', () => {
   describe('status', () => {
     it('fetches learner status', async () => {
       mockApiGet.mockResolvedValue({
-        soul_name: 'test', total_tokens_ingested: 500, train_steps_completed: 10,
-        current_loss: 0.5, loss_history: [], buffer_size: 3, buffer_capacity: 100,
-        pending_tokens: 0, arch: 'transformer', n_embed: 128, n_layer: 4, n_head: 4,
-        vocab_size: 256, knowledge: {}, feeds_subscribed: 2,
-        filter_stats: {}, filter_config: {},
+        soul_name: 'test',
+        total_tokens_ingested: 500,
+        train_steps_completed: 10,
+        current_loss: 0.5,
+        loss_history: [],
+        buffer_size: 3,
+        buffer_capacity: 100,
+        pending_tokens: 0,
+        arch: 'transformer',
+        n_embed: 128,
+        n_layer: 4,
+        n_head: 4,
+        vocab_size: 256,
+        knowledge: {},
+        feeds_subscribed: 2,
+        filter_stats: {},
+        filter_config: {},
       })
       const result = await learnerController.status()
       expect(mockApiGet).toHaveBeenCalledWith('/learn/status')
@@ -43,7 +55,12 @@ describe('learnerController', () => {
 
   describe('search', () => {
     it('posts search query', async () => {
-      mockApiPost.mockResolvedValue({ tokens_ingested: 100, new_facts: 5, rejected: 0, filter_stats: {} })
+      mockApiPost.mockResolvedValue({
+        tokens_ingested: 100,
+        new_facts: 5,
+        rejected: 0,
+        filter_stats: {},
+      })
       const result = await learnerController.search('machine learning')
       expect(mockApiPost).toHaveBeenCalledWith('/learn/search?query=machine+learning&max_results=5')
       expect(result.tokens_ingested).toBe(100)
@@ -51,7 +68,12 @@ describe('learnerController', () => {
     })
 
     it('passes custom maxResults', async () => {
-      mockApiPost.mockResolvedValue({ tokens_ingested: 0, new_facts: 0, rejected: 0, filter_stats: {} })
+      mockApiPost.mockResolvedValue({
+        tokens_ingested: 0,
+        new_facts: 0,
+        rejected: 0,
+        filter_stats: {},
+      })
       await learnerController.search('test', 10)
       expect(mockApiPost).toHaveBeenCalledWith('/learn/search?query=test&max_results=10')
     })
@@ -93,13 +115,17 @@ describe('learnerController', () => {
     it('subscribes to feed with default interval', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok' })
       await learnerController.subscribeFeed('https://rss.example.com/feed.xml')
-      expect(mockApiPost).toHaveBeenCalledWith('/learn/feed?action=subscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml&poll_interval=3600')
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/learn/feed?action=subscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml&poll_interval=3600',
+      )
     })
 
     it('subscribes to feed with custom interval', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok' })
       await learnerController.subscribeFeed('https://rss.example.com/feed.xml', 1800)
-      expect(mockApiPost).toHaveBeenCalledWith('/learn/feed?action=subscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml&poll_interval=1800')
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/learn/feed?action=subscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml&poll_interval=1800',
+      )
     })
   })
 
@@ -107,7 +133,9 @@ describe('learnerController', () => {
     it('unsubscribes from feed', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok' })
       await learnerController.unsubscribeFeed('https://rss.example.com/feed.xml')
-      expect(mockApiPost).toHaveBeenCalledWith('/learn/feed?action=unsubscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml')
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/learn/feed?action=unsubscribe&url=https%3A%2F%2Frss.example.com%2Ffeed.xml',
+      )
     })
   })
 
@@ -125,7 +153,7 @@ describe('learnerController', () => {
     it('trains learner', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok', loss: 0.5 })
       const result = await learnerController.train()
-      expect(mockApiPost).toHaveBeenCalledWith('/learn/train')
+      expect(mockApiPost).toHaveBeenCalledWith('/learn/train', {})
       expect(result.status).toBe('ok')
       expect(result.loss).toBe(0.5)
     })

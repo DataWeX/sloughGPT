@@ -98,6 +98,12 @@ export interface BackupResult {
   created_at: string
 }
 
+export interface ConsciousnessStats {
+  /** Episodes shown on the master dashboard; the rest of the payload varies. */
+  total_episodes?: number
+  [key: string]: unknown
+}
+
 export const consciousnessController = {
   async getStatus(): Promise<ConsciousnessStatus> {
     return apiGet<ConsciousnessStatus>('/consciousness/status')
@@ -269,7 +275,7 @@ export const consciousnessController = {
     return apiPost('/consciousness/backup/import', formData)
   },
 
-  async getStats(): Promise<Record<string, unknown>> {
+  async getStats(): Promise<ConsciousnessStats> {
     return apiGet('/consciousness/stats')
   },
 

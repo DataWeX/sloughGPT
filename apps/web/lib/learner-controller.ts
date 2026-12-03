@@ -68,7 +68,11 @@ export const learnerController = {
   },
 
   async subscribeFeed(url: string, interval = 3600): Promise<{ status: string }> {
-    const params = new URLSearchParams({ action: 'subscribe', url, poll_interval: String(interval) })
+    const params = new URLSearchParams({
+      action: 'subscribe',
+      url,
+      poll_interval: String(interval),
+    })
     return apiPost(`/learn/feed?${params}`)
   },
 
@@ -77,13 +81,22 @@ export const learnerController = {
     return apiPost(`/learn/feed?${params}`)
   },
 
-  async listFeeds(): Promise<{ feeds: Array<{ url: string; interval: number; last_poll?: string }> }> {
+  async listFeeds(): Promise<{
+    feeds: Array<{ url: string; interval: number; last_poll?: string }>
+  }> {
     const params = new URLSearchParams({ action: 'list' })
     return apiPost(`/learn/feed?${params}`)
   },
 
-  async train(): Promise<{ status: string; loss?: number }> {
-    return apiPost('/learn/train')
+  /** One training step. Returns what the UI actually consumes (loss history). */
+  async train(): Promise<{
+    status?: string
+    loss?: number
+    current_loss?: number
+    train_steps_completed?: number
+    loss_history?: Array<{ step: number; loss: number; tokens: number; timestamp: number }>
+  }> {
+    return apiPost('/learn/train', {})
   },
 
   async evaluate(): Promise<{ metrics: Record<string, unknown> }> {

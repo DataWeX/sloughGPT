@@ -1,17 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { apiGet } from '@/lib/http-client'
+import { modelController, type ConversionStatus } from '@/lib/model-controller'
 import { logger, trackEvent } from '@/lib/dev-log'
 
-interface ConversionStatus {
-  model_id: string
-  stage: 'idle' | 'downloading' | 'converting' | 'protecting' | 'loading' | 'ready' | 'error'
-  progress: number
-  message: string
-  error?: string
-  elapsed_s: number
-}
+export type { ConversionStatus }
 
 export function useConversionStatus(modelId: string | null) {
   const [status, setStatus] = useState<ConversionStatus | null>(null)
@@ -20,26 +13,34 @@ export function useConversionStatus(modelId: string | null) {
   const prevStageRef = useRef<string | null>(null)
 
   const fetchStatus = useCallback(async () => {
-    if (!modelId || hiddenRef.current) { return }
+    if (!modelId || hiddenRef.current) {
+      return
+    }
     try {
-      const data = await apiGet<{ data?: ConversionStatus }>(`/models/conversion-status?model_id=${encodeURIComponent(modelId)}`, undefined, { silent: true })
-      const s = data?.data || data as ConversionStatus
+      const s = await modelController.conversionStatus(modelId)
       if (s.stage !== prevStageRef.current) {
         trackEvent('conversion_stage_changed', { from: prevStageRef.current, to: s.stage })
         prevStageRef.current = s.stage
       }
       if (s.stage === 'error') {
-        trackEvent('conversion_error', { error: s.error || s.message || 'Unknown conversion error' })
+        trackEvent('conversion_error', {
+          error: s.error || s.message || 'Unknown conversion error',
+        })
       }
       setStatus(s)
       if (s.stage === 'ready' || s.stage === 'error' || s.stage === 'idle') {
         if (intervalRef.current) clearInterval(intervalRef.current)
       }
-    } catch { /* polling errors are expected during conversion */ }
+    } catch {
+      /* polling errors are expected during conversion */
+    }
   }, [modelId])
 
   useEffect(() => {
-    if (!modelId) { setStatus(null); return }
+    if (!modelId) {
+      setStatus(null)
+      return
+    }
 
     fetchStatus()
 
@@ -58,9 +59,15 @@ export function useConversionStatus(modelId: string | null) {
   }, [modelId, fetchStatus])
 
   const startTracking = useCallback((id: string) => {
-    apiGet<{ data?: ConversionStatus }>(`/models/conversion-status?model_id=${encodeURIComponent(id)}`, undefined, { silent: true })
-      .then(data => { if (data?.data) setStatus(data.data) })
-      .catch(e => { logger.warning('Could not starttracking conversion status', { model_id: id, exception: String(e) }) })
+    modelController
+      .conversionStatus(id)
+      .then((s) => setStatus(s))
+      .catch((e) => {
+        logger.warning('Could not starttracking conversion status', {
+          model_id: id,
+          exception: String(e),
+        })
+      })
   }, [])
 
   return { status, startTracking }

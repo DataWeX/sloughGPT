@@ -67,7 +67,7 @@ export default function ConsciousnessInsightsPage() {
           consciousnessController.healthCheck(),
           consciousnessController.evaluate(),
           consciousnessController.getPersonality(),
-          (await import('@/lib/http-client')).apiGet('/consciousness/stats') as any,
+          consciousnessController.getStats() as any,
         ])
 
       if (epResult.status === 'fulfilled') {

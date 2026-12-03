@@ -9,11 +9,13 @@ vi.mock('@/lib/consciousness-controller', () => ({
     healthCheck: vi.fn(),
     evaluate: vi.fn(),
     getPersonality: vi.fn(),
+    getStats: vi.fn(),
   },
 }))
 
 vi.mock('@/lib/http-client', () => ({
   apiGet: vi.fn().mockResolvedValue({}),
+  apiPost: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/hooks/useLocale', () => ({
@@ -81,6 +83,7 @@ describe('ConsciousnessInsightsPage', () => {
     vi.mocked(consciousnessController.healthCheck).mockResolvedValue(mockHealth as any)
     vi.mocked(consciousnessController.evaluate).mockResolvedValue(mockEval as any)
     vi.mocked(consciousnessController.getPersonality).mockResolvedValue(mockPersonality as any)
+    vi.mocked(consciousnessController.getStats).mockResolvedValue({} as any)
   })
 
   it('renders without crashing', async () => {
