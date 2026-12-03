@@ -7,7 +7,7 @@ never commits navigations on this hardware.
 
 Usage:
     scripts/python scripts/run_ux_flows.py                # all journeys
-    scripts/python scripts/run_ux_flows.py --flow 2-write
+    scripts/python scripts/run_ux_flows.py --flow 1-chat
     scripts/python scripts/run_ux_flows.py --list
     scripts/python scripts/run_ux_flows.py --strict-errors
 
@@ -130,21 +130,12 @@ def s_exists(selector: str, description: str, timeout: float = 15):
     return _step(f"exists: {description}", action)
 
 
-def s_upload(path: str):
-    async def action(ctx):
-        page = ctx["backend"].page
-        await page.locator("input[type=file]").first.set_input_files(path)
-        await ctx["arken"].wait_for_text(os.path.basename(path), timeout=15)
-
-    return _step(f"upload {os.path.basename(path)}", action)
-
-
 def s_note(description: str, fn: Callable[[dict[str, Any]], Any]):
     """Record an observation (never fails the flow unless fn raises)."""
     return _step(description, fn)
 
 
-# ── The 12 journeys (+ home baseline) ───────────────────────────────────────
+# ── The user journeys ────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -155,38 +146,6 @@ class Flow:
     build: Callable[[], list]
 
 
-def _chat_flow(
-    flow_id: str,
-    label: str,
-    url: str,
-    prompt: str,
-    pill: str | None = None,
-    marker: str | None = None,
-) -> Flow:
-    def build():
-        steps = [s_goto(url, verify="Chat")]
-        if marker:
-            steps.append(s_wait(marker))
-        if pill:
-            steps.append(s_click(pill))
-        steps.append(s_send(prompt))
-        return steps
-
-    return Flow(flow_id, label, url, build)
-
-
-def _lease_file() -> str:
-    path = "/home/mana/.cache/slog-journeys/lease.txt"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(
-            "LEASE AGREEMENT\n"
-            "Section 4.2: The move-out notice period is 30 days in writing.\n"
-            "Rent is due on the 1st of each month.\n"
-        )
-    return path
-
-
 def flow_home() -> Flow:
     def build():
         return [s_goto("/"), s_wait("Teach me"), s_wait("Chat")]
@@ -194,15 +153,14 @@ def flow_home() -> Flow:
     return Flow("0-home", "Home screen + sidebar", "/", build)
 
 
-def flow_read() -> Flow:
+def flow_chat() -> Flow:
     def build():
         return [
-            s_goto("/chat?mode=read", verify="Chat"),
-            s_upload(_lease_file()),
-            s_send("What's the move-out notice period?"),
+            s_goto("/chat", verify="Chat"),
+            s_send("What was that recipe we talked about yesterday?"),
         ]
 
-    return Flow("3-read", "Read My Files", "/chat?mode=read", build)
+    return Flow("1-chat", "Chat That Remembers Me", "/chat", build)
 
 
 def flow_talk() -> Flow:
@@ -232,78 +190,8 @@ def flow_training() -> Flow:
 
 FLOWS: list[Flow] = [
     flow_home(),
-    _chat_flow(
-        "1-chat",
-        "Chat That Remembers Me",
-        "/chat",
-        "What was that recipe we talked about yesterday?",
-    ),
-    _chat_flow(
-        "2-write",
-        "Writing Assistant",
-        "/chat?mode=write",
-        "Tell my landlord the sink is broken and ask when he can fix it",
-        marker="Tone",
-        pill="Friendly",
-    ),
-    flow_read(),
-    _chat_flow(
-        "4-brainstorm",
-        "Brainstorm With Me",
-        "/chat?mode=brainstorm",
-        "Gift ideas for my dad's 60th birthday, he loves fishing and cooking",
-        marker="Topic",
-        pill="Gift Ideas",
-    ),
-    _chat_flow(
-        "5-rewrite",
-        "Rewrite & Polish",
-        "/chat?mode=rewrite",
-        "Rewrite: teh quick bown fox dont jump over teh lazy dogg",
-        marker="Action",
-        pill="Fix Grammar",
-    ),
-    _chat_flow(
-        "6-create",
-        "Create Images",
-        "/chat?mode=create",
-        "Create an image: a cozy cabin in the mountains at sunset",
-        marker="Style",
-        pill="Realistic",
-    ),
+    flow_chat(),
     flow_talk(),
-    _chat_flow(
-        "8-translate",
-        "Translate",
-        "/chat?mode=translate",
-        "How much does this cost?",
-        marker="To",
-        pill="EN→ES",
-    ),
-    _chat_flow(
-        "9-decide",
-        "Help Me Decide",
-        "/chat?mode=decide",
-        "Should I take the job in New York or stay in my current role?",
-        marker="Output",
-        pill="Pros & Cons",
-    ),
-    _chat_flow(
-        "10-explain",
-        "Explain Things Simply",
-        "/chat?mode=explain",
-        "How does the internet work?",
-        marker="Level",
-        pill="Simple",
-    ),
-    _chat_flow(
-        "11-wellness",
-        "Make Me Well (Wellness)",
-        "/chat?mode=wellness",
-        "I want a short sleep story about the ocean",
-        marker="Type",
-        pill="Sleep Story",
-    ),
     flow_training(),
 ]
 

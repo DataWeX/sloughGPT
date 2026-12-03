@@ -16,7 +16,6 @@ and, for the API legs, in-process vertical tests in
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from typing import Callable
 
@@ -25,7 +24,6 @@ from journeys.steps import (
     s_exists,
     s_goto,
     s_send,
-    s_upload,
     s_wait,
 )
 
@@ -44,42 +42,6 @@ class Flow:
     owner: str = ""
 
 
-def _chat_flow(
-    flow_id: str,
-    label: str,
-    url: str,
-    prompt: str,
-    spec: str,
-    pill: str | None = None,
-    marker: str | None = None,
-) -> Flow:
-    def build():
-        steps = [s_goto(url, verify="Chat")]
-        if marker:
-            steps.append(s_wait(marker))
-        if pill:
-            steps.append(s_click(pill))
-        steps.append(s_send(prompt))
-        return steps
-
-    return Flow(flow_id, label, url, spec, build)
-
-
-def _lease_file() -> str:
-    path = os.path.join(
-        os.environ.get("SLO_JOURNEY_CACHE", os.path.expanduser("~/.cache/slog-journeys")),
-        "lease.txt",
-    )
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(
-            "LEASE AGREEMENT\n"
-            "Section 4.2: The move-out notice period is 30 days in writing.\n"
-            "Rent is due on the 1st of each month.\n"
-        )
-    return path
-
-
 def flow_home() -> Flow:
     def build():
         return [s_goto("/"), s_wait("Teach me"), s_wait("Chat")]
@@ -91,17 +53,6 @@ def flow_home() -> Flow:
         "## Navigation & Layout (Plain English)",
         build,
     )
-
-
-def flow_read() -> Flow:
-    def build():
-        return [
-            s_goto("/chat?mode=read", verify="Chat"),
-            s_upload(_lease_file()),
-            s_send("What's the move-out notice period?"),
-        ]
-
-    return Flow("3-read", "Read My Files", "/chat?mode=read", "### 3. Read My Files", build)
 
 
 def flow_talk() -> Flow:
@@ -160,80 +111,7 @@ def flow_chat() -> Flow:
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
-    _chat_flow(
-        "2-write",
-        "Writing Assistant",
-        "/chat?mode=write",
-        "Tell my landlord the sink is broken and ask when he can fix it",
-        "### 2. Writing Assistant",
-        marker="Tone",
-        pill="Friendly",
-    ),
-    flow_read(),
-    _chat_flow(
-        "4-brainstorm",
-        "Brainstorm With Me",
-        "/chat?mode=brainstorm",
-        "Gift ideas for my dad's 60th birthday, he loves fishing and cooking",
-        "### 4. Brainstorm With Me",
-        marker="Topic",
-        pill="Gift Ideas",
-    ),
-    _chat_flow(
-        "5-rewrite",
-        "Rewrite & Polish",
-        "/chat?mode=rewrite",
-        "Rewrite: teh quick bown fox dont jump over teh lazy dogg",
-        "### 5. Rewrite & Polish",
-        marker="Action",
-        pill="Fix Grammar",
-    ),
-    _chat_flow(
-        "6-create",
-        "Create Images",
-        "/chat?mode=create",
-        "Create an image: a cozy cabin in the mountains at sunset",
-        "### 6. Create Images",
-        marker="Style",
-        pill="Realistic",
-    ),
     flow_talk(),
-    _chat_flow(
-        "8-translate",
-        "Translate",
-        "/chat?mode=translate",
-        "How much does this cost?",
-        "### 8. Translate",
-        marker="To",
-        pill="EN→ES",
-    ),
-    _chat_flow(
-        "9-decide",
-        "Help Me Decide",
-        "/chat?mode=decide",
-        "Should I take the job in New York or stay in my current role?",
-        "### 9. Help Me Decide",
-        marker="Output",
-        pill="Pros & Cons",
-    ),
-    _chat_flow(
-        "10-explain",
-        "Explain Things Simply",
-        "/chat?mode=explain",
-        "How does the internet work?",
-        "### 10. Explain Things Simply",
-        marker="Level",
-        pill="Simple",
-    ),
-    _chat_flow(
-        "11-wellness",
-        "Make Me Well (Wellness)",
-        "/chat?mode=wellness",
-        "I want a short sleep story about the ocean",
-        "### 11. Make Me Well (Wellness)",
-        marker="Type",
-        pill="Sleep Story",
-    ),
     flow_training(),
 ]
 

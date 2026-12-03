@@ -2749,3 +2749,62 @@ class TestBatchArraySpine:
         t.save(out)
         identity = read_soul_identity(out + ".soul")
         assert identity.get("training_dataset") == str(seed_array.source)
+
+
+# =============================================================================
+# Content-addressed model versions (card 20261125_124628)
+# =============================================================================
+
+
+class TestSaveStampsModelVersion:
+    def _version(self, path):
+        from domain.inference._internal.slo_format import load_soul
+
+        profile, _ = load_soul(path)
+        return profile.metadata["version"]
+
+    def test_save_stamps_version_record(self, data_path, tmp_path):
+        from domain.training._internal.model_versions import WEIGHTS_RECIPE, state_dict_version
+
+        t = make_trainer(data_path, tiny_config(tmp_path))
+        out = str(tmp_path / "ckpts" / "v1")
+        t.save(out)
+
+        version = self._version(out + ".soul")
+        assert len(version["id"]) == 64
+        int(version["id"], 16)  # hex
+        assert version["id"] == state_dict_version(t.model.state_dict())
+        assert version["recipe"] == WEIGHTS_RECIPE
+        assert version["parent"] == "genesis"
+        assert version["kind"] == "fine-tune"
+        assert version["merged"] is True
+
+    def test_distinct_weights_get_distinct_ids(self, data_path, tmp_path):
+        t1 = make_trainer(data_path, tiny_config(tmp_path))
+        t1.save(str(tmp_path / "ckpts" / "a"))
+        t2 = make_trainer(data_path, tiny_config(tmp_path))
+        t2.save(str(tmp_path / "ckpts" / "b"))
+        assert self._version(str(tmp_path / "ckpts" / "a.soul"))["id"] != self._version(
+            str(tmp_path / "ckpts" / "b.soul")
+        )
+
+    def test_resume_records_parent(self, data_path, tmp_path):
+        t1 = make_trainer(data_path, tiny_config(tmp_path))
+        v1_path = str(tmp_path / "ckpts" / "v1")
+        t1.save(v1_path)
+        v1_id = self._version(v1_path + ".soul")["id"]
+
+        bundle = _load_soul_checkpoint(v1_path + ".soul")
+        assert bundle["version"]["id"] == v1_id
+
+        t2 = make_trainer(data_path, tiny_config(tmp_path))
+        t2._restore_from_checkpoint_bundle(bundle)
+        # Train a step so the resumed weights actually move — otherwise the
+        # version id (a content hash of the weights) is unchanged by design.
+        t2.train_step()
+        v2_path = str(tmp_path / "ckpts" / "v2")
+        t2.save(v2_path)
+
+        version = self._version(v2_path + ".soul")
+        assert version["parent"] == v1_id
+        assert version["id"] != v1_id
