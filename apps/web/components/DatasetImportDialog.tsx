@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
+
 import { cn, Button } from '@sloughgpt/strui'
 import { Input } from '@sloughgpt/strui'
 import { Label } from '@sloughgpt/strui'
@@ -88,6 +90,24 @@ export function DatasetImportDialog({
   const di = useDatasetImport(onImportComplete, onOpenChange)
   const activeOption = SOURCE_OPTIONS.find((o) => o.value === di.source)
 
+  // The source tabs are sticky, so they paint over whatever scrolls beneath
+  // them. Switching source reveals a new "Source details" card; if the content
+  // is already scrolled, that card can land *behind* the tab bar — mounted, but
+  // unreachable. At scrollTop 0 the tabs sit in normal flow and the card is
+  // directly below them, so reset on every source change.
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const successRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [di.source])
+
+  // The success banner renders at the bottom of the scroll area. Scroll it into
+  // view so the confirmation is actually seen after an import.
+  useEffect(() => {
+    if (di.success) successRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [di.success])
+
   return (
     <Dialog open={open} onOpenChange={di.handleOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
@@ -96,7 +116,10 @@ export function DatasetImportDialog({
           <DialogDescription>Import training data from various sources</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 overflow-y-auto overflow-x-hidden py-4 flex-1 min-h-0">
+        <div
+          ref={scrollRef}
+          className="space-y-4 overflow-y-auto overflow-x-hidden py-4 flex-1 min-h-0"
+        >
           <fieldset className="sticky top-0 z-10 -mx-1 px-1 -mt-4 pt-3 pb-2 mb-1 bg-background">
             <legend className="sr-only">Import source</legend>
             <div className="flex flex-wrap gap-2">
@@ -551,6 +574,7 @@ export function DatasetImportDialog({
 
           {di.success && (
             <div
+              ref={successRef}
               className="rounded-md bg-success/10 px-4 py-3 text-sm text-success"
               role="status"
               aria-live="polite"

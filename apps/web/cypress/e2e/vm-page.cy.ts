@@ -11,11 +11,15 @@ describe('VM console', () => {
     cy.mockAll()
     cy.mockVm()
     cy.visit('/developer')
+    // Assert the page shell before the tab click: Cypress scrolls the tab into
+    // view, which pushes the h1 out of the scroll area (a real DOM click does
+    // not — verified: scrollTop stays 0). Every VM test therefore also proves
+    // it is on the Developer page.
+    cy.contains('h1', 'Developer').should('be.visible')
     openVmTab()
   })
 
   it('renders the console inside the /developer VM tab with default role', () => {
-    cy.contains('h1', 'Developer').should('be.visible')
     cy.contains('button', 'Assembly Sandbox').should('be.visible')
     cy.get('select[aria-label="VM role"]').should('have.value', 'user')
   })

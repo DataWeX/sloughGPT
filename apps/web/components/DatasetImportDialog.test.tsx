@@ -113,6 +113,18 @@ describe('DatasetImportDialog', () => {
     expect(screen.getByLabelText('HuggingFace Dataset ID')).toBeDefined()
   })
 
+  it('resets the scroll position when the source changes', () => {
+    // Regression: the source tabs are sticky, so a scrolled container left the
+    // newly revealed "Source details" card painted over by the tab bar.
+    const { container } = render(
+      <DatasetImportDialog open={true} onOpenChange={() => {}} onImportComplete={() => {}} />,
+    )
+    const scroller = container.querySelector('.overflow-y-auto') as HTMLDivElement
+    scroller.scrollTop = 200
+    fireEvent.click(screen.getByText('HuggingFace'))
+    expect(scroller.scrollTop).toBe(0)
+  })
+
   it('shows Server Path input when Local source selected', () => {
     render(<DatasetImportDialog open={true} onOpenChange={() => {}} onImportComplete={() => {}} />)
     fireEvent.click(screen.getByText('Folder Path'))
