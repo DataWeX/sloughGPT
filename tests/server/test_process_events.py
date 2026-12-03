@@ -9,6 +9,8 @@ yet) — they derive from a REST snapshot of the durable JobStore.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import pytest
 from training.job_store import JobStore
 from training.process_events import (
@@ -19,6 +21,7 @@ from training.process_events import (
     CONTRACT_VERSION,
     EVENT_SCHEMA,
     EVENTS,
+    NOTIFY_MAX_AGE_HOURS,
     PROJECTOR_KIND,
     STATES,
     action_ids,
@@ -37,6 +40,16 @@ REQUIRED_KEYS = {
     "process_link",
     "title",
 }
+
+
+class _Single:
+    """A store handing back exactly one row (for row-shape edge cases)."""
+
+    def __init__(self, row):
+        self._row = row
+
+    def get_recoverable_jobs(self):
+        return [self._row]
 
 
 @pytest.fixture
@@ -134,6 +147,53 @@ class TestBootSnapshot:
         events = boot_snapshot(store)
         ids = [e["event_id"] for e in events]
         assert len(ids) == len(set(ids))
+
+    def test_stale_rows_fall_out_of_the_notification_horizon(self):
+        # The dock is a "needs attention now" surface, not an archive. A row
+        # that has not moved in NOTIFY_MAX_AGE_HOURS stops shouting — it stays
+        # recoverable (the job list and /training/recoverable-jobs keep it),
+        # the user just stops being told about it at every boot.
+        stale_at = (datetime.now() - timedelta(hours=NOTIFY_MAX_AGE_HOURS + 1)).isoformat()
+        row = {"id": "stale", "name": "turbo", "status": "interrupted", "updated_at": stale_at}
+
+        assert boot_snapshot(_Single(row)) == []
+
+    def test_a_long_run_interrupted_just_now_is_inside_the_horizon(self):
+        # Freshness is the LAST activity, not creation: a three-day run that
+        # died a minute ago must still prompt.
+        row = {
+            "id": "long",
+            "status": "interrupted",
+            "created_at": (datetime.now() - timedelta(days=3)).isoformat(),
+            "updated_at": datetime.now().isoformat(),
+        }
+
+        assert [e["process_id"] for e in boot_snapshot(_Single(row))] == ["long"]
+
+    def test_naive_local_timestamps_are_read_as_local_not_utc(self):
+        # The store writes `datetime.now().isoformat()` — naive local time.
+        # Treating that as UTC would shift every age by the machine's offset
+        # and silently drop (or resurrect) rows near the boundary.
+        row = {
+            "id": "naive",
+            "status": "interrupted",
+            "updated_at": (datetime.now() - timedelta(hours=1)).isoformat(),
+        }
+
+        assert [e["process_id"] for e in boot_snapshot(_Single(row))] == ["naive"]
+
+    def test_unparseable_timestamps_fail_open(self):
+        # Hiding a live prompt because a timestamp is missing or odd is the
+        # risky direction; showing a stale one is merely noisy.
+        row = {
+            "id": "odd",
+            "status": "interrupted",
+            "updated_at": "not-a-timestamp",
+            "last_heartbeat": "",
+            "created_at": None,
+        }
+
+        assert [e["process_id"] for e in boot_snapshot(_Single(row))] == ["odd"]
 
     def test_snapshot_is_tolerant_of_store_failure(self):
         class Broken:
