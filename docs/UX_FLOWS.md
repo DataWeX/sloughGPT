@@ -474,6 +474,29 @@ unregistered heading is allowed; register it when the sweep exists.
 
 ## User Journeys
 
+### The spine: Train My AI → chat
+
+Every flow below hangs off one spine: Alex teaches an AI something about his
+own life (flow 12), then talks to it like a person (flow 1). Flow 12 already
+ends by handing the trained AI over to chat.
+
+**Build order:**
+
+1. **The brain** — the engine that runs the AI on his machine, made to survive
+   real use: it starts, it answers, it stops cleanly.
+2. **"Teach me"** — the training page that turns his files into an AI (flow 12).
+3. **"Load for chat"** — the handoff, so what he trained is what he talks to.
+4. **Chat** — where that AI answers (flow 1), and where flows 2 and 4–11 show
+   up as modes inside the same chat box, not as separate pages.
+5. **Read my files** (flow 3) feeds "Teach me" — it is where the data comes
+   from. The datasets, models and souls pages are places to keep what he
+   made — supporting surfaces, not journeys.
+
+The operator journeys — the planner board (`ux/kanban`) and watching the
+factory (`ux/agents`) — are for Jon and Maya. They keep the spine running; they
+never justify changing it. Their `ux/<slug>` headings are their authority;
+every Alex journey above is cited by its `journeys/flows.py` id.
+
 ### Training: 3-Click Flow
 
 **What the user sees:**
