@@ -611,3 +611,73 @@ def test_validate_args_type_map_and_required():
 def test_agent_loop_rejects_bad_max_iters():
     with pytest.raises(ValueError):
         AgentLoop(max_iters=0)
+
+
+# ── G1 planning seam (card 20261204_005724) ────────────────────────────────
+
+
+async def test_loop_planner_runs_before_model_round():
+    """The planner's initial tool calls execute (and feed messages) before the
+    first model round — sub-goal decomposition ahead of inference."""
+    sink: list[Any] = []
+    registry = ToolRegistry()
+    loop = AgentLoop()
+    script = ["final answer"]
+
+    async def infer(messages, specs):
+        sink.append([dict(m) for m in messages])
+        return script[0]
+
+    async def planner(task):
+        return [ToolCall(name="calculator", args={"expression": "6*7"})]
+
+    events = []
+    async for ev in loop.run("do the task", infer=infer, tools=registry, planner=planner):
+        events.append(ev)
+
+    kinds = [e.kind for e in events]
+    assert kinds == ["plan", "tool_call", "tool_result", "final"]
+    # tool_call at iteration 0 came from the planner, before the model round
+    assert events[1].payload == {
+        "name": "calculator",
+        "args": {"expression": "6*7"},
+        "iteration": 0,
+    }
+    assert events[2].payload["success"] is True
+    assert events[2].payload["output"].strip() == "42"
+    # the model's first infer call must have seen the planned tool result
+    assert any("42" in m.get("content", "") for m in sink[0])
+
+
+async def test_loop_planner_none_is_byte_identical():
+    """A planner returning None/absent must not change the loop's event shape."""
+    script = ["plain answer"]
+    events_with = await _run(script, tools=ToolRegistry())
+    loop = AgentLoop()
+    evs = []
+    async for ev in loop.run(
+        "do the task", infer=_scripted_infer(["plain answer"]), tools=ToolRegistry()
+    ):
+        evs.append(ev)
+    assert _kinds(events_with) == _kinds(evs) == ["plan", "final"]
+    assert events_with[-1].payload["text"] == evs[-1].payload["text"] == "plain answer"
+
+
+async def test_loop_planner_unknown_tool_yields_error_not_crash():
+    """A planner returning an unknown tool must yield an error event and keep
+    going — never crash the loop."""
+    loop = AgentLoop()
+
+    async def infer(messages, specs):
+        return "done"
+
+    async def planner(task):
+        return [ToolCall(name="no_such_tool", args={})]
+
+    events = []
+    async for ev in loop.run("t", infer=infer, tools=ToolRegistry(), planner=planner):
+        events.append(ev)
+    kinds = [e.kind for e in events]
+    assert "plan" in kinds and "final" in kinds
+    err = [e for e in events if e.kind == "error"]
+    assert err and "unknown tool" in err[0].payload["message"]

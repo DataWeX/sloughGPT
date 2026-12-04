@@ -28,6 +28,10 @@ from domain.agents._internal.tools import ToolRegistry, ToolSpec, normalize_args
 
 InferFn = Callable[[list[dict[str, Any]], list[ToolSpec]], Awaitable[str]]
 ApproveFn = Callable[[ToolCall], bool]
+#: Optional planner — given the task, returns an initial list of tool calls to
+#: attempt before the model round (sub-goal decomposition / explicit planning,
+#: the G1 seam). ``None`` = no plan, loop behaves exactly as today.
+PlannerFn = Callable[[str], Awaitable[list[ToolCall] | None]]
 
 #: param.type -> acceptable python types for the basic pre-exec check
 _TYPE_MAP: dict[str, tuple[type, ...]] = {
@@ -86,10 +90,14 @@ class AgentLoop:
         system_prompt: str | None = None,
         approve: ApproveFn | None = None,
         messages: list[dict[str, Any]] | None = None,
+        planner: PlannerFn | None = None,
     ) -> AsyncIterator[Event]:
         """Drive the loop. ``task`` names the run (plan event); pass ``messages``
         to seed full conversation history (the chat turn path) — omitted, the
-        loop builds the classic [system?] + [user task] pair."""
+        loop builds the classic [system?] + [user task] pair. ``planner`` is an
+        optional G1 seam: it yields an initial plan of tool calls executed
+        before the first model round (sub-goal decomposition); ``None`` = the
+        loop behaves exactly as today."""
         specs = [tools.get(t["name"]) for t in tools.list_tools()]
         specs = [s for s in specs if s is not None]
         if messages is not None:
@@ -103,8 +111,42 @@ class AgentLoop:
             "plan", {"task": task, "tools": [s.name for s in specs], "max_iters": self.max_iters}
         )
 
-        last_text = ""
+        # G1 planning seam: run the planner's initial plan (sub-goals) before
+        # the model round. Results append to messages so the model sees them.
         tool_names = {s.name for s in specs}
+        if planner is not None:
+            plan_calls = await planner(task) or []
+            for call in plan_calls:
+                if call.name not in tool_names:
+                    yield Event(
+                        "error",
+                        {
+                            "stage": "plan",
+                            "message": f"planner returned unknown tool '{call.name}'",
+                        },
+                    )
+                    continue
+                yield Event("tool_call", {"name": call.name, "args": call.args, "iteration": 0})
+                result_text = await self._run_call(call, tools, approve)
+                yield Event(
+                    "tool_result",
+                    {
+                        "name": call.name,
+                        "output": result_text["output"],
+                        "error": result_text["error"],
+                        "success": result_text["error"] is None,
+                        "iteration": 0,
+                    },
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "name": call.name,
+                        "content": result_text["output"] or result_text["error"] or "",
+                    }
+                )
+
+        last_text = ""
         for iteration in range(1, self.max_iters + 1):
             text = await infer(messages, specs)
             last_text = text
