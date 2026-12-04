@@ -154,61 +154,59 @@ async def run(flows: list[Flow], headed: bool, strict_errors: bool, record: bool
             json.dump(report, f, indent=2)
         return report
 
-    async with Avion(base_url=WEB) as a:
-        await a.start(backend)
-        page = backend.page
-        page.on(
-            "console",
-            lambda m: console_errors.append(m.text[:300]) if m.type == "error" else None,
+    a = Avion(base_url=WEB)
+    await a.start(backend)
+    page = backend.page
+    page.on(
+        "console",
+        lambda m: console_errors.append(m.text[:300]) if m.type == "error" else None,
+    )
+    page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"[:300]))
+    page.on(
+        "response",
+        lambda r: network_errors.append(f"{r.status} {r.url[:160]}") if r.status >= 400 else None,
+    )
+
+    for flow in flows:
+        t0 = time.perf_counter()
+        task = Task(name=flow.id, description=flow.label, steps=flow.build())
+        shot_counter = {"n": 0}
+        if run_dir is not None:
+            shots_dir = run_dir / flow.id / "shots"
+            shots_dir.mkdir(parents=True, exist_ok=True)
+            task.on_step = _shot_hook(page, shots_dir, shot_counter)
+        result = await a.run_task(task)
+        dur = time.perf_counter() - t0
+        rec = result.to_dict()
+        rec["label"] = flow.label
+        rec["url"] = flow.url
+        rec["spec"] = flow.spec
+        rec["duration_s"] = round(dur, 2)
+        if run_dir is not None:
+            flow_dir = run_dir / flow.id
+            flow_dir.mkdir(parents=True, exist_ok=True)
+            (flow_dir / "result.json").write_text(json.dumps(rec, indent=2))
+        if result.status.value != "passed":
+            try:
+                shot = os.path.join(SHOTS, f"{flow.id}-FAIL.png")
+                await page.screenshot(path=shot)
+                rec["screenshot"] = shot
+            except Exception:
+                pass
+        results.append(rec)
+        mark = "PASS" if result.status.value == "passed" else "FAIL"
+        print(
+            f"[{mark}] {flow.id:14s} {flow.label} ({dur:.1f}s) {result.error}".rstrip(),
+            flush=True,
         )
-        page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"[:300]))
-        page.on(
-            "response",
-            lambda r: (
-                network_errors.append(f"{r.status} {r.url[:160]}") if r.status >= 400 else None
-            ),
-        )
+        persist()
 
-        for flow in flows:
-            t0 = time.perf_counter()
-            task = Task(name=flow.id, description=flow.label, steps=flow.build())
-            shot_counter = {"n": 0}
-            if run_dir is not None:
-                shots_dir = run_dir / flow.id / "shots"
-                shots_dir.mkdir(parents=True, exist_ok=True)
-                task.on_step = _shot_hook(page, shots_dir, shot_counter)
-            result = await a.run_task(task)
-            dur = time.perf_counter() - t0
-            rec = result.to_dict()
-            rec["label"] = flow.label
-            rec["url"] = flow.url
-            rec["spec"] = flow.spec
-            rec["duration_s"] = round(dur, 2)
-            if run_dir is not None:
-                flow_dir = run_dir / flow.id
-                flow_dir.mkdir(parents=True, exist_ok=True)
-                (flow_dir / "result.json").write_text(json.dumps(rec, indent=2))
-            if result.status.value != "passed":
-                try:
-                    shot = os.path.join(SHOTS, f"{flow.id}-FAIL.png")
-                    await page.screenshot(path=shot)
-                    rec["screenshot"] = shot
-                except Exception:
-                    pass
-            results.append(rec)
-            mark = "PASS" if result.status.value == "passed" else "FAIL"
-            print(
-                f"[{mark}] {flow.id:14s} {flow.label} ({dur:.1f}s) {result.error}".rstrip(),
-                flush=True,
-            )
-            persist()
+    try:
+        print(a._reporter.report("terminal"))
+    except Exception:
+        pass
 
-        try:
-            print(a._reporter.report("terminal"))
-        except Exception:
-            pass
-
-        await a.stop()
+    await a.stop()
 
     report = persist()
     print(

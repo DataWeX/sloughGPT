@@ -82,6 +82,29 @@ def s_wait(text: str, timeout: float = 20):
     return _step(f"wait '{text}'", action)
 
 
+def s_any_text(texts: tuple[str, ...], timeout: float = 20):
+    """Succeed when any one of ``texts`` appears.
+
+    For screens with more than one honest end state — e.g. voice mode either
+    listens or degrades with a plain-language notice depending on whether the
+    runner box has a microphone. Asserting a single branch is what let
+    ``7-talk`` wait forever on copy the app had stopped rendering.
+    """
+
+    async def action(ctx):
+        page = ctx["backend"].page
+        deadline = time.monotonic() + timeout
+        while True:
+            for text in texts:
+                if await page.get_by_text(text, exact=False).count():
+                    return
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"none of {texts!r} appeared within {timeout}s")
+            await asyncio.sleep(0.25)
+
+    return _step(f"any of {texts!r}", action)
+
+
 def s_send(prompt: str, reply_timeout: float = 90):
     """Fill the composer, press Enter, wait for the assistant bubble."""
 

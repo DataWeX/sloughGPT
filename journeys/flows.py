@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from journeys.steps import (
+    s_any_text,
     s_click,
     s_exists,
     s_goto,
@@ -57,12 +58,17 @@ def flow_home() -> Flow:
 
 def flow_talk() -> Flow:
     def build():
-        # Firefox has no Web Speech API — the app must open voice mode and
-        # degrade with a plain-language notice (never a crash/jargon).
+        # Voice mode auto-starts listening, and the engine picks a recognizer
+        # at runtime: Web Speech API where present, server transcription
+        # otherwise. A runner box without a microphone ends in a plain-language
+        # notice instead of listening. Both ends are honest; assert either,
+        # never the specific copy of one branch (the old step waited on
+        # "Speech recognition not supported", which the engine stopped
+        # emitting when it gained server-transcription failover).
         return [
             s_goto("/chat?mode=talk", verify="Chat"),
             s_exists('button[aria-label="Exit voice mode"]', "voice mode open"),
-            s_wait("Speech recognition not supported", timeout=15),
+            s_any_text(("Speak naturally...", "Microphone access denied"), timeout=20),
         ]
 
     return Flow("7-talk", "Talk Out Loud", "/chat?mode=talk", "### 7. Talk Out Loud", build)

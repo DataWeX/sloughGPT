@@ -8,7 +8,9 @@ SLO_UX_LIVE=1).
 
 from __future__ import annotations
 
+import ast
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -18,6 +20,33 @@ from journeys import ALL_FLOWS, FLOWS, MOBILE_FLOWS, get_flow, list_all_flows, l
 
 _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
+_FLOWS_PY = _REPO / "journeys" / "flows.py"
+
+# Copy that reaches the DOM through a shared component or a runtime string is
+# allowed here by explicit, reviewed exception — the gate's default is "the
+# flow waits on a literal that must exist somewhere in the web sources".
+_DYNAMIC_TEXT_ALLOWLIST: set[str] = set()
+
+_WEB_SOURCE_ROOTS = (_REPO / "apps" / "web", _REPO / "packages" / "strui" / "src")
+_SKIP_DIRS = {
+    "node_modules",
+    ".next",
+    "dist",
+    "coverage",
+    ".turbo",
+    "__pycache__",
+    "__tests__",
+    "e2e",
+    "cypress",
+}
+
+
+def _is_renderable_source(path: Path) -> bool:
+    """Production UI source only — not the suites that assert on it."""
+    if path.name.endswith((".d.ts",)):
+        return False
+    return not any(marker in path.name for marker in (".test.", ".spec.", ".stories."))
+
 
 # Ratchet: web flows grandfathered without mapped tests. May only shrink.
 # The tool-mode chat journeys (2-write … 11-wellness) were retired with the
@@ -87,6 +116,85 @@ def test_flows_build_without_errors():
 
 def test_list_flows_preserves_registry_order():
     assert [f.id for f in list_flows()] == [f.id for f in FLOWS]
+
+
+def _flow_text_assertions() -> set[str]:
+    """Every literal a flow waits for, clicks, or verifies by text.
+
+    Parsed statically: building the flows would only yield opaque closures.
+    """
+    tree = ast.parse(_FLOWS_PY.read_text())
+    found: set[str] = set()
+
+    def _str(node: ast.AST) -> str | None:
+        return (
+            node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+        )
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+        if name in {"s_wait", "s_click"} and node.args:
+            text = _str(node.args[0])
+            if text:
+                found.add(text)
+        elif name == "s_any_text" and node.args:
+            arg = node.args[0]
+            items = arg.elts if isinstance(arg, ast.Tuple) else [arg]
+            found.update(t for t in (_str(i) for i in items) if t)
+        elif name == "s_goto":
+            for kw in node.keywords:
+                if kw.arg == "verify":
+                    text = _str(kw.value)
+                    if text:
+                        found.add(text)
+        elif name == "s_exists" and node.args:
+            selector = _str(node.args[0])
+            if selector:
+                found.update(re.findall(r'"([^"]+)"', selector))
+
+    return found
+
+
+def _web_source_haystack() -> str:
+    chunks: list[str] = []
+    for root in _WEB_SOURCE_ROOTS:
+        if not root.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
+            for filename in filenames:
+                path = Path(dirpath) / filename
+                if filename.endswith((".ts", ".tsx")) and _is_renderable_source(path):
+                    chunks.append(path.read_text(errors="ignore"))
+    return "\n".join(chunks)
+
+
+def test_flow_text_assertions_are_rendered_by_web_sources():
+    """A flow may only wait on copy the web app can actually render.
+
+    Card 20261126_133503: ``wait '<label>'`` misses were abundantly flow drift,
+    not app breakage — ``7-talk`` waited on "Speech recognition not supported"
+    long after the engine gained server-transcription failover and stopped
+    rendering that line. Nine more flows described tool-mode UI deleted on
+    2026-11-16 and were retired (76ae88b37). This gate catches the next rename
+    before a browser sweep pays for it.
+    """
+    assertions = _flow_text_assertions()
+    assert assertions, "flow AST parse found no text assertions — gate would pass vacuously"
+
+    haystack = _web_source_haystack()
+    assert haystack, "web source roots missing — gate would pass vacuously"
+
+    missing = sorted(
+        t for t in assertions if t not in haystack and t not in _DYNAMIC_TEXT_ALLOWLIST
+    )
+    assert not missing, (
+        "journey steps assert on text absent from apps/web / packages/strui sources: "
+        f"{missing}. Either fix the flow against the current UI or delete the flow."
+    )
 
 
 def _api_ok() -> bool:
