@@ -713,6 +713,11 @@ class TestSingleton:
 
     def test_singleton_has_entries_from_handler(self):
         buf = get_log_buffer()
+        # The singleton is process-global and capped at 2000 entries; earlier
+        # tests in the same worker can fill it, after which an append keeps
+        # len at the cap. Start from an empty ring so "append adds one" is
+        # observable (CI: assert 2000 == (2000 + 1)).
+        buf.clear()
         initial_count = len(buf)
         handler = LogBufferHandler(buffer=buf)
         record = logging.LogRecord(
@@ -742,6 +747,9 @@ class TestSingleton:
 
     def test_singleton_persists_data(self):
         buf = get_log_buffer()
+        # Same precondition as above: an append on a full 2000-entry ring is
+        # not observable in len(), so isolate the singleton first.
+        buf.clear()
         initial = len(buf)
         handler = LogBufferHandler(buffer=buf)
         record = logging.LogRecord(
