@@ -613,7 +613,10 @@ jobs:
 
       - name: Projection matches the served route table (runtime)
         env:
-          PYTHONPATH: .:apps/api/server:packages/downcraft
+          # `routers/planner.py` binds the repo's own grib/planner packages
+          # (journal store + kanban engine), so the boot router set needs their
+          # src roots on the path — the same roots `scripts/python` supplies.
+          PYTHONPATH: .:apps/api/server:packages/downcraft:packages/grib/src:packages/planner/src
         run: python scripts/check_contract.py --runtime
 
   # ─── Root-level Python tests (tests/) ───────────────────────────
