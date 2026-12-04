@@ -15,9 +15,9 @@ default. Pure Python stdlib: no external dependencies, no servers.
 - **Repo-aware by default.** Run any command from inside a repo and it finds
   the repo's own `.dev-notes/` and `.kanban/` (version-controlled alongside
   the code). Outside a repo it falls back to `~/.config/`.
-- **Backend is inferred.** A notes directory that already contains a MogDB
-  journal (`store/notes.journal.jsonl`) is opened as `mogdb`; anything else is
-  plain `file`. `GRIB_BACKEND` overrides when set.
+- **One journal.** Notes live in `notes.journal.jsonl` and every command —
+  including the GUI — reads and writes that one store. `core.NoteStore`
+  (md/MogDB backends) is legacy; no command selects it.
 - **Status and column are the same fact.** Notes store a status; cards live in
   a column. `sync` reconciles both directions — missing cards are created and
   out-of-step cards are moved.
@@ -83,13 +83,13 @@ Top-level spellings (`grib sync`, `grib verify`, `grib snapshot`,
 | `migrate`                  | Import repo-local `.kanban`/`.dev-notes` into the canonical store                                            |
 | `board snapshot`           | Copy the canonical board into `<repo>/.kanban/snapshots/` (alias: top-level `snapshot`)                      |
 | `board export`             | Mirror canonical board + notes into the repo checkout (alias: top-level `export`)                            |
-| `gui`                      | Launch the web GUI (`--backend {file,mogdb}`, `--port`)                                                      |
+| `gui`                      | Launch the web GUI (`--host`, `--port`, `--sync`, `--no-open`)                                               |
 
 Aliases: `notes` → `note`, `kanban` → `board`.
 
-Global options: `--notes-dir`, `--board-dir` (`--backend {file,mogdb}` belongs to `gui`)
+Global options: `--notes-dir`, `--board-dir`
 
-Environment: `GRIB_NOTES_DIR`, `GRIB_BOARD_DIR`, `GRIB_BACKEND`
+Environment: `GRIB_NOTES_DIR`, `GRIB_BOARD_DIR`
 
 ## Configuration
 
@@ -97,8 +97,8 @@ Resolution order, first match wins:
 
 | Priority | Source                                                                                               |
 | -------- | ---------------------------------------------------------------------------------------------------- |
-| 1        | Explicit CLI flag (`--notes-dir`, `--board-dir`, `--backend`)                                        |
-| 2        | Environment: `GRIB_NOTES_DIR`, `GRIB_BOARD_DIR`, `GRIB_BACKEND`                                      |
+| 1        | Explicit CLI flag (`--notes-dir`, `--board-dir`)                                                     |
+| 2        | Environment: `GRIB_NOTES_DIR`, `GRIB_BOARD_DIR`                                                      |
 | 3        | Repo root: nearest ancestor containing `.kanban/board.json` -> `<root>/.dev-notes`, `<root>/.kanban` |
 | 4        | User config fallback: `~/.config/dev-notes`, `~/.config/kanban`                                      |
 
