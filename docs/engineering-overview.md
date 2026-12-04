@@ -146,6 +146,8 @@ Rust/Axum reverse proxy (`slough-gateway`, binds `:8080`).
 
 **Not a logic layer.** No auth, no rate limiting, no error transformation. Just routing + filters + compression + health + static files.
 
+**Ingress seam.** Requests enter through `serve_connection(io, router)` — any duplex byte stream (TCP today; a relay, tunnel, or unix socket later) drives the same router, so a new ingress is a provider, not a second request path. Path policy is one `PathPolicyLayer` over the router, so static files and SPA navigations are gated exactly like relayed API calls. `GET /health/detailed` reports per-ingress `listening` / `active_streams` / `total_streams`.
+
 **Catch-all:** Any allowed route not explicitly defined is proxied to Python core.
 
 ---
