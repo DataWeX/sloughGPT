@@ -67,6 +67,37 @@ def test_dirty_paths_outside_git_is_empty(tmp_path: Path) -> None:
     assert gate.dirty_paths(tmp_path) == []
 
 
+def test_dirty_paths_ignores_hook_env_overrides(tmp_path: Path, monkeypatch) -> None:
+    """`cwd` must decide which checkout is read, even under a git hook.
+
+    Git exports GIT_DIR/GIT_WORK_TREE into pre-commit's environment; without
+    stripping them, `git status` in a FOREIGN worktree reports OUR files, so
+    every foreign checkout appears to share our dirty set (2026-12-04: three
+    sessions flagged as "sharing" one file none of them had).
+    """
+    mine = tmp_path / "mine"
+    theirs = tmp_path / "theirs"
+    for repo in (mine, theirs):
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / "tracked.py").write_text("x\n")
+        subprocess.run(["git", "add", "tracked.py"], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"],
+            cwd=repo,
+            check=True,
+        )
+    (mine / "tracked.py").write_text("changed\n")  # only MINE is dirty
+
+    # Simulate the hook environment: git pointing at MY checkout...
+    monkeypatch.setenv("GIT_DIR", str(mine / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(mine))
+
+    # ...so reading THEIR checkout must still report THEIR (clean) status.
+    assert gate.dirty_paths(theirs) == []
+    assert gate.dirty_paths(mine) == ["tracked.py"]
+
+
 # ── card_paths: path tokens from the claimed card ─────────────────────────
 
 
@@ -192,3 +223,74 @@ def test_dirty_path_overlap_fires(tmp_path: Path, monkeypatch, capsys) -> None:
     assert code == 0
     assert "dirty path(s) match" in out
     assert "scripts/check_lane_claims.py" in out
+
+
+def test_card_prose_mention_never_blocks(tmp_path: Path, monkeypatch, capsys) -> None:
+    """Prose is intent, not ownership — it must not fail --strict.
+
+    Regression guard for the 2026-11-29 false positive: a card whose
+    description named `apps/web` blocked every dirty web file in every
+    worktree, though the other session never touched those files.
+    """
+    from grib.store import PlannerStore
+
+    store = PlannerStore(board_dir=tmp_path, notes_dir=tmp_path)
+    card = store.add_card("x", description="rework apps/web chat panel")
+    monkeypatch.setattr(gate, "detect_git", lambda: ("/elsewhere", None))
+
+    def _dirty(p) -> list[str]:
+        # Only MY checkout has the file dirty; theirs is clean — so the only
+        # finding possible is the card-prose mention.
+        return ["apps/web/features/chat/ChatPageSections.tsx"] if str(p) == "/elsewhere" else []
+
+    monkeypatch.setattr(gate, "dirty_paths", _dirty)
+    _seed(
+        tmp_path,
+        [
+            {
+                "ts": time.time(),
+                "event": "claim",
+                "session": "ses-foreign",
+                "card_id": card.id,
+                "worktree": "/other-checkout",  # not here, and no shared dirty file
+                "branch": None,
+                "ttl_min": 120,
+            }
+        ],
+    )
+    strict = gate.main(["--board-dir", str(tmp_path), "--session", "ses-mine", "--strict"])
+    out = capsys.readouterr().out
+    assert strict == 0, "card prose must never block a commit"
+    assert "note:" in out and "none blocking" in out
+
+
+def test_same_file_dirty_in_two_checkouts_blocks(tmp_path: Path, monkeypatch, capsys) -> None:
+    """A file dirty in both checkouts is the same-fate pair — that blocks."""
+    shared = "apps/web/lib/voice-controller.ts"
+    monkeypatch.setattr(gate, "detect_git", lambda: ("/mine", None))
+
+    def _dirty(p) -> list[str]:
+        # Mine has the shared file; theirs has it plus an unrelated file.
+        return [shared] if str(p) == "/mine" else [shared, "apps/web/other.ts"]
+
+    monkeypatch.setattr(gate, "dirty_paths", _dirty)
+    _seed(
+        tmp_path,
+        [
+            {
+                "ts": time.time(),
+                "event": "claim",
+                "session": "ses-foreign",
+                "card_id": None,
+                "worktree": "/theirs",
+                "branch": None,
+                "ttl_min": 120,
+            }
+        ],
+    )
+    strict = gate.main(["--board-dir", str(tmp_path), "--session", "ses-mine", "--strict"])
+    out = capsys.readouterr().out
+    assert strict == 1, "a file dirty in two checkouts must block under --strict"
+    assert "also dirty in ses-foreign's checkout" in out
+    assert shared in out
+    assert "conflict(s)" in out

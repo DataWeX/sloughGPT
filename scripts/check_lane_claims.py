@@ -10,19 +10,31 @@ reverted edits at 09:49 and 10:38) with no way to tell who was there. Claims
 read-side correlation: which active claims (a) own THIS worktree outright, or
 (b) name card paths that match my uncommitted files.
 
-Advisory by default: always exit 0 (prints WARN lines). --strict exits 1 —
-for wiring as a required check later, same ratchet as check_surface_scope.py.
+Findings come in three kinds, and only the first two BLOCK under --strict:
+
+  worktree-owned       (a) another session claims THIS checkout — they can
+                         revert files under me without `git status` showing why.
+  worktree-file-overlap(c) a file I have dirty is ALSO dirty in another
+                         session's claimed checkout — the same-fate pair.
+  card-path-mention    (b) my dirty paths match path-ish tokens in their card's
+                         description text. Descriptions name whole trees
+                         ("apps/web"), so this over-fires across worktrees —
+                         advisory only, never blocks.
+
+Advisory by default: always exit 0 (prints WARN lines). --strict exits 1 only
+on the blocking kinds — same ratchet as check_surface_scope.py.
 
 Usage:
-  scripts/check-lane-claims.py              # correlate claims vs `git status`
-  scripts/check-lane-claims.py --strict     # exit 1 on any conflict
-  scripts/check-lane-claims.py --json       # machine-readable findings
+  scripts/check_lane_claims.py              # correlate claims vs `git status`
+  scripts/check_lane_claims.py --strict     # exit 1 on a blocking conflict
+  scripts/check_lane_claims.py --json       # machine-readable findings
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -45,9 +57,27 @@ _PATH_TOKEN = re.compile(
     r"(?:[\w-]|\*)"
 )
 
+# Kinds that may fail --strict. "card-path-mention" is deliberately absent:
+# it reads card *prose*, which names trees, not files (see the (b) comment).
+BLOCKING_KINDS = frozenset({"worktree-owned", "file-in-two-checkouts"})
+
+
+# Git exports these into a hook's environment (core.hooksPath -> pre-commit),
+# and they override `cwd` for any `git` we spawn: reading ANOTHER worktree
+# then returns OUR files, which makes every foreign checkout look like it has
+# an identical dirty set. Found2026-12-04 while probing check (c) — the hook
+# reported 3 sessions all "sharing" my one dirty file. Discovered-by probing,
+# asserted by test_dirty_paths_ignores_hook_env_overrides.
+_GIT_ENV_OVERRIDES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
+
 
 def dirty_paths(cwd: Path) -> list[str]:
-    """Untracked + modified paths relative to the repo root (porcelain v1)."""
+    """Untracked + modified paths relative to the repo root (porcelain v1).
+
+    Runs with git's own env overrides stripped so `cwd` decides which
+    checkout is read — the whole point of correlating FOREIGN checkouts.
+    """
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV_OVERRIDES}
     try:
         proc = subprocess.run(
             ["git", "status", "--porcelain"],
@@ -55,6 +85,7 @@ def dirty_paths(cwd: Path) -> list[str]:
             text=True,
             timeout=30,
             cwd=cwd,
+            env=env,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -99,7 +130,7 @@ def matches(dirty: str, token: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--strict", action="store_true", help="exit 1 on conflict")
+    ap.add_argument("--strict", action="store_true", help="exit 1 on a blocking conflict")
     ap.add_argument("--json", action="store_true", help="machine-readable findings")
     ap.add_argument("--session", default=None, help="override own session id")
     ap.add_argument("--board-dir", default=None, help="override canonical board dir")
@@ -127,19 +158,40 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
             continue
-        # (b) my dirty files match paths their card claims
+        # (c) a file I have dirty is also dirty in THEIR checkout — the
+        # same-fate pair: two writers, one file, a guaranteed collision.
+        if dirty and claim["worktree"]:
+            theirs = dirty_paths(Path(claim["worktree"]))
+            both = sorted(set(dirty) & set(theirs))
+            if both:
+                findings.append(
+                    {
+                        "kind": "file-in-two-checkouts",
+                        "session": claim["session"],
+                        "card_id": claim["card_id"],
+                        "age_min": round(claim["age_min"]),
+                        "paths": both[:10],
+                    }
+                )
+        # (b) my dirty files match paths their card claims — INTENT only, so
+        # it never blocks: descriptions name whole trees ("apps/web"), which
+        # would block every web file in every worktree (2026-11-29 false
+        # positive: blocked a commit whose files the other session never
+        # touched, because their card said "apps/web").
         tokens = card_paths(board_dir, claim["card_id"])
         hits = sorted({p for p in dirty for t in tokens if matches(p, t)})
         if hits:
             findings.append(
                 {
-                    "kind": "dirty-path-overlap",
+                    "kind": "card-path-mention",
                     "session": claim["session"],
                     "card_id": claim["card_id"],
                     "age_min": round(claim["age_min"]),
                     "paths": hits[:10],
                 }
             )
+
+    blocking = [f for f in findings if f["kind"] in BLOCKING_KINDS]
 
     if args.json:
         print(json.dumps({"session": me, "worktree": here, "findings": findings}, indent=2))
@@ -152,14 +204,24 @@ def main(argv: list[str] | None = None) -> int:
                     f"WARN: worktree claimed by {f['session']} "
                     f"(card={f['card_id'] or '-'}, {f['age_min']}m ago) — you are in THEIR checkout"
                 )
+            elif f["kind"] == "file-in-two-checkouts":
+                print(
+                    f"WARN: {len(f['paths'])} file(s) also dirty in {f['session']}'s checkout "
+                    f"(card={f['card_id'] or '-'}, {f['age_min']}m ago): " + ", ".join(f["paths"])
+                )
             else:
                 print(
-                    f"WARN: {len(f['paths'])} dirty path(s) match card {f['card_id'] or '-'} "
+                    f"note: {len(f['paths'])} dirty path(s) match card {f['card_id'] or '-'} text "
                     f"claimed by {f['session']} ({f['age_min']}m ago): " + ", ".join(f["paths"])
                 )
-        print(f"lane-claims: {len(findings)} conflict(s); release/refresh the claim or move lanes")
+        if blocking:
+            print(
+                f"lane-claims: {len(blocking)} conflict(s); release/refresh the claim or move lanes"
+            )
+        else:
+            print(f"lane-claims: {len(findings)} advisory note(s), none blocking")
 
-    if findings and args.strict:
+    if blocking and args.strict:
         return 1
     return 0
 
