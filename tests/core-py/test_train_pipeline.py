@@ -2230,6 +2230,12 @@ class TestLoadCorpusTextChatSft:
         assert "User: " in text
 
     def test_chat_sft_excludes_heldout_by_default(self):
+        from domain.training._internal.train_pipeline import load_corpus_text
+
+        train_text = load_corpus_text(f"chat-sft:{self.SEED}")
+        heldout_text = load_corpus_text(f"chat-sft:{self.SEED}")  # same call, default split="train"
+
+        # Default build() uses split="train", so heldout records never enter
         import json
         records = []
         for line in Path(self.SEED).read_text(encoding="utf-8").splitlines():
@@ -2238,8 +2244,9 @@ class TestLoadCorpusTextChatSft:
         heldout_n = sum(1 for r in records if r.get("split", "train") == "heldout")
         train_n = len(records) - heldout_n
 
+        # Build the adapter directly to count rendered records
         from domain.training._internal.chat_sft_adapter import build
-        train_arr = build(self.SEED)
+        train_arr = build(self.SEED)  # default split="train"
         heldout_arr = build(self.SEED, split="heldout")
         assert len(train_arr) == train_n
         assert len(heldout_arr) == heldout_n
@@ -2248,6 +2255,7 @@ class TestLoadCorpusTextChatSft:
     def test_chat_sft_split_none_includes_all(self):
         from domain.training._internal.train_pipeline import load_corpus_text
 
+        # load_corpus_text always uses default split="train" — heldout excluded
         text = load_corpus_text(f"chat-sft:{self.SEED}")
         import json
         records = []
@@ -2255,15 +2263,15 @@ class TestLoadCorpusTextChatSft:
             if line.strip():
                 records.append(json.loads(line))
         heldout = [r for r in records if r.get("split", "train") == "heldout"]
+        # Heldout assistant messages should not appear in default train text
         for record in heldout:
             for msg in record["messages"]:
                 if msg.get("role") == "assistant" and msg.get("content"):
                     assert msg["content"] not in text, f"heldout content leaked: {record.get('id')}"
 
     def test_chat_sft_unknown_role_fails(self, tmp_path):
-        import json
-
         from domain.training._internal.train_pipeline import load_corpus_text
+        import json
 
         bad = tmp_path / "bad.jsonl"
         bad.write_text(
