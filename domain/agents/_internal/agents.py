@@ -101,6 +101,7 @@ class ToolCapability(Enum):
     IMAGE_ANALYSIS = "image_analysis"
     DATA_ANALYSIS = "data_analysis"
     CITATION = "citation"
+    MEMORY = "memory"
     WORKSPACE_SCAFFOLD = "workspace_scaffold"
     WORKSPACE_WRITE = "workspace_write"
 
@@ -170,6 +171,8 @@ class ToolRunner:
             return await self._run_workspace_scaffold(args, context)
         elif tool_name == ToolCapability.WORKSPACE_WRITE.value:
             return await self._run_workspace_write(args, context)
+        elif tool_name == ToolCapability.MEMORY.value:
+            return await self._run_memory(args, context)
         else:
             return {"error": f"Unknown tool: {tool_name}", "success": False}
 
@@ -582,6 +585,56 @@ class ToolRunner:
             }
         except Exception as e:
             return {"error": str(e), "success": False}
+
+    async def _run_memory(
+        self,
+        args: dict[str, Any],
+        context: ToolExecutionContext,
+    ) -> dict[str, Any]:
+        """Store or retrieve a long-term memory fact (MemoryService-backed).
+
+        The built-in agents grant ``memory`` as a capability; this is the
+        ToolRunner handler that makes it executable on the agents page.
+        ``operation`` is 'store' or 'retrieve'. Fail-closed.
+        """
+        op = (args.get("operation") or "").strip().lower()
+        content = args.get("content") or ""
+        topic = args.get("topic") or "agent"
+        if not content:
+            return {"error": "content required", "success": False}
+        try:
+            from domain.memory._internal.service import get_memory_service
+
+            svc = get_memory_service()
+        except Exception as e:
+            return {"error": f"memory unavailable: {e}", "success": False}
+        if op == "store":
+            try:
+                stored = svc.store(content, topic=topic, source="agent")
+            except Exception as e:
+                return {"error": str(e), "success": False}
+            return {
+                "success": True,
+                "stored": bool(stored),
+                "output": "Remembered." if stored else "Already known or memory disabled.",
+            }
+        if op == "retrieve":
+            try:
+                facts = svc.retrieve(content, limit=5)
+            except Exception as e:
+                return {"error": str(e), "success": False}
+            if not facts:
+                return {"success": True, "output": "Nothing recalled.", "count": 0}
+            blocks = []
+            for f in facts:
+                text = f.get("content") or f.get("text") or f.get("fact") or ""
+                blocks.append(f"**{f.get('topic', 'general')}**: {text[:300]}")
+            return {
+                "success": True,
+                "output": "From memory:\n\n" + "\n\n".join(blocks[:5]),
+                "count": len(blocks),
+            }
+        return {"error": f"unknown memory operation: {op!r}", "success": False}
 
     async def _run_data_analysis(
         self,

@@ -381,6 +381,43 @@ class ToolRegistry:
                 execute=self._run_workspace_write,
             )
         )
+        # ── Long-term memory (formalized 2026-12-04, card 20261204_001052) ──
+        # The built-in agents declared "memory" as a capability for months but it
+        # was silently dropped at load (no ToolCapability.MEMORY). It is now a
+        # real model-facing tool backed by MemoryService: store a fact the user
+        # wants remembered, or retrieve what the agent already knows. fail-closed
+        # (a memory hiccup returns a clear message, never raises).
+        self.register(
+            ToolSpec(
+                name="memory",
+                description=(
+                    "Agent long-term memory — store a fact the user asked you to remember, "
+                    "or retrieve what you already know. Arguments: operation ('store' or "
+                    "'retrieve'), content (the fact or the recall query)."
+                ),
+                parameters=[
+                    ToolParam(
+                        "operation",
+                        "string",
+                        "Either 'store' (remember content as a fact) or 'retrieve' (recall from memory)",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "content",
+                        "string",
+                        "For store: the fact to remember. For retrieve: the query to recall against.",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "topic",
+                        "string",
+                        "Optional topic label for store (default 'agent')",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_memory,
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -713,6 +750,51 @@ class ToolRegistry:
             }
         except Exception as e:
             return {"output": "", "error": str(e)}
+
+    async def _run_memory(
+        self, operation: str, content: str, topic: str = "agent"
+    ) -> dict[str, Any]:
+        """Store or retrieve a long-term memory fact (MemoryService-backed).
+
+        ``operation`` is 'store' or 'retrieve'. Fail-closed: a memory service
+        that is disabled or hiccups returns a clear message, never raises.
+        """
+        try:
+            from domain.memory._internal.service import get_memory_service
+
+            svc = get_memory_service()
+        except Exception as e:  # pragma: no cover - import/construct failure
+            return {"output": "", "error": f"memory unavailable: {e}"}
+        op = (operation or "").strip().lower()
+        content = content or ""
+        if not content:
+            return {"output": "", "error": "content required"}
+        if op == "store":
+            try:
+                stored = svc.store(content, topic=topic, source="agent")
+            except Exception as e:
+                return {"output": "", "error": str(e)}
+            return {
+                "output": "Remembered." if stored else "Already known or memory disabled.",
+                "stored": bool(stored),
+            }
+        if op == "retrieve":
+            try:
+                facts = svc.retrieve(content, limit=5)
+            except Exception as e:
+                return {"output": "", "error": str(e)}
+            if not facts:
+                return {"output": "Nothing recalled.", "count": 0}
+            blocks = []
+            for f in facts:
+                text = f.get("content") or f.get("text") or f.get("fact") or ""
+                topic_l = f.get("topic", "general")
+                blocks.append(f"**{topic_l}**: {text[:300]}")
+            return {
+                "output": "From memory:\n\n" + "\n\n".join(blocks[:5]),
+                "count": len(blocks),
+            }
+        return {"output": "", "error": f"unknown memory operation: {operation!r}"}
 
     def _query_knowledge_engine(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """Query the canonical KnowledgeEngine RAG store.

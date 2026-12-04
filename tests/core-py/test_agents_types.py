@@ -193,7 +193,7 @@ class TestSecurityBoundary:
 
 class TestToolCapability:
     def test_all_members(self):
-        assert len(ToolCapability) == 10
+        assert len(ToolCapability) == 11
 
     def test_values(self):
         assert ToolCapability.CODE_EXECUTION.value == "code_execution"

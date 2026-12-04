@@ -28,6 +28,22 @@ class TestAgentSystem:
         agents = sys.list()
         assert len(agents) >= 1
 
+    def test_builtin_agents_declare_only_valid_capabilities(self):
+        """Formalization gate (card 20261204_001052): a built-in agent must never
+        declare a tool that silently vanishes at load. 'memory' is now a real
+        capability; 'terminal' was never one and is gone from coder."""
+        from domain.agents._internal.agents import ToolCapability
+
+        known = {c.value for c in ToolCapability}
+        sys = AgentSystem()
+        for agent in sys.list():
+            tools = agent.get("tools", [])
+            bad = [t for t in tools if t not in known]
+            assert not bad, (
+                f"agent '{agent.get('id')}' declares non-capability tools "
+                f"{bad} — they are silently dropped at load"
+            )
+
     def test_get_existing(self):
         sys = AgentSystem()
         agents = sys.list()

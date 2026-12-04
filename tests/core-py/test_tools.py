@@ -72,6 +72,11 @@ class TestToolRegistryInit:
             "knowledge_retrieval",
             "image_analysis",
             "data_analysis",
+            "image_gen",
+            "file_qa",
+            "workspace_scaffold",
+            "workspace_write",
+            "memory",
         }
 
     def test_get_returns_spec(self, registry):
@@ -304,6 +309,28 @@ class TestExecuteCurrentTime:
     async def test_includes_date_parts(self, registry):
         result = await registry.execute("current_time", {})
         assert ":" in result.output  # HH:MM:SS
+
+
+class TestExecuteMemory:
+    @pytest.mark.asyncio
+    async def test_store_then_retrieve(self, registry):
+        await registry.execute(
+            "memory", {"operation": "store", "content": "test fact alpha-123", "topic": "t"}
+        )
+        got = await registry.execute("memory", {"operation": "retrieve", "content": "alpha-123"})
+        assert got.success is True
+        assert "alpha-123" in got.output
+
+    @pytest.mark.asyncio
+    async def test_unknown_operation_fails(self, registry):
+        result = await registry.execute("memory", {"operation": "nope", "content": "x"})
+        assert result.success is False
+        assert "unknown memory operation" in result.error
+
+    @pytest.mark.asyncio
+    async def test_missing_content_fails(self, registry):
+        result = await registry.execute("memory", {"operation": "store", "content": ""})
+        assert result.success is False
 
 
 class TestExecuteWebSearch:

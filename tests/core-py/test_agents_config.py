@@ -262,7 +262,7 @@ class TestSecurityBoundary:
 
 class TestToolCapability:
     def test_all_members(self):
-        assert len(ToolCapability) == 10
+        assert len(ToolCapability) == 11
 
     def test_values(self):
         assert ToolCapability.CODE_EXECUTION.value == "code_execution"
@@ -294,7 +294,7 @@ class TestToolCapability:
         count = 0
         for _cap in ToolCapability:
             count += 1
-        assert count == 10
+        assert count == 11
 
     def test_membership(self):
         assert ToolCapability.CODE_EXECUTION in ToolCapability
@@ -557,7 +557,7 @@ class TestAgentConfig:
 
     def test_all_tool_capabilities(self):
         ac = AgentConfig(tools=list(ToolCapability))
-        assert len(ac.tools) == 10
+        assert len(ac.tools) == 11
 
     def test_tools_is_list(self):
         ac = AgentConfig()

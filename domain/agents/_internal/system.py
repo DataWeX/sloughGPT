@@ -42,7 +42,6 @@ DEFAULT_AGENTS: dict[str, dict[str, Any]] = {
         "tools": [
             "code_execution",
             "file_search",
-            "terminal",
             "workspace_scaffold",
             "workspace_write",
         ],
@@ -139,9 +138,36 @@ class AgentSystem:
         self._load_defaults()
 
     def _load_defaults(self):
+        """Seed the repo with the built-in default agents.
+
+        Formalization (card 20261204_001052): code ``DEFAULT_AGENTS`` is the
+        source of truth for the built-in set. A stored copy that drifted from
+        code (e.g. a tool that was never a real capability, like the old
+        ``terminal`` on coder) is reconciled here so an agent definition never
+        silently ships fewer tools than it declares. User edits to *valid*
+        tools and other fields are preserved — only non-capability tool names
+        are pruned.
+        """
+        from domain.agents._internal.agents import ToolCapability
+
+        known = {c.value for c in ToolCapability}
         for aid, data in DEFAULT_AGENTS.items():
-            if not _agent_repo.exists(aid):
+            stored = _agent_repo.get(aid)
+            if stored is None:
                 _agent_repo.save(aid, data)
+                continue
+            declared = stored.get("tools", [])
+            bad = [t for t in declared if t not in known]
+            if bad:
+                cleaned = dict(stored)
+                cleaned["tools"] = [t for t in declared if t in known]
+                logger.warning(
+                    "Reconciled built-in agent %s: dropped non-capability tools %s",
+                    aid,
+                    ", ".join(bad),
+                    extra={"tag": "AGENT"},
+                )
+                _agent_repo.save(aid, cleaned)
 
     def _save(self, agent_id: str, data: dict):
         _agent_repo.save(agent_id, data)
