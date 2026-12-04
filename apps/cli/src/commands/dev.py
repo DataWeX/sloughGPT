@@ -924,7 +924,7 @@ def cmd_dev(args):
                 for line in _extract_error_lines(web_lines):
                     log.info(f"  | {line}")
 
-    poll_thread = threading.Thread(target=_poll_services, daemon=True)
+    poll_thread = threading.Thread(target=_poll_services, name="slo-dev-poll", daemon=True)
     poll_thread.start()
 
     # The dashboard owns the whole terminal from here: release the pinned
@@ -968,6 +968,14 @@ def cmd_dev(args):
         dashboard.serve(stop_check=_stop_check)
     finally:
         stop_event.set()
+        # Own the poll thread: a normal shutdown never sets `shutdown[0]`
+        # (only the signal handler does), so _poll_services would otherwise
+        # keep looping its full API_STARTUP_TIMEOUT*2 budget (~180s) on a
+        # daemon thread after `cmd_dev` returns — a CPU leak that also
+        # corrupted a later test's shared `time` mock. Signal the loop and
+        # wait for it to park.
+        shutdown[0] = True
+        poll_thread.join(timeout=2)
         _cleanup(api_proc, web_proc, api_port, web_port)
         if eaddrinuse_port[0]:
             port, service = eaddrinuse_port[0]
