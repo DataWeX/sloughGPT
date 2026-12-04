@@ -5,6 +5,18 @@
 //! 2. Optional policy: deny-prefix list (`MAN_GATEWAY_DENY`) and
 //!    chat-only mode (`MAN_GATEWAY_CHAT_ONLY=1`) which allowlists
 //!    conversation-shaped prefixes and blocks everything else.
+//!
+//! `PathPolicyLayer` applies the whole check once, at the router boundary, so
+//! static-file and SPA requests are gated exactly like relayed API calls.
+
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
+use futures::future::{ready, Either, Ready};
+use std::task::{Context, Poll};
+use tower::{Layer, Service};
 
 /// Path segments that must never reach the sidecar as-is.
 const ALWAYS_DENY_SUBSTRINGS: [&str; 3] = ["\0", "/../", ".."];
@@ -85,6 +97,61 @@ impl PathPolicy {
             return Err("chat-only edge: path not allowed");
         }
         Ok(())
+    }
+}
+
+/// One check, every request kind. Applied to the router in `build_router`, so
+/// static files and SPA navigations cannot bypass deny/chat-only.
+#[derive(Clone, Debug)]
+pub struct PathPolicyLayer {
+    policy: PathPolicy,
+}
+
+impl PathPolicyLayer {
+    pub fn new(policy: PathPolicy) -> Self {
+        Self { policy }
+    }
+}
+
+impl<S> Layer<S> for PathPolicyLayer {
+    type Service = PathPolicyService<S>;
+
+    fn layer(&self, inner: S) -> Self::Service {
+        PathPolicyService {
+            inner,
+            policy: self.policy.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PathPolicyService<S> {
+    inner: S,
+    policy: PathPolicy,
+}
+
+impl<S, B> Service<axum::http::Request<B>> for PathPolicyService<S>
+where
+    S: Service<axum::http::Request<B>, Response = Response>,
+{
+    type Response = Response;
+    type Error = S::Error;
+    type Future = Either<Ready<Result<Response, S::Error>>, S::Future>;
+
+    fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+        self.inner.poll_ready(cx)
+    }
+
+    fn call(&mut self, req: axum::http::Request<B>) -> Self::Future {
+        if let Err(reason) = self.policy.check(req.uri().path()) {
+            // Terminal: a rejected path never reaches the router, so it can
+            // never be served from disk or relayed upstream.
+            let body = serde_json::json!({ "error": reason });
+            return Either::Left(ready(Ok(
+                (StatusCode::FORBIDDEN, Json(body)).into_response()
+            )));
+        }
+        Either::Right(self.inner.call(req))
     }
 }
 
