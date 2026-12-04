@@ -1218,7 +1218,13 @@ class TestApiOnlySignalHandling:
             signal.signal(signal.SIGINT, old_int)
             signal.signal(signal.SIGTERM, old_term)
 
-        assert sleeps["n"] == budget, "wait loop did not exhaust"
+        # Threshold, not exact count: SIGINT delivery is asynchronous. After the
+        # budget-th sleep queues the signal, the loop may spin a few extra
+        # iterations before the handler sets shutdown[0] on a CPU-loaded runner.
+        # What matters is the signal fired at-or-after the budget-th iteration
+        # and the claim was freed exactly once (sibling test
+        # test_startup_sigint_terminates_spawned_api uses the same >= pattern).
+        assert sleeps["n"] >= budget, "wait loop ended before the signal fired"
         kp.assert_called_once_with(8000)
 
     def test_signal_registration_precedes_spawn_in_every_variant(self):
