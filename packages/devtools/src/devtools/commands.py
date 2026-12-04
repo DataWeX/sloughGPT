@@ -22,9 +22,7 @@ from pathlib import Path
 from devtools import derived as derived_mod
 from devtools import tree as tree_mod
 from devtools import worktree as wt_mod
-from domain.logging import get_global
-
-log = get_global()
+from devtools.log import log
 
 
 def _state_tag(item: wt_mod.Lifecycle) -> str:

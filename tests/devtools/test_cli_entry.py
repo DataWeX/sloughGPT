@@ -95,3 +95,24 @@ def test_parser_is_argparse_not_click():
     """The entry point must not drag the product CLI framework into devtools."""
     parser = build_parser()
     assert isinstance(parser, argparse.ArgumentParser)
+
+
+def test_wt_ls_and_tree_render_without_raising():
+    """The logging path must not crash.
+
+    The command modules used to log through ``domain.logging.get_global()``,
+    which returns the bare ``ConsoleLogger`` (no ``header``/``status``/
+    ``success``) when nothing set a global — so ``devtools wt ls`` and
+    ``devtools tree`` died with AttributeError on a real invocation while the
+    suite stayed green. They now log through devtools' own generic
+    ``devtools.log``. This smoke test drives the exact render path a real
+    invocation does.
+    """
+    from devtools.commands import cmd_wt
+    from devtools.tree_command import cmd_tree
+
+    ls_args = build_parser().parse_args(["wt", "ls"])
+    assert cmd_wt(ls_args) == 0
+
+    tree_args = build_parser().parse_args(["tree", "--list"])
+    assert cmd_tree(tree_args) is None

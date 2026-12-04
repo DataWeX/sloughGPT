@@ -13,10 +13,12 @@ group carried, so muscle memory and scripts keep working with the new prefix::
     devtools wt ls
     devtools wt done --all
 
-``packages/devtools`` may know about the product (it logs through
-``domain.logging``); the product must never depend on it. Running the entry
-point from a checkout resolves the repository root and puts it on ``sys.path``
-so the product modules it reports on are importable.
+``packages/devtools`` is generic, standalone repo tooling (its own tiny
+``devtools.log``; ``dependencies = []``); it reads a few product contracts
+(the repo gates, the repo-root finder) to report on them, but the product
+must never depend on it. Running the entry point from a checkout resolves the
+repository root and puts it on ``sys.path`` so the product modules it reports
+on are importable.
 """
 
 from __future__ import annotations

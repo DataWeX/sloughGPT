@@ -13,9 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from devtools import tree as tree_mod
-from domain.logging import get_global
-
-log = get_global()
+from devtools.log import log
 
 
 def _summary(info: tree_mod.TreeInfo) -> str:
