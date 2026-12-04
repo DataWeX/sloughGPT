@@ -1,0 +1,442 @@
+"""Planner routes — descriptor projections over grib's journal ``PlannerStore``.
+
+Card 20261113_064113 (API half). The planner capability already exists in
+``packages/grib``; today ``/planner`` reaches it through hand-built Next relay
+routes that proxy a standalone stdlib ``grib gui`` on :8787. This module mounts
+the same capability on the server's own port — one socket, one accept loop, one
+middleware chain — by declaring each crossing as a ``ToolSpec`` descriptor and
+letting :func:`infrastructure.contract.create_router` derive verb, auth,
+validation and OpenAPI metadata.
+
+Two deliberate choices:
+
+* **Raw wire** (``RouteSpec.envelope=False``): the browser client already speaks
+  the GUI's shapes — ``{board}``, ``{notes}``, ``{note}``, ``{card}`` and the
+  engine's transition result. Success bodies stay byte-identical so the web half
+  can swap transport without touching UI code. Errors ride the server's standard
+  envelope instead of the GUI's bare ``{"error": ...}``: the client only reads a
+  status code off failures, and one error shape per process is the point of the
+  contract layer.
+* **The journal store**: handlers bind :class:`grib.store.PlannerStore`, never
+  the GUI's legacy md store. The journal is where notes↔cards linking lives
+  (the ``1060548c6`` revert class).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from fastapi.responses import JSONResponse
+from grib import config as grib_config
+from grib.store import PlannerStore
+from infrastructure.contract import RouteSpec, create_router
+from schemas.common import raise_error
+
+from domain.agents import ToolParam, ToolSpec
+
+PREFIX = "/api/planner"
+
+
+def _store() -> PlannerStore:
+    """The canonical journal store (``~/.config/kanban`` by default)."""
+    return PlannerStore()
+
+
+def _card_dict(card: Any) -> dict[str, Any]:
+    return card.to_dict()
+
+
+def _note_dict(note: Any) -> dict[str, Any]:
+    return note.to_dict()
+
+
+def _board_payload(store: PlannerStore) -> dict[str, Any]:
+    board = store.load_board()
+    columns = sorted(
+        (
+            {
+                "name": c.get("name", ""),
+                "wip_limit": c.get("wip_limit", 0),
+                "order": c.get("order", 0),
+            }
+            for c in board.columns
+        ),
+        key=lambda c: (c["order"], c["name"]),
+    )
+    return {
+        "name": board.name,
+        "columns": columns,
+        "cards": [_card_dict(card) for card in board.cards],
+    }
+
+
+# ── Board ───────────────────────────────────────────────────────────────
+
+
+async def get_board() -> dict[str, Any]:
+    return {"board": await asyncio.to_thread(lambda: _board_payload(_store()))}
+
+
+async def move_card(card_id: str, column: str) -> dict[str, Any]:
+    def run() -> dict[str, Any] | None:
+        store = _store()
+        try:
+            store.validate_column(column)  # vocabulary gate, before any write
+        except ValueError as exc:
+            raise_error(str(exc), "E_BAD_REQUEST")
+        if not store.move_card(card_id, column):
+            return None
+        card = store.get_card(card_id)
+        return {"card": _card_dict(card)} if card is not None else None
+
+    payload = await asyncio.to_thread(run)
+    if payload is None:
+        raise_error(f"card not found: {card_id}", "E_NOT_FOUND")
+    return payload
+
+
+def _transition_payload(
+    store: PlannerStore, card_id: str, to_state: str, actor: str, force: bool
+) -> dict[str, Any]:
+    """Validate with the planner engine, then persist against the journal.
+
+    Mirrors ``grib gui``'s ``/api/board/transition`` exactly: the engine owns
+    legality/WIP, the store owns the write. A rejection is a real outcome with a
+    body the caller parses — it rides 409, not a generic error envelope.
+    """
+    from planner.engine import KanbanEngine
+
+    board = store.load_board()
+    columns = [
+        {"name": c.get("name", ""), "wip_limit": c.get("wip_limit", 0), "order": c.get("order", 0)}
+        for c in board.columns
+    ]
+    cards = [{"id": c.id, "column": c.column, "title": c.title} for c in board.cards]
+
+    result = KanbanEngine().transition(columns, cards, card_id, to_state, actor=actor, force=force)
+    if result.ok and result.event is not None and not result.event.metadata.get("noop"):
+        store.move_card(result.card_id or card_id, to_state)
+        new_status = grib_config.COLUMN_TO_STATUS.get(to_state)
+        if new_status:
+            card = store.get_card(result.card_id or card_id)
+            if card is not None:
+                for note in store.list_notes(limit=9999):
+                    if note.card_id == card.id and note.status != new_status:
+                        # Bookkeeping write: a move must not look like a human
+                        # edit and flip the note back on the next sync.
+                        store.update_note(note.id, status=new_status, touch=False)
+
+    return {
+        "ok": result.ok,
+        "card_id": result.card_id,
+        "from_state": result.from_state,
+        "to_state": result.to_state,
+        "error": result.error,
+        "wip_count": result.wip_count,
+        "wip_limit": result.wip_limit,
+        "event": result.event.to_dict() if result.event else None,
+    }
+
+
+async def transition_card(card_id: str, to_state: str, actor: str = "", force: bool = False):
+    payload = await asyncio.to_thread(
+        lambda: _transition_payload(_store(), card_id, to_state, actor, force)
+    )
+    return JSONResponse(status_code=200 if payload["ok"] else 409, content=payload)
+
+
+# ── Notes ───────────────────────────────────────────────────────────────
+
+
+async def list_notes(
+    tag: str | None = None,
+    status: str | None = None,
+    query: str | None = None,
+    limit: int = 500,
+) -> dict[str, Any]:
+    def run() -> list[dict[str, Any]]:
+        store = _store()
+        if query:
+            notes = store.search_notes(query)
+            if tag:
+                notes = [n for n in notes if tag in n.tags]
+            if status:
+                notes = [n for n in notes if n.status == status]
+            notes = notes[:limit]
+        else:
+            notes = store.list_notes(tag=tag, status=status, limit=limit)
+        return [_note_dict(n) for n in notes]
+
+    return {"notes": await asyncio.to_thread(run)}
+
+
+async def create_note(
+    title: str,
+    body: str = "",
+    status: str = "open",
+    tags: list[str] | None = None,
+    sprint: str = "",
+    gh: str = "",
+    assignee: str = "",
+) -> dict[str, Any]:
+    note = await asyncio.to_thread(
+        lambda: _store().create_note(
+            title=title,
+            body=body,
+            status=status,
+            tags=tags or [],
+            sprint=sprint,
+            gh=gh,
+            assignee=assignee,
+        )
+    )
+    return {"note": _note_dict(note)}
+
+
+async def get_note(note_id: str) -> dict[str, Any]:
+    note = await asyncio.to_thread(lambda: _store().get_note(note_id))
+    if note is None:
+        raise_error(f"note not found: {note_id}", "E_NOT_FOUND")
+    return {"note": _note_dict(note)}
+
+
+async def update_note(
+    note_id: str,
+    title: str | None = None,
+    body: str | None = None,
+    status: str | None = None,
+    tags: list[str] | None = None,
+    sprint: str | None = None,
+    gh: str | None = None,
+    assignee: str | None = None,
+) -> dict[str, Any]:
+    fields = {
+        key: value
+        for key, value in {
+            "title": title,
+            "body": body,
+            "status": status,
+            "tags": tags,
+            "sprint": sprint,
+            "gh": gh,
+            "assignee": assignee,
+        }.items()
+        if value is not None
+    }
+
+    note = await asyncio.to_thread(lambda: _store().update_note(note_id, **fields))
+    if note is None:
+        raise_error(f"note not found: {note_id}", "E_NOT_FOUND")
+    return {"note": _note_dict(note)}
+
+
+async def delete_note(note_id: str) -> dict[str, Any]:
+    gone = await asyncio.to_thread(lambda: _store().delete_note(note_id))
+    if not gone:
+        raise_error(f"note not found: {note_id}", "E_NOT_FOUND")
+    return {"ok": True}
+
+
+# ── Sync ────────────────────────────────────────────────────────────────
+
+
+async def sync_notes() -> dict[str, Any]:
+    added, updated, total = await asyncio.to_thread(lambda: _store().sync())
+    return {"added": added, "updated": updated, "total": total}
+
+
+# ── Descriptors ─────────────────────────────────────────────────────────
+#
+# Reads are ``public`` (the app's local-first default); writes are
+# ``authenticated``. That is a deliberate tightening of the relay this replaces:
+# the :8787 GUI was reachable only behind the first-party ``x-slo-relay`` guard,
+# so mounting a *delete* on the API as anonymous would widen exposure. When
+# ``SLO_AUTH_REQUIRED`` is off — the default — ``require_auth_if_enabled`` is a
+# no-op, so today's behaviour is unchanged; when it is on, the web client
+# already sends the bearer token through ``http-client``.
+
+BOARD_GET = ToolSpec(
+    name="planner.board.get",
+    description="Read the planner board (columns + cards) from the journal store.",
+    parameters=[],
+    execute=get_board,
+    auth_scope="public",
+    idempotent=True,
+    result={"type": "object", "properties": {"board": {"type": "object"}}},
+)
+
+BOARD_MOVE = ToolSpec(
+    name="planner.board.move",
+    description="Move a card to another board column.",
+    parameters=[
+        ToolParam("card_id", "string", "Card id (or unique prefix).", required=True),
+        ToolParam("column", "string", "Destination column name.", required=True),
+    ],
+    execute=move_card,
+    auth_scope="authenticated",
+    idempotent=False,
+    result={"type": "object", "properties": {"card": {"type": "object"}}},
+)
+
+BOARD_TRANSITION = ToolSpec(
+    name="planner.board.transition",
+    description="Engine-validated card transition with WIP enforcement and event log.",
+    parameters=[
+        ToolParam("card_id", "string", "Card id.", required=True),
+        ToolParam("to_state", "string", "Target canonical state.", required=True),
+        ToolParam("actor", "string", "Who initiated the move.", required=False),
+        ToolParam("force", "boolean", "Admin override of the WIP limit.", required=False),
+    ],
+    execute=transition_card,
+    auth_scope="authenticated",
+    idempotent=False,
+    result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
+)
+
+NOTES_LIST = ToolSpec(
+    name="planner.notes.list",
+    description="List journal notes, optionally filtered by tag/status or a text query.",
+    parameters=[
+        ToolParam("tag", "string", "Only notes carrying this tag."),
+        ToolParam("status", "string", "Only notes with this status."),
+        ToolParam("query", "string", "Substring match over title/body/tags."),
+        ToolParam("limit", "integer", "Maximum notes to return (default 500)."),
+    ],
+    execute=list_notes,
+    auth_scope="public",
+    idempotent=True,
+    result={"type": "object", "properties": {"notes": {"type": "array"}}},
+)
+
+NOTES_CREATE = ToolSpec(
+    name="planner.notes.create",
+    description="Create a journal note.",
+    parameters=[
+        ToolParam("title", "string", "Note title.", required=True),
+        ToolParam("body", "string", "Note body (Markdown)."),
+        ToolParam("status", "string", "Note status (default open)."),
+        ToolParam("tags", "array", "Tags."),
+        ToolParam("sprint", "string", "Sprint label."),
+        ToolParam("gh", "string", "GitHub issue/PR reference."),
+        ToolParam("assignee", "string", "Assignee session or person."),
+    ],
+    execute=create_note,
+    auth_scope="authenticated",
+    idempotent=False,
+    result={"type": "object", "properties": {"note": {"type": "object"}}},
+)
+
+NOTES_GET = ToolSpec(
+    name="planner.notes.get",
+    description="Read one journal note by id (or unique prefix).",
+    parameters=[ToolParam("note_id", "string", "Note id.", required=True)],
+    execute=get_note,
+    auth_scope="public",
+    idempotent=True,
+    result={"type": "object", "properties": {"note": {"type": "object"}}},
+)
+
+NOTES_UPDATE = ToolSpec(
+    name="planner.notes.update",
+    description="Update fields on a journal note (partial).",
+    parameters=[
+        ToolParam("note_id", "string", "Note id.", required=True),
+        ToolParam("title", "string", "New title."),
+        ToolParam("body", "string", "New body."),
+        ToolParam("status", "string", "New status."),
+        ToolParam("tags", "array", "New tags."),
+        ToolParam("sprint", "string", "New sprint label."),
+        ToolParam("gh", "string", "New GitHub reference."),
+        ToolParam("assignee", "string", "New assignee."),
+    ],
+    execute=update_note,
+    auth_scope="authenticated",
+    idempotent=True,
+    result={"type": "object", "properties": {"note": {"type": "object"}}},
+)
+
+NOTES_DELETE = ToolSpec(
+    name="planner.notes.delete",
+    description="Delete a journal note.",
+    parameters=[ToolParam("note_id", "string", "Note id.", required=True)],
+    execute=delete_note,
+    auth_scope="authenticated",
+    idempotent=True,
+    result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
+)
+
+SYNC = ToolSpec(
+    name="planner.sync",
+    description="Reconcile notes ↔ board (additive; never prunes).",
+    parameters=[],
+    execute=sync_notes,
+    auth_scope="authenticated",
+    idempotent=False,
+    result={
+        "type": "object",
+        "properties": {
+            "added": {"type": "integer"},
+            "updated": {"type": "integer"},
+            "total": {"type": "integer"},
+        },
+    },
+)
+
+
+# ── Routes ──────────────────────────────────────────────────────────────
+#
+# One router per capability (a ``ToolSpec`` declares *one* capability — the
+# sequence form exists for one capability crossing several times, and the
+# registry keys on ``(method, path)`` with the declaring spec's name). The
+# fragments are flattened into a single module router: ``app.include_router``
+# does not resolve nested lazily-included routers on this FastAPI version
+# (0.141), so chaining ``include_router`` produced a silent 404 mount.
+
+_router = create_router(
+    BOARD_GET,
+    RouteSpec(path="/board", summary="Planner board", envelope=False),
+    get_board,
+    prefix=PREFIX,
+    tags=("planner",),
+)
+
+for _capability, _route, _handler in (
+    (BOARD_MOVE, RouteSpec(path="/board/move", summary="Move a card", envelope=False), move_card),
+    (
+        BOARD_TRANSITION,
+        RouteSpec(path="/board/transition", summary="Engine-validated transition", envelope=False),
+        transition_card,
+    ),
+    (NOTES_LIST, RouteSpec(path="/notes", summary="List notes", envelope=False), list_notes),
+    (NOTES_CREATE, RouteSpec(path="/notes", summary="Create a note", envelope=False), create_note),
+    (
+        NOTES_GET,
+        RouteSpec(path="/notes/{note_id}", summary="Read a note", envelope=False),
+        get_note,
+    ),
+    (
+        NOTES_UPDATE,
+        RouteSpec(path="/notes/{note_id}", method="PUT", summary="Update a note", envelope=False),
+        update_note,
+    ),
+    (
+        NOTES_DELETE,
+        RouteSpec(
+            path="/notes/{note_id}", method="DELETE", summary="Delete a note", envelope=False
+        ),
+        delete_note,
+    ),
+    (SYNC, RouteSpec(path="/sync", summary="Sync notes and board", envelope=False), sync_notes),
+):
+    _router.routes.extend(
+        create_router(
+            _capability,
+            _route,
+            _handler,
+            prefix=PREFIX,
+            tags=("planner",),
+        ).routes
+    )
+
+router = _router
