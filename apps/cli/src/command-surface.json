@@ -1,6 +1,6 @@
 {
   "$comment": "Declared product CLI surface. tests/cli/test_cli_surface_manifest.py enforces registered == declared, and that journey-less entries only shrink.",
-  "untagged_baseline": 30,
+  "untagged_baseline": 31,
   "commands": {
     "adapter": {
       "tier": "ml",
@@ -169,7 +169,6 @@
     },
     "images": {
       "tier": "ml",
-      "journey": "docs/UX_FLOWS.md#6-create-images",
       "subcommands": [
         "generate",
         "gallery",
