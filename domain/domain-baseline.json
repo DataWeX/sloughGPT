@@ -22,7 +22,7 @@
   "ratchet": {
     "misfiled": 0,
     "projection": 0,
-    "debt": 4
+    "debt": 3
   },
   "dirs": {
     "agents": {
@@ -280,7 +280,7 @@
       ],
       "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
       "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "09b1a661b674ad78d20c788269ad5985a389b7ab"
+      "tree_hash": "196d238dd3b959140e6d256f8f416d27705ff987"
     },
     "knowledge": {
       "class": "core-capability",
@@ -394,19 +394,6 @@
       "note": "vision/phoneme providers (stay here per inference-facade ruling; consumers untouched)",
       "debt": null,
       "tree_hash": "833104def118896989347afd225c2ceccb1e085d"
-    },
-    "ops": {
-      "class": "core-capability",
-      "facets": [
-        "gateway"
-      ],
-      "consumers": [
-        "tests/",
-        "apps/api/"
-      ],
-      "note": "operator/health surface — overlap with api/infrastructure under review",
-      "debt": "overlap with api/infrastructure — client/core boundary review pending",
-      "tree_hash": "37c61baa5098cc7a607ae0b2cc87a73adc5ec48c"
     },
     "plugins": {
       "class": "core-capability",

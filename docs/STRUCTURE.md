@@ -46,7 +46,6 @@ never a new module beside it. Descriptions below are each package's own
 | `domain/memory`         | Memory layer - chat- and task-agnostic auto-memory facade.                    |
 | `domain/models`         | models — Pluggable model backends.                                            |
 | `domain/multimodal`     | multimodal — Vision, speech, image captioning, diffusion, TTS.                |
-| `domain/ops`            | ops — Optimized NumPy operations (fused ops, attention, softmax).             |
 | `domain/plugins`        | plugins — Plugin framework for loading and managing external plugins.         |
 | `domain/search`         | System-wide search — one query, every registered store.                       |
 | `domain/settings`       | settings — Persistent user configuration.                                     |
