@@ -263,6 +263,7 @@ BOARD_GET = ToolSpec(
     execute=get_board,
     auth_scope="public",
     idempotent=True,
+    version="1",
     result={"type": "object", "properties": {"board": {"type": "object"}}},
 )
 
@@ -276,6 +277,7 @@ BOARD_MOVE = ToolSpec(
     execute=move_card,
     auth_scope="authenticated",
     idempotent=False,
+    version="1",
     result={"type": "object", "properties": {"card": {"type": "object"}}},
 )
 
@@ -291,6 +293,7 @@ BOARD_TRANSITION = ToolSpec(
     execute=transition_card,
     auth_scope="authenticated",
     idempotent=False,
+    version="1",
     result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
 )
 
@@ -306,6 +309,7 @@ NOTES_LIST = ToolSpec(
     execute=list_notes,
     auth_scope="public",
     idempotent=True,
+    version="1",
     result={"type": "object", "properties": {"notes": {"type": "array"}}},
 )
 
@@ -324,6 +328,7 @@ NOTES_CREATE = ToolSpec(
     execute=create_note,
     auth_scope="authenticated",
     idempotent=False,
+    version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
@@ -334,6 +339,7 @@ NOTES_GET = ToolSpec(
     execute=get_note,
     auth_scope="public",
     idempotent=True,
+    version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
@@ -353,6 +359,7 @@ NOTES_UPDATE = ToolSpec(
     execute=update_note,
     auth_scope="authenticated",
     idempotent=True,
+    version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
@@ -363,6 +370,7 @@ NOTES_DELETE = ToolSpec(
     execute=delete_note,
     auth_scope="authenticated",
     idempotent=True,
+    version="1",
     result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
 )
 
@@ -373,6 +381,7 @@ SYNC = ToolSpec(
     execute=sync_notes,
     auth_scope="authenticated",
     idempotent=False,
+    version="1",
     result={
         "type": "object",
         "properties": {
