@@ -1,0 +1,46 @@
+# CI test-tooling pins — protects the pytest-testmon environment identity.
+# Card 20261204_131712 (ci(testmon): PR affected-runs re-execute all 42k tests).
+#
+# pytest-testmon keys its recording on (environment_name, system_packages,
+# python_version), where system_packages is EVERY installed distribution with
+# patch versions dropped (testmon/common.py: get_system_packages +
+# drop_patch_version). Any minor bump of any installed package changes that
+# identity, and the next PR run prints
+#
+#   testmon: The packages installed in your Python environment have been
+#   changed. All tests have to be re-executed. environment: default
+#
+# and pays the whole suite — measured 42,706 tests / 11m42s on PR #444
+# (2026-12-04), the day pytest 9.2.0, coverage 7.18.0 and pytest-testmon 2.4.1
+# were released. Runs after main's next recording selected normally again, so
+# the tax is a release-day spike, not a permanent state — but the tooling
+# layer releases often (coverage weekly-ish), which is why it is pinned.
+#
+# SCOPE: tooling only — the packages the test runner adds on top of what the
+# product imports. Product dependencies (fastapi, numpy, pydantic, ...) stay
+# unpinned on purpose: Dependabot's bumps must keep exercising the real
+# resolution, and a genuine product-dependency release is an honest
+# environment change — one full run, then main's recording heals the PR loop.
+# Do not move product deps in here; that is the separate CI-reproducibility
+# card, and it would decouple CI from the shipped dependency set.
+#
+# Both testmon writers (test-core-py and test-vm-life) install this exact file.
+# Their package sets must stay identical, or the vm-life fragment is rejected
+# at merge (scripts/merge_testmon.py --overlay refuses a second environment).
+#
+# Bump = one deliberate full run on the next PR. Update every pin together and
+# keep the transitive set complete: an unpinned dependency of a pinned tool
+# floats and re-opens exactly the churn this file closes.
+pip==26.3.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+pytest-timeout==2.4.0
+pytest-xdist==3.8.0
+pytest-testmon==2.4.1
+coverage==7.18.0
+execnet==2.1.2
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygments==2.21.0

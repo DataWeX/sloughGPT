@@ -298,3 +298,144 @@ def test_the_isolated_file_is_declared_slow_where_the_repo_declares_slowness() -
         f"{VM_LIFE} is isolated out of CI's shards but is not in "
         "scripts/slow_paths.txt — the two declarations of 'slow' have drifted"
     )
+
+
+# ── the testmon cache key carries the environment identity ──
+# Card 20261204_131712: a key of `testmon-v1-<sha>` with prefix
+# `testmon-v1-` restores whatever DB is newest. When that DB was recorded
+# under a different package set, testmon deletes it and re-executes the
+# whole suite — a FALSE HIT that logs as a successful restore
+# (measured 42,706 tests / 11m42s on PR #444). The key must therefore carry
+# testmon's own identity triple, and the save must key on the recording it
+# actually produced.
+
+TESTMON_ENV_STEP = "testmon_env"
+TESTMON_KEY_TEMPLATE = "testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}"
+TESTMON_KEY_PREFIX = "testmon-v2-${{ steps.testmon_env.outputs.hash }}-"
+TESTMON_TOOLS = REPO_ROOT / ".github" / "ci-test-tools.txt"
+
+
+def _cache_steps(job: dict) -> list[dict]:
+    return [
+        step
+        for step in job["steps"]
+        if step.get("with", {}).get("path") == ".testmondata"
+        and step.get("uses", "").startswith("actions/cache/")
+    ]
+
+
+def _env_key_step(job: dict) -> dict:
+    matches = [s for s in job["steps"] if s.get("id") == TESTMON_ENV_STEP]
+    assert len(matches) == 1, (
+        f"job needs exactly one {TESTMON_ENV_STEP!r} step, found {len(matches)}"
+    )
+    return matches[0]
+
+
+def test_every_testmon_cache_key_is_environment_scoped() -> None:
+    """Restore and save must name the same identity; a bare sha key is a false hit."""
+    jobs = _jobs()
+    for job_name in ("test-core-py", "test-vm-life"):
+        steps = _cache_steps(jobs[job_name])
+        assert len(steps) == 1, f"{job_name}: expected one testmon restore step, found {len(steps)}"
+        with_block = steps[0]["with"]
+        assert with_block["key"] == TESTMON_KEY_TEMPLATE, (
+            f"{job_name}: cache key {with_block['key']!r} does not carry testmon's "
+            "environment identity — a recording from another package set would be "
+            "restored, then deleted by testmon (PR #444: 42,706 tests, 11m42s)"
+        )
+        assert [with_block["restore-keys"].strip()] == [TESTMON_KEY_PREFIX], (
+            f"{job_name}: restore prefix {with_block['restore-keys']!r} is wider than "
+            "the identity-scoped key — restore-keys must not reach past it"
+        )
+
+    save = [
+        s
+        for s in _cache_steps(jobs["test-core-py-record-merge"])
+        if s.get("uses", "").startswith("actions/cache/save")
+    ]
+    assert len(save) == 1, "main's single-writer save step is missing"
+    assert save[0]["with"]["key"] == TESTMON_KEY_TEMPLATE, (
+        "the save keys the DB differently from the restore — PRs would never find it"
+    )
+
+
+def test_the_live_side_hashes_the_running_environment() -> None:
+    """Both recording jobs compute the key from testmon's own functions."""
+    jobs = _jobs()
+    for job_name in ("test-core-py", "test-vm-life"):
+        run = _shell_lines(_env_key_step(jobs[job_name]).get("run", ""))
+        assert "scripts/testmon_env_key.py --live" in run, (
+            f"{job_name}: identity step does not hash the live environment: {run!r}"
+        )
+
+
+def test_the_save_keys_on_the_recording_it_produced() -> None:
+    """The merge job installs nothing, so it must read the identity back from the DB."""
+    run = _shell_lines(_env_key_step(_jobs()["test-core-py-record-merge"]).get("run", ""))
+    assert "scripts/testmon_env_key.py --db .testmondata" in run, (
+        f"the save job does not derive its key from the merged recording: {run!r} — "
+        "hashing its own (empty) environment would name a key no PR can match"
+    )
+
+
+def test_both_writers_install_the_same_pinned_tooling_file() -> None:
+    """One declaration of the tooling layer, pinned, or the identity drifts.
+
+    testmon's fingerprint is every installed distribution with patch versions
+    dropped, so an unpinned tool release changes it; and the two writers must
+    resolve to the same set or the vm-life overlay is refused at merge.
+    """
+    jobs = _jobs()
+    for job_name in ("test-core-py", "test-vm-life"):
+        install = "\n".join(
+            _shell_lines(s.get("run", ""))
+            for s in jobs[job_name]["steps"]
+            if "pip" in s.get("run", "") and "install" in s.get("run", "")
+        )
+        assert f"-r {TESTMON_TOOLS.relative_to(REPO_ROOT)}" in install, (
+            f"{job_name} does not install the pinned tooling file "
+            f"({TESTMON_TOOLS.relative_to(REPO_ROOT)})"
+        )
+        assert "pip install pytest " not in install, (
+            f"{job_name} still installs the pytest stack unpinned alongside the file"
+        )
+
+    pins = {
+        line.split("==")[0]
+        for line in TESTMON_TOOLS.read_text().splitlines()
+        if line.strip() and not line.strip().startswith("#") and "==" in line
+    }
+    unpinned = [
+        line
+        for line in TESTMON_TOOLS.read_text().splitlines()
+        if line.strip() and not line.strip().startswith("#") and "==" not in line
+    ]
+    assert not unpinned, f"unpinned entries re-open the churn: {unpinned}"
+    for tool in (
+        "pytest",
+        "pytest-asyncio",
+        "pytest-cov",
+        "pytest-xdist",
+        "pytest-timeout",
+        "pytest-testmon",
+        "pip",
+    ):
+        assert tool in pins, f"{tool} is not pinned — its next release forces a full PR run"
+
+
+def test_the_identity_assumes_pytest_ini_declares_no_environment_name() -> None:
+    """scripts/testmon_env_key.py hashes environment_name='default'.
+
+    pytest-testmon's default. A `--testmon-env` in pytest.ini (or addopts)
+    would make the recorded name differ from the hashed one, and every PR
+    would miss the cache while main kept saving under a name nobody asks for.
+    """
+    pytest_ini = (REPO_ROOT / "pytest.ini").read_text()
+    shell_lines = "\n".join(
+        line for line in pytest_ini.splitlines() if not line.lstrip().startswith("#")
+    )
+    assert "--testmon-env" not in shell_lines, (
+        "pytest.ini declares a testmon environment name — update "
+        "scripts/testmon_env_key.py::ENVIRONMENT_NAME to match"
+    )
