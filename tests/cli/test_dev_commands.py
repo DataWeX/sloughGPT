@@ -1043,6 +1043,35 @@ class TestCmdDevFailureReporting:
         kv = [c[0] for c in mock_log.key_value.call_args_list]
         assert ("web", "port 4591 in use") in kv, f"no web remediation: {kv}"
 
+    def test_cmd_dev_leaves_no_poll_thread_behind(self, mock_log, monkeypatch, tmp_path):
+        """A normal `cmd_dev --web` shutdown must not leak its poll thread.
+
+        _poll_services runs on a daemon thread (named `slo-dev-poll`) and only
+        the signal handler sets `shutdown[0]`, so without an explicit join in
+        the finally a plain stop left it looping its full API_STARTUP_TIMEOUT*2
+        budget (~180s) *after* `cmd_dev` returned. That thread then woke during
+        a later test that patches `commands.dev.time`, called the shared mock's
+        `time.sleep`, and corrupted the test's sleep counter — the CI-only
+        `test_sigint_in_final_wait_sleep` flake (observed counts 10/11/13).
+
+        This drives the both-alive-never-ready path with REAL sleeps so the poll
+        thread is guaranteed still alive when `cmd_dev` returns; the finally
+        must join it. (`FakeDashboard.serve` caps at ~8s; real sleeps are fine.)
+        """
+        import time as real_time
+
+        mod, ctx = self._scaffold(monkeypatch, tmp_path, [])  # both alive, never ready
+        with ExitStack() as stack:
+            for c in ctx:
+                stack.enter_context(c)
+            # Real sleeps: the poll thread must still be mid-loop when `cmd_dev`
+            # returns, so a missing join is observable.
+            mod.time.sleep.side_effect = real_time.sleep
+            mod.cmd_dev(self._args())
+
+        alive = [t.name for t in threading.enumerate() if "poll" in t.name and t.is_alive()]
+        assert not alive, f"cmd_dev returned with its poll thread still alive: {alive}"
+
 
 class TestApiOnlySignalHandling:
     """_cmd_api_only must own its spawned API on every exit path."""
