@@ -18,6 +18,7 @@ import struct
 import sys
 import tempfile
 import termios
+import threading
 import time
 
 import pytest
@@ -291,6 +292,12 @@ class _TuiSession:
         self.rows = rows
         self.cols = cols
         self.buf = b""
+        # One increment per non-empty read of the pty. The TUI renders at the
+        # end of every event-loop iteration (`set_cursor` always emits a CUP
+        # sequence), so a burst is evidence that the child completed an
+        # iteration — see `_settle`.
+        self.bursts = 0
+        self.eof = False
         self.screen = _Screen(rows, cols)
         # Scratch paths live in the system temp dir, one directory per process.
         # The previous defaults hardcoded a machine-specific directory that does
@@ -311,6 +318,17 @@ class _TuiSession:
             os._exit(0)
 
     def _child(self) -> None:
+        # Drop the trace function inherited across fork(). Under CI's
+        # `--cov=domain` that is coverage's CTracer, and it traces *every line*
+        # the TUI executes — including the per-iteration render — so the child
+        # can still be waking up when `_settle`'s quiet window closes, and the
+        # test reads a frame painted before the keystroke (main `test-core-py`
+        # red, 2026-12-04: DOWN/Ctrl+Left/X never processed). The inherited data
+        # never reaches the parent anyway: the child ends in os._exit() without
+        # saving, so its in-memory coverage copy is discarded. Clear it here,
+        # before the optional own-coverage opt-in below installs one.
+        sys.settrace(None)
+        threading.settrace(None)
         cov = None
         if os.environ.get("TUI_LIVE_COV"):
             import coverage
@@ -387,14 +405,23 @@ class _TuiSession:
             try:
                 data = os.read(self.fd, 65536)
             except OSError:
+                self.eof = True
                 break
             if not data:
+                self.eof = True
                 break
             self.buf += data
+            self.bursts += 1
             self.screen.feed(data)
         return self.buf
 
-    def _settle(self, quiet: int = 4, step: float = 0.05, timeout: float = 4.0) -> bool:
+    def _settle(
+        self,
+        quiet: int = 4,
+        step: float = 0.05,
+        timeout: float = 4.0,
+        min_bursts: int = 2,
+    ) -> bool:
         """Block until the screen has stopped changing.
 
         `write` and `keys` slept a fixed 0.15/0.2 s and returned whether or not
@@ -406,17 +433,44 @@ class _TuiSession:
         a different test each run, which is why the failures never repeated
         themselves.
 
-        Waiting for quiescence asks the only question that matters — has the
-        screen finished changing? — over `quiet` consecutive identical reads.
-        It can only *extend* a wait: nothing is asserted any earlier than
-        before, and a screen that never settles gives up at `timeout`.
+        Waiting for quiescence alone was not enough, and that is the remaining
+        hole this closes. "The screen has not changed for a while" is also true
+        of a child that has not *started* on the input yet: on a loaded CI
+        runner (xdist + `--cov=domain`, whose tracer the forked child inherits)
+        the child can take longer than the quiet window to wake up, and the
+        assertion then reads the frame from before the keystroke. CI showed
+        exactly that — `λ echo alpha` still on the input row after DOWN, and a
+        typed `X` missing after Ctrl+Left: nothing had been processed, the
+        screen had merely been still.
+
+        So quiescence is only accepted after the child has completed
+        `min_bursts` event-loop iterations since we started waiting. A burst is
+        something the child cannot fake: the loop ends every iteration in
+        `set_cursor`, which emits regardless of whether the frame changed (a
+        caret-only move, or a key the UI ignores). The first burst may belong
+        to an iteration whose `read_key` began before our write; the second is
+        from an iteration that started after it, so a buffered keystroke has
+        been read. The loop blocks in `read_key(0.1)` when idle, so this is
+        bounded; a child that has exited is not waited for at all.
+
+        Quiescence compares the caret too, not just text, because word-motion
+        keys change only the caret position. It can only *extend* a wait:
+        nothing is asserted any earlier than before, and a screen that never
+        settles gives up at `timeout`.
         """
         end = time.time() + timeout
+        start = self.bursts
         prev = None
         same = 0
-        while time.time() < end:
+        while time.time() < end and not self.eof:
             self.feed(step)
-            cur = self.screen.text()
+            cur = (self.screen.text(), self.screen.r, self.screen.c)
+            if self.bursts - start < min_bursts:
+                # Not enough progress yet: a still screen here is stale, not
+                # settled. Drop any partial quiescence and keep waiting.
+                prev = cur
+                same = 0
+                continue
             if cur == prev:
                 same += 1
                 if same >= quiet:
