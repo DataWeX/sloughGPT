@@ -101,6 +101,71 @@ class TestLogitProcessors:
         assert out[0, 0] == 0.5
 
 
+# ── SloTransformer._sample_token nucleus filter ────────────────────────────
+
+
+class TestSampleTokenNucleus:
+    """The nucleus filter must never empty the vocabulary.
+
+    Regression (main run 47345178136, job 145092798799): a peaked distribution
+    let the top token carry more than ``top_p`` of the mass, every entry was cut
+    to ``-inf``, ``exp(logits - logits.max())`` became nan and ``np.random.choice``
+    raised "probabilities contain NaN" — about 4% of unseeded tiny-model
+    generations. ``_apply_top_p`` already kept its argmax; ``_sample_token`` did not.
+    """
+
+    @staticmethod
+    def _model():
+        return SloTransformer(vocab_size=8, n_embed=8, n_layer=1, n_head=1, max_seq_len=16)
+
+    @staticmethod
+    def _peaked(vocab_size=8, hot=3, logit=10.0):
+        logits = np.zeros((1, vocab_size))
+        logits[0, hot] = logit
+        return logits
+
+    def test_peaked_logits_keep_the_argmax(self):
+        model = self._model()
+        # 50 draws: with the top token holding >99.99% of the mass, every draw
+        # is the argmax — the old code raised on the first one.
+        for _ in range(50):
+            sampled = model._sample_token(self._peaked(), 0.5, None, 0.9, 1.0, set())
+            assert sampled == 3
+
+    def test_peaked_logits_at_unit_temperature(self):
+        model = self._model()
+        sampled = model._sample_token(self._peaked(logit=20.0), 1.0, None, 0.5, 1.0, set())
+        assert sampled == 3
+
+    def test_uniform_logits_still_truncate_at_the_nucleus(self):
+        model = self._model()
+        # Near-uniform but ordered: top_p=0.5 keeps the head of the ranking only.
+        logits = np.array([[0.1, 0.05, 0.0, -0.05, -0.1, -0.15, -0.2, -0.25]])
+        seen = {model._sample_token(logits.copy(), 1.0, None, 0.5, 1.0, set()) for _ in range(200)}
+        assert seen, "nucleus sampling drew nothing"
+        assert 7 not in seen, "the nucleus kept the tail token"
+        assert len(seen) <= 4, f"nucleus did not truncate: {sorted(seen)}"
+
+    def test_single_finite_logit_is_sampled(self):
+        model = self._model()
+        logits = np.full((1, 8), -np.inf)
+        logits[0, 5] = 1.0
+        assert model._sample_token(logits, 1.0, None, None, 1.0, set()) == 5
+
+    def test_all_masked_logits_do_not_crash(self):
+        model = self._model()
+        logits = np.full((1, 8), -np.inf)
+        sampled = model._sample_token(logits, 1.0, None, None, 1.0, set())
+        assert 0 <= sampled < 8
+
+    def test_sample_from_logits_peaked_top_p_keeps_the_argmax(self):
+        # The sibling path already had the floor; lock both implementations to
+        # the same invariant so they cannot diverge again.
+        logits = self._peaked(hot=5)
+        for _ in range(20):
+            assert _sample_from_logits(logits.copy(), temperature=1.0, top_p=0.9) == 5
+
+
 # ── generate (high-level) ──────────────────────────────────────────────────
 
 
