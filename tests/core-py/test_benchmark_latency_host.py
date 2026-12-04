@@ -52,3 +52,63 @@ def test_host_snapshot_carries_clock_share_when_cpufreq_is_exposed():
     assert 0 < snap["cpu_pct_of_max"] <= 100
     assert snap["cpu_mhz_mean"] <= snap["cpu_boost_mhz"]
     assert isinstance(snap["cpu_governor"], str) and snap["cpu_governor"]
+
+
+def _fake_cpu(
+    root: Path,
+    *,
+    cur_khz: int,
+    scaling_max_khz: int,
+    cpuinfo_max_khz: int | None,
+) -> Path:
+    """One cpu with a cpufreq policy dir, so the snapshot is testable off-host."""
+    freq = root / "cpu0" / "cpufreq"
+    freq.mkdir(parents=True)
+    (freq / "scaling_cur_freq").write_text(f"{cur_khz}\n")
+    (freq / "scaling_max_freq").write_text(f"{scaling_max_khz}\n")
+    if cpuinfo_max_khz is not None:
+        (freq / "cpuinfo_max_freq").write_text(f"{cpuinfo_max_khz}\n")
+    (freq / "scaling_governor").write_text("powersave\n")
+    return root
+
+
+def test_cpu_clock_snapshot_uses_hardware_ceiling_not_policy_max(tmp_path):
+    """intel_pstate/HWP: cur can exceed scaling_max_freq (boost). The ratio
+    must use cpuinfo_max_freq and stay <= 100 (main run 47332898037: 131)."""
+    root = _fake_cpu(
+        tmp_path,
+        cur_khz=2_600_000,
+        scaling_max_khz=2_000_000,
+        cpuinfo_max_khz=4_100_000,
+    )
+    snap = bl._cpu_clock_snapshot(root)
+
+    assert snap["cpu_pct_of_max"] == 63  # 2600 / 4100, not 2600 / 2000
+    assert snap["cpu_boost_mhz"] == 4100
+    assert snap["cpu_mhz_mean"] <= snap["cpu_boost_mhz"]
+
+
+def test_cpu_clock_snapshot_clamps_when_cur_exceeds_every_ceiling(tmp_path):
+    root = _fake_cpu(
+        tmp_path,
+        cur_khz=4_200_000,
+        scaling_max_khz=4_100_000,
+        cpuinfo_max_khz=4_100_000,
+    )
+    snap = bl._cpu_clock_snapshot(root)
+
+    assert snap["cpu_pct_of_max"] == 100
+    assert snap["cpu_boost_mhz"] >= snap["cpu_mhz_mean"]
+
+
+def test_cpu_clock_snapshot_without_hardware_max_falls_back_to_policy(tmp_path):
+    root = _fake_cpu(
+        tmp_path,
+        cur_khz=800_000,
+        scaling_max_khz=4_100_000,
+        cpuinfo_max_khz=None,
+    )
+    snap = bl._cpu_clock_snapshot(root)
+
+    assert snap["cpu_pct_of_max"] == 20
+    assert snap["cpu_boost_mhz"] == 4100
