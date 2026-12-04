@@ -6,14 +6,15 @@ Single source of truth for navigation. Read this first.
 
 ## Core (read these)
 
-| Doc                        | Purpose                                                    |
-| -------------------------- | ---------------------------------------------------------- |
-| **PYTHON_FIRST.md**        | How we write code — import → call → result                 |
-| **PRODUCT_ENGINEERING.md** | What we build and why                                      |
-| **ROADMAP.md**             | What's done, what's next                                   |
-| **AGENT_SYNC.md**          | Cross-session work sync — read first, update when you push |
-| **AGENT_V3.md**            | Agent v3 plan — resources we own vs. gaps to build (product knowledge) |
-| **AGENTS.md**              | Rules for AI agents (root)                                 |
+| Doc                           | Purpose                                                                |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| **PYTHON_FIRST.md**           | How we write code — import → call → result                             |
+| **PRODUCT_ENGINEERING.md**    | What we build and why                                                  |
+| **ROADMAP.md**                | What's done, what's next                                               |
+| **AGENT_SYNC.md**             | Cross-session work sync — read first, update when you push             |
+| **AGENT_V3.md**               | Agent v3 plan — resources we own vs. gaps to build (product knowledge) |
+| **AGENTS.md**                 | Rules for AI agents (root)                                             |
+| **PRODUCT_TO_GEN_HANDOFF.md** | Product → Gen handoff: how product steers a build, Gen realises it     |
 
 ## Architecture
 
