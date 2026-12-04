@@ -1,6 +1,6 @@
 {
   "$comment": "Declared product CLI surface. tests/cli/test_cli_surface_manifest.py enforces registered == declared, and that journey-less entries only shrink.",
-  "untagged_baseline": 30,
+  "untagged_baseline": 31,
   "commands": {
     "adapter": {
       "tier": "ml",
@@ -169,7 +169,8 @@
     },
     "images": {
       "tier": "ml",
-      "journey": "docs/UX_FLOWS.md#6-create-images",
+      "journey": null,
+      "note": "The 'Create Images' chat tool-mode journey was retired (b336a7955 / 76ae88b37); the CLI group survives as a Media tool command.",
       "subcommands": [
         "generate",
         "gallery",
