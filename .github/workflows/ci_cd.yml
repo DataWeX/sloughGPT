@@ -573,7 +573,10 @@ jobs:
           # apps/api/server FIRST so `tests` resolves to the server test
           # package -- repo-root tests/ shadows it otherwise (the standing
           # test_support collection errors). Root + shared packages follow.
-          PYTHONPATH: ${{ github.workspace }}/apps/api/server:${{ github.workspace }}:${{ github.workspace }}/packages/downcraft
+          # grib/planner src roots: `routers/planner.py` binds the repo's own
+          # journal store + kanban engine, so the boot router set needs them
+          # (same roots `scripts/python` supplies).
+          PYTHONPATH: ${{ github.workspace }}/apps/api/server:${{ github.workspace }}:${{ github.workspace }}/packages/downcraft:${{ github.workspace }}/packages/grib/src:${{ github.workspace }}/packages/planner/src
         # --cov=src pointed at a directory that does not exist; the server
         # code lives in these packages.
         run: python -m pytest tests/ --cov=infrastructure --cov=routers --cov=controllers --cov-report=term-missing --cov-fail-under=30 -q --tb=short
