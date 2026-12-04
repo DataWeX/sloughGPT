@@ -6480,12 +6480,22 @@ class SloTransformer(SloNet):
             sorted_logits = logits[sorted_idx]
             cumsum = np.cumsum(np.exp(sorted_logits - sorted_logits.max()))
             cutoff = cumsum > top_p * cumsum[-1]
+            # The nucleus never empties the vocabulary. When the top token alone
+            # carries more than ``top_p`` of the mass every entry is cut, and then
+            # ``exp(-inf - (-inf))`` is nan — the argmax stays the floor, the same
+            # invariant ``_apply_top_p`` encodes as ``remove[:, 0] = False``.
+            cutoff[0] = False
             sorted_logits[cutoff] = -np.inf
             logits = np.full_like(logits, -np.inf)
             logits[sorted_idx] = sorted_logits
-        probs = np.exp(logits - logits.max())
-        probs = probs / probs.sum()
-        return int(np.random.choice(len(probs), p=probs))
+        peak = logits.max()
+        if not np.isfinite(peak):
+            # Nothing finite to sample from (a fully masked vector, or logits
+            # that overflowed): return the best surviving token rather than a nan
+            # probability vector that np.random.choice rejects.
+            return int(np.argmax(np.where(np.isnan(logits), -np.inf, logits)))
+        probs = np.exp(logits - peak)
+        return int(np.random.choice(len(probs), p=probs / probs.sum()))
 
     def generate_numpy(
         self,
