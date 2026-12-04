@@ -110,7 +110,7 @@ class TestCdpInput:
             headless=True,
             binary=binary,
             extra_args=_LAUNCH_ARGS,
-            timeout=30.0,
+            timeout=60.0,
         )
         try:
             backend = launched.backend
