@@ -314,7 +314,10 @@ class TestJourneyProbe:
         result = journey_probe.run_probe(True)
 
         assert report_path.exists()
-        assert calls == {"flows": 13, "headed": False, "strict_errors": False}
+        # The probe sweeps len(journeys.FLOWS) flows (journey._sweep feeds the
+        # runner list(journeys.FLOWS)); assert against that source rather than
+        # a hardcoded count so the test tracks the registry as it evolves.
+        assert calls == {"flows": len(journeys.FLOWS), "headed": False, "strict_errors": False}
         assert result.ok is True
         assert _finding(result, "journey.flows").severity == Severity.OK
 
