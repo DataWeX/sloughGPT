@@ -72,23 +72,38 @@ def _read_sysfs_int(path: Path) -> int | None:
         return None
 
 
-def _cpu_clock_snapshot() -> dict:
+CPU_ROOT = Path("/sys/devices/system/cpu")
+
+
+def _cpu_clock_snapshot(root: Path = CPU_ROOT) -> dict:
     """Mean/max CPU clock (MHz) + governor, when cpufreq is exposed.
 
     Absent on macOS/Windows/containers without cpufreq — never fatal, just
     an absent field. ``cpu_pct_of_max`` is the headline: <50% means the
     numbers below are not comparable to a baseline measured at full clock.
+
+    The ceiling is the **hardware** maximum (``cpuinfo_max_freq``) when it is
+    exposed, not the current policy maximum (``scaling_max_freq``): on a
+    boosting box (intel_pstate/HWP) ``scaling_cur_freq`` can exceed the policy
+    max, which made the ratio read 131% and reddened CI (run 47332898037,
+    ``test_host_snapshot_carries_clock_share_when_cpufreq_is_exposed``). The
+    ratio is clamped to 100 so "at or above full clock" is the strongest
+    claim a throttled box can never reach. ``cpu_boost_mhz`` is the highest
+    clock we can attribute (ceiling or observed, whichever is larger), so
+    ``cpu_mhz_mean <= cpu_boost_mhz`` always holds.
     """
     cur: list[int] = []
-    maxima: list[int] = []
-    for cpu_dir in sorted(Path("/sys/devices/system/cpu").glob("cpu[0-9]*")):
-        cur_khz = _read_sysfs_int(cpu_dir / "cpufreq" / "scaling_cur_freq")
+    ceilings: list[int] = []
+    for cpu_dir in sorted(root.glob("cpu[0-9]*")):
+        freq_dir = cpu_dir / "cpufreq"
+        cur_khz = _read_sysfs_int(freq_dir / "scaling_cur_freq")
         if cur_khz is None:
             continue
         cur.append(cur_khz // 1000)
-        max_khz = _read_sysfs_int(cpu_dir / "cpufreq" / "scaling_max_freq")
-        if max_khz:
-            maxima.append(max_khz // 1000)
+        for name in ("cpuinfo_max_freq", "scaling_max_freq"):
+            max_khz = _read_sysfs_int(freq_dir / name)
+            if max_khz:
+                ceilings.append(max_khz // 1000)
     if not cur:
         return {}
 
@@ -97,15 +112,15 @@ def _cpu_clock_snapshot() -> dict:
         "cpu_mhz_min": min(cur),
         "cpu_mhz_max": max(cur),
     }
-    governor = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+    governor = root / "cpu0" / "cpufreq" / "scaling_governor"
     try:
         snap["cpu_governor"] = governor.read_text().strip()
     except OSError:
         pass
-    if maxima:
-        top = max(maxima)
+    if ceilings:
+        top = max(max(ceilings), max(cur))
         snap["cpu_boost_mhz"] = top
-        snap["cpu_pct_of_max"] = round(100 * (sum(cur) / len(cur)) / top)
+        snap["cpu_pct_of_max"] = min(100, round(100 * (sum(cur) / len(cur)) / top))
     return snap
 
 
