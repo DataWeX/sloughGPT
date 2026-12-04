@@ -871,7 +871,7 @@ class StartupOrchestrator:
             logger.info("Phase: W&B skipped (enable with SLO_WANDB=1)", extra={"tag": "START"})
             return
         try:
-            from domain.ops._internal.wandb_server import start_wandb_server_background
+            from domain.infrastructure._internal.wandb_server import start_wandb_server_background
 
             async def _start():
                 try:

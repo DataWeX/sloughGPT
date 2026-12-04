@@ -905,7 +905,7 @@
       "kind": "grandfathered",
       "count": 1
     },
-    "domain/ops/_internal/wandb_server.py::start_wandb_server_background._loop": {
+    "domain/infrastructure/_internal/wandb_server.py::start_wandb_server_background._loop": {
       "reason": "stage-4 grandfathered async escape: micro-I/O / short compute stays per the duration rule (charter stage 4)",
       "kind": "grandfathered",
       "count": 4
