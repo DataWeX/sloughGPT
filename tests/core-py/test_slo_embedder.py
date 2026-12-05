@@ -191,6 +191,11 @@ def test_train_embedder_too_few():
         train_embedder(["only one"], epochs=1)
 
 
+# The "no longer owns the update loop" source-marker gate lives in
+# tests/test_embedder_consolidation.py — this module is wholly @slow-marked, so
+# a gate here would never run in the default (non-slow) CI selection.
+
+
 # ---------------------------------------------------------------------------
 # SloTextEmbedder save/load/embed
 # ---------------------------------------------------------------------------

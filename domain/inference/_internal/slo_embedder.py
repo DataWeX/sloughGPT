@@ -528,7 +528,8 @@ def train_embedder(
     Returns:
         dict with training stats
     """
-    from domain.training._internal.slonet import SloAdam, Tensor
+    from domain.training._internal.slonet import Tensor, create_optimizer
+    from domain.training._internal.training_handler import clip_gradients
 
     if len(texts) < 2:
         raise ValueError("Need at least 2 text samples for contrastive training")
@@ -551,7 +552,9 @@ def train_embedder(
 
     # 2. Build encoder
     encoder = _build_encoder(actual_vocab, embed_dim, max_seq_len, n_heads, n_layers)
-    optimizer = SloAdam(lr=lr)
+    # ONE optimizer creation site (create_optimizer → SloAdamW + decoupled
+    # decay); the embedder keeps its legacy decay default (0.0, no decay).
+    optimizer = create_optimizer(lr=lr, weight_decay=0.0, max_grad_norm=None)
     params = encoder.parameters()
     logger.info("Encoder params: %d tensors", len(params), extra={"tag": "INFRA"})
 
@@ -657,15 +660,12 @@ def train_embedder(
             epoch_constraint += constraint_loss
             n_batches += 1
 
-            # Clip gradients to prevent explosion
-            for p in params:
-                if p.grad is not None:
-                    g = p.grad.data
-                    norm = np.linalg.norm(g)
-                    if norm > 1.0:
-                        p.grad.data = g / norm
+            # Clip gradients to prevent explosion — shared clip_gradients seam
+            # (threshold 1.0 preserved; clip_gradients no-ops when max_norm <= 0).
+            clip_gradients(params, 1.0)
 
-            # Step optimizer (SloAdam.step sets p.grad=None internally)
+            # Step optimizer via the shared creation site (SloAdamW + decoupled
+            # decay; the shared step performs backward → clip → step → zero).
             optimizer.step(params)
 
         avg_loss = epoch_loss / max(n_batches, 1)
