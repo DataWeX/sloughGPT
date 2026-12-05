@@ -49,7 +49,9 @@ __all__ = ["NotesController", "NoteValidationError", "NoteStoreError"]
 
 #: Fields a note may carry, per dialect. The controller rejects anything else
 #: rather than letting a store drop it silently.
-_PLANNER_FIELDS = frozenset({"title", "body", "status", "tags", "sprint", "gh", "assignee"})
+_PLANNER_FIELDS = frozenset(
+    {"title", "body", "status", "tags", "sprint", "gh", "assignee", "author"}
+)
 _LEGACY_FIELDS = _PLANNER_FIELDS | {"author"}
 
 #: Both stores are asked for far more than the caller wants: the legacy store

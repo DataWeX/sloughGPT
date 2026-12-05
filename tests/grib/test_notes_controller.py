@@ -66,8 +66,9 @@ def test_rejects_unknown_store():
         NotesController(object())
 
 
-def test_fields_differ_per_dialect(store, legacy):
-    assert "author" not in NotesController(store).fields
+def test_author_is_storable_on_both_dialects(store, legacy):
+    """The GUI exposes author, so the journal must store it (20261113_064113)."""
+    assert "author" in NotesController(store).fields
     assert "author" in NotesController(legacy).fields
 
 
@@ -107,16 +108,15 @@ def test_create_rejects_non_string_body(ctrl):
         ctrl.create("Task", body=42)
 
 
-def test_create_rejects_author_on_planner_store(ctrl):
-    """PlannerStore has no ``author`` — a silent drop would be data loss."""
-    with pytest.raises(NoteValidationError, match="author.*not storable by the planner store"):
-        ctrl.create("Task", author="mana")
+def test_create_stores_author_on_planner_store(ctrl, store):
+    note = ctrl.create("Task", author="mana")
+    assert store.get_note(note.id).author == "mana"
 
 
-def test_update_rejects_author_on_planner_store(ctrl, store):
+def test_update_stores_author_on_planner_store(ctrl, store):
     note = ctrl.create("Task")
-    with pytest.raises(NoteValidationError, match="author.*not storable"):
-        ctrl.update(note.id, author="mana")
+    assert ctrl.update(note.id, author="mana") is not None
+    assert store.get_note(note.id).author == "mana"
     assert store.get_note(note.id).title == "Task"
 
 
@@ -305,10 +305,10 @@ def test_stats_counts_today(corpus, store):
 # ── Read model: to_dict ───────────────────────────────────────────────────
 
 
-def test_to_dict_omits_author_on_planner_note(ctrl):
-    note = ctrl.create("Task")
+def test_to_dict_includes_author_on_planner_note(ctrl):
+    note = ctrl.create("Task", author="mana")
     payload = NotesController.to_dict(note)
-    assert "author" not in payload
+    assert payload["author"] == "mana"
     assert payload["title"] == "Task"
     assert payload["tags"] == []
 
