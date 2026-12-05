@@ -78,6 +78,11 @@ const {
   mockRemoveBookmark,
   mockIsBookmarked,
   mockClipboardWrite,
+  mockCompanionGetInfo,
+  mockCompanionGetPrompt,
+  mockCompanionChat,
+  mockVoiceTts,
+  mockVoicePlayAudio,
 } = vi.hoisted(() => ({
   mockPush: vi.fn(),
   mockReplace: vi.fn(),
@@ -99,6 +104,11 @@ const {
   mockRemoveBookmark: vi.fn(),
   mockIsBookmarked: vi.fn(),
   mockClipboardWrite: vi.fn(),
+  mockCompanionGetInfo: vi.fn(),
+  mockCompanionGetPrompt: vi.fn(),
+  mockCompanionChat: vi.fn(),
+  mockVoiceTts: vi.fn(),
+  mockVoicePlayAudio: vi.fn(),
 }))
 
 const state = vi.hoisted(() => ({
@@ -129,6 +139,16 @@ vi.mock('@/lib/controllers', () => ({
   modelController: { list: mockModelList, getHealth: mockGetHealth },
 }))
 vi.mock('@/lib/chat-controller', () => ({ chatController: { getSuggestions: mockGetSuggestions } }))
+vi.mock('@/lib/companion-controller', () => ({
+  companionController: {
+    getInfo: mockCompanionGetInfo,
+    getPrompt: mockCompanionGetPrompt,
+    chat: mockCompanionChat,
+  },
+}))
+vi.mock('@/lib/voice-controller', () => ({
+  voiceController: { tts: mockVoiceTts, playAudio: mockVoicePlayAudio },
+}))
 vi.mock('@/lib/generation-config-controller', () => ({
   generationConfigController: { update: vi.fn() },
 }))
@@ -474,6 +494,16 @@ beforeEach(() => {
   state.ui.showSettings = false
   state.ui.toolPanelOpen = false
   mockSearchParamsGet.mockReturnValue(null)
+  mockCompanionGetInfo.mockResolvedValue({ traits: { name: 'Rhea' } })
+  mockCompanionGetPrompt.mockResolvedValue({ system_prompt: 'You are Rhea, a warm friend.' })
+  mockCompanionChat.mockResolvedValue({ response: 'Hello from Rhea.' })
+  mockVoiceTts.mockResolvedValue({
+    audio: 'AAAA',
+    duration_ms: 100,
+    backend: 'server',
+    sample_rate: 24000,
+  })
+  mockVoicePlayAudio.mockResolvedValue(undefined)
   mockModelList.mockResolvedValue([{ id: 'gpt2', description: 'A small model' }])
   mockGetSuggestions.mockResolvedValue([{ text: 'Tell me a story', icon: '🧠' }])
   mockIsBookmarked.mockReturnValue(false)
@@ -695,5 +725,41 @@ describe('ChatPage', () => {
     mockSearchParamsGet.mockImplementation((key: string) => (key === 'mode' ? 'write' : null))
     await renderChat()
     expect(screen.getAllByTestId('dynamic').length).toBe(8)
+  })
+
+  it('keeps plain /chat a plain text chat — no companion identity by default', async () => {
+    await renderChat()
+    expect(screen.queryByText('Companion conversation')).toBeNull()
+    expect(screen.queryByLabelText('Your name')).toBeNull()
+    expect(screen.queryByLabelText('Your mood')).toBeNull()
+    expect(mockCompanionGetInfo).not.toHaveBeenCalled()
+    expect(mockCompanionGetPrompt).not.toHaveBeenCalled()
+  })
+
+  it('shows the companion identity only when entered from the plugin panel', async () => {
+    mockSearchParamsGet.mockImplementation((key: string) => (key === 'companion' ? '1' : null))
+    await renderChat()
+    expect(screen.getByText('Companion conversation')).toBeTruthy()
+    expect(screen.getByLabelText('Your name')).toBeTruthy()
+    expect(screen.getByLabelText('Your mood')).toBeTruthy()
+    expect(screen.getByLabelText('Speak with companion')).toBeTruthy()
+    expect(screen.getByLabelText('Replay last companion reply')).toBeTruthy()
+    // Personality comes from Personalities; with no soul loaded the strip
+    // falls back to the generic label.
+    await waitFor(() => expect(screen.getByText(/with Companion/)).toBeTruthy())
+  })
+
+  it('routes plain /chat sends through the one engine, never /companion/chat', async () => {
+    await renderChat()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Chat input'), { target: { value: 'hey Rhea' } })
+    })
+    await act(async () => {
+      screen.getByTestId('send-btn').click()
+    })
+    await waitFor(() => {
+      expect(mockSendMessage).toHaveBeenCalled()
+    })
+    expect(mockCompanionChat).not.toHaveBeenCalled()
   })
 })

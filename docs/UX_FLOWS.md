@@ -185,6 +185,18 @@ unregistered heading is allowed; register it when the sweep exists.
 4. Tap "Run a check" → results appear in the same panel, plain language
 5. Flip the switch off → panel gone; the app works exactly as before
 
+**Built-in companion ability:**
+
+- The same Plugins list includes "Companion — Avatar"; its switch
+  reveals the avatar, your name and mood, a Context core (memory) toggle,
+  and "Open companion chat"
+- Personality is not configured here — souls live under Personalities and
+  the loaded soul rides the one chat turn
+- "Open companion chat" opens the one chat composer with that identity
+  attached; plain `/chat` stays generic
+- Speak opens the existing voice overlay and Replay repeats the last reply;
+  typed and spoken turns share one transcript and `POST /chat`
+
 **What they should NOT see:**
 
 - File names, Python, "plugin class", module paths, or load-error stack traces
@@ -192,6 +204,8 @@ unregistered heading is allowed; register it when the sweep exists.
 - Anything broken when a plugin is off — off means gone, not error
 - A plugin taking over the home screen or sidebar — abilities live in their
   panel
+- Companion identity on plain `/chat`, a second chat page or endpoint, or a
+  new audio stack
 
 ---
 

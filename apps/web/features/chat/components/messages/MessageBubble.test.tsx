@@ -473,6 +473,26 @@ describe('MessageBubble', () => {
       expect(footer.textContent).toContain('50.0 tok/s · 100 tok · 2.0s')
     })
 
+    it('labels a companion turn inside the shared frame', () => {
+      const { container } = render(
+        <MessageBubble
+          content="hello"
+          role="assistant"
+          timestamp={new Date()}
+          showTimestamp
+          speaker="Rhea"
+        />,
+      )
+      const footer = container.querySelector('[data-message-frame-footer]')!
+      expect(footer.textContent).toContain('Rhea')
+      expect(footer.textContent).toContain('Companion')
+      expect(
+        container
+          .querySelector('[role="article"][aria-label="Message from Rhea"]')
+          ?.getAttribute('aria-label'),
+      ).toBe('Message from Rhea')
+    })
+
     it('renders no message index numbers (sub-decision: removed entirely)', () => {
       const { container } = render(
         <MessageBubble content="hi" role="assistant" timestamp={new Date()} showTimestamp />,

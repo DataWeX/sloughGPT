@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook, act, cleanup } from '@testing-library/react'
 import { useVoiceChat, VoiceSettings } from './useVoiceChat'
 import { voiceController } from '@/lib/voice-controller'
+import { chatController } from '@/lib/chat-controller'
 
 // Mock the controllers
 vi.mock('@/lib/chat-controller', () => ({
@@ -246,6 +247,45 @@ describe('useVoiceChat', () => {
     })
 
     expect(voiceController.tts).toHaveBeenCalledWith('test response', 'nova')
+  })
+
+  it('carries the loaded persona prompt into the same /chat stream', async () => {
+    vi.mocked(voiceController.tts).mockResolvedValue({
+      audio: 'AAAA',
+      duration_ms: 100,
+      backend: 'server',
+      sample_rate: 24000,
+    })
+    const systemPrompt = 'You are Rhea.\nThe user is Mana.'
+    const { result } = renderHook(() =>
+      useVoiceChat({ onMessage: vi.fn(), systemPrompt, useContextCore: true }),
+    )
+    // Default auto-resume starts a fresh listening session (which clears the
+    // response text) — turn it off so the assertion sees the completed turn.
+    act(() => result.current.updateSettings({ autoResume: false, streamingTTS: false }))
+
+    await act(async () => {
+      result.current.startListening()
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    act(() => {
+      mockRec.handlers.result?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'hello', confidence: 0.9 }, length: 1 }],
+      } as any)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500)
+      await vi.advanceTimersByTimeAsync(500)
+      await Promise.resolve()
+    })
+
+    expect(chatController.stream).toHaveBeenCalledWith(
+      'hello',
+      expect.objectContaining({ system_prompt: systemPrompt, use_context_core: true }),
+    )
+    expect(result.current.responseText).toBe('test response')
+    expect(voiceController.tts).toHaveBeenCalledWith('test response', undefined)
   })
 
   it('stopListening resets to idle', async () => {

@@ -85,6 +85,8 @@ export const chatController = {
       max_tokens?: number
       temperature?: number
       waitForModel?: boolean
+      /** Loaded persona identity — a turn-layer field on the same /chat request. */
+      system_prompt?: string
       session_id?: string
       use_consciousness?: boolean
       use_context_core?: boolean
@@ -111,6 +113,9 @@ export const chatController = {
       temperature: options?.temperature ?? 0.8,
       // Optional pipeline flags — spread only when explicitly set so the
       // default body stays byte-identical (server defaults are the same).
+      ...(options?.system_prompt !== undefined && {
+        system_prompt: options.system_prompt,
+      }),
       ...(options?.session_id !== undefined && { session_id: options.session_id }),
       ...(options?.use_consciousness !== undefined && {
         use_consciousness: options.use_consciousness,
