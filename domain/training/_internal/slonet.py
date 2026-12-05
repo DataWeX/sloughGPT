@@ -1734,12 +1734,11 @@ def _nucleus_ranking(probs: np.ndarray, target: float, total: float) -> np.ndarr
     """Probability values, descending, down to the nucleus cutoff.
 
     Sorting the whole vocabulary is only necessary when the nucleus is most of
-    it. A token below the mean carries less than ``1/V`` of the mass, so the
-    tokens *above* the mean can cover ``target`` only if they do — and when they
-    do, the cumulative cut provably falls inside them, because every token
-    outside the candidate set is smaller than every token inside it. That makes
-    the reduction exact, not an approximation: the tail is never ordered, and
-    the returned prefix is identical to the full sort's.
+    it. The tokens at or above the mean are the candidate set; when they already
+    cover ``target``, the cumulative cut provably falls inside them, because
+    every token outside the set is smaller than every token inside it. That
+    makes the reduction exact, not an approximation: the tail is never ordered,
+    and the returned prefix is identical to the full sort's.
 
     Otherwise (broad or tie-heavy distributions, where the nucleus really is
     most of the vocabulary) the whole array is ordered, which is the cheapest
