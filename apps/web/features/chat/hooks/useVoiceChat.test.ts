@@ -264,4 +264,48 @@ describe('useVoiceChat', () => {
     })
     expect(result.current.state).toBe('idle')
   })
+
+  /**
+   * Drives one full turn — listen → final transcript → silence timeout →
+   * submit → stream → speak — so the `voiceController.tts` assertions cover
+   * the real path rather than a directly-called helper.
+   */
+  async function runOneTurn(result: { current: ReturnType<typeof useVoiceChat> }) {
+    await act(async () => {
+      result.current.startListening()
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    act(() => {
+      mockRec.handlers.result?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'hello', confidence: 0.9 }, length: 1 }],
+      } as any)
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(2500)
+      await vi.advanceTimersByTimeAsync(500)
+    })
+  }
+
+  it('threads the agent voice into every TTS request of a turn', async () => {
+    const tts = vi.mocked(voiceController.tts)
+    tts.mockResolvedValueOnce({ audio: 'YWJj', sample_rate: 16000, backend: 'server' } as any)
+
+    const { result } = renderHook(() => useVoiceChat({ onMessage: vi.fn(), voice: 'nova' }))
+    await runOneTurn(result)
+
+    expect(tts.mock.calls.length).toBeGreaterThan(0)
+    expect(tts.mock.calls.every((call) => call[1] === 'nova')).toBe(true)
+  })
+
+  it('sends no voice arg when the agent has none set', async () => {
+    const tts = vi.mocked(voiceController.tts)
+    tts.mockResolvedValueOnce({ audio: 'YWJj', sample_rate: 16000, backend: 'server' } as any)
+
+    const { result } = renderHook(() => useVoiceChat({ onMessage: vi.fn() }))
+    await runOneTurn(result)
+
+    expect(tts.mock.calls.length).toBeGreaterThan(0)
+    expect(tts.mock.calls.every((call) => call[1] === undefined)).toBe(true)
+  })
 })
