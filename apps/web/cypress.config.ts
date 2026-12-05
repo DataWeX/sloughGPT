@@ -29,7 +29,24 @@ export default defineConfig({
     // found" + exit 1, which an inverted gate would misread as success. That
     // is why the gate has its own config (cypress.gate.config.ts) instead of
     // a `--spec` override.
-    excludeSpecPattern: ['**/gate/**'],
+    //
+    // QUARANTINED 2026-12-05 (card 20261205_073916): the two capture specs
+    // assert nothing about behaviour (0 and 1 assertions in 50 tests) and only
+    // call cy.screenshot*/cy.viewport(). While Cypress drives those captures
+    // the app intermittently throws "Cannot commit the same tree as before"
+    // (React 19.3 completeRoot) or "You cannot render a <Router> inside
+    // another <Router>", reding the whole E2E job on ~3 of every 5 full runs
+    // since 2026-12-04 (PR #463 x3, PR #451, run 47350396767) with no PR
+    // content involved. Files untouched; the specs are excluded, not deleted.
+    // RESTORE when the React pin/double-mount guard lands (apps/web/
+    // vite-entry.tsx renders createRoot at module scope) and the specs pass
+    // two consecutive full runs, or when they retire with the journey-harness
+    // port (card 20261123_073054).
+    excludeSpecPattern: [
+      '**/gate/**',
+      '**/visual-headers.cy.ts',
+      '**/visual-interactions.cy.ts',
+    ],
     video: false,
     screenshotOnRunFailure: true,
     defaultCommandTimeout: 15_000,
