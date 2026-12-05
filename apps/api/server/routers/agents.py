@@ -18,7 +18,7 @@ from schemas.common import (
     success_response,
 )
 
-from domain.api import sse_complete, sse_error, sse_event
+from domain.infrastructure.sse_envelope import sse_complete, sse_error, sse_event
 
 logger = logging.getLogger("slo.routers.agents")
 

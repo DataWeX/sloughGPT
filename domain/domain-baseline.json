@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "97e959efc026229cef6a5f6777502a5f532c8ea5",
+    "recorded_commit": "3efc3fa3f8165b86961b25f7ce9b3697007d8088",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -22,7 +22,7 @@
   "ratchet": {
     "misfiled": 0,
     "projection": 0,
-    "debt": 4
+    "debt": 1
   },
   "dirs": {
     "agents": {
@@ -38,7 +38,7 @@
       ],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
-      "tree_hash": "478fa0b565ea9b48bdbb427030b8f07d91191321"
+      "tree_hash": "77f6b2dcece1d26a84ee057974b9b1ff547dea6c"
     },
     "ai_personality": {
       "class": "feature",
@@ -52,20 +52,6 @@
       "note": "persona config/behavior projection for chat",
       "debt": null,
       "tree_hash": "583c8e7e9dbf856516d21d5d3c7b6fb76cc80689"
-    },
-    "api": {
-      "class": "core-capability",
-      "facets": [
-        "gateway"
-      ],
-      "consumers": [
-        "apps/api/",
-        "tests/",
-        "domain/infrastructure/"
-      ],
-      "note": "HTTP endpoint projections of core contracts (edge exposure)",
-      "debt": "overlap with infrastructure/ops — client/core boundary review pending",
-      "tree_hash": "efc636c0c716b1e54ef7d6ea155a421122d2d704"
     },
     "auth": {
       "class": "core-capability",
@@ -223,7 +209,7 @@
       ],
       "note": "feedback capture feeding learning (cognitive+training)",
       "debt": null,
-      "tree_hash": "7ff0de8cd4669a23eb02a3bb330c8155723bf2f4"
+      "tree_hash": "a1c3da34b4e744b41a2085347c8b9bdda26735bf"
     },
     "gates": {
       "class": "core-capability",
@@ -264,7 +250,7 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "78a21c44f514da0a356854fd0291d59b6b49abe9"
+      "tree_hash": "11cd8e2a095491afe022f165d81d60ae6a70d9a1"
     },
     "infrastructure": {
       "class": "core-capability",
@@ -278,9 +264,9 @@
         "domain/training/",
         "domain/core/"
       ],
-      "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
-      "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "cde767c1f9a5b6a26866f749a6e88e4f8d6a7e3b"
+      "note": "runtime plumbing/hosting (180 py); owns the SSE frame grammar + the W&B launcher (card 20261101_045925)",
+      "debt": null,
+      "tree_hash": "ba78aff19eaa28b660eb54625c731d324c29e30b"
     },
     "knowledge": {
       "class": "core-capability",
@@ -376,7 +362,7 @@
       ],
       "note": "model registry/defs (serving + training ship as one unit)",
       "debt": null,
-      "tree_hash": "eac9d056af24862e61cfa03abdd1b1b43cb54d9b"
+      "tree_hash": "c6887620c42b6bae2e1c5c6ae1ca6740a5978ff8"
     },
     "multimodal": {
       "class": "core-capability",
@@ -394,19 +380,6 @@
       "note": "vision/phoneme providers (stay here per inference-facade ruling; consumers untouched)",
       "debt": null,
       "tree_hash": "833104def118896989347afd225c2ceccb1e085d"
-    },
-    "ops": {
-      "class": "core-capability",
-      "facets": [
-        "gateway"
-      ],
-      "consumers": [
-        "tests/",
-        "apps/api/"
-      ],
-      "note": "operator/health surface — overlap with api/infrastructure under review",
-      "debt": "overlap with api/infrastructure — client/core boundary review pending",
-      "tree_hash": "37c61baa5098cc7a607ae0b2cc87a73adc5ec48c"
     },
     "plugins": {
       "class": "core-capability",
@@ -447,7 +420,7 @@
       ],
       "note": "settings service exposed through apps/api",
       "debt": null,
-      "tree_hash": "6dbfc257c373728ef0e275d9569fce79db9321d8"
+      "tree_hash": "73aeca6423e8f4d74261ce6a1c9b6317be4d0a92"
     },
     "shared": {
       "class": "core-capability",
@@ -463,7 +436,7 @@
       ],
       "note": "cross-cutting helpers (most-consumed domain)",
       "debt": null,
-      "tree_hash": "84584ac14b5144217e27b3782242852e0b783a50"
+      "tree_hash": "3ff4f9357f5cb60cc6aa096f56c7941966df714d"
     },
     "shell": {
       "class": "core-capability",
@@ -478,7 +451,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "bd0a7e94aa3af8300d69531b701213628c8a646b"
+      "tree_hash": "4211bc96b0f969c5ccb60f55af615571d8164dfc"
     },
     "slolib": {
       "class": "core-capability",
@@ -495,7 +468,7 @@
       ],
       "note": "performance kernels (AVX2/numba) for inference+training",
       "debt": null,
-      "tree_hash": "3750d7edda5e88539b6e51e83677fdc615c72e66"
+      "tree_hash": "8f7cb3e0c23a6ce2ee2ea15efb44699db751a91f"
     },
     "soul": {
       "class": "feature",
@@ -550,7 +523,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "e8b438e7c64f608e158417cee49560233f2143df"
+      "tree_hash": "f22d62780f79f98d8b896a25ff3ce45638948fbb"
     },
     "voice": {
       "class": "core-capability",
