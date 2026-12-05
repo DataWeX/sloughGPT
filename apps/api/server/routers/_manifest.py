@@ -53,5 +53,6 @@ ROUTER_MODULES: list[str] = [
     "workspaces",
     "world_render",
     "runtime_config",
+    "planner",
 ]
 # fmt: on
