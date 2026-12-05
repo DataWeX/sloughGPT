@@ -1,4 +1,15 @@
 #!/usr/bin/env sh
+# Lane-claims guard — block a commit whose dirty paths belong to another session.
+#
+# Failure this prevents (2026-11-26 voice lane): a parallel session worked the
+# same checkout and silently reverted test edits three times; `git status` made
+# the files look free and nothing recorded who was there. `grib claim add`
+# records presence; this is the read side (AGENTS.md "Lane claims").
+#
+# --strict exits 1 on a foreign claim touching our paths, so the collision is
+# raised at commit time instead of being discovered later as missing work.
+python3 scripts/check_lane_claims.py --strict
+
 ./scripts/check-main-sync.sh
 
 # lint-staged needs node_modules, which `git worktree add` never installs. When
