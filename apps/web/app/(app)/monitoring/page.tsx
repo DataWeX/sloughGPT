@@ -54,6 +54,7 @@ import { TrainingHistory } from '@/components/monitoring/TrainingHistory'
 import { ExecutorPool } from '@/components/monitoring/ExecutorPool'
 import { ProcessCard } from '@/components/monitoring/ProcessCard'
 import { KVCacheCard } from '@/components/monitoring/KVCacheCard'
+import { OperatorSummaryCard } from '@/components/monitoring/OperatorSummaryCard'
 import {
   GpuCard,
   DiskCard,
@@ -330,6 +331,10 @@ export default function SystemHealthPage() {
   }, [])
 
   const loaded = detailed !== null
+  // Raw executor/cache detail moved behind one collapsed fold — Jon reads the
+  // summary first, drills in only when a lane looks wrong.
+  const showRawExecutor = executorStatus?.initialized === true
+  const showRawCache = detailed?.kv_sessions?.enabled === true
 
   useEffect(() => {
     if (!liveHealth || !loaded) return
@@ -590,6 +595,31 @@ export default function SystemHealthPage() {
         </div>
       )}
 
+      {/* Operator system view — Jon's shared-hardware summary: executor,
+          inference and cache in one glance. Raw detail stays collapsed below. */}
+      {loaded && (
+        <OperatorSummaryCard
+          executorStatus={executorStatus}
+          inferenceRate={inferenceRate}
+          isInferencing={detailed?.inference?.is_inferencing ?? false}
+          kvSessions={detailed?.kv_sessions}
+        />
+      )}
+
+      {/* Raw executor & cache components — collapsed by default, one click away. */}
+      {loaded && (showRawExecutor || showRawCache) && (
+        <FoldSection heading="Executor & cache (raw)" open={false}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {showRawExecutor && executorStatus && (
+              <ExecutorPool status={executorStatus} onRefresh={fetchAll} />
+            )}
+            {showRawCache && detailed?.kv_sessions?.enabled && (
+              <KVCacheCard kvSessions={detailed.kv_sessions} />
+            )}
+          </div>
+        </FoldSection>
+      )}
+
       {/* Row 2: Server errors — always visible */}
       {loaded && <ServerErrorsCard liveHealth={liveHealth} />}
 
@@ -686,15 +716,12 @@ export default function SystemHealthPage() {
               />
             </div>
             {(trainingJobs.length > 0 || (executorStatus && executorStatus.initialized)) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <TrainingHistory
-                  jobs={trainingJobs}
-                  onRecovered={() => {
-                    void fetchAll()
-                  }}
-                />
-                {executorStatus && <ExecutorPool status={executorStatus} onRefresh={fetchAll} />}
-              </div>
+              <TrainingHistory
+                jobs={trainingJobs}
+                onRecovered={() => {
+                  void fetchAll()
+                }}
+              />
             )}
           </div>
         </FoldSection>
@@ -741,7 +768,6 @@ export default function SystemHealthPage() {
               />
               <ServerInfoCard info={info ?? undefined} />
             </div>
-            {detailed?.kv_sessions?.enabled && <KVCacheCard kvSessions={detailed.kv_sessions} />}
             <InferencePoolCard onRefresh={fetchAll} />
             {chartHistory.length > 1 && (
               <Card className="p-4">

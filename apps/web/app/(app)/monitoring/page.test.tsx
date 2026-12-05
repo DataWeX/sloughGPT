@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testing-library/react'
 import { systemController } from '@/lib/system-controller'
 import { trainingController } from '@/lib/training-controller'
 import { knowledgeController } from '@/lib/knowledge-controller'
@@ -801,5 +801,95 @@ describe('MonitoringPage — session inspector compose (card 20261101_154058)', 
       expect(screen.queryByText('Knowledge Facts')).toBeNull()
       expect(screen.getByText(/no such session/i)).toBeTruthy()
     })
+  })
+})
+
+describe('MonitoringPage — operator system view (card 20261205_115354)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseLiveStatus.connectionStatus = 'disconnected'
+    mockUseLiveStatus.health = null
+    // Happy-path restore: earlier describes leave fetch mocks rejected.
+    const sc = vi.mocked(systemController)
+    sc.getDetailedHealth.mockResolvedValue(mockDetailedHealth as never)
+    sc.getMetrics.mockResolvedValue({
+      cpu_percent: 45,
+      memory_percent: 62,
+      memory_used_gb: 8,
+      memory_total_gb: 16,
+    } as never)
+    sc.getInfo.mockResolvedValue({
+      platform: 'linux',
+      platform_release: '5.15',
+      platform_version: '#1 SMP',
+      architecture: 'x86_64',
+      processor: 'Intel',
+      cpu_count: 8,
+    } as never)
+    sc.getDisk.mockResolvedValue({
+      total_gb: 500,
+      used_gb: 275,
+      free_gb: 225,
+      percent: 55,
+    } as never)
+    // Executor lane: 1 of 4 workers busy, 3 jobs tracked.
+    sc.getExecutorStatus.mockResolvedValue({
+      initialized: true,
+      active_jobs: 1,
+      max_workers: 4,
+      total_tracked: 3,
+      jobs: [],
+    } as never)
+    sc.getProcessGuardStatus.mockResolvedValue(null as never)
+    sc.getInferencePoolStatus.mockResolvedValue(null as never)
+    vi.mocked(trainingController.list).mockResolvedValue([])
+    vi.mocked(trainingController).getAutoTrainStatus.mockResolvedValue(null as never)
+    vi.mocked(knowledgeController).stats.mockResolvedValue(null as never)
+    vi.mocked(knowledgeController).getAdapterStatus.mockResolvedValue(null as never)
+    vi.mocked(benchmarkController).quality.mockResolvedValue(null as never)
+    vi.mocked(benchmarkController).stats.mockResolvedValue(null as never)
+    vi.mocked(multimodalController).getDPOStatus.mockResolvedValue(null as never)
+    vi.mocked(multimodalController).getStatus.mockResolvedValue(null as never)
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows executor, inference and cache values in one summary', async () => {
+    render(<MonitoringPage />)
+    const summary = await screen.findByTestId('operator-summary')
+    // Three lanes, each labelled.
+    expect(within(summary).getByText('Executor')).toBeTruthy()
+    expect(within(summary).getByText('Inference')).toBeTruthy()
+    expect(within(summary).getByText('Cache')).toBeTruthy()
+    // Executor: 1/4 active, 3 tracked.
+    expect(within(summary).getByText('1/4 active')).toBeTruthy()
+    expect(within(summary).getByText('Tracked')).toBeTruthy()
+    expect(within(summary).getByText('3')).toBeTruthy()
+    // Inference: idle at 0.0/min (no live health in this harness).
+    expect(within(summary).getByText('0.0/min')).toBeTruthy()
+    expect(within(summary).getByText('idle')).toBeTruthy()
+    // Cache: kv_sessions {enabled, active_sessions:3, cached_tokens:120}.
+    expect(within(summary).getByText('3 sessions')).toBeTruthy()
+    expect(within(summary).getByText('120 tok')).toBeTruthy()
+  })
+
+  it('keeps the raw executor & cache detail collapsed by default', async () => {
+    render(<MonitoringPage />)
+    await screen.findByTestId('operator-summary')
+    // Wait for the executor lane to resolve — the summary tile is the signal.
+    await screen.findByText('1/4 active')
+
+    const summaryHeading = screen.getByText('Executor & cache (raw)')
+    const details = summaryHeading.closest('details') as HTMLDetailsElement
+    expect(details).toBeTruthy()
+    expect(details.open).toBe(false)
+
+    // One click away: expanding the fold reveals the raw components.
+    fireEvent.click(details.querySelector('summary')!)
+    expect(details.open).toBe(true)
+    // The raw components are mocked to test-id divs in this file (lines 260-265).
+    expect(screen.getByTestId('executor-pool')).toBeTruthy()
+    expect(screen.getByTestId('kv-cache-card')).toBeTruthy()
   })
 })
