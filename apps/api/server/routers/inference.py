@@ -4,6 +4,7 @@ Inference Router - Chat and text generation endpoints
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -35,10 +36,18 @@ from schemas.common import classify_and_raise, raise_error, safe_audit_log, succ
 
 from config import ServerConfig
 from config import gen_config as _gen_config
-from domain.agents import ToolParam, ToolSpec, agentic_stream, get_agent_system, get_tool_registry
+from domain.agents import (
+    ToolParam,
+    ToolRegistry,
+    ToolSpec,
+    agentic_stream,
+    get_agent_system,
+    get_tool_registry,
+)
 from domain.cognition import get_rag_service
 from domain.feedback import SAFE_BAND, get_response_tracker
 from domain.infrastructure import AppError
+from domain.infrastructure._internal.errors import PromptTooLongError
 from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
 from domain.infrastructure.conversation_log import capture
 from domain.infrastructure.request_coalescer import get_coalescer
@@ -160,6 +169,13 @@ def _estimate_tokens(text: str) -> int:
 # streamed). ~2000 chars ≈ 500 tokens keeps first-token ~20s worst-case
 # (8.7s measured @196 tok; prefill attention scales ~quadratically).
 _RAG_CONTEXT_MAX_CHARS = 2000
+
+# Empty registry for the overflow ladder's degraded rungs (cards
+# 20261205_073413 / 20261205_074010): ``render_tool_contract([])`` returns
+# "" by contract — no tools, no contract, no prompt pollution — so passing
+# this keeps ONE agentic code path while the contract vanishes from the
+# system message.
+_NO_TOOL_CONTRACT = ToolRegistry(register_defaults=False)
 
 
 def _build_rag_block(
@@ -2284,6 +2300,14 @@ class InferenceRouter:
             user_id=req.user_id or "default",
             explicit=req.model_fields_set | scope_applied,
         )
+        # Snapshot BEFORE the volatile tail rides the last user turn: the
+        # overflow ladder's last rung strips that tail again when it — not
+        # the question — is what blows the window (cards 20261205_073413 /
+        # 20261205_074010). Deep-copy the content: _append_volatile_context
+        # appends to multi-part list content IN PLACE, which a shallow dict
+        # copy would share with the snapshot.
+        base_messages = copy.deepcopy(messages)
+
         # Attach per-turn context to the last user turn BEFORE the budget trim,
         # so the trimmer counts those tokens instead of the block arriving
         # after the budget was already spent.
@@ -2294,6 +2318,7 @@ class InferenceRouter:
 
         if system_prompt:
             messages = [{"role": "system", "content": system_prompt}] + messages
+            base_messages = [{"role": "system", "content": system_prompt}] + base_messages
 
         provider = get_provider("default")
         if provider is None:
@@ -2319,21 +2344,48 @@ class InferenceRouter:
             )
 
         collected: list[str] = []
-        try:
-            async for item in agentic_stream(
-                messages, tools=get_tool_registry(), stream_fn=_round_stream
-            ):
-                if isinstance(item, dict):
-                    # Loop tool events ride out-of-band BETWEEN tokens; edges
-                    # project them (chat maps them to phase: TOOL frames).
-                    # Never tokens — the raw fence stays in-process.
-                    yield TurnEvent(kind=str(item.get("kind", "tool")), data=item.get("data") or {})
-                elif item:
-                    collected.append(item)
-                    yield item
-        except Exception as e:
-            logger.error("chat stream failed: %s", e, exc_info=True)
-            raise
+        # Degradation ladder (cards 20261205_073413 / 20261205_074010): the
+        # provider holds the tokenizer and is the only honest counter — the
+        # seam's own budgets assume ~4 chars/token, wrong by ~4x on a char
+        # tokenizer. When its verdict is "prompt too long" and NOTHING has
+        # been yielded yet, drop what cannot fit and ask again:
+        #   rung 0 -> 1: no tool contract (2128 chars of protocol on a char
+        #                 tokenizer — larger than the window itself)
+        #   rung 1 -> 2: no volatile context tail (RAG/knowledge block)
+        #   rung 2:      propagate — the pinned question itself does not fit
+        # Each rung fails BEFORE a forward pass (the provider raises in
+        # _build_prompt), so a retry costs no generation. After any yield the
+        # turn must never replay — propagate instead.
+        yielded_any = False
+        rung = 0
+        while True:
+            tools = get_tool_registry() if rung == 0 else _NO_TOOL_CONTRACT
+            attempt = base_messages if rung >= 2 else messages
+            try:
+                async for item in agentic_stream(attempt, tools=tools, stream_fn=_round_stream):
+                    if isinstance(item, dict):
+                        # Loop tool events ride out-of-band BETWEEN tokens; edges
+                        # project them (chat maps them to phase: TOOL frames).
+                        # Never tokens — the raw fence stays in-process.
+                        yielded_any = True
+                        yield TurnEvent(
+                            kind=str(item.get("kind", "tool")), data=item.get("data") or {}
+                        )
+                    elif item:
+                        yielded_any = True
+                        collected.append(item)
+                        yield item
+                break
+            except PromptTooLongError as e:
+                if yielded_any or rung >= 2:
+                    logger.error("chat stream failed: %s", e, exc_info=True)
+                    raise
+                dropped = "the tool contract" if rung == 0 else "the volatile context block"
+                logger.warning("prompt overflow — retrying without %s: %s", dropped, e)
+                rung += 1
+            except Exception as e:
+                logger.error("chat stream failed: %s", e, exc_info=True)
+                raise
 
         # Augmented = tokens as streamed, INCLUDING the kernel-appended image
         # markdown (chat's cache is built from these tokens and TurnResult.text
