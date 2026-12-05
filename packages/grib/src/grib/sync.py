@@ -85,5 +85,12 @@ def sync_notes_to_board(note_store: Any, kanban_store: Any) -> tuple[int, int, i
             kanban_store.update_card(card.id, assignee=note.assignee)
             updated += 1
 
+        # Same projection gap as PlannerStore.apply() (card 20261205_064756):
+        # description was write-once at add_card. Empty body = "cleared", so
+        # no truthiness guard here either.
+        if (note.body or "") != (card.description or ""):
+            kanban_store.update_card(card.id, description=note.body or "")
+            updated += 1
+
     total = len(kanban_store.load_board().cards)
     return added, updated, total
