@@ -1,7 +1,18 @@
 describe('Settings page', () => {
   beforeEach(() => {
     cy.mockAll()
-    cy.visit('/settings')
+    // Pin the canvas this spec asserts on. With no stored mode, the app
+    // resolves the OS preference (ThemeProvider.getInitialMode), which is
+    // light in headless Electron and dark on a dark desktop — so the
+    // "applied canvas is marked selected" assertion below must not inherit
+    // the host's preference. Key mirrors MODE_STORAGE_KEY in
+    // lib/theme-storage.ts; seeding it before the app boots keeps the
+    // stored-mode default (not the OS fallback) under test.
+    cy.visit('/settings', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('man_mode', 'dark')
+      },
+    })
   })
 
   it('renders the page header', () => {
