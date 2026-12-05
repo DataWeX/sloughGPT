@@ -379,8 +379,7 @@ of `domain/`, `apps/` and `infra/`, all of which are root-level:
 
 - `services/*` may import `domain/*`.
 - **Nothing under `domain/` may import `services/*`.** That invariant is the
-  whole reason the split exists; `domain/api` is the one package that had to
-  stay inside `domain/` precisely because of it.
+  whole reason the split exists.
 - Packaging publishes `services*` and `testing*` alongside `domain*`
   (`setup.py` `package_dir` + `pyproject.toml` `include`) — the §5 trap applies
   to every root-level package.

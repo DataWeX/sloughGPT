@@ -1659,7 +1659,7 @@ class MobileRouter:
         """
         from pathlib import Path
 
-        from domain.api import sse_complete, sse_error, sse_event
+        from domain.infrastructure.sse_envelope import sse_complete, sse_error, sse_event
 
         t0 = _time.time()
 
