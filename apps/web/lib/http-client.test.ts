@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockGetState = vi.fn().mockReturnValue({ token: null as string | null })
 
@@ -124,6 +124,79 @@ describe('streamSSE', () => {
     } finally {
       errorSpy.mockRestore()
     }
+  })
+
+  it('does not log an error when Firefox rejects the fetch during page teardown', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    mockFetch.mockRejectedValue(new TypeError('NetworkError when attempting to fetch resource.'))
+
+    const errorSpy = vi.spyOn(logger, 'error')
+    const debugSpy = vi.spyOn(logger, 'debug')
+    try {
+      const events: SSEEvent[] = []
+      for await (const ev of streamSSE('/chat', { method: 'POST' })) {
+        events.push(ev)
+      }
+      expect(errorSpy).not.toHaveBeenCalled()
+      expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('aborted'), expect.anything())
+      expect(events).toHaveLength(1)
+      expect(events[0].status).toBe('error')
+    } finally {
+      errorSpy.mockRestore()
+      debugSpy.mockRestore()
+    }
+  })
+
+  it('keeps a NetworkError on a visible page at error level', async () => {
+    vi.stubGlobal('document', { visibilityState: 'visible' })
+    mockFetch.mockRejectedValue(new TypeError('NetworkError when attempting to fetch resource.'))
+
+    const errorSpy = vi.spyOn(logger, 'error')
+    try {
+      const events: SSEEvent[] = []
+      for await (const ev of streamSSE('/chat', { method: 'POST' })) {
+        events.push(ev)
+      }
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      expect(events).toHaveLength(1)
+      expect(events[0].status).toBe('error')
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('yields a clean abort event when the reader fails during teardown', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    const reader = {
+      read: vi
+        .fn()
+        .mockRejectedValue(new TypeError('NetworkError when attempting to fetch resource.')),
+      releaseLock: vi.fn(),
+    }
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body: { getReader: () => reader },
+    })
+
+    const errorSpy = vi.spyOn(logger, 'error')
+    try {
+      const events: SSEEvent[] = []
+      for await (const ev of streamSSE('/chat', { method: 'POST' })) {
+        events.push(ev)
+      }
+      expect(errorSpy).not.toHaveBeenCalled()
+      expect(events).toHaveLength(1)
+      expect(events[0].message).toBe('Stream aborted')
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('fetch', mockFetch)
   })
 })
 
