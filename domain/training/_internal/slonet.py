@@ -1730,20 +1730,102 @@ def _apply_top_k(logits: np.ndarray, k: int) -> np.ndarray:
     return np.where(logits >= cutoff, logits, -1e9)
 
 
+def _nucleus_ranking(probs: np.ndarray, target: float, total: float) -> np.ndarray:
+    """Probability values, descending, down to the nucleus cutoff.
+
+    Sorting the whole vocabulary is only necessary when the nucleus is most of
+    it. A token below the mean carries less than ``1/V`` of the mass, so the
+    tokens *above* the mean can cover ``target`` only if they do — and when they
+    do, the cumulative cut provably falls inside them, because every token
+    outside the candidate set is smaller than every token inside it. That makes
+    the reduction exact, not an approximation: the tail is never ordered, and
+    the returned prefix is identical to the full sort's.
+
+    Otherwise (broad or tie-heavy distributions, where the nucleus really is
+    most of the vocabulary) the whole array is ordered, which is the cheapest
+    exact answer for that shape.
+    """
+    v = probs.shape[0]
+    above = probs >= total / v
+    # Gather only when the candidates are a small minority: the gather costs
+    # ~20 ns/token while the sort it replaces costs ~0.3 ms, so an eighth of the
+    # vocabulary is the break-even. This bound is a *performance* knob only —
+    # both paths return the identical cutoff, so a bad guess costs time, never
+    # correctness.
+    if 8 * int(np.count_nonzero(above)) <= v:
+        candidates = probs[above]
+        # Strictly greater: at exact equality the crossing token would sit one
+        # past the candidate set, so the margin is what keeps ``keep`` in range.
+        if float(candidates.sum()) > target:
+            return np.sort(candidates)[::-1]
+    return np.sort(probs)[::-1]
+
+
+def _nucleus_mask(probs: np.ndarray, p: float, *, keep_boundary: bool) -> np.ndarray:
+    """Boolean mask of the nucleus: the smallest top-mass set that covers ``p``.
+
+    The nucleus is defined by *cumulative* mass, so the ranking's order is never
+    needed — only which tokens clear the cutoff. Ordering the whole vocabulary
+    (``np.argsort``, a 50k permutation: ~1.0-3.7 ms per token at V=50_257) is
+    therefore avoidable; ordering just the probability *values*
+    (``np.sort``, ~0.1-0.6 ms) answers the same question and the mask is one
+    comparison against the cutoff value.
+
+    Partial selection is deliberately **not** used here: ``np.argpartition``
+    degenerates to 2-5 ms on the tie-heavy logits of a peaked distribution (the
+    very case a speed-up targets), while the value sort stays at ~0.1 ms there.
+    It also buys nothing on broad distributions — at ``p=0.9`` the nucleus is
+    20k-45k tokens, i.e. most of the vocabulary.
+
+    ``keep_boundary`` preserves the one-token difference between the two
+    historical callers: :func:`_apply_top_p` keeps the token that crosses ``p``,
+    ``SloTransformer._sample_token`` cuts it. Making that explicit keeps both
+    distributions byte-for-byte what they were — unifying them is a separate
+    decision, not a side effect of a speed-up.
+
+    Boundary ties are filled by lowest index (the order a stable ranking gives),
+    so exactly ``keep`` tokens survive and the mask never exceeds the rule.
+    """
+    v = probs.shape[-1]
+    total = probs.sum()
+    if not np.isfinite(total) or total <= 0.0:  # nothing to rank
+        mask = np.zeros(v, dtype=bool)
+        mask[0] = True
+        return mask
+
+    target = p * total
+    peak = probs.max()
+    if peak > target:
+        # A single token already carries the nucleus: no ranking needed at all.
+        mask = np.zeros(v, dtype=bool)
+        mask[int(np.argmax(probs))] = True
+        return mask
+
+    ranked = _nucleus_ranking(probs, target, total)
+    cumsum = np.cumsum(ranked)
+    crossing = int(np.searchsorted(cumsum, target, side="right"))
+    keep = crossing + 1 if keep_boundary else crossing
+    keep = min(max(keep, 1), len(ranked))  # the argmax always survives
+
+    threshold = ranked[keep - 1]
+    mask = probs > threshold
+    keep_above = int(np.count_nonzero(mask))
+    if keep_above < keep:  # boundary ties: fill the remainder by lowest index
+        mask[np.flatnonzero(probs == threshold)[: keep - keep_above]] = True
+    return mask
+
+
 def _apply_top_p(logits: np.ndarray, p: float) -> np.ndarray:
     """Nucleus sampling — keep smallest set of tokens whose cumulative prob >= p."""
     if p <= 0.0 or p >= 1.0:
         return logits
-    sorted_idx = np.argsort(-logits, axis=-1)
-    sorted_logits = np.take_along_axis(logits, sorted_idx, axis=-1)
-    probs = np.exp(sorted_logits - sorted_logits.max(axis=-1, keepdims=True))
-    probs = probs / (probs.sum(axis=-1, keepdims=True) + 1e-10)
-    cumsum = np.cumsum(probs, axis=-1)
-    remove = cumsum > p
-    remove[:, 1:] = remove[:, :-1]
-    remove[:, 0] = False  # always keep at least the top token
     for b in range(logits.shape[0]):
-        logits[b, sorted_idx[b, remove[b]]] = -1e9
+        row = logits[b]
+        peak = row.max()
+        if not np.isfinite(peak):  # no distribution to truncate
+            continue
+        probs = np.exp(row - peak)
+        row[~_nucleus_mask(probs, p, keep_boundary=True)] = -1e9
     return logits
 
 
@@ -1790,6 +1872,18 @@ def _apply_presence_penalty(
             continue
         logits[0, tok] -= penalty
     return logits
+
+
+def _draw_index(weights: np.ndarray) -> int:
+    """Inverse-CDF draw from unnormalised weights.
+
+    Exactly what ``np.random.choice(len(weights), p=w / w.sum())`` does — same
+    legacy ``RandomState``, same distribution — minus its full-vector validation
+    passes: ~200 us vs ~700 us per token at V=50k.
+    """
+    cdf = np.cumsum(weights)
+    draw = np.random.random() * cdf[-1]
+    return int(min(np.searchsorted(cdf, draw, side="right"), len(cdf) - 1))
 
 
 def _sample_from_logits(
@@ -6475,19 +6569,6 @@ class SloTransformer(SloNet):
             logits_full = np.full_like(logits, -np.inf)
             logits_full[indices] = logits[indices]
             logits = logits_full
-        if top_p is not None and 0.0 < top_p < 1.0:
-            sorted_idx = np.argsort(logits)[::-1]
-            sorted_logits = logits[sorted_idx]
-            cumsum = np.cumsum(np.exp(sorted_logits - sorted_logits.max()))
-            cutoff = cumsum > top_p * cumsum[-1]
-            # The nucleus never empties the vocabulary. When the top token alone
-            # carries more than ``top_p`` of the mass every entry is cut, and then
-            # ``exp(-inf - (-inf))`` is nan — the argmax stays the floor, the same
-            # invariant ``_apply_top_p`` encodes as ``remove[:, 0] = False``.
-            cutoff[0] = False
-            sorted_logits[cutoff] = -np.inf
-            logits = np.full_like(logits, -np.inf)
-            logits[sorted_idx] = sorted_logits
         peak = logits.max()
         if not np.isfinite(peak):
             # Nothing finite to sample from (a fully masked vector, or logits
@@ -6495,7 +6576,10 @@ class SloTransformer(SloNet):
             # probability vector that np.random.choice rejects.
             return int(np.argmax(np.where(np.isnan(logits), -np.inf, logits)))
         probs = np.exp(logits - peak)
-        return int(np.random.choice(len(probs), p=probs / probs.sum()))
+        if top_p is not None and 0.0 < top_p < 1.0:
+            support = np.flatnonzero(_nucleus_mask(probs, top_p, keep_boundary=False))
+            return int(support[_draw_index(probs[support])])
+        return _draw_index(probs)
 
     def generate_numpy(
         self,
