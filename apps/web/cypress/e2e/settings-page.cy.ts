@@ -30,7 +30,20 @@ describe('Settings page', () => {
       'have.length',
       1,
     )
-    cy.contains('button', 'Dark').should('have.attr', 'aria-checked', 'true')
+    // The first-run default follows prefers-color-scheme (ThemeProvider
+    // getInitialMode), which varies by CI runner — asserting a hardcoded
+    // 'Dark' default flaked whenever the runner reported a light scheme.
+    // Assert the marked tile is whatever canvas is actually applied to
+    // <html> instead: deterministic, and truer to "the applied canvas".
+    cy.get('html').then(($html) => {
+      const cls = $html[0].classList
+      const applied = cls.contains('high-contrast')
+        ? 'High Contrast'
+        : cls.contains('dark')
+          ? 'Dark'
+          : 'Light'
+      cy.contains('button', applied).should('have.attr', 'aria-checked', 'true')
+    })
   })
 
   it('applies High Contrast to <html> when its tile is picked', () => {
