@@ -16,6 +16,7 @@ from domain.training._internal.slonet import (
     _apply_top_k,
     _apply_top_p,
     _nucleus_mask,
+    _nucleus_ranking,
     _sample_from_logits,
 )
 
@@ -273,6 +274,21 @@ class TestNucleusMask:
         probs = np.exp(logits - logits.max())
         mask = _nucleus_mask(probs, 0.9, keep_boundary=False)
         assert np.flatnonzero(mask).tolist() == [4321]
+
+    def test_above_mean_reduction_matches_full_sort(self):
+        # The fast path the benchmark measures: a Zipf(1.5) tail where the
+        # above-mean tokens already carry p, so the tail is never ordered. It
+        # must be byte-identical to the full sort -- and it must actually be the
+        # reduced path, or this test would pass while proving nothing.
+        vocab = 50_257
+        logits = (-1.5 * np.log(np.arange(1, vocab + 1))).astype(np.float32)
+        probs = np.exp(logits - logits.max())
+        ranked = _nucleus_ranking(probs, 0.9 * probs.sum(), probs.sum())
+        assert len(ranked) < vocab, "the reduction did not fire; test is vacuous"
+        for keep_boundary in (True, False):
+            expected = _reference_nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            actual = _nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            np.testing.assert_array_equal(actual, expected)
 
     def test_tie_heavy_peaked_row_matches_full_sort(self):
         # The shape that made partial selection slow: one spike plus 50k tied
