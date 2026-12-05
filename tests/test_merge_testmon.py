@@ -276,6 +276,14 @@ class TestOverlayContract:
         assert stats["tests"] == 3
         assert stats["overlay_tests"] == 1
         assert stats["environments"] == 1
+        # The summary must describe the FINAL DB, overlay included: three
+        # tests, one fingerprint link each. Patching `tests` alone printed the
+        # shard-only links/files (3 tests / 2 links) — found against real
+        # testmon DBs, where the same bug read 3 tests / 4 links instead of 6.
+        assert stats["fingerprint_links"] == 3, (
+            "the summary understates links by what the overlay contributed"
+        )
+        assert stats["files"] == 3, "the summary understates files by what the overlay contributed"
         # The fresh shard row wins: t1 keeps its recorded fingerprint only.
         t1_links = _rows(
             out,
