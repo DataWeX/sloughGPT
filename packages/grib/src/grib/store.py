@@ -1164,6 +1164,16 @@ class PlannerStore:
             if winner.assignee and card.assignee != winner.assignee:
                 self.update_card(card.id, assignee=winner.assignee)
                 updated += 1
+            # Description mirrors the winning note's body verbatim. Unlike
+            # title/assignee, an empty body means "cleared" (board edit
+            # --clear-description), not "unset" — so no truthiness guard,
+            # or a cleared note could never clear the card. Card 20261205_064756:
+            # description used to be write-once at add_card, leaving board
+            # show / GUI tooltip / full-text search on stale text.
+            if (winner.body or "") != (card.description or ""):
+                self.update_card(card.id, description=winner.body or "")
+                card = by_id[card.id] = self.get_card(card.id) or card
+                updated += 1
 
         for card_id, group in sorted(linked.items()):
             apply(by_id[card_id], group, group[0].title or "(untitled)")

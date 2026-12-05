@@ -76,6 +76,33 @@ def test_sync_propagates_assignee(store):
     assert store.list_cards()[0].assignee == "alice"
 
 
+def test_sync_projects_body_edit_to_card_description(store):
+    # Card 20261205_064756: description was write-once at add_card — a later
+    # `grib board edit --description` landed on the note but never reached the
+    # card, so board show / GUI tooltip / full-text search kept the stale text.
+    note = store.create_note("Described", body="original body")
+    store.sync()
+    card = store.list_cards()[0]
+    assert card.description.strip() == "original body"
+    store.update_note(note.id, body="edited body")
+    added, updated, total = store.sync()
+    assert added == 0
+    assert updated == 1
+    assert total == 1
+    assert store.list_cards()[0].description.strip() == "edited body"
+
+
+def test_sync_body_projection_is_idempotent(store):
+    note = store.create_note("Stable body", body="v1")
+    store.sync()
+    store.update_note(note.id, body="v2")
+    store.sync()
+    added, updated, total = store.sync()
+    assert added == 0
+    assert updated == 0
+    assert total == 1
+
+
 def test_sync_moves_card_when_status_changes(store):
     note = store.create_note("Rotating task", status="wip")
     store.sync()
