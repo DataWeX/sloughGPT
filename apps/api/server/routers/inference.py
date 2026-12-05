@@ -46,8 +46,7 @@ from domain.agents import (
 )
 from domain.cognition import get_rag_service
 from domain.feedback import SAFE_BAND, get_response_tracker
-from domain.infrastructure import AppError
-from domain.infrastructure._internal.errors import PromptTooLongError
+from domain.infrastructure import AppError, ErrorCode
 from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
 from domain.infrastructure.conversation_log import capture
 from domain.infrastructure.request_coalescer import get_coalescer
@@ -2376,16 +2375,22 @@ class InferenceRouter:
                         collected.append(item)
                         yield item
                 break
-            except PromptTooLongError as e:
-                if yielded_any or rung >= 2:
+            except Exception as e:
+                # PromptTooLongError is an AppError whose code is the public
+                # identity (E_PROMPT_TOO_LONG) — the layer rule keeps routers
+                # off domain._internal, so the ladder keys on that code, not
+                # the concrete class.
+                if (
+                    not isinstance(e, AppError)
+                    or e.code != ErrorCode.E_PROMPT_TOO_LONG
+                    or yielded_any
+                    or rung >= 2
+                ):
                     logger.error("chat stream failed: %s", e, exc_info=True)
                     raise
                 dropped = "the tool contract" if rung == 0 else "the volatile context block"
                 logger.warning("prompt overflow — retrying without %s: %s", dropped, e)
                 rung += 1
-            except Exception as e:
-                logger.error("chat stream failed: %s", e, exc_info=True)
-                raise
 
         # Augmented = tokens as streamed, INCLUDING the kernel-appended image
         # markdown (chat's cache is built from these tokens and TurnResult.text

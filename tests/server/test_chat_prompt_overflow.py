@@ -56,6 +56,24 @@ MOCK_STATE.current_soul = None
 MOCK_STARTUP = {"phase": "ready", "step": 8, "total": 8, "message": "Ready"}
 
 
+@pytest.fixture(autouse=True)
+def _no_real_data_writes():
+    """Keep the turn's background writes out of the repo's real ``data/``.
+
+    ``stream_turn`` schedules ``capture`` and ``get_response_tracker().log`` as
+    background tasks; unmocked they append to ``data/api_conversations/corpus.jsonl``
+    in whatever checkout the tests run from. That file is the skipif guard for
+    ``tests/core-py/test_distill_corpus_manifest.py``, so a leaked row flips a
+    later, unrelated suite from skipped to failed. These tests assert the
+    stream, never the capture.
+    """
+    with (
+        patch("apps.api.server.routers.inference.capture"),
+        patch("apps.api.server.routers.inference.get_response_tracker"),
+    ):
+        yield
+
+
 @pytest.fixture
 def registry_with_contract():
     """Patch the seam's registry so a contract exists to be dropped."""
