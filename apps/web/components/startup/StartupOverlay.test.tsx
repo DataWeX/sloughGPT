@@ -48,10 +48,10 @@ afterEach(() => {
 })
 
 describe('StartupOverlay', () => {
-  it('shows the Man brand mark', () => {
+  it('shows the sloughGPT brand mark', () => {
     useLiveStatusMock.mockReturnValue(status())
     render(<StartupOverlay />)
-    expect(screen.getByTestId('man-mark')).toHaveTextContent('M')
+    expect(screen.getByTestId('brand-mark')).toHaveTextContent('S')
   })
 
   it('shows indeterminate shimmer bar when stage is unknown', () => {

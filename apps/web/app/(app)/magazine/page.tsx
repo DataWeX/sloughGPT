@@ -27,7 +27,7 @@ export default function MagazinePage() {
           <span className="text-primary">Noir Violet</span> Brand Guide
         </span>
       }
-      subtitle="A design system reference for Man"
+      subtitle="A design system reference for sloughGPT"
     >
       <style>{`
         @media print {
@@ -56,7 +56,9 @@ export default function MagazinePage() {
 
       {/* ─── Footer ───────────────────────────────────────────── */}
       <div className="flex items-center justify-between pb-4">
-        <div className="text-xs text-muted-foreground">Man &middot; Noir Violet Design System</div>
+        <div className="text-xs text-muted-foreground">
+          sloughGPT &middot; Noir Violet Design System
+        </div>
         <div className="flex items-center gap-2">
           <Badge variant="secondary">Locked</Badge>
           <span className="font-mono text-[10px] text-muted-foreground">v1.0</span>

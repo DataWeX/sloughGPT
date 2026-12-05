@@ -358,7 +358,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
             >
               <span className="sr-only">Main navigation</span>
               <span className="sr-only">
-                Primary navigation for the Man console. Choose a section or close this panel.
+                Primary navigation for the sloughGPT console. Choose a section or close this panel.
               </span>
               <Sidebar variant="drawer" onClose={closeMobileNav} onNavigate={closeMobileNav} />
             </div>

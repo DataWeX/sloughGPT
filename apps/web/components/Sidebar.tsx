@@ -4,7 +4,7 @@ import Link from '@/vite/next-compat/link'
 import { usePathname } from '@/vite/next-compat/navigation'
 import { cn, Button } from '@sloughgpt/strui'
 import { IconClose } from '@/components/icons/NavIcons'
-import { ManMark } from '@/components/brand/ManMark'
+import { BrandMark } from '@/components/brand/BrandMark'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
 import { routeMatchesPath } from '@/lib/route-match'
 import { ThemeSwitcher } from './ThemeSwitcher'
@@ -75,7 +75,7 @@ export function Sidebar({
             aria-label={t('sidebar.home')}
             onClick={afterNav}
           >
-            <ManMark />
+            <BrandMark />
             {!isCollapsed && (
               <div className="flex min-w-0 flex-col justify-center gap-px leading-none">
                 <span className="truncate text-[11px] font-semibold tracking-tight text-foreground">
