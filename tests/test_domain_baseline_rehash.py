@@ -114,6 +114,45 @@ def test_uncommitted_rehash_cannot_mask_a_stale_push(repo: Path) -> None:
     assert pushed_sha_says.returncode == 1  # what the gate must judge
 
 
+def test_uncommitted_domain_change_is_not_reported_as_no_drift(repo: Path) -> None:
+    """The documented local loop: edit, rehash, commit.
+
+    Before the commit HEAD still holds the old content, so hashing HEAD printed
+    "no drift" over a stale baseline and only CI caught the drift. The default
+    check must judge the tree the user is about to commit.
+    """
+    (repo / "domain" / "training" / "mod.py").write_text("x = 1  # changed\n")
+
+    result = _run(repo, "--check")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "training" in result.stdout
+    assert "no drift" not in result.stdout
+
+
+def test_rewrite_hashes_the_working_tree_so_the_commit_is_green(repo: Path) -> None:
+    (repo / "domain" / "training" / "mod.py").write_text("x = 1  # changed\n")
+
+    assert _run(repo).returncode == 0
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "training change + rehash")
+
+    assert _run(repo, "--check", "--rev", "HEAD").returncode == 0
+    assert _run(repo, "--check").returncode == 0
+
+
+def test_untracked_domain_dir_must_be_catalogued(repo: Path) -> None:
+    """A dir on disk but not in HEAD is a hand-edit case, not silence."""
+    newdir = repo / "domain" / "newdir"
+    newdir.mkdir()
+    (newdir / "mod.py").write_text("z = 3\n")
+
+    result = _run(repo, "--check")
+
+    assert result.returncode == 2
+    assert "newdir" in result.stderr
+
+
 def test_range_that_moves_no_domain_dir_pays_nothing(repo: Path) -> None:
     """A push onto a red base is judged on its own dirs only."""
     drifted = _commit_domain_change(repo)
