@@ -335,3 +335,86 @@ class TestHealthVerdictIsOneOpinion:
         score = data.get("health_score")
         assert isinstance(score, dict), "basic /health must expose health_score"
         assert "score" in score and "status" in score
+
+
+class TestLifecycleTruthComesFromTheBootPath:
+    """The verdict must gate on the state this process actually reaches.
+
+    `_get_lifecycle_info` used to read the legacy lifecycle manager, which
+    only the embeddable instance starts. The API process boots through the
+    staged loader, so the manager stayed in `init` forever and `/health`
+    answered `degraded` even on a fully ready server — the gate was
+    permanently false, and it could not tell "still starting" from "sick".
+    """
+
+    @staticmethod
+    def _staged(stage_value, stage):
+        from unittest.mock import MagicMock
+
+        loader = MagicMock()
+        loader.get_status.return_value = {
+            "stage": stage,
+            "stage_value": stage_value,
+            "elapsed_seconds": 12.5,
+        }
+        return loader
+
+    def test_booting_is_starting_not_running(self):
+        from unittest.mock import patch
+
+        import infrastructure.staged_loader as staged_loader
+        from controllers.health import _get_lifecycle_info
+
+        with patch.object(
+            staged_loader, "get_staged_loader", return_value=self._staged(1, "critical")
+        ):
+            info = _get_lifecycle_info()
+
+        assert info["phase"] == "starting"
+        assert info["is_running"] is False
+
+    def test_ready_stage_is_running(self):
+        from unittest.mock import patch
+
+        import infrastructure.staged_loader as staged_loader
+        from controllers.health import _get_lifecycle_info
+
+        with patch.object(
+            staged_loader, "get_staged_loader", return_value=self._staged(2, "ready")
+        ):
+            info = _get_lifecycle_info()
+
+        assert info["phase"] == "ready"
+        assert info["is_running"] is True
+
+
+class TestHealthStreamCarriesTheVerdict:
+    """/health/stream is the view StatusBar and the banner consume.
+
+    It published only the composite score, so the live view stayed green
+    ("healthy", 87) while `/health` answered `degraded` with
+    "Starting — phase=…". Same process, two stories — the same defect the
+    verdict function exists to prevent, one layer up the wire.
+    """
+
+    def test_snapshot_carries_the_verdict_not_just_the_score(self):
+        from unittest.mock import MagicMock
+
+        from routers.health import HealthRouter
+
+        ctrl = MagicMock()
+        ctrl.get_detailed_health.return_value = {
+            "status": "degraded",
+            "status_message": "Starting — phase=starting, profile=full.",
+            "lifecycle": {"phase": "starting", "is_running": False},
+            "health_score": {"score": 87, "status": "healthy", "summary": "Qwen: OK."},
+            "startup_progress": {"stage": "critical", "stage_value": 1},
+        }
+
+        snap = HealthRouter()._build_health_snapshot(ctrl)
+        data = snap["data"]
+
+        assert data["health_status"] == "healthy", "the score's own reading stays available"
+        assert data["status"] == "degraded", "the verdict must ride the stream"
+        assert data["status_message"].startswith("Starting")
+        assert data["lifecycle"]["is_running"] is False

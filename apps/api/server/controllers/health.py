@@ -277,26 +277,63 @@ def _get_model_device() -> str | None:
     return None
 
 
+#: Staged-loader stage -> lifecycle phase. Stage.READY is the first stage
+#: where inference can answer; BACKGROUND only adds non-critical subsystems,
+#: so it must not hold the verdict down.
+_STAGE_PHASES = {0: "init", 1: "starting", 2: "ready", 3: "running"}
+
+
 def _get_lifecycle_info() -> dict[str, Any]:
-    """Get lifecycle phase and profile info from the lifecycle manager."""
+    """Lifecycle phase, readiness and profile info.
+
+    Phase and readiness come from the staged loader — the boot path the API
+    process actually runs. Reading them from the lifecycle manager instead
+    reported ``init``/not-running forever, because that manager is started
+    only by the embeddable instance (``domain/infrastructure/_internal/
+    instance.py``), never by ``startup.py``: the verdict could never leave
+    ``degraded`` whatever the server did.
+
+    The manager still owns the facts the loader cannot see — the configured
+    profile, in-flight count, and the drain state, which is an explicit
+    shutdown signal and therefore outranks the boot stage. It is also the
+    fallback for consumers that run the loader-free embeddable path.
+    """
+    info: dict[str, Any] = {}
+
+    try:
+        from infrastructure.staged_loader import Stage, get_staged_loader
+
+        status = get_staged_loader().get_status()
+        stage = int(status.get("stage_value") or 0)
+        info.update(
+            phase=_STAGE_PHASES.get(stage, "running" if stage > 3 else "init"),
+            is_running=stage >= int(Stage.READY),
+            uptime=round(float(status.get("elapsed_seconds") or 0.0), 1),
+            stage=status.get("stage", "init"),
+        )
+    except Exception:
+        logger.debug("Staged loader unavailable for lifecycle info", exc_info=True)
+
     try:
         from domain.infrastructure import get_lifecycle_manager
 
         mgr = get_lifecycle_manager()
-        return {
-            "phase": mgr.phase.value,
-            "profile": mgr.get_profile().value,
-            "is_running": mgr.is_running(),
-            "is_draining": mgr.is_draining(),
-            "uptime": round(mgr.uptime_seconds, 1),
-            "in_flight": mgr.in_flight_count,
-        }
+        info.setdefault("phase", mgr.phase.value)
+        info.setdefault("is_running", mgr.is_running())
+        info.setdefault("uptime", round(mgr.uptime_seconds, 1))
+        info["profile"] = mgr.get_profile().value
+        info["is_draining"] = mgr.is_draining()
+        info["in_flight"] = mgr.in_flight_count
+        if info["is_draining"]:
+            info["phase"] = "draining"
+            info["is_running"] = False
     except Exception as exc:
-        return {
-            "phase": "unavailable",
-            "profile": "unknown",
-            "error": str(exc),
-        }
+        info.setdefault("phase", "unavailable")
+        info.setdefault("profile", "unknown")
+        info.setdefault("is_running", False)
+        info["error"] = str(exc)
+
+    return info
 
 
 def _get_inference_stats() -> dict[str, Any]:
