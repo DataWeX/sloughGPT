@@ -22,13 +22,13 @@ import numpy as np
 from domain.training._internal.pair_extractor import extract_pairs_from_sessions
 from domain.training._internal.quality_scorer import score_batch
 from domain.training._internal.slonet import (
-    SloAdam,
     SloTransformer,
+    create_optimizer,
     export_to_sou,
     tensor,
 )
 from domain.training._internal.trace import fingerprint_array
-from domain.training._internal.training_handler import clip_gradients, zero_grads
+from domain.training._internal.training_handler import DirectGradientHandler
 
 logger = logging.getLogger("slo.training.chat_trainer")
 
@@ -302,7 +302,11 @@ def _fit_char_lm(
         extra={"tag": "TRAIN"},
     )
 
-    optimizer = SloAdam(lr=config.lr)
+    # Optimizer — ONE creation site (create_optimizer → SloAdamW + decoupled
+    # decay). The chat run keeps its legacy decay default (0.0, no decay) while
+    # riding the shared AdamW implementation the owned trainer loop uses.
+    optimizer = create_optimizer(lr=config.lr, weight_decay=0.0, max_grad_norm=None)
+    step_handler = DirectGradientHandler(grad_clip=config.grad_clip)
     rng = np.random.default_rng(42)
 
     # Restore optimizer state from checkpoint
@@ -359,17 +363,13 @@ def _fit_char_lm(
             # Forward + loss in one pass — loss Tensor is connected to the
             # model's autograd graph, so .backward() produces real gradients.
             _, loss = model.forward(x_t, targets=y_t)
-            loss_val = loss.item()
-            loss.backward()
 
-            # Clip gradients then step + zero — shared helpers, single source
-            # of truth (same as SloughGPTTrainer.train_step).
-            params = model.parameters()
-            if config.grad_clip > 0:
-                clip_gradients(params, config.grad_clip)
-
-            optimizer.step(params)
-            zero_grads(params)
+            # Clip gradients then step + zero through the SHARED gradient
+            # handler — the single backward → clip → optimizer-step → zero-grads
+            # implementation (the SloughGPTTrainer.train_step seam). The chat
+            # run no longer owns a private copy of the update math.
+            step_metrics = step_handler.step(model, loss, optimizer, scheduler=None)
+            loss_val = float(step_metrics["loss"])
 
             step += 1
             bs, sl = x_batch.shape
