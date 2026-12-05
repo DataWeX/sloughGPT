@@ -15,6 +15,8 @@ from domain.training._internal.slonet import (
     _apply_temperature,
     _apply_top_k,
     _apply_top_p,
+    _nucleus_mask,
+    _nucleus_ranking,
     _sample_from_logits,
 )
 
@@ -164,6 +166,150 @@ class TestSampleTokenNucleus:
         logits = self._peaked(hot=5)
         for _ in range(20):
             assert _sample_from_logits(logits.copy(), temperature=1.0, top_p=0.9) == 5
+
+
+# ── nucleus by partial selection ───────────────────────────────────────────
+
+
+def _reference_apply_top_p(logits: np.ndarray, p: float) -> np.ndarray:
+    """The full-sort implementation `_apply_top_p` used before the selection split."""
+    if p <= 0.0 or p >= 1.0:
+        return logits
+    sorted_idx = np.argsort(-logits, axis=-1)
+    sorted_logits = np.take_along_axis(logits, sorted_idx, axis=-1)
+    probs = np.exp(sorted_logits - sorted_logits.max(axis=-1, keepdims=True))
+    probs = probs / (probs.sum(axis=-1, keepdims=True) + 1e-10)
+    cumsum = np.cumsum(probs, axis=-1)
+    remove = cumsum > p
+    remove[:, 1:] = remove[:, :-1]
+    remove[:, 0] = False  # always keep at least the top token
+    for b in range(logits.shape[0]):
+        logits[b, sorted_idx[b, remove[b]]] = -1e9
+    return logits
+
+
+def _reference_nucleus_mask(probs: np.ndarray, p: float, *, keep_boundary: bool) -> np.ndarray:
+    """Rank by full sort, apply the prefix rule, return the kept set as a mask.
+
+    ``kind="stable"`` makes the tie order index order, which is the tie-break
+    `_nucleus_mask` documents; a quicksort reference would be arbitrary there.
+    """
+    order = np.argsort(-probs, kind="stable")
+    cumsum = np.cumsum(probs[order])
+    crossing = int(np.searchsorted(cumsum, p * probs.sum(), side="right"))
+    keep = crossing + 1 if keep_boundary else crossing
+    keep = min(max(keep, 1), len(order))
+    mask = np.zeros(probs.shape[0], dtype=bool)
+    mask[order[:keep]] = True
+    return mask
+
+
+class TestNucleusMask:
+    """`_nucleus_mask` must keep exactly the set the full sort kept.
+
+    The nucleus is a prefix of the probability ranking, but only the *set*
+    matters to both callers, so the mask is the contract. The risk is a
+    one-token drift at the boundary, so every case compares against the
+    full-sort reference.
+    """
+
+    @pytest.mark.parametrize("seed", range(5))
+    @pytest.mark.parametrize("vocab", [7, 64, 300])
+    @pytest.mark.parametrize("p", [0.1, 0.5, 0.9, 0.999])
+    def test_apply_top_p_mask_matches_full_sort(self, seed, vocab, p):
+        rng = np.random.default_rng(seed)
+        logits = (rng.normal(size=(1, vocab)) * 2.0).astype(np.float32)
+        expected = _reference_apply_top_p(logits.copy(), p)
+        actual = _apply_top_p(logits.copy(), p)
+        np.testing.assert_array_equal(actual != -1e9, expected != -1e9)
+
+    @pytest.mark.parametrize("seed", range(5))
+    @pytest.mark.parametrize("keep_boundary", [True, False])
+    @pytest.mark.parametrize("p", [0.1, 0.5, 0.9, 0.999])
+    def test_mask_matches_full_sort(self, seed, keep_boundary, p):
+        rng = np.random.default_rng(seed)
+        logits = (rng.normal(size=512) * 1.5).astype(np.float32)
+        probs = np.exp(logits - logits.max())
+        expected = _reference_nucleus_mask(probs, p, keep_boundary=keep_boundary)
+        actual = _nucleus_mask(probs, p, keep_boundary=keep_boundary)
+        np.testing.assert_array_equal(actual, expected)
+
+    @pytest.mark.parametrize("keep_boundary", [True, False])
+    @pytest.mark.parametrize("p", [0.05, 0.5, 0.9])
+    def test_boundary_ties_keep_exactly_the_rule_count(self, keep_boundary, p):
+        # Every token identical: the cutoff falls inside one huge tie group, so
+        # the fill-by-lowest-index rule is what decides membership. The mask
+        # must hold exactly the rule's count — not the whole tie group.
+        probs = np.ones(500, dtype=np.float64)
+        expected = _reference_nucleus_mask(probs, p, keep_boundary=keep_boundary)
+        actual = _nucleus_mask(probs, p, keep_boundary=keep_boundary)
+        np.testing.assert_array_equal(actual, expected)
+        assert int(actual.sum()) == int(expected.sum()) < 500
+
+    def test_floor_is_the_argmax(self):
+        logits = np.zeros(64)
+        logits[17] = 12.0
+        probs = np.exp(logits - logits.max())
+        for keep_boundary in (True, False):
+            mask = _nucleus_mask(probs, 0.01, keep_boundary=keep_boundary)
+            assert np.flatnonzero(mask).tolist() == [17]
+
+    def test_uniform_distribution_spans_the_vocabulary(self):
+        # Degenerate case: with p=0.9 the nucleus covers almost everything, so
+        # the cutoff must land near the end of the ranking, not truncate early.
+        probs = np.ones(500, dtype=np.float64)
+        mask = _nucleus_mask(probs, 0.9, keep_boundary=False)
+        assert 449 <= int(mask.sum()) <= 450
+
+    def test_apply_top_p_still_mutates_in_place(self):
+        logits = np.array([[1.0, 2.0, 3.0]])
+        out = _apply_top_p(logits, p=0.5)
+        assert out is logits  # callers rely on the in-place contract
+        assert out[0, 0] == -1e9
+
+    def test_no_drift_on_a_large_peaked_vocabulary(self):
+        # 50k vocab, one dominant token: the kept set must be that token alone.
+        logits = np.zeros(50_257, dtype=np.float32)
+        logits[4321] = 30.0
+        probs = np.exp(logits - logits.max())
+        mask = _nucleus_mask(probs, 0.9, keep_boundary=False)
+        assert np.flatnonzero(mask).tolist() == [4321]
+
+    def test_above_mean_reduction_matches_full_sort(self):
+        # The fast path the benchmark measures: a Zipf(1.5) tail where the
+        # above-mean tokens already carry p, so the tail is never ordered. It
+        # must be byte-identical to the full sort -- and it must actually be the
+        # reduced path, or this test would pass while proving nothing.
+        vocab = 50_257
+        logits = (-1.5 * np.log(np.arange(1, vocab + 1))).astype(np.float32)
+        probs = np.exp(logits - logits.max())
+        ranked = _nucleus_ranking(probs, 0.9 * probs.sum(), probs.sum())
+        assert len(ranked) < vocab, "the reduction did not fire; test is vacuous"
+        for keep_boundary in (True, False):
+            expected = _reference_nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            actual = _nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            np.testing.assert_array_equal(actual, expected)
+
+    def test_tie_heavy_peaked_row_matches_full_sort(self):
+        # The shape that made partial selection slow: one spike plus 50k tied
+        # floor tokens, with a nucleus spanning ~29k of them. The mask must be
+        # identical to the full sort's, not merely the same size.
+        logits = np.where(np.arange(50_257) == 7, 0.0, -12.0).astype(np.float32)
+        probs = np.exp(logits - logits.max())
+        for keep_boundary in (True, False):
+            expected = _reference_nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            actual = _nucleus_mask(probs, 0.9, keep_boundary=keep_boundary)
+            np.testing.assert_array_equal(actual, expected)
+            assert 20_000 < int(actual.sum()) < 40_000  # the nucleus really is huge
+
+    def test_degenerate_total_falls_back_to_the_first_token(self):
+        probs = np.zeros(16, dtype=np.float32)
+        mask = _nucleus_mask(probs, 0.9, keep_boundary=False)
+        assert np.flatnonzero(mask).tolist() == [0]
+
+    def test_p_one_is_a_no_op(self):
+        logits = np.arange(8, dtype=np.float32).reshape(1, 8)
+        np.testing.assert_array_equal(_apply_top_p(logits.copy(), 1.0), logits)
 
 
 # ── generate (high-level) ──────────────────────────────────────────────────
