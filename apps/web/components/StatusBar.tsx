@@ -145,6 +145,11 @@ export function StatusBar() {
     // "healthy" while reconnecting is a lie. The model stays named in the
     // detail rows — only the verdict changes.
     statusText = 'Reconnecting…'
+  } else if (health?.lifecycle?.is_running === false && health.status_message) {
+    // The server says it is still starting (or draining). That is the honest
+    // line even when the composite score glows — it scores request/latency
+    // counters a booting server has not produced yet.
+    statusText = health.status_message
   } else {
     statusText =
       health?.health_summary || (health?.model_loaded ? health.model_type || 'Loaded' : 'No model')
@@ -156,6 +161,12 @@ export function StatusBar() {
   // a contradiction. Amber follows the verdict wherever it is shown.
   const isSlow = /\b(?:very\s+)?slow\b/i.test(statusText)
 
+  // The verdict outranks the score. `health_status` is the composite score's
+  // own reading, and a booting server scores well on counters it has not
+  // produced yet — the exact "green dot while Starting" lie this fixes.
+  const verdict = health?.verdict ?? 'unknown'
+  const booting = health?.lifecycle ? !health.lifecycle.is_running : false
+
   const score = health?.health_score
   const dotColor =
     connectionStatus === 'connecting'
@@ -166,17 +177,50 @@ export function StatusBar() {
           ? 'bg-destructive'
           : connectionStatus === 'reloading'
             ? 'bg-destructive animate-pulse'
-            : score != null && score < 50
+            : verdict === 'unhealthy'
               ? 'bg-destructive'
-              : isSlow || (score != null && score < 80)
+              : verdict === 'degraded'
                 ? 'bg-warning'
-                : health?.model_loaded
-                  ? 'bg-success'
-                  : 'bg-warning'
+                : verdict === 'healthy'
+                  ? isSlow
+                    ? 'bg-warning'
+                    : 'bg-success'
+                  : score != null && score < 50
+                    ? 'bg-destructive'
+                    : isSlow || (score != null && score < 80)
+                      ? 'bg-warning'
+                      : health?.model_loaded
+                        ? 'bg-success'
+                        : 'bg-warning'
 
   const hasFailures = failureCount > 0 && connectionStatus !== 'connected'
   const isOffline = connectionStatus === 'offline'
   const isOnline = connectionStatus === 'connected' && health !== null
+
+  const badgeLabel =
+    verdict === 'unhealthy'
+      ? 'unhealthy'
+      : verdict === 'degraded'
+        ? booting
+          ? 'starting'
+          : 'degraded'
+        : 'live'
+  const badgeTone =
+    verdict === 'unhealthy'
+      ? 'sl-badge-destructive'
+      : verdict === 'degraded' || isSlow
+        ? 'sl-badge-warning'
+        : 'sl-badge-success'
+  const badgeTitle =
+    verdict === 'unhealthy'
+      ? 'Connected, but the server reports unhealthy'
+      : verdict === 'degraded'
+        ? booting
+          ? 'Connected — the server is still starting'
+          : 'Connected, but the server reports degraded'
+        : isSlow
+          ? 'Connected, but throughput is degraded'
+          : undefined
 
   return (
     <div className="sl-status-bar" role="status" aria-live="polite" aria-atomic="true">
@@ -194,11 +238,8 @@ export function StatusBar() {
             {statusText}
           </span>
           {isOnline && (
-            <span
-              className={cn('sl-badge', isSlow ? 'sl-badge-warning' : 'sl-badge-success')}
-              title={isSlow ? 'Connected, but throughput is degraded' : undefined}
-            >
-              live
+            <span className={cn('sl-badge', badgeTone)} title={badgeTitle}>
+              {badgeLabel}
             </span>
           )}
         </Link>
