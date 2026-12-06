@@ -895,6 +895,13 @@ class HealthRouter:
                 "health_score": hs.get("score", 0),
                 "health_status": hs.get("status", "unknown"),
                 "health_summary": hs.get("summary", ""),
+                # The verdict, not the score's opinion of it. The stream is
+                # the view StatusBar and the banner consume, so it has to
+                # answer the same question /health answers — omitting these
+                # made the live view green while /health said "Starting".
+                "status": detailed.get("status", "degraded"),
+                "status_message": detailed.get("status_message", ""),
+                "lifecycle": detailed.get("lifecycle", {}),
                 "diagnoses": hs.get("diagnoses", []),
                 "num_parameters": detailed.get("num_parameters"),
                 "quantization": detailed.get("quantization"),
