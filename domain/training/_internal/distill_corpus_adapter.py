@@ -78,7 +78,21 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue
         if isinstance(obj, dict) and isinstance(obj.get("messages"), list):
-            records.append(obj)
+            # Provenance, not content: the capture service stamps the serving
+            # model in ``meta.model``, and the filter stage needs it to drop
+            # synthetic turns (gpt2/test-model/unknown) on a model-filtered
+            # source. Extra keys never reach the output — ``build`` rebuilds
+            # each record as ``{messages, source, tier}``.
+            meta = obj.get("meta") if isinstance(obj.get("meta"), dict) else {}
+            rec = {
+                "messages": obj["messages"],
+                "_model": str(meta.get("model") or obj.get("model") or ""),
+            }
+            # hand-checked fixtures declare their own split; the split stage
+            # reads it back off the record (``forced_split`` below).
+            if "split" in obj:
+                rec["split"] = obj["split"]
+            records.append(rec)
     return records
 
 
@@ -185,6 +199,56 @@ def _check_hash(path: Path, src: dict[str, Any]) -> None:
         )
 
 
+def _passes_source_filters(
+    rec: dict[str, Any],
+    *,
+    filters: list[str],
+    markers: tuple[str, ...],
+    allowlist: list[str],
+    drop_models: list[str],
+    min_len: int,
+    hand_checked: bool,
+) -> bool:
+    """One source record against the filters its own source declares.
+
+    Every rule is a manifest token, so the gate stays declarative: a source that
+    does not list a token is never filtered by it (``chat_sft_seed`` carries no
+    model and is hand-checked). Two model forms exist because they answer
+    different questions:
+
+    - ``model_allowlist`` — "only teacher-served traffic" (``qwen``), for logs
+      whose junk is unknown in advance;
+    - ``drop_models`` — explicit junk (``gpt2``/``bench``/``test-model``), for
+      sources that legitimately contain our own models too (``chat-sft-lora``),
+      which a ``qwen``-only allowlist would throw away with the junk.
+
+    On a model-filtered source a record with no model (or ``unknown``) is
+    dropped: provenance is the only way to tell a captured turn from a test
+    writer's synthetic one, so a row that cannot prove its model is untrusted.
+    """
+    msgs = rec.get("messages") or []
+    model = str(rec.get("_model", "")).strip().lower()
+    if "model_allowlist" in filters:
+        if not any(a in model for a in allowlist):
+            return False  # model_allowlist — only teacher-served models survive
+        if not all(str(m.get("content", "")).strip() for m in msgs):
+            return False  # drop_empty_pairs
+    if "drop_models" in filters:
+        if not model or model == "unknown":
+            return False  # unprovable origin — a synthetic writer, not a teacher
+        short = model.rsplit("/", 1)[-1]
+        if model in drop_models or short in drop_models:
+            return False  # drop_models — bench/gpt2/test-model noise
+        if not all(str(m.get("content", "")).strip() for m in msgs):
+            return False  # drop_empty_pairs
+    text = _norm_text(msgs)
+    if any(m in text for m in markers):
+        return False  # drop_template_contamination
+    if not hand_checked and _content_len(msgs) < min_len:
+        return False  # filter_degenerate
+    return True
+
+
 def build(
     manifest_path: str | Path,
     out_dir: str | Path | None = None,
@@ -207,6 +271,7 @@ def build(
     min_len = int(deg.get("min_content_len", 20))
     markers = tuple(cfg.get("drop_template_contamination", {}).get("markers", _DEFAULT_MARKERS))
     allowlist = [str(a) for a in deg.get("model_allowlist", [])]
+    drop_models = [str(d).strip().lower() for d in deg.get("drop_models", [])]
     tier_order = [str(t) for t in cfg.get("dedup_exact", {}).get("tier_order", _TIER_ORDER)]
     split_cfg = cfg.get("split_heldout", {})
     heldout_frac = float(split_cfg.get("heldout_fraction", 0.1))
@@ -248,11 +313,17 @@ def build(
         if not paths:
             raise ManifestError(f"Declared source missing: {uri}")
 
-        if "journal_replay_to_live_state" in filters:
+        # The reader is the source's declared FORMAT, not a side effect of which
+        # filters it lists. Keying it on ``model_allowlist`` used to mean adding a
+        # model filter to a ``jsonl_messages`` source silently rerouted it to the
+        # paired-log reader and read zero records. Filter tokens stay as a
+        # fallback for sources that predate ``format``.
+        fmt = str(src.get("format") or "")
+        if fmt == "journal_replay" or "journal_replay_to_live_state" in filters:
             recs = _read_sessions_journal(paths[0])
-        elif "model_allowlist" in filters:
+        elif fmt == "jsonl_paired" or ("model_allowlist" in filters and fmt != "jsonl_messages"):
             recs = _read_paired_logs(paths)
-        elif "tolerate_empty_until_populated" in filters:
+        elif fmt == "jsonl_runs" or "tolerate_empty_until_populated" in filters:
             recs = _read_agent_runs(paths[0])
         elif paths[0].is_dir():
             recs = [r for p in sorted(paths[0].rglob("*.jsonl")) for r in _read_jsonl(p)]
@@ -270,18 +341,17 @@ def build(
         # hand-checked content (respect_existing_split) bypasses content filters only
         hand_checked = "respect_existing_split" in filters
         for r in recs:
+            if not _passes_source_filters(
+                r,
+                filters=filters,
+                markers=markers,
+                allowlist=allowlist,
+                drop_models=drop_models,
+                min_len=min_len,
+                hand_checked=hand_checked,
+            ):
+                continue
             msgs = r.get("messages", [])
-            if "model_allowlist" in filters:
-                model = str(r.get("_model", "")).lower()
-                if not any(a in model for a in allowlist):
-                    continue  # model_allowlist — only teacher-served models survive
-                if not all(str(m.get("content", "")).strip() for m in msgs):
-                    continue  # drop_empty_pairs
-            text = _norm_text(msgs)
-            if any(m in text for m in markers):
-                continue  # drop_template_contamination
-            if not hand_checked and _content_len(msgs) < min_len:
-                continue  # filter_degenerate
             rec: dict[str, Any] = {"messages": msgs, "source": uri, "tier": tier}
             if hand_checked:
                 # fixture's split is declared both ways: heldout marked, rest = its train

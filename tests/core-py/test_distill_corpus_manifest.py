@@ -169,3 +169,60 @@ def test_on_disk_artifacts_match_build_stats():
     joined = "".join(_norm(r["messages"]) for r in held)
     assert hashlib.sha256(joined.encode()).hexdigest()[:16] == stats["heldout_sha256"]
     assert len(held) == stats["heldout_records"]
+
+
+# ── source filters: provenance decides what may be trained on ───────────
+
+
+@pytest.mark.parametrize(
+    ("model", "user", "assistant", "kept"),
+    [
+        # teacher traffic survives
+        ("Qwen/Qwen2.5-0.5B-Instruct", "what is the meaning of life", "42, roughly", True),
+        # our own fine-tune is not junk — an allowlist of ["qwen"] would discard it
+        ("chat-sft-lora", "run this code", "printed 42 correctly", True),
+        # explicit junk models from the shared capture service
+        ("gpt2", "Hello! How are you today?", "Hello back, friend", False),
+        ("test-model", "Hello! How are you today?", "Hello back, friend", False),
+        ("bench", "Hello! How are you today?", "Hello back, friend", False),
+        # a row that cannot prove its model is untrusted, not merely unknown
+        ("", "Hello! How are you today?", "Hello back, friend", False),
+        ("unknown", "Hello! How are you today?", "Hello back, friend", False),
+        # a teacher turn still has to clear the content gates
+        ("Qwen/Qwen2.5-0.5B-Instruct", "Hi", "ok", False),
+        ("Qwen/Qwen2.5-0.5B-Instruct", "Hello!<|im_end|>", "Hello back, friend", False),
+    ],
+)
+def test_api_conversations_source_drops_unprovable_turns(model, user, assistant, kept):
+    """``drop_models`` is the api_conversations half of the training-data gate.
+
+    The file is written by the same capture service that server tests drive, so
+    a bench/gpt2 turn (or one with no model at all) used to survive the 20-char
+    content gate and become a distillation target (card 20261205_141522).
+    """
+    from domain.training._internal.distill_corpus_adapter import _passes_source_filters
+
+    rec = {
+        "messages": [
+            {"role": "user", "content": user},
+            {"role": "assistant", "content": assistant},
+        ],
+        "_model": model,
+    }
+    assert (
+        _passes_source_filters(
+            rec,
+            filters=[
+                "drop_template_contamination",
+                "min_content_len",
+                "drop_models",
+                "dedup_exact",
+            ],
+            markers=("<|im_start|>", "<|im_end|>"),
+            allowlist=["qwen"],
+            drop_models=["gpt2", "bench", "m", "t", "test-model", "llama"],
+            min_len=20,
+            hand_checked=False,
+        )
+        is kept
+    )
