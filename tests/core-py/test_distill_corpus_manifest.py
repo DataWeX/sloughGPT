@@ -68,6 +68,8 @@ def test_manifest_declares_spec_discipline():
     assert {
         "filter_degenerate",
         "drop_template_contamination",
+        "drop_stub_generations",
+        "drop_repeated_turns",
         "dedup_exact",
         "tier_assign",
         "split_heldout",
@@ -117,6 +119,14 @@ def test_build_matches_manifest_spec(tmp_path):
     # contamination is gone from what we train on
     assert not any(mk in train for mk in _MARKERS)
     assert not any(mk in _norm(r["messages"]) for r in heldout for mk in _MARKERS)
+
+    # noise passes reach the built artifacts: no placeholder replies, and none of the
+    # measured synthetic/test signatures (bench stub, unconfigured model, timeouts)
+    for placeholder in ("[no response]", "[Error:"):
+        assert placeholder not in train, f"placeholder {placeholder!r} reached train text"
+        assert not any(placeholder in _norm(r["messages"]) for r in heldout), placeholder
+    for junk in ("A mocked deterministic reply", "No text model configured"):
+        assert junk not in train, f"synthetic reply {junk!r} reached train text"
 
     # split discipline: exact partition (each record lands on one side by construction),
     # no duplicate inside heldout
@@ -225,4 +235,150 @@ def test_api_conversations_source_drops_unprovable_turns(model, user, assistant,
             hand_checked=False,
         )
         is kept
+    )
+
+
+def test_noise_transformations_are_declared_where_they_apply():
+    """The noise passes are declarative and scoped: capture/log sources only."""
+    m = load_manifest(_MANIFEST)
+    cfg = {t["name"]: t.get("config", {}) for t in m["transformations"]}
+    assert cfg["drop_repeated_turns"]["max_repeats"] == 3
+    assert "[Error:" in cfg["drop_stub_generations"]["placeholder_patterns"]
+    by_uri = {s["uri"]: s["filters"] for s in m["sources"]}
+    for uri in ("../api_conversations/corpus.jsonl", "../response_logs/*.jsonl"):
+        assert "drop_repeated_turns" in by_uri[uri], uri
+        assert "drop_stub_generations" in by_uri[uri], uri
+    # hand-checked seed and real docstore traffic are never repetition-filtered:
+    # a real user may legitimately repeat a question, a stub provider may not.
+    for uri in ("../../tests/fixtures/chat_sft_seed.jsonl", "../docstore/sessions.journal.jsonl"):
+        assert "drop_repeated_turns" not in by_uri[uri], uri
+
+
+def _turn(user: str, assistant: str) -> dict:
+    return {
+        "messages": [
+            {"role": "user", "content": user},
+            {"role": "assistant", "content": assistant},
+        ]
+    }
+
+
+def test_read_jsonl_carries_generation_provenance(tmp_path):
+    """The stub gate needs tokens_generated; the reader must not discard it."""
+    from domain.training._internal.distill_corpus_adapter import _read_jsonl
+
+    p = tmp_path / "corpus.jsonl"
+    p.write_text(
+        json.dumps(
+            {
+                "messages": [
+                    {"role": "user", "content": "hello world, how are you today"},
+                    {"role": "assistant", "content": "I am well, thank you"},
+                ],
+                "meta": {"model": "qwen", "tokens_generated": 0},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (rec,) = _read_jsonl(p)
+    assert rec["_model"] == "qwen"
+    assert rec["_tokens"] == 0
+
+
+@pytest.mark.parametrize(
+    ("assistant", "tokens", "kept"),
+    [
+        ("A real generated answer about caching", 128, True),
+        ("A real generated answer about caching", None, True),  # field absent, not a stub
+        ("A real generated answer about caching", 0, False),  # no generation ran
+        ("[no response]", 128, False),  # placeholder reply
+        ("[Error: Generation timed out after 60 seconds]", 128, False),
+    ],
+)
+def test_drop_stub_generations(assistant, tokens, kept):
+    from domain.training._internal.distill_corpus_adapter import _drop_noise_turns
+
+    rec = _turn("what is caching?", assistant)
+    rec["_tokens"] = tokens
+    out = _drop_noise_turns(
+        [rec],
+        filters=["drop_stub_generations"],
+        max_repeats=3,
+        placeholders=("[no response]", "[Error:"),
+    )
+    assert bool(out) is kept
+
+
+@pytest.mark.parametrize(("copies", "kept"), [(1, True), (3, True), (4, False), (50, False)])
+def test_drop_repeated_turns_removes_every_copy(copies, kept):
+    """``dedup_exact`` keeps one copy of a repeated turn; this keeps none — a canned
+    answer is still canned, however many times it was captured."""
+    from domain.training._internal.distill_corpus_adapter import _drop_noise_turns
+
+    recs = [_turn("hello world", "Hello! How can I assist you today?") for _ in range(copies)]
+    out = _drop_noise_turns(recs, filters=["drop_repeated_turns"], max_repeats=3, placeholders=())
+    assert bool(out) is kept
+
+
+def test_repeat_counting_runs_on_gated_survivors_only(tmp_path):
+    """Repeats are counted after the per-record gate: junk volume must not lower the bar.
+
+    Ten ``gpt2`` copies of a turn are rejected by ``drop_models``; the two teacher
+    copies of the same turn must survive. If counting ran on raw rows, the junk
+    would push the teacher copies over the threshold and drop real data with it.
+    """
+    turn = {
+        "messages": [
+            {"role": "user", "content": "hello world, how are you today"},
+            {"role": "assistant", "content": "Hello! How can I assist you today?"},
+        ]
+    }
+    rows = [{**turn, "meta": {"model": "gpt2"}} for _ in range(10)]
+    rows += [{**turn, "meta": {"model": "qwen"}} for _ in range(2)]
+    (tmp_path / "corpus.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8"
+    )
+    manifest = {
+        "schema_version": "1.0",
+        "dataset_id": "ordering_probe",
+        "version": "0.0.1",
+        "domain": "mixed",
+        "pii_policy": "may_contain_phi",
+        "sources": [
+            {
+                "type": "local_path",
+                "uri": "corpus.jsonl",
+                "format": "jsonl_messages",
+                "record_count": len(rows),
+                "stability": "growing",
+                "quality_tier": "C",
+                "filters": ["drop_models", "min_content_len", "drop_repeated_turns", "dedup_exact"],
+            }
+        ],
+        "transformations": [
+            {
+                "name": "filter_degenerate",
+                "config": {"min_content_len": 20, "drop_models": ["gpt2"]},
+            },
+            {"name": "drop_repeated_turns", "config": {"max_repeats": 3}},
+            {"name": "dedup_exact", "config": {"tier_order": ["A", "B", "C"]}},
+            {"name": "split_heldout", "config": {"heldout_fraction": 0.0, "seed": 42}},
+        ],
+        "splits": {"train": "input.txt", "test": "heldout.jsonl", "split_hash": "0" * 16},
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    stats = build(tmp_path / "manifest.json", out_dir=tmp_path / "out")
+    train = (tmp_path / "out" / "input.txt").read_text(encoding="utf-8")
+    assert "Hello! How can I assist you today?" in train  # teacher copy survived
+    assert stats["kept_unique"] == 1  # dedup collapsed the two teacher copies
+
+
+def test_noise_filters_apply_only_when_the_source_declares_them():
+    from domain.training._internal.distill_corpus_adapter import _drop_noise_turns
+
+    recs = [_turn("hello world", "Hello! How can I assist you today?") for _ in range(9)]
+    assert (
+        len(_drop_noise_turns(recs, filters=["dedup_exact"], max_repeats=3, placeholders=())) == 9
     )

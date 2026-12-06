@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -32,6 +33,8 @@ from domain.training._internal.dataset_manifest import ManifestError, load_manif
 
 #: Template markers that mark a record as corrupted self-play output.
 _DEFAULT_MARKERS = ("<|im_start|>", "<|im_end|>")
+#: Replies a capture row carries when no generation produced them.
+_DEFAULT_PLACEHOLDERS = ("[no response]", "[Error:")
 #: Tier order for dedup: the highest-quality copy of a duplicate wins.
 _TIER_ORDER = ("A", "B", "C")
 
@@ -87,6 +90,10 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
             rec = {
                 "messages": obj["messages"],
                 "_model": str(meta.get("model") or obj.get("model") or ""),
+                # Stub detection: a capture row that generated no tokens did not
+                # run a real generation (elapsed_ms is unreliable — 740 rows carry
+                # 0 with tokens>0, so it is deliberately not used).
+                "_tokens": meta.get("tokens_generated"),
             }
             # hand-checked fixtures declare their own split; the split stage
             # reads it back off the record (``forced_split`` below).
@@ -249,6 +256,47 @@ def _passes_source_filters(
     return True
 
 
+def _is_stub_generation(rec: dict[str, Any], placeholders: tuple[str, ...]) -> bool:
+    """A captured turn that no real generation produced.
+
+    ``tokens_generated == 0`` means the capture path ran without generating
+    (stub provider, cancelled turn); a placeholder reply (``[no response]``,
+    ``[Error: ...]``) is an exception that reached the response field. Both are
+    training targets for "emit an error", never teacher behaviour.
+    """
+    if rec.get("_tokens") == 0:
+        return True
+    assistant = " ".join(
+        str(m.get("content", "")) for m in rec.get("messages", []) if m.get("role") == "assistant"
+    )
+    return any(p in assistant for p in placeholders)
+
+
+def _drop_noise_turns(
+    recs: list[dict[str, Any]],
+    *,
+    filters: list[str],
+    max_repeats: int,
+    placeholders: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    """Corpus-level noise passes: stub generations, then repeated identical turns.
+
+    Repetition is the test-traffic fingerprint that survives every content gate:
+    a sampled teacher does not emit byte-identical output for the same prompt
+    over and over, so a turn captured more than ``max_repeats`` times is a stub
+    provider or an e2e loop replaying one call (measured 2026-12-06: 332 rows of
+    ``Hello! -> Hello! How can I assist you today?``-class traffic). This is
+    deliberately not ``dedup_exact``: dedup keeps one copy of a repeated turn,
+    which is still a canned answer; here all copies go.
+    """
+    if "drop_stub_generations" in filters:
+        recs = [r for r in recs if not _is_stub_generation(r, placeholders)]
+    if "drop_repeated_turns" in filters and max_repeats > 0:
+        counts: Counter[str] = Counter(_norm_text(r["messages"]) for r in recs)
+        recs = [r for r in recs if counts[_norm_text(r["messages"])] <= max_repeats]
+    return recs
+
+
 def build(
     manifest_path: str | Path,
     out_dir: str | Path | None = None,
@@ -272,6 +320,10 @@ def build(
     markers = tuple(cfg.get("drop_template_contamination", {}).get("markers", _DEFAULT_MARKERS))
     allowlist = [str(a) for a in deg.get("model_allowlist", [])]
     drop_models = [str(d).strip().lower() for d in deg.get("drop_models", [])]
+    placeholders = tuple(
+        cfg.get("drop_stub_generations", {}).get("placeholder_patterns", _DEFAULT_PLACEHOLDERS)
+    )
+    max_repeats = int(cfg.get("drop_repeated_turns", {}).get("max_repeats", 3))
     tier_order = [str(t) for t in cfg.get("dedup_exact", {}).get("tier_order", _TIER_ORDER)]
     split_cfg = cfg.get("split_heldout", {})
     heldout_frac = float(split_cfg.get("heldout_fraction", 0.1))
@@ -340,8 +392,10 @@ def build(
 
         # hand-checked content (respect_existing_split) bypasses content filters only
         hand_checked = "respect_existing_split" in filters
-        for r in recs:
-            if not _passes_source_filters(
+        kept = [
+            r
+            for r in recs
+            if _passes_source_filters(
                 r,
                 filters=filters,
                 markers=markers,
@@ -349,8 +403,17 @@ def build(
                 drop_models=drop_models,
                 min_len=min_len,
                 hand_checked=hand_checked,
-            ):
-                continue
+            )
+        ]
+        # Corpus-level passes run on the survivors: counting repeats over
+        # already-rejected rows would make the threshold depend on junk volume.
+        kept = _drop_noise_turns(
+            kept,
+            filters=filters,
+            max_repeats=max_repeats,
+            placeholders=placeholders,
+        )
+        for r in kept:
             msgs = r.get("messages", [])
             rec: dict[str, Any] = {"messages": msgs, "source": uri, "tier": tier}
             if hand_checked:
