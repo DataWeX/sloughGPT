@@ -76,6 +76,13 @@ export interface LiveHealthSnapshot {
   health_score: number
   health_status: string
   health_summary: string
+  /** The server's verdict — the same word `/health` answers. `health_status`
+   *  is the composite score's own reading; a glowing score on a process that
+   *  has not reached READY is exactly the lie this field corrects. Optional
+   *  because older payloads predate the field. */
+  verdict?: 'healthy' | 'degraded' | 'unhealthy' | 'unknown'
+  status_message?: string
+  lifecycle?: { phase: string; is_running: boolean; is_draining: boolean } | null
   diagnoses: Array<{ check: string; severity: string; score: number; message: string }>
   num_parameters: number | null
   quantization: unknown | null
@@ -139,6 +146,25 @@ const OFFLINE_ESCALATION_FAILURES = 2
 const MAX_FAILURES_BEFORE_REVALIDATE = 6
 
 /**
+ * One verdict vocabulary on the wire (`/health` and `/health/stream`), one
+ * reader here. Anything unknown stays `unknown` so older payloads and the
+ * embeddable instance fall back to score bands instead of inventing health.
+ */
+function toVerdict(value: unknown): NonNullable<LiveHealthSnapshot['verdict']> {
+  return value === 'healthy' || value === 'degraded' || value === 'unhealthy' ? value : 'unknown'
+}
+
+function toLifecycle(value: unknown): LiveHealthSnapshot['lifecycle'] {
+  if (!value || typeof value !== 'object') return null
+  const l = value as Record<string, unknown>
+  return {
+    phase: typeof l.phase === 'string' ? l.phase : 'unknown',
+    is_running: Boolean(l.is_running),
+    is_draining: Boolean(l.is_draining),
+  }
+}
+
+/**
  * Map the full /health/detailed response onto the live snapshot shape.
  * Used by the HTTP fallback poll so every field survives an SSE outage.
  */
@@ -176,6 +202,9 @@ export function mapDetailedToSnapshot(d: DetailedHealth): LiveHealthSnapshot {
     health_score: Number(healthScore.score) || 0,
     health_status: String(healthScore.status || d.status || 'unknown'),
     health_summary: String(d.status_message || ''),
+    verdict: toVerdict(d.status),
+    status_message: d.status_message ?? '',
+    lifecycle: toLifecycle(d.lifecycle),
     diagnoses: [],
     num_parameters: d.num_parameters != null ? Number(d.num_parameters) : null,
     quantization: d.quantization ?? null,
@@ -412,6 +441,12 @@ export function initLiveStatus(): () => void {
       health_score: Number(d.health_score) || 0,
       health_status: String(d.health_status || 'unknown'),
       health_summary: String(d.health_summary || ''),
+      // The stream now carries the same verdict /health answers. Reading it
+      // here is what lets the dot and badge stop declaring health from a
+      // score computed on counters that a booting server has not produced.
+      verdict: toVerdict((d as unknown as Record<string, unknown>).status ?? d.verdict),
+      status_message: String(d.status_message || ''),
+      lifecycle: toLifecycle(d.lifecycle),
       diagnoses: Array.isArray(d.diagnoses)
         ? (d.diagnoses as Array<{
             check: string

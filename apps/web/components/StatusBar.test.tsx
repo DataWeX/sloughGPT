@@ -277,6 +277,67 @@ describe('StatusBar', () => {
     expect(document.querySelector('.sl-status-bar-metric .bg-warning')).not.toBeNull()
   })
 
+  it('shows starting, not live, while the server is booting', () => {
+    // The shipped defect: /health answered degraded "Starting — phase=…"
+    // while the score glowed 87/healthy; the bar rendered a green dot and
+    // "live", so Alex typed into a server that could not answer yet.
+    mockHealthState.mockReturnValue({
+      model_loaded: false,
+      model_type: null,
+      inference_count: 0,
+      health_score: 87,
+      health_status: 'healthy',
+      health_summary: 'Qwen: OK — 11 tok/s.',
+      verdict: 'degraded',
+      status_message: 'Starting — phase=starting, profile=full.',
+      lifecycle: { phase: 'starting', is_running: false, is_draining: false },
+      tokens_per_sec: 0,
+      is_inferencing: false,
+      cpu_percent: 10,
+      memory_percent: 20,
+      uptime_seconds: 1,
+      request_count: 0,
+      error_count: 0,
+      soul: null,
+    })
+    render(<StatusBar />)
+
+    expect(screen.getByText('Starting — phase=starting, profile=full.')).toBeDefined()
+    expect(screen.queryByText('live')).toBeNull()
+    expect(screen.getByText('starting')).toBeDefined()
+
+    const dot = document.querySelector('.sl-status-bar-dot')
+    expect(dot?.className).toContain('bg-warning')
+    expect(dot?.className).not.toContain('bg-success')
+  })
+
+  it('shows the verdict as unhealthy with a destructive badge', () => {
+    mockHealthState.mockReturnValue({
+      model_loaded: true,
+      model_type: 'gpt2',
+      inference_count: 42,
+      health_score: 30,
+      health_status: 'unhealthy',
+      health_summary: 'Errors spiking.',
+      verdict: 'unhealthy',
+      status_message: 'Server running, 12 errors.',
+      lifecycle: { phase: 'running', is_running: true, is_draining: false },
+      tokens_per_sec: 5,
+      is_inferencing: false,
+      cpu_percent: 30,
+      memory_percent: 40,
+      uptime_seconds: 100,
+      request_count: 50,
+      error_count: 12,
+      soul: 'friendly',
+    })
+    render(<StatusBar />)
+
+    const badge = screen.getByText('unhealthy')
+    expect(badge.className).toContain('sl-badge-destructive')
+    expect(document.querySelector('.sl-status-bar-dot')?.className).toContain('bg-destructive')
+  })
+
   it('renders archetype badge when soul and weights available', async () => {
     render(<StatusBar />)
     const badge = await screen.findAllByText('The Optimist')
