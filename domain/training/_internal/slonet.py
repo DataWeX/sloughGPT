@@ -3050,7 +3050,11 @@ def _apply_rope_t(Q: Tensor, K: Tensor, cos: np.ndarray, sin: np.ndarray) -> tup
 
     def bk_q(g):
         if Q.requires_grad:
-            g_q = g * cos + _rotate_half(g) * sin
+            # VJP of ``x*cos + rotate_half(x)*sin`` is ``g*cos - rotate_half(g)*sin``:
+            # rotate_half is a 90° rotation R, so its transpose is -R. Reusing the
+            # forward form (+sin) is not a transpose and silently trains Q/K on a
+            # reflected gradient (measured 175% relative error vs numerical).
+            g_q = g * cos - _rotate_half(g) * sin
             if Q.grad is None:
                 Q.grad = Tensor(g_q, _copy=False)
             else:
@@ -3061,7 +3065,8 @@ def _apply_rope_t(Q: Tensor, K: Tensor, cos: np.ndarray, sin: np.ndarray) -> tup
     def bk_k(g):
         if K.requires_grad:
             if _rope_applied_k:
-                g_k = g * cos + _rotate_half(g) * sin
+                # Same transpose form as bk_q (see above).
+                g_k = g * cos - _rotate_half(g) * sin
             else:
                 g_k = g
             if K.grad is None:
