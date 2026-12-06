@@ -325,11 +325,11 @@ class TestCheckThroughput:
 
     def test_ok(self):
         d = _check_throughput(30)
-        assert d.severity == Severity.WARN
+        assert d.severity == Severity.OK
 
     def test_slow(self):
         d = _check_throughput(7)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.WARN
 
     def test_very_slow(self):
         d = _check_throughput(3)
@@ -341,11 +341,11 @@ class TestCheckThroughput:
 
     def test_boundary_5_tps(self):
         d = _check_throughput(5)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.WARN
 
     def test_boundary_10_tps(self):
         d = _check_throughput(10)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.OK
 
     def test_message_contains_tps(self):
         d = _check_throughput(25)
@@ -356,9 +356,9 @@ class TestCheckThroughput:
         assert d.severity == Severity.OK
         assert "Fast" in d.message
 
-    def test_medium_throughput_warn(self):
+    def test_medium_throughput_ok(self):
         d = _check_throughput(28)
-        assert d.severity == Severity.WARN
+        assert d.severity == Severity.OK
 
     def test_zero_throughput_message(self):
         d = _check_throughput(0)

@@ -76,16 +76,18 @@ class TestCheckThroughput:
 
     def test_fast(self):
         d = _check_throughput(40)
-        assert d.severity == Severity.WARN
+        assert d.severity == Severity.OK
         assert "Fast" in d.message
 
     def test_ok(self):
         d = _check_throughput(15)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.OK
+        assert "OK" in d.message
 
     def test_slow(self):
         d = _check_throughput(7)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.WARN
+        assert "Slow" in d.message
 
     def test_very_slow(self):
         d = _check_throughput(2)
@@ -125,8 +127,37 @@ class TestCheckThroughput:
     def test_thin_sample_defaults_keep_old_behavior(self):
         """Caller that doesn't supply a count (0 = unknown) gets band logic."""
         d = _check_throughput(7)
-        assert d.severity == Severity.CRITICAL
+        assert d.severity == Severity.WARN
         assert "Slow" in d.message
+
+    def test_cpu_engine_at_11_tok_s_is_ok(self):
+        """The product call: 11 tok/s is the CPU baseline, not a red verdict.
+
+        The old table scored it 12/CRITICAL while the message said "OK — 11
+        tok/s." — one reading, two stories, on the normal CPU deployment.
+        """
+        d = _check_throughput(11, inference_count=10, device="cpu")
+        assert d.severity == Severity.OK
+        assert d.score >= 80
+        assert d.message.startswith("OK")
+        assert "(cpu inference)" in d.message
+
+    def test_message_and_severity_agree_at_every_speed(self):
+        """One band table feeds both, so no speed can read two ways."""
+        expected = {
+            "Fast": Severity.OK,
+            "OK": Severity.OK,
+            "Slow": Severity.WARN,
+            "Very slow": Severity.CRITICAL,
+        }
+        for device in ("", "cpu", "cuda:0"):
+            for tps in (1, 2, 3, 5, 7, 8, 10, 11, 15, 20, 30, 40, 60):
+                d = _check_throughput(float(tps), inference_count=10, device=device)
+                label = d.message.split(" — ")[0]
+                assert d.severity == expected[label], (
+                    f"{device or 'unknown'} @ {tps} tok/s: message {label!r} "
+                    f"but severity {d.severity.value}"
+                )
 
 
 class TestRunHealthFlow:
