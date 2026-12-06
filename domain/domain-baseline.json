@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "b3a3a671ea19a67345fd5ff373854e729aa4f670",
+    "recorded_commit": "c52f9e86164e4f731daa732f8534a97214d51b68",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -266,7 +266,7 @@
       ],
       "note": "runtime plumbing/hosting (180 py); owns the SSE frame grammar + the W&B launcher (card 20261101_045925)",
       "debt": null,
-      "tree_hash": "ba78aff19eaa28b660eb54625c731d324c29e30b"
+      "tree_hash": "1414063256d30eccd746d6dcd68c99a7976f9ae9"
     },
     "knowledge": {
       "class": "core-capability",
