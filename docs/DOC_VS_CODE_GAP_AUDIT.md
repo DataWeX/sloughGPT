@@ -71,6 +71,11 @@ measured code disagrees with any value, the script exits 1.
 # diff: model registry truth (fix/model-registry-truth) removed the fixed
 # size table in controllers/models.py::_estimate_params in favour of one
 # <n>b/<n>m regex; controllers_defs unchanged (96).
+# Re-measured 2026-12-06: controllers_lines 2966->3003. Cause confirmed by
+# diff: health one-verdict (fix/health-one-verdict, card 20261205_143135)
+# sourced lifecycle phase/readiness from the staged loader instead of the
+# never-started manager and re-projected the verdict onto /health/stream;
+# controllers_defs unchanged (96).
 # Once in sync these act
 # as a DOWNWARD ratchet: the router/controller conformance work (card
 # b22e878a) lowers them as it lands, and any climb shows up as an alarm.
@@ -86,7 +91,7 @@ routers_internal_files=0
 routers_internal_stmts=0
 routers_internal_in_scope_files=0
 controllers_files=5
-controllers_lines=2966
+controllers_lines=3003
 controllers_defs=96
 controllers_internal_files=0
 controllers_internal_stmts=0
