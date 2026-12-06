@@ -95,6 +95,27 @@ def _check_latency(avg_ms: float) -> Diagnosis:
 _THROUGHPUT_SAMPLE_FLOOR = 10
 
 
+#: Generation-speed bands in tok/s: ``(fast, ok, slow)`` thresholds, by the
+#: engine's own declared device class. A CPU-only engine on this model family
+#: tops out around 10-15 tok/s, so one GPU-calibrated table read a healthy
+#: CPU deployment as "critical" (11 tok/s → score 12) while its own message
+#: said "OK". The bands feed both the label and the score, so the two cannot
+#: disagree again.
+_THROUGHPUT_BANDS: dict[str, tuple[float, float, float]] = {
+    "cpu": (15.0, 8.0, 3.0),
+    "gpu": (30.0, 10.0, 5.0),
+}
+
+
+def _throughput_bands(device: str) -> tuple[float, float, float]:
+    """The engine class's ``(fast, ok, slow)`` thresholds in tok/s.
+
+    Unknown/absent device keeps the GPU-calibrated table — the conservative
+    reading when the engine cannot say what it is.
+    """
+    return _THROUGHPUT_BANDS["cpu"] if "cpu" in device.lower() else _THROUGHPUT_BANDS["gpu"]
+
+
 def _check_throughput(
     tokens_per_sec: float, inference_count: int = 0, device: str = ""
 ) -> Diagnosis:
@@ -102,9 +123,9 @@ def _check_throughput(
 
     ``inference_count`` 0 means "unknown" (caller didn't supply) and keeps
     the band logic as before; a known partial sample below the full window
-    reports Warming up (INFO) instead of a red verdict. ``device`` is the
-    engine's own declared device — the slow bands name it so the verdict
-    is self-explaining (CPU-only engine by design, card 20261119_124725).
+    reports Warming up (INFO) instead of a red verdict. ``device`` selects
+    the band table and is named in every message so the verdict is
+    self-explaining (CPU-only engine by design, card 20261119_124725).
     """
     if tokens_per_sec == 0:
         return Diagnosis("throughput", Severity.INFO, 50, "No generation data yet.")
@@ -117,21 +138,20 @@ def _check_throughput(
             f"Warming up — {tokens_per_sec:.0f} tok/s over {inference_count} generations.",
         )
 
-    score = min(1.0, max(0.0, (tokens_per_sec - 5) / 45)) * 100
-
-    engine = f" ({device} inference)" if device and tokens_per_sec < 10 else ""
-
-    if tokens_per_sec >= 30:
-        msg = f"Fast — {tokens_per_sec:.0f} tok/s."
-    elif tokens_per_sec >= 10:
-        msg = f"OK — {tokens_per_sec:.0f} tok/s."
-    elif tokens_per_sec >= 5:
-        msg = f"Slow — {tokens_per_sec:.0f} tok/s{engine}."
+    fast, ok, slow = _throughput_bands(device)
+    if tokens_per_sec >= fast:
+        label, severity, score = "Fast", Severity.OK, 100
+    elif tokens_per_sec >= ok:
+        label, severity, score = "OK", Severity.OK, 85
+    elif tokens_per_sec >= slow:
+        label, severity, score = "Slow", Severity.WARN, 55
     else:
-        msg = f"Very slow — {tokens_per_sec:.0f} tok/s{engine}."
+        label, severity, score = "Very slow", Severity.CRITICAL, 20
 
-    severity = Severity.OK if score >= 80 else Severity.WARN if score >= 50 else Severity.CRITICAL
-    return Diagnosis("throughput", severity, score, msg)
+    engine = f" ({device} inference)" if device else ""
+    return Diagnosis(
+        "throughput", severity, score, f"{label} — {tokens_per_sec:.0f} tok/s{engine}."
+    )
 
 
 def _check_model(model_loaded: bool, model_type: str) -> Diagnosis:
