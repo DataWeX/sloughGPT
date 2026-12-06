@@ -8,7 +8,7 @@ import { addGlobalError } from '@/lib/error-store'
 import { reportError } from '@/lib/error-reporter'
 import { extractErrorMessage, formatStackTrace, getErrorType } from '@/lib/error-utils'
 import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants'
-import { MAN_FULL_NAME } from '@/components/brand/ManMark'
+import { BRAND_FULL_NAME } from '@/components/brand/BrandMark'
 
 interface CustomErrorHandlerProps {
   error: Error & { digest?: string }
@@ -178,7 +178,7 @@ export function CustomErrorHandler({ error, reset }: CustomErrorHandlerProps) {
             </p>
           )}
 
-          <p className="text-[11px] text-muted-foreground/60 text-center">{MAN_FULL_NAME}</p>
+          <p className="text-[11px] text-muted-foreground/60 text-center">{BRAND_FULL_NAME}</p>
         </CardContent>
       </Card>
     </div>

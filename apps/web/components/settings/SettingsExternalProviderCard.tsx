@@ -179,7 +179,7 @@ export function SettingsExternalProviderCard({ version }: SettingsExternalProvid
                 </p>
               )}
               <p id="providerurl-help" className="text-[11px] text-muted-foreground">
-                Base URL for /chat/completions. Not the Man service address above.
+                Base URL for /chat/completions. Not the sloughGPT service address above.
               </p>
             </div>
             <div className="space-y-2">

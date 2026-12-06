@@ -23,7 +23,7 @@ describe('index.html ↔ document-meta parity', () => {
     expect(html).toContain(`<link rel="manifest" href="${metadata.manifest}" />`)
     const manifest = JSON.parse(readFileSync(join(webRoot, 'public', 'manifest.json'), 'utf-8'))
     expect(manifest.name).toBe(metadata.title)
-    expect(manifest.short_name).toBe('Man')
+    expect(manifest.short_name).toBe('sloughGPT')
     expect(manifest.description).toBe(metadata.description)
   })
 

@@ -1,7 +1,7 @@
 {
-  "name": "Man - AI Platform",
-  "short_name": "Man",
-  "description": "Man — your personal AI. Train it on your own data, then chat, write and learn together.",
+  "name": "sloughGPT",
+  "short_name": "sloughGPT",
+  "description": "sloughGPT — your personal AI. Train it on your own data, then chat, write and learn together.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#110f18",

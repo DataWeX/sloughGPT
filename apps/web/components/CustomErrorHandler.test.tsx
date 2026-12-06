@@ -41,9 +41,9 @@ describe('CustomErrorHandler', () => {
     expect(screen.getByText('Something went wrong')).toBeDefined()
   })
 
-  it('shows the Man brand footer', () => {
+  it('shows the sloughGPT brand footer', () => {
     render(<CustomErrorHandler error={createError('test error')} reset={reset} />)
-    expect(screen.getByText('Man - AI Platform')).toBeDefined()
+    expect(screen.getByText('sloughGPT')).toBeDefined()
   })
 
   it('shows "Connection Error" for network errors', () => {
