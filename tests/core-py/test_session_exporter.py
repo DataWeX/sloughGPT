@@ -8,13 +8,19 @@ import json
 
 from domain.training._internal.chat_sft_adapter import build
 from domain.training._internal.session_exporter import (
+    CONTEXT_MAX,
     OBSERVATION_MAX,
+    append_raw_events,
     assign_split,
+    build_context_view,
+    build_yield_report,
+    events_to_messages,
     export_session,
     extract_trajectories,
     filter_records,
     is_repo_session,
     list_sessions,
+    normalize_session,
 )
 
 
@@ -229,6 +235,108 @@ class TestApiSeam:
         assert not is_repo_session(
             {"location": {"directory": "/home/mana/Documents/Default Project/threoiss"}}, family
         )
+
+
+class TestCapture:
+    def test_raw_events_are_lossless_and_rebuild_the_training_view(self):
+        messages = _turn_messages(observation="y" * 10_000)
+        events = normalize_session("ses_test", messages)
+
+        assert len(events) == len(messages)
+        assert [e["kind"] for e in events] == [
+            "user",
+            "assistant",
+            "synthetic",
+            "assistant",
+            "idle",
+            "system",
+        ]
+        # Raw capture does not truncate the observation.
+        tool_part = events[1]["parts"][1]
+        assert tool_part["tool"]["state"]["content"][0]["text"] == "y" * 10_000
+        # Non-assistant content is preserved too (system content is a string).
+        assert events[5]["meta"]["content"] == "agent changed"
+
+        # The training view is rebuilt from the raw events, not the fetch.
+        direct = extract_trajectories("ses_test", messages)
+        rebuilt = extract_trajectories("ses_test", events_to_messages(events))
+        assert rebuilt == direct
+
+    def test_context_view_is_per_turn_and_keeps_commands_and_files(self):
+        messages = _turn_messages() + [
+            {"type": "user", "id": "m6", "text": "Edit the router and re-run"},
+            {
+                "type": "assistant",
+                "id": "m7",
+                "content": [
+                    {
+                        "type": "tool",
+                        "name": "edit",
+                        "state": {
+                            "status": "completed",
+                            "input": {"filePath": "apps/api/router.py"},
+                            "content": [{"type": "text", "text": "applied"}],
+                        },
+                    },
+                    {"type": "text", "text": "Router updated."},
+                ],
+            },
+        ]
+        context = build_context_view(normalize_session("ses_test", messages))
+
+        assert [c["turn"] for c in context] == [0, 1]
+        assert context[0]["user"] == "Fix the failing test and run the suite"
+        assert context[0]["tools"] == {"shell": 1}
+        assert context[0]["commands"] == ["pytest tests/core-py/test_x.py"]
+        assert context[0]["assistant"].startswith("The assertion expected")
+        assert context[1]["files"] == ["apps/api/router.py"]
+        assert context[1]["assistant"] == "Router updated."
+
+    def test_context_view_caps_only_the_derived_copy(self):
+        long_text = "z" * (CONTEXT_MAX + 500)
+        events = normalize_session(
+            "ses_long",
+            [
+                {"type": "user", "text": "summarize"},
+                {"type": "assistant", "content": [{"type": "text", "text": long_text}]},
+            ],
+        )
+        (record,) = build_context_view(events)
+        assert len(record["assistant"]) == CONTEXT_MAX + 1
+        assert record["assistant"].endswith("…")
+        assert events[1]["parts"][0]["text"] == long_text
+
+    def test_append_raw_events_is_append_only_and_idempotent(self, tmp_path):
+        events = normalize_session("ses_a", _turn_messages())
+        raw = tmp_path / "raw.jsonl"
+        assert append_raw_events(raw, events) == len(events)
+        assert append_raw_events(raw, events) == 0
+        assert len(raw.read_text(encoding="utf-8").splitlines()) == len(events)
+
+        # A torn tail (crash mid-write) must not block new captures.
+        with raw.open("a", encoding="utf-8") as handle:
+            handle.write("{not json\n")
+        new = normalize_session("ses_b", [{"type": "user", "id": "b1", "text": "hi"}])
+        assert append_raw_events(raw, new) == 1
+
+    def test_yield_report_carries_seen_kept_and_drops(self):
+        report = build_yield_report(
+            sessions=2,
+            messages=10,
+            events=10,
+            raw_added=7,
+            training={"total": 3, "kept": 2, "no_tool": 1},
+            context=4,
+        )
+        assert report == {
+            "sessions": 2,
+            "messages": 10,
+            "events": 10,
+            "raw_added": 7,
+            "turns": 3,
+            "training": {"total": 3, "kept": 2, "no_tool": 1},
+            "context": 4,
+        }
 
 
 class TestAdapterContract:
