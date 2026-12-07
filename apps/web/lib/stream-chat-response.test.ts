@@ -426,5 +426,16 @@ describe('streamChatResponse', () => {
       expect(body.temperature).toBe(0.8)
       expect(body.max_new_tokens).toBe(256)
     })
+
+    it('carries use_context_core only on the companion turn', async () => {
+      mockSSE(COMPLETE)
+      await streamChatResponse({ ...mockParams, useContextCore: true })
+      expect(sentBody().use_context_core).toBe(true)
+
+      vi.mocked(fetch).mockClear()
+      mockSSE(COMPLETE)
+      await streamChatResponse(mockParams)
+      expect(sentBody()).not.toHaveProperty('use_context_core')
+    })
   })
 })

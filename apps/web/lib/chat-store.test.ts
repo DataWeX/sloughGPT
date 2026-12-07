@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { streamChatResponse } from '@/lib/stream-chat-response'
 import { chatController } from '@/lib/chat-controller'
 import { chatDB } from '@/lib/db'
-import { useChatStore, streamAbortRef, type ChatConfig } from './chat-store'
+import { useChatStore, streamAbortRef, buildChatSystemPrompt, type ChatConfig } from './chat-store'
 import { exportConversationAsMarkdown, copyConversationAsMarkdown } from '@/lib/chat-utils'
 
 vi.mock('@/lib/stream-chat-response', () => ({
@@ -113,6 +113,8 @@ if (typeof globalThis.requestAnimationFrame !== 'function') {
 }
 
 const makeConfig = (): ChatConfig => ({
+  personaPrompt: '',
+  useContextCore: false,
   model: 'test-model',
   temperature: 0.7,
   maxTokens: 64,
@@ -189,6 +191,19 @@ describe('chatStore sendMessage — stream-complete persist', () => {
     // placeholder is still filtered out of the SSE request body.
     const streamParams = vi.mocked(streamChatResponse).mock.calls[0][0]
     expect(streamParams.messages).toEqual([{ role: 'user', content: 'hello there' }])
+  })
+
+  it('carries the companion context-core flag only when the plugin enabled it', async () => {
+    useChatStore.setState({ _config: { ...makeConfig(), useContextCore: true } })
+    await useChatStore.getState().sendMessage('with memory')
+    const streamParams = vi.mocked(streamChatResponse).mock.calls[0][0]
+    expect(streamParams.useContextCore).toBe(true)
+
+    vi.mocked(streamChatResponse).mockClear()
+    useChatStore.setState({ _config: makeConfig() })
+    await useChatStore.getState().sendMessage('plain chat')
+    const plainParams = vi.mocked(streamChatResponse).mock.calls[0][0]
+    expect(plainParams.useContextCore).toBe(false)
   })
 
   it('second exchange persists a full 4-message transcript — replace, no duplication', async () => {
@@ -352,5 +367,27 @@ describe('stage 3 — send pipeline parity', () => {
     useChatStore.getState().stop()
     expect(useChatStore.getState().loading).toBe(false)
     expect(useChatStore.getState().streamingMessageId).toBeNull()
+  })
+})
+
+describe('buildChatSystemPrompt — the loaded persona rides the one /chat turn', () => {
+  it('layers the persona identity and owner context onto the existing soul prompt', () => {
+    const prompt = buildChatSystemPrompt(
+      {
+        currentSoul: {
+          name: 'Rhea',
+          description: 'A warm friend from the loaded weights',
+          traits: ['warm', 'curious'],
+        },
+        currentAgent: null,
+        customSystemPrompt: '',
+        personaPrompt: 'You are Rhea, a warm friend.\nThe user is Mana (calm).',
+      } as unknown as ChatConfig,
+      '',
+    )
+
+    expect(prompt).toContain('[Personality: Rhea]')
+    expect(prompt).toContain('You are Rhea, a warm friend.')
+    expect(prompt).toContain('The user is Mana (calm).')
   })
 })
