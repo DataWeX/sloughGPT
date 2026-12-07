@@ -754,7 +754,11 @@ class TestAutoloadNativeSoul:
 
             startup_mod._autoload_model(cfg)
         assert state.model is result.model
-        assert startup_mod._autoload_model.__module__ == "apps.api.server.infrastructure.startup"
+        # Canonical short name: production imports ``infrastructure.startup``
+        # (main.py), and tests/conftest.py aliases ``apps.api.server.*`` onto
+        # the short module, so the module imported here IS the one that ran
+        # (card 20261206_064934 — no second copy of a server file).
+        assert startup_mod._autoload_model.__module__ == "infrastructure.startup"
 
 
 # ── autoload outcome — a failure must end in a state that says so ─────────────
@@ -1226,19 +1230,21 @@ class TestRunDirectFallback:
         # autoload "off" keeps Stage 2's model_ready wait from spinning 120s;
         # heavy phases (model autoload w/ retry sleeps, wandb, multimodal) are
         # stubbed — this test only verifies run() wires registry/routers/ready.
+        # Patch the INSTANCE, not the class: run() registers its phase calls as
+        # hooks on the process-wide StagedLoader, so a hook left behind by an
+        # earlier test re-fires a DIFFERENT orchestrator's phases. A class-level
+        # patch counts those too (call_count 2 in a full run, card 20261206_064934).
         orch = StartupOrchestrator(FastAPI(), ServerConfig(autoload_model="off"))
         orch._lifecycle = None
         orch._profile_enum = None
         with (
-            patch.object(StartupOrchestrator, "_init_lifecycle", new=AsyncMock()),
-            patch.object(StartupOrchestrator, "_phase2_model_load", new=AsyncMock()),
-            patch.object(StartupOrchestrator, "_phase3_wandb", new=AsyncMock()),
-            patch.object(StartupOrchestrator, "_phase4_multimodal", new=AsyncMock()),
-            patch.object(
-                StartupOrchestrator, "_phase5_model_registry", new=AsyncMock()
-            ) as mock_reg,
-            patch.object(StartupOrchestrator, "_phase6_routers", new=AsyncMock()) as mock_routers,
-            patch.object(StartupOrchestrator, "_phase_ready", new=AsyncMock()) as mock_ready,
+            patch.object(orch, "_init_lifecycle", new=AsyncMock()),
+            patch.object(orch, "_phase2_model_load", new=AsyncMock()),
+            patch.object(orch, "_phase3_wandb", new=AsyncMock()),
+            patch.object(orch, "_phase4_multimodal", new=AsyncMock()),
+            patch.object(orch, "_phase5_model_registry", new=AsyncMock()) as mock_reg,
+            patch.object(orch, "_phase6_routers", new=AsyncMock()) as mock_routers,
+            patch.object(orch, "_phase_ready", new=AsyncMock()) as mock_ready,
         ):
             asyncio.run(_run_and_settle(orch, until=lambda: mock_ready.await_count))
         assert mock_reg.call_count == 1

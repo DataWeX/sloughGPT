@@ -23,10 +23,9 @@ moves — so behaviour stays observable and the leak is impossible.
 
 from __future__ import annotations
 
-import pytest
+import importlib
 
-from domain.feedback import _internal as _feedback_internal
-from domain.infrastructure import _internal as _infrastructure_internal
+import pytest
 
 
 def _conversation_log_module():
@@ -34,13 +33,17 @@ def _conversation_log_module():
 
     ``domain.infrastructure.conversation_log`` is a re-export shim; the real
     module-level ``_logger``/``get_conversation_logger`` live one level in.
+    Imported by name, not read off the package: the package ``__init__`` does
+    not import this submodule, so an attribute read depends on some other test
+    having imported the router first (a file that does not would error at
+    fixture setup — found while diagnosing card 20261206_064934).
     """
-    return _infrastructure_internal.conversation_log
+    return importlib.import_module("domain.infrastructure._internal.conversation_log")
 
 
 def _response_tracker_module():
     """The module that owns ``get_response_tracker()``'s singleton."""
-    return _feedback_internal.response_tracker
+    return importlib.import_module("domain.feedback._internal.response_tracker")
 
 
 @pytest.fixture(scope="session")
