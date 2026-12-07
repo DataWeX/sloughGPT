@@ -46,7 +46,8 @@ both shells at the same endpoints, never by giving one shell a private path.
    `get_training_engine()`, etc. directly) and is being re-pointed onto shared handlers.
 2. **One transport agreement for everything.** All API traffic goes through the
    `http-client.ts` family (`apiGet/apiPost/.../streamSSE`) on web and `api-client.ts`
-   on mobile. No raw `fetch` in app code (sole exception: `planner-proxy.ts`).
+   on mobile. No raw `fetch` for API traffic in app code; binary/data-URL asset
+   fetches are allowlisted in `apps/web/lib/fetch-gate.test.ts`.
 3. **State has one writer.** Process state is owned by process singletons
    (`ServerState`, `LifecycleManager`, `TrainingExecutor`, `OutputBuffer`,
    `EventBus`, `ResourceManager`, kv/session managers — all via `get_*()` accessors,
@@ -61,7 +62,7 @@ both shells at the same endpoints, never by giving one shell a private path.
 | ------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Health       | `/health`, `/health/live`, `/health/ready`, `/health/detailed`, `/health/startup-progress`, `/health/services` | liveness/readiness, phase progress    |
 | System state | `/system/metrics`, `/system/info`, `/system/disk`, `/system/lifecycle`, `/system/inference-pool`               | server state read-model               |
-| Streaming    | `/system/stream` (SSE output), `/chat` (SSE chat), `/errors/stream`, `/training/stream`                         | live state + generation               |
+| Streaming    | `/system/stream` (SSE output), `/chat` (SSE chat), `/errors/stream`, `/training/stream`                        | live state + generation               |
 | Feeds        | `/training/feed`, `/training/feeds`, `/training/live-stream` (SSE)                                             | live training corpus + arrival stream |
 | Executor     | `/system/executor`, `/system/executor/{job_id}`, `/result`, `/purge`, `/cancel`                                | training job pool                     |
 | Core flows   | `/chat`, `/inference/*`, `/models/*`, `/session/*`, `/knowledge`, `/memory`, `/settings/*`                     | feature surface shared by both shells |

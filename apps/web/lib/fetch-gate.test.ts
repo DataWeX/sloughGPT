@@ -33,8 +33,6 @@ const ALLOWED: Record<string, string> = {
   'features/chat/hooks/useChatLocalEngine.ts': 'local-model asset fetch (no API envelope)',
   'features/chat/components/panels/useVisionStudio.ts':
     'data:/blob vision asset fetch — no network destination',
-  'lib/planner-proxy.ts':
-    'server-side planner relay — the one sanctioned raw fetch (Next route runtime)',
 }
 
 const WEB_ROOT = path.resolve(__dirname, '..')

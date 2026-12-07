@@ -114,7 +114,7 @@ bookkeeping: `update-index`, `diff-files`, `ls-files`, `write-tree`).
    `git worktree remove` across a set. It never takes a name pattern: targets
    come from `git worktree list` (or explicit `--path`), and a worktree is
    prunable only when three independent gates all pass —
-   **git's own cleanliness gate** (removal runs *without* `--force`, so git
+   **git's own cleanliness gate** (removal runs _without_ `--force`, so git
    itself refuses modified/untracked trees), **liveness** (`/proc/*/cwd`, so a
    session parked at a prompt is not read as idle), and **recency**
    (`--max-age` minutes, default 60). It **dry-runs by default**; `--apply`
@@ -122,7 +122,6 @@ bookkeeping: `update-index`, `diff-files`, `ls-files`, `write-tree`).
    commit — only uncommitted changes are at risk, which is what the gates
    protect. Measured the day it landed: 115 → 33 worktrees, 98% → 78% disk
    (~21 GB back), 0 failures, 1,019 branches intact.
-
 
 ## Recovery runbook
 
@@ -171,7 +170,7 @@ Card: `20261207_041201`.
 - `find .git/refs -type f -size 0` lists a branch or remote ref.
 - `git cat-file -t <sha>` fails for a commit that is definitely on the remote.
 - A file you were editing ends in thousands of NUL bytes (`SyntaxError: source
-  code cannot contain null bytes`), or a JSONL journal is NUL-truncated
+code cannot contain null bytes`), or a JSONL journal is NUL-truncated
   mid-record.
 - A tracked `.kanban/board.jsonl` / `manifest.json` is 0 bytes in a worktree.
 
@@ -247,10 +246,10 @@ unflushed data as flushed can still lose it. Left as a deliberate decision.
 
 ### Recurrence log
 
-| Date       | Found                                                                                                                     | Recovery                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 2026-12-04 | zero-byte loose objects                                                                                                   | delete empties + fetch                                            |
-| 2026-12-06 | 5 empty objects + empty `refs/heads/pr451`                                                                                | same                                                              |
+| Date       | Found                                                                                                                                                                               | Recovery                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 2026-12-04 | zero-byte loose objects                                                                                                                                                             | delete empties + fetch                                            |
+| 2026-12-06 | 5 empty objects + empty `refs/heads/pr451`                                                                                                                                          | same                                                              |
 | 2026-12-07 | 12 empty loose objects (incl. pushed commits `de6372ff2`, `a197f8b29`), empty remote ref, 0-byte `.kanban/*` in a worktree, NUL-filled tracked script, NUL-truncated `claims.jsonl` | delete empties, `git fetch --refetch`, restore from HEAD / backup |
 
 ## Open — survey of affected sessions
