@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "dataset_id": "distill_corpus",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "domain": "mixed",
   "display_name": "Distill corpus — our own conversations (api_conversations + agent_runs + response_logs)",
   "description": "Logit-distillation corpus for training a student that mimics the current model's behavior. Honest inventory from 2026-11-25 recon: api_conversations is 69% Qwen self-play with degenerate short exchanges; agent_runs is EMPTY (declared for future population); response_logs is the largest real source but polluted with bench/gpt2/test models; docstore sessions are real but tiny; chat_sft_seed is the only hand-checked quality set. Build filters per source are declared below and enforced by the corpus adapter build step — frozen sources must match these counts/hashes exactly, growing sources must meet these counts as a minimum (append-only logs), or the build fails.",
@@ -47,8 +47,8 @@
       "record_count": 5323,
       "stability": "growing",
       "quality_tier": "B",
-      "notes": "Live-site user/assistant pairs but polluted: gpt2=1431, bench=1197, m=1175, test-model=6, llama=6, empty-model=17, empty=44, qwen-ish=1486 as of 2026-11-25. New daily logs append, so count is a MINIMUM. Build keeps only models on the qwen allowlist (teacher), drops empty pairs.",
-      "filters": ["model_allowlist", "drop_empty_pairs", "dedup_exact"]
+      "notes": "Live-site user/assistant pairs but polluted: gpt2=1431, bench=1197, m=1175, test-model=6, llama=6, empty-model=17, empty=44, qwen-ish=1486 as of 2026-11-25. New daily logs append, so count is a MINIMUM. Build keeps only models on the qwen allowlist (teacher), drops empty pairs. 0.4.0 adds the same two noise passes as api_conversations: after the qwen allowlist 1160 turns remain, and 471 of them are byte-identical copies of a turn seen >3 times (73x 'hello world -> Hello! How can I assist you today?', 40x 'Say hi in 3 words -> No text model configured', 19x timeouts) — a sampled teacher does not repeat itself byte-for-byte, so this is a stub/loop fingerprint rather than real traffic. drop_stub_generations here sees placeholders only: paired logs carry no tokens_generated field.",
+      "filters": ["model_allowlist", "drop_empty_pairs", "drop_stub_generations", "drop_repeated_turns", "dedup_exact"]
     },
     {
       "type": "local_path",
@@ -58,8 +58,8 @@
       "record_count": 2656,
       "stability": "growing",
       "quality_tier": "C",
-      "notes": "69% Qwen self-play (1826/2656 at 2026-11-25 recon), 51 records contain literal <|im_start|> template markers, avg content 107 chars. APPEND-LIVE: a capture service wrote 11 new records within 12h of the original 0.1.0 spec (drift gate caught it 2026-11-26 — reclassified frozen→growing, count is a MINIMUM, sha is an as-of note never checked). Kept as tier-C distillation targets of teacher behavior on degenerate prompts, never as quality exemplars; template contamination and sub-min-length records are dropped.",
-      "filters": ["drop_template_contamination", "min_content_len", "dedup_exact"]
+      "notes": "69% Qwen self-play (1826/2656 at 2026-11-25 recon), 51 records contain literal <|im_start|> template markers, avg content 107 chars. APPEND-LIVE: a capture service wrote 11 new records within 12h of the original 0.1.0 spec (drift gate caught it 2026-11-26 — reclassified frozen→growing, count is a MINIMUM, sha is an as-of note never checked). Kept as tier-C distillation targets of teacher behavior on degenerate prompts, never as quality exemplars; template contamination and sub-min-length records are dropped. 0.3.0 adds drop_models: the shared capture service also records bench/gpt2/test-model turns (86 gpt2 rows passed the 20-char gate at 2026-12-06 recon), and a turn whose model is empty or 'unknown' cannot prove it is traffic rather than a test writer's synthetic row — both are dropped, while our own chat-sft-lora rows survive (a qwen-only allowlist would discard them with the junk). 0.4.0 adds two noise passes for the same capture corpus: drop_stub_generations removes turns with tokens_generated==0 or a placeholder reply ([no response]/[Error:]), and drop_repeated_turns removes every copy of a byte-identical turn seen more than max_repeats times — the fingerprint of an e2e loop or stub provider, which dedup_exact cannot catch because it deliberately keeps one copy of each repeated turn. Measured 2026-12-06: 332 rows of Hello!/Hi -> 'Hello! How can I assist you today?'-class traffic survived the model filter and dedup.",
+      "filters": ["drop_template_contamination", "min_content_len", "drop_models", "drop_stub_generations", "drop_repeated_turns", "dedup_exact"]
     },
     {
       "type": "local_path",
@@ -76,6 +76,8 @@
   "transformations": [
     { "name": "filter_degenerate", "version": "1.0.0", "config": { "min_content_len": 20, "drop_empty_pairs": true, "model_allowlist": ["qwen"], "drop_models": ["gpt2", "bench", "m", "t", "test-model", "llama"] } },
     { "name": "drop_template_contamination", "version": "1.0.0", "config": { "markers": ["<|im_start|>", "<|im_end|>"] } },
+    { "name": "drop_stub_generations", "version": "1.0.0", "config": { "placeholder_patterns": ["[no response]", "[Error:"], "rule": "a capture row with meta.tokens_generated==0 never ran a generation; a placeholder reply is an exception, not teacher behaviour" } },
+    { "name": "drop_repeated_turns", "version": "1.0.0", "config": { "max_repeats": 3, "rule": "drop ALL copies of a normalized turn seen more than max_repeats times — a sampled teacher does not emit byte-identical output for the same prompt; dedup_exact keeps one copy, which is still a canned answer" } },
     { "name": "dedup_exact", "version": "1.0.0", "config": { "key": "normalized_turn_text", "keep": "highest_tier_first", "tier_order": ["A", "B", "C"] } },
     { "name": "tier_assign", "version": "1.0.0", "config": { "tiers": { "A": "hand-checked or real-user", "B": "real logs, filtered", "C": "self-play / degenerate" }, "rule": "fixed per source, declared in sources[].quality_tier" } },
     { "name": "split_heldout", "version": "1.0.0", "config": { "heldout_fraction": 0.1, "seed": 42, "rule": "chat_sft_seed records keep their declared split (forced both ways); all others hash normalized text with seed 42 — deterministic, no RNG order dependence" } }
