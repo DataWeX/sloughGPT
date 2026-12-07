@@ -193,7 +193,7 @@ jobs:
 
       - name: Restore testmon DB (PR selection basis)
         if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .testmondata
           key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
@@ -433,7 +433,7 @@ jobs:
         id: testmon_env
         run: echo "hash=$(python scripts/testmon_env_key.py --live)" >> "$GITHUB_OUTPUT"
       - name: Restore testmon DB (selection basis)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .testmondata
           key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
@@ -567,7 +567,7 @@ jobs:
       - name: "Save testmon DB (single writer: main only)"
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .testmondata
           key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
