@@ -15,9 +15,11 @@ Invariants pinned here:
    consumed by the loop; the token stream carries only prose, and exactly
    ONE final ``TurnResult`` closes the stream (events ride between tokens,
    they are not tokens).
-2. **Contract injected every turn, no wire flag** — round 1's system message
-   teaches the protocol; round 2 sees the re-attributed ``[tool result: …]``
-   message the adapter injects.
+2. **Contract injected every turn that fits, no wire flag** — round 1's
+   system message teaches the protocol; round 2 sees the re-attributed
+   ``[tool result: …]`` message the adapter injects. Turns whose prompt
+   overflows the window degrade without it instead of failing
+   (test_chat_prompt_overflow).
 3. **Attachment split** — the kernel-appended image markdown rides the token
    stream and ``TurnResult.text`` (so cache/history reload keeps the image),
    while ``remember_facts_async`` gets the clean pre-append text and

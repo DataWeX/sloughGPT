@@ -91,7 +91,33 @@ class TestChatTextDataset:
 
     def test_unknown_char_maps_to_zero(self):
         ds = ChatTextDataset("ab", 4, {"a": 1})
-        assert ds.ids == [1, 0]
+        assert ds.ids.tolist() == [1, 0]
+
+    def test_ids_are_encoded_once_as_an_int32_array(self):
+        """The token window is encoded at construction, not per batch.
+
+        ``get_batch`` used to rebuild ``np.asarray(self.ids)`` on every call —
+        O(text) per batch (195 ms/batch at 5M chars, as much as a whole step).
+        The encoded array is now built once; the batch sampler indexes it.
+        """
+        ds = ChatTextDataset("the", 4, {"t": 1, "h": 2, "e": 3})
+        assert isinstance(ds.ids, np.ndarray)
+        assert ds.ids.dtype == np.int32
+        assert ds.ids.tolist() == [1, 2, 3]
+
+    def test_get_batch_matches_reference_windows(self):
+        """Sampling semantics are unchanged by the cached encoding."""
+        text = "abcdefghijklmnopqrstuvwxyz" * 4
+        stoi = {c: i + 1 for i, c in enumerate(sorted(set(text)))}
+        stoi["\x00"] = 0
+        ds = ChatTextDataset(text, 4, stoi)
+        x, y = ds.get_batch(3, np.random.default_rng(7))
+
+        ref_rng = np.random.default_rng(7)
+        starts = ref_rng.integers(0, ds.n_samples, size=3)
+        for row, start in enumerate(starts):
+            assert x[row].tolist() == ds.ids[start : start + 4].tolist()
+            assert y[row].tolist() == ds.ids[start + 1 : start + 5].tolist()
 
     def test_get_batch_shapes(self):
         text = "the quick brown fox jumps over the lazy dog"

@@ -198,7 +198,15 @@ jobs:
       # root's transitive vite 7.3.6 first and shadows apps/web's 8.3.1 — 7.3.6
       # cannot load this rolldown vite.config ("Missing field moduleType" 500s),
       # wait-on never gets its 200, and cypress never starts (card
-      # 20261123_105722, measured + reproduced locally 2026-11-23).
+      # Card 20261123_105722, measured + reproduced locally 2026-11-23).
+      # QUARANTINED SPECS ARE VISIBLE HERE ON PURPOSE (card 20261205_073916):
+      # `cypress.config.ts` excludeSpecPattern drops `visual-headers.cy.ts` and
+      # `visual-interactions.cy.ts` from this run. They are capture-only (0 and
+      # 1 assertions in 50 tests) and crash the app intermittently — React 19.3
+      # "Cannot commit the same tree as before" / "<Router> inside another
+      # <Router>" — on ~3 of 5 full runs since 2026-12-04, independent of PR
+      # content (PR #463 x3, PR #451, run 47350396767). Not deleted, not
+      # weakened; restore condition is on the card.
       - run: >-
           npm exec -- start-server-and-test "./node_modules/.bin/vite" http://localhost:5173
           "cypress run"

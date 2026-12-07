@@ -178,6 +178,9 @@ describe('mapDetailedToSnapshot', () => {
     expect(snap.health_score).toBe(90)
     expect(snap.health_status).toBe('healthy')
     expect(snap.health_summary).toBe('All good')
+    expect(snap.verdict).toBe('healthy')
+    expect(snap.status_message).toBe('All good')
+    expect(snap.lifecycle).toBeNull()
     expect(snap.path_latencies).toHaveLength(1)
     expect(snap.recent_errors).toHaveLength(1)
     expect(snap.model_metrics).toHaveLength(1)
@@ -192,11 +195,35 @@ describe('mapDetailedToSnapshot', () => {
     expect(snap.model_loaded).toBe(false)
     expect(snap.health_score).toBe(0)
     expect(snap.health_status).toBe('unknown')
+    expect(snap.verdict).toBe('unknown')
+    expect(snap.lifecycle).toBeNull()
     expect(snap.diagnoses).toEqual([])
     expect(snap.path_latencies).toEqual([])
     expect(snap.recent_errors).toEqual([])
     expect(snap.cpu_percent).toBeNull()
     expect(snap.device).toBeNull()
+  })
+
+  it('carries the verdict and boot lifecycle even when the score glows', () => {
+    // The shipped defect: /health said degraded/"Starting" while the score
+    // said 92/healthy, and the snapshot only kept the score's word. One
+    // process, two stories — the snapshot must carry both so the UI can
+    // render the verdict and keep the score as a gauge.
+    const snap = mapDetailedToSnapshot({
+      status: 'degraded',
+      health_score: { score: 92, status: 'healthy' },
+      status_message: 'Starting — phase=starting, profile=full.',
+      lifecycle: { phase: 'starting', is_running: false, is_draining: false },
+    } as any)
+
+    expect(snap.health_status).toBe('healthy')
+    expect(snap.verdict).toBe('degraded')
+    expect(snap.status_message).toContain('Starting')
+    expect(snap.lifecycle).toEqual({
+      phase: 'starting',
+      is_running: false,
+      is_draining: false,
+    })
   })
 
   it('resolves unknown stage to background when the model is loaded', () => {
@@ -309,6 +336,30 @@ describe('initLiveStatus', () => {
     expect(s.connectionStatus).toBe('connected')
     expect(s.health?.model_type).toBe('qwen')
     expect(s.health?.soul).toBe('friendly')
+    cleanup()
+  })
+
+  it('carries the verdict and lifecycle from the SSE payload', () => {
+    // The stream used to publish only the composite score, so a booting
+    // server ('degraded', "Starting — …") still reached the UI as
+    // health_status: 'healthy' with no verdict to render.
+    const cleanup = initLiveStatus()
+    streamConfig.onEvent({
+      stream: 'health',
+      data: {
+        model_loaded: false,
+        health_status: 'healthy',
+        health_score: 87,
+        status: 'degraded',
+        status_message: 'Starting — phase=starting, profile=full.',
+        lifecycle: { phase: 'starting', is_running: false, is_draining: false },
+      },
+    })
+    const h = liveStatusStore.getState().health
+    expect(h?.health_status).toBe('healthy')
+    expect(h?.verdict).toBe('degraded')
+    expect(h?.status_message).toContain('Starting')
+    expect(h?.lifecycle?.is_running).toBe(false)
     cleanup()
   })
 

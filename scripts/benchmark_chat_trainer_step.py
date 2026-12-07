@@ -15,8 +15,17 @@ Env is read at interpreter start, so run one process per variant::
 
     ./scripts/python scripts/benchmark_chat_trainer_step.py
     SLO_ACCEL_BACKEND=cpu ./scripts/python scripts/benchmark_chat_trainer_step.py
-    OPENBLAS_NUM_THREADS=1 SLO_ACCEL_BACKEND=cpu \\
-        ./scripts/python scripts/benchmark_chat_trainer_step.py
+    SLO_OPENBLAS_NUM_THREADS=4 ./scripts/python scripts/benchmark_chat_trainer_step.py
+
+``SLO_OPENBLAS_NUM_THREADS`` is the honoured BLAS knob: ``resource_manager``
+re-applies it when the training stack imports and pins the already-loaded
+OpenBLAS through its C API. Plain ``OPENBLAS_NUM_THREADS`` alone is overwritten
+at that import (it is still printed in the header for context).
+
+``--thread-matrix`` runs the 1/2/4/8 variants in one command (one subprocess per
+variant, since the env is read at import)::
+
+    ./scripts/python scripts/benchmark_chat_trainer_step.py --thread-matrix
 
 Prints the env header it ran under (accel backend, BLAS threads) so variant
 lines are self-describing. Exit 0 measured.
@@ -28,6 +37,7 @@ import argparse
 import json
 import os
 import statistics
+import subprocess
 import sys
 import tempfile
 import threading
@@ -37,6 +47,70 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 DEFAULT_CORPUS = Path("data/distill_corpus/input.txt")
+DEFAULT_MATRIX = "1,2,4,8"
+
+
+def matrix_child_args(argv: list[str], json_path: str) -> list[str]:
+    """Build one matrix variant's argv: drop the matrix flags, own the --json.
+
+    Keeps the recursion explicit: a child must never see ``--thread-matrix``,
+    or it would spawn the whole matrix again.
+    """
+    out: list[str] = []
+    skip_next = False
+    for arg in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg == "--thread-matrix":
+            continue
+        if arg in ("--matrix-threads", "--json"):
+            skip_next = True
+            continue
+        if arg.startswith("--matrix-threads=") or arg.startswith("--json="):
+            continue
+        out.append(arg)
+    out.extend(["--json", json_path])
+    return out
+
+
+def run_thread_matrix(args: argparse.Namespace) -> int:
+    """Measure the same run under each BLAS thread count, then print a table."""
+    threads = tuple(int(x) for x in args.matrix_threads.split(",") if x.strip())
+    rows: list[tuple[int, float, float]] = []
+    script = str(Path(__file__).resolve())
+    with tempfile.TemporaryDirectory() as td:
+        for n in threads:
+            out = Path(td) / f"threads_{n}.json"
+            cmd = [sys.executable, script, *matrix_child_args(sys.argv[1:], str(out))]
+            env = dict(os.environ, SLO_OPENBLAS_NUM_THREADS=str(n))
+            print(f"--- variant SLO_OPENBLAS_NUM_THREADS={n}", flush=True)
+            proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if proc.returncode != 0:
+                sys.stderr.write(proc.stderr)
+                return proc.returncode
+            data = json.loads(out.read_text(encoding="utf-8"))
+            rows.append((n, float(data["ms_step_mean"]), float(data["k_tok_s"])))
+
+    baseline = rows[0][1] if rows else float("nan")
+    print("\nBLAS thread matrix (same args, one subprocess per variant):")
+    print(f"{'threads':>8}  {'ms/step':>10}  {'k tok/s':>9}")
+    for n, ms, tps in rows:
+        print(f"{n:>8}  {ms:>10.1f}  {tps:>9.1f}  ({ms / baseline:.2f}x vs {rows[0][0]} thread)")
+
+    if args.json:
+        args.json.write_text(
+            json.dumps(
+                {
+                    "matrix": [
+                        {"threads": n, "ms_step_mean": ms, "k_tok_s": tps} for n, ms, tps in rows
+                    ]
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    return 0
 
 
 def main() -> int:
@@ -58,7 +132,20 @@ def main() -> int:
     )
     ap.add_argument("--data", type=Path, default=DEFAULT_CORPUS)
     ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument(
+        "--thread-matrix",
+        action="store_true",
+        help="run the same measurement under each BLAS thread count (one subprocess per variant)",
+    )
+    ap.add_argument(
+        "--matrix-threads",
+        default=DEFAULT_MATRIX,
+        help=f"comma-separated thread counts for --thread-matrix (default {DEFAULT_MATRIX})",
+    )
     args = ap.parse_args()
+
+    if args.thread_matrix:
+        return run_thread_matrix(args)
 
     # slice length: one sample per train char, batch of `batch` per step
     n_chars = args.chars or (args.steps * args.batch + args.block + 64)

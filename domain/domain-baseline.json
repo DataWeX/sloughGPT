@@ -2,102 +2,160 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "c43c850b47b3594f82420bd36f52581273449647",
+    "recorded_commit": "1d7a2f8b1c905fb045a4f357b7e430e453d59f69",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
   },
-  "classes": ["core-capability", "feature", "projection", "misfiled"],
-  "facets": ["cognitive", "core", "gateway", "training"],
+  "classes": [
+    "core-capability",
+    "feature",
+    "projection",
+    "misfiled"
+  ],
+  "facets": [
+    "cognitive",
+    "core",
+    "gateway",
+    "training"
+  ],
   "ratchet": {
     "misfiled": 0,
     "projection": 0,
-    "debt": 3
+    "debt": 1
   },
   "dirs": {
     "agents": {
       "class": "core-capability",
-      "facets": ["cognitive", "core"],
-      "consumers": ["tests/", "apps/api/", "domain/shell/"],
+      "facets": [
+        "cognitive",
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "domain/shell/"
+      ],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
       "tree_hash": "77f6b2dcece1d26a84ee057974b9b1ff547dea6c"
     },
     "ai_personality": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "apps/cli/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/cli/"
+      ],
       "note": "persona config/behavior projection for chat",
       "debt": null,
       "tree_hash": "583c8e7e9dbf856516d21d5d3c7b6fb76cc80689"
     },
-    "api": {
-      "class": "core-capability",
-      "facets": ["gateway"],
-      "consumers": ["apps/api/", "tests/", "domain/infrastructure/"],
-      "note": "HTTP endpoint projections of core contracts (edge exposure)",
-      "debt": "overlap with infrastructure/ops — client/core boundary review pending",
-      "tree_hash": "efc636c0c716b1e54ef7d6ea155a421122d2d704"
-    },
     "auth": {
       "class": "core-capability",
-      "facets": ["gateway"],
-      "consumers": ["apps/api/", "domain/search/"],
+      "facets": [
+        "gateway"
+      ],
+      "consumers": [
+        "apps/api/",
+        "domain/search/"
+      ],
       "note": "session/token checks at the edge (apps/api)",
       "debt": null,
       "tree_hash": "9ff927a2d5b602807ceecc18ce21e6490671bd92"
     },
     "benchmark": {
       "class": "feature",
-      "facets": ["training"],
-      "consumers": ["tests/", "apps/api/"],
+      "facets": [
+        "training"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/"
+      ],
       "note": "eval/regression harness (training-loop measurement)",
       "debt": null,
       "tree_hash": "8cd70e78d0bfc9ff0ba63de22e7a29c5873b33b8"
     },
     "billing": {
       "class": "feature",
-      "facets": ["gateway"],
-      "consumers": ["tests/", "apps/api/", "domain/core/", "domain/infrastructure/"],
+      "facets": [
+        "gateway"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "domain/core/",
+        "domain/infrastructure/"
+      ],
       "note": "subscription/edge entitlement exposure",
       "debt": null,
       "tree_hash": "9847c780a6c4a4020595e93b252efa782bef963e"
     },
     "chat": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "scripts/", "apps/api/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "scripts/",
+        "apps/api/"
+      ],
       "note": "chat journey domain glue (feedback + context wiring)",
       "debt": null,
       "tree_hash": "163b9b1c6df896f430294bb7e88972d843237634"
     },
     "cognition": {
       "class": "core-capability",
-      "facets": ["cognitive", "core"],
-      "consumers": ["tests/", "apps/api/", "scripts/", "domain/core/"],
+      "facets": [
+        "cognitive",
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "scripts/",
+        "domain/core/"
+      ],
       "note": "reasoning core (24 py) — absorbed its orphan dup cognitive/ (2026-11-12, card 20261101_045925)",
       "debt": null,
       "tree_hash": "c97732333719d22b451fd131a30ce812f1327710"
     },
     "collections": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "apps/cli/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/cli/"
+      ],
       "note": "user data organization feature (cli-heavy)",
       "debt": null,
       "tree_hash": "43ad0e94d5785f93b5309582feb1bb5bade6bd66"
     },
     "companion": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "apps/api/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/"
+      ],
       "note": "companion persona feature",
       "debt": null,
       "tree_hash": "a0300e288980a00c37b140ad8f10ce235c2ed263"
     },
     "context": {
       "class": "core-capability",
-      "facets": ["cognitive", "core"],
+      "facets": [
+        "cognitive",
+        "core"
+      ],
       "consumers": [
         "tests/",
         "apps/api/",
@@ -111,39 +169,67 @@
     },
     "core": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["tests/", "apps/cli/", "apps/api/", "scripts/", "plugins/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/cli/",
+        "apps/api/",
+        "scripts/",
+        "plugins/"
+      ],
       "note": "base types/exports every domain builds on",
       "debt": null,
       "tree_hash": "fbe72d0c2c0c81d632e8e94bde2983963bab306e"
     },
     "errors": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["tests/", "apps/api/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/"
+      ],
       "note": "error contracts shared at every seam",
       "debt": null,
       "tree_hash": "a52741b073913b0d307c75f523360fe7886f06bb"
     },
     "feedback": {
       "class": "feature",
-      "facets": ["cognitive", "training"],
-      "consumers": ["tests/", "apps/api/", "scripts/"],
+      "facets": [
+        "cognitive",
+        "training"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "scripts/"
+      ],
       "note": "feedback capture feeding learning (cognitive+training)",
       "debt": null,
       "tree_hash": "a1c3da34b4e744b41a2085347c8b9bdda26735bf"
     },
     "gates": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["tests/", "apps/cli/", "scripts/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/cli/",
+        "scripts/"
+      ],
       "note": "static gate cores (command parity, domain baseline, router manifest) projected to sloughgpt gates + Site Doctor",
       "debt": null,
       "tree_hash": "0b5d24ed601f0f6eabf2b7bd42d29f64cb5256b9"
     },
     "generation": {
       "class": "core-capability",
-      "facets": ["core"],
+      "facets": [
+        "core"
+      ],
       "consumers": [],
       "note": "thin generation seam (1 file, zero external importers — revisit on inference consolidation)",
       "debt": null,
@@ -151,7 +237,10 @@
     },
     "inference": {
       "class": "core-capability",
-      "facets": ["core", "training"],
+      "facets": [
+        "core",
+        "training"
+      ],
       "consumers": [
         "tests/",
         "apps/api/",
@@ -161,59 +250,109 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "11cd8e2a095491afe022f165d81d60ae6a70d9a1"
+      "tree_hash": "4346c30070ad865653dbfe1dae7fc7c5fdbd9439"
     },
     "infrastructure": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["tests/", "apps/api/", "scripts/", "domain/training/", "domain/core/"],
-      "note": "runtime plumbing/hosting (173 py) — overlap with api/ops under review",
-      "debt": "overlap with api/ops — client/core boundary review pending",
-      "tree_hash": "196d238dd3b959140e6d256f8f416d27705ff987"
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "scripts/",
+        "domain/training/",
+        "domain/core/"
+      ],
+      "note": "runtime plumbing/hosting (180 py); owns the SSE frame grammar + the W&B launcher (card 20261101_045925)",
+      "debt": null,
+      "tree_hash": "1414063256d30eccd746d6dcd68c99a7976f9ae9"
     },
     "knowledge": {
       "class": "core-capability",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "domain/learner/", "apps/api/", "domain/agents/", "domain/search/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "domain/learner/",
+        "apps/api/",
+        "domain/agents/",
+        "domain/search/"
+      ],
       "note": "knowledge base retrieval (feeds learner/agents)",
       "debt": null,
       "tree_hash": "d2d40481120ed6f0474d4866079069b77a07cb52"
     },
     "learner": {
       "class": "core-capability",
-      "facets": ["training", "cognitive"],
-      "consumers": ["tests/", "apps/api/", "domain/knowledge/", "domain/memory/", "domain/core/"],
+      "facets": [
+        "training",
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "domain/knowledge/",
+        "domain/memory/",
+        "domain/core/"
+      ],
       "note": "adaptive learning loop (training objective over cognitive memory)",
       "debt": null,
       "tree_hash": "55b3c162b24879219f8bbdd5f75dfec42667f358"
     },
     "logging": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["apps/cli/", "tests/", "apps/api/", "domain/infrastructure/", "domain/shell/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "apps/cli/",
+        "tests/",
+        "apps/api/",
+        "domain/infrastructure/",
+        "domain/shell/"
+      ],
       "note": "structured logging bootstrap",
       "debt": null,
       "tree_hash": "bace67f28f51af2ab74498301c2ef13cd70d1b1e"
     },
     "memory": {
       "class": "core-capability",
-      "facets": ["cognitive", "core"],
-      "consumers": ["tests/", "apps/api/", "domain/knowledge/", "apps/cli/", "domain/search/"],
+      "facets": [
+        "cognitive",
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "domain/knowledge/",
+        "apps/cli/",
+        "domain/search/"
+      ],
       "note": "memory store/read paths (cognitive reasoning over core persistence)",
       "debt": null,
       "tree_hash": "51232239246afe97a22d1b9659daad44325afc51"
     },
     "mobile": {
       "class": "feature",
-      "facets": ["gateway"],
-      "consumers": ["tests/", "apps/api/"],
+      "facets": [
+        "gateway"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/"
+      ],
       "note": "server-side push notification service — misleading name, user ruling keep as-is (2026-10-31)",
       "debt": "misleading name — server push service, not a client; user ruling: keep",
       "tree_hash": "18d3cc362e507996d6299a3265c8eb1fe16e5c25"
     },
     "models": {
       "class": "core-capability",
-      "facets": ["core", "training"],
+      "facets": [
+        "core",
+        "training"
+      ],
       "consumers": [
         "tests/",
         "apps/api/",
@@ -227,39 +366,67 @@
     },
     "multimodal": {
       "class": "core-capability",
-      "facets": ["core", "training"],
-      "consumers": ["tests/", "scripts/", "domain/agents/", "domain/models/", "domain/core/"],
+      "facets": [
+        "core",
+        "training"
+      ],
+      "consumers": [
+        "tests/",
+        "scripts/",
+        "domain/agents/",
+        "domain/models/",
+        "domain/core/"
+      ],
       "note": "vision/phoneme providers (stay here per inference-facade ruling; consumers untouched)",
       "debt": null,
       "tree_hash": "833104def118896989347afd225c2ceccb1e085d"
     },
     "plugins": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["apps/api/", "plugins/", "tests/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "apps/api/",
+        "plugins/",
+        "tests/"
+      ],
       "note": "plugin loading seam (microkernel registration)",
       "debt": null,
       "tree_hash": "23f0b7ea98198cf8fabdd3e7a197d0d456c7d244"
     },
     "search": {
       "class": "core-capability",
-      "facets": ["cognitive", "core"],
-      "consumers": ["apps/api/"],
+      "facets": [
+        "cognitive",
+        "core"
+      ],
+      "consumers": [
+        "apps/api/"
+      ],
       "note": "retrieval engine (core path consumed by apps/api)",
       "debt": null,
       "tree_hash": "00df85c4b1abda7eefd730f68167eae54355ef8d"
     },
     "settings": {
       "class": "core-capability",
-      "facets": ["gateway"],
-      "consumers": ["apps/api/", "tests/", "domain/chat/"],
+      "facets": [
+        "gateway"
+      ],
+      "consumers": [
+        "apps/api/",
+        "tests/",
+        "domain/chat/"
+      ],
       "note": "settings service exposed through apps/api",
       "debt": null,
       "tree_hash": "73aeca6423e8f4d74261ce6a1c9b6317be4d0a92"
     },
     "shared": {
       "class": "core-capability",
-      "facets": ["core"],
+      "facets": [
+        "core"
+      ],
       "consumers": [
         "apps/api/",
         "tests/",
@@ -273,56 +440,104 @@
     },
     "shell": {
       "class": "core-capability",
-      "facets": ["core"],
-      "consumers": ["tests/", "apps/cli/", "apps/api/", "scripts/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/cli/",
+        "apps/api/",
+        "scripts/"
+      ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
       "tree_hash": "4211bc96b0f969c5ccb60f55af615571d8164dfc"
     },
     "slolib": {
       "class": "core-capability",
-      "facets": ["core", "training"],
-      "consumers": ["tests/", "apps/api/", "packages/core-py/", "scripts/", "domain/training/"],
+      "facets": [
+        "core",
+        "training"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "packages/core-py/",
+        "scripts/",
+        "domain/training/"
+      ],
       "note": "performance kernels (AVX2/numba) for inference+training",
       "debt": null,
       "tree_hash": "8f7cb3e0c23a6ce2ee2ea15efb44699db751a91f"
     },
     "soul": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["tests/", "domain/core/", "domain/inference/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "tests/",
+        "domain/core/",
+        "domain/inference/"
+      ],
       "note": "persona/soul state (consciousness-adjacent, grandfathered name)",
       "debt": null,
       "tree_hash": "4c5fe469ea7a3a09e91c4237a24189e5b496f157"
     },
     "testing": {
       "class": "feature",
-      "facets": ["core"],
-      "consumers": ["tests/"],
+      "facets": [
+        "core"
+      ],
+      "consumers": [
+        "tests/"
+      ],
       "note": "domain test utilities",
       "debt": null,
       "tree_hash": "076f7a845c2aa92dba46a122512b7a77236d2c97"
     },
     "tools": {
       "class": "feature",
-      "facets": ["cognitive"],
-      "consumers": ["apps/api/"],
+      "facets": [
+        "cognitive"
+      ],
+      "consumers": [
+        "apps/api/"
+      ],
       "note": "everyday tools engine (agent tier-1 — never site tooling)",
       "debt": null,
       "tree_hash": "c5d306fdba365153a45027157a48df848bcd95e9"
     },
     "training": {
       "class": "core-capability",
-      "facets": ["training", "core"],
-      "consumers": ["tests/", "apps/api/", "scripts/", "domain/infrastructure/", "apps/cli/"],
+      "facets": [
+        "training",
+        "core"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "scripts/",
+        "domain/infrastructure/",
+        "apps/cli/"
+      ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "765f77a073a539550e0f47d451d80eeaa5474495"
+      "tree_hash": "d5a4c0a22e2b6890bdbe024a9ba806cd19559876"
     },
     "voice": {
       "class": "core-capability",
-      "facets": ["core", "training"],
-      "consumers": ["tests/", "apps/api/", "scripts/", "domain/core/", "domain/generation/"],
+      "facets": [
+        "core",
+        "training"
+      ],
+      "consumers": [
+        "tests/",
+        "apps/api/",
+        "scripts/",
+        "domain/core/",
+        "domain/generation/"
+      ],
       "note": "TTS/phoneme serving + phoneme training hooks",
       "debt": null,
       "tree_hash": "a4c6f155a98bbaaffdeeab5dec5a19b906204f0d"

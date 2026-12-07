@@ -1728,9 +1728,11 @@ class SloughGPTTrainer:
 
     def _create_optimizer(self):
         """Create SloAdamW optimizer with decoupled weight decay."""
-        from domain.training._internal.slonet import SloAdamW
+        from domain.training._internal.slonet import create_optimizer
 
-        return SloAdamW(
+        # Single optimizer creation site (create_optimizer) — the owned-path
+        # optimizer (AdamW + decoupled decay) is decided here, not per loop.
+        return create_optimizer(
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
@@ -2843,9 +2845,9 @@ class SloughGPTTrainer:
                 lora_alpha=getattr(self.config, "lora_alpha", 0),
                 final_loss=float(final_loss) if final_loss is not None else 0.0,
                 best_loss=float(self._best_val_loss) if self._best_val_loss is not None else 0.0,
-                training_time_s=time.time() - self._start_time
-                if hasattr(self, "_start_time")
-                else 0.0,
+                training_time_s=(
+                    time.time() - self._start_time if hasattr(self, "_start_time") else 0.0
+                ),
                 converged=not self._early_stopped and self._last_train_loss is not None,
                 early_stopped=self._early_stopped,
             )

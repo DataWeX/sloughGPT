@@ -1,28 +1,28 @@
 /** Document metadata shared by Vite index.html drift-guard (and formerly Next layout). */
 
 export const metadata = {
-  title: 'Man - AI Platform',
+  title: 'sloughGPT',
   description:
-    'Man — your personal AI. Train it on your own data, then chat, write and learn together.',
+    'sloughGPT — your personal AI. Train it on your own data, then chat, write and learn together.',
   icons: { icon: '/favicon.svg' },
   manifest: '/manifest.json',
   openGraph: {
-    title: 'Man - AI Platform',
+    title: 'sloughGPT',
     description:
-      'Man — your personal AI. Train it on your own data, then chat, write and learn together.',
+      'sloughGPT — your personal AI. Train it on your own data, then chat, write and learn together.',
     type: 'website',
-    siteName: 'Man - AI Platform',
+    siteName: 'sloughGPT',
     locale: 'en_US',
     image: '/og.png',
     imageWidth: '1200',
     imageHeight: '630',
-    imageAlt: 'Man - AI Platform',
+    imageAlt: 'sloughGPT',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Man - AI Platform',
+    title: 'sloughGPT',
     description:
-      'Man — your personal AI. Train it on your own data, then chat, write and learn together.',
+      'sloughGPT — your personal AI. Train it on your own data, then chat, write and learn together.',
     image: '/og.png',
   },
 } as const

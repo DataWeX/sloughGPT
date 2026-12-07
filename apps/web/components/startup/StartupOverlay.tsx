@@ -3,7 +3,7 @@ import { notify } from '@/lib/notify'
 
 import { useEffect, useState } from 'react'
 import { useLiveStatus, type StartupStage, type HookStatus } from '@/hooks/useLiveStatus'
-import { ManMark } from '@/components/brand/ManMark'
+import { BrandMark } from '@/components/brand/BrandMark'
 import { probeBackendAndRevalidate } from '@/lib/backend-retry'
 import { logStateEvent } from '@/lib/state-events'
 import { cn } from '@/lib/utils'
@@ -177,7 +177,7 @@ export function StartupOverlay() {
     return (
       <div className={overlayClassName}>
         <div className="mb-6">
-          <ManMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
+          <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
         </div>
 
         <h2 className="text-[14px] font-medium text-term-text mb-3">Still connecting</h2>
@@ -219,7 +219,7 @@ export function StartupOverlay() {
     <div className={overlayClassName}>
       {/* Logo */}
       <div className="mb-8">
-        <ManMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
+        <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
       </div>
 
       {/* Stage label */}

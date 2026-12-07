@@ -85,7 +85,7 @@ _PREWARM_MODEL_LOAD_IMPORTS = [
     "domain.infrastructure._internal.model_catalog",
     "domain.infrastructure._internal.task_queue",
     "domain.infrastructure._internal.training_queue",
-    "domain.api._internal.sse_envelope",
+    "domain.infrastructure._internal.sse_envelope",
     "pydantic.v1",
 ]
 

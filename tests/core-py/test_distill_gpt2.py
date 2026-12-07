@@ -77,6 +77,13 @@ class TestTextDataset:
         assert ds.block_size == 3
         assert ds.text == "abcabc"
 
+    def test_ids_are_encoded_once_as_an_int32_array(self):
+        """The token window is encoded at construction, not per batch."""
+        ds = TextDataset("abc", block_size=2, stoi={"a": 1, "b": 2})
+        assert isinstance(ds.ids, np.ndarray)
+        assert ds.ids.dtype == np.int32
+        assert ds.ids.tolist() == [1, 2, 0]
+
     def test_get_batch_shape(self):
         stoi = {"a": 0, "b": 1, "c": 2}
         text = "abcabcabcabc"

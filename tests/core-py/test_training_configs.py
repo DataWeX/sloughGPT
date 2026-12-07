@@ -192,7 +192,7 @@ class TestTextDataset:
         text = "abc"
         stoi = {"a": 10, "b": 20, "c": 30}
         ds = TextDataset(text, block_size=1, stoi=stoi)
-        assert ds.ids == [10, 20, 30]
+        assert ds.ids.tolist() == [10, 20, 30]
 
 
 # ── DistillEvalResult ────────────────────────────────────────────────────────

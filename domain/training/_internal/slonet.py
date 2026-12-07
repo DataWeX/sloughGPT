@@ -5305,6 +5305,29 @@ SOU_MAGIC = b"SOUL"
 SOU_VERSION = 1  # shared with domain.inference._internal.slo_format
 
 
+def create_optimizer(
+    lr: float = 0.001,
+    weight_decay: float = 0.01,
+    max_grad_norm: float | None = None,
+) -> SloAdamW:
+    """Single optimizer creation site for the owned (SloNet) training path.
+
+    Every training loop that steps a SloNet model — ``SloughGPTTrainer``,
+    the chat run, and any future owned-path loop — constructs its optimizer
+    through here so the optimizer choice (AdamW + decoupled decay) is decided
+    once, in one place, instead of being re-derived per loop copy.
+
+    Args:
+        lr: learning rate for the step.
+        weight_decay: decoupled decay coefficient (``p -= lr * wd * p``).
+        max_grad_norm: optional global gradient-norm clip before stepping.
+
+    Returns:
+        A :class:`SloAdamW` optimizer ready to ``step`` params with grads.
+    """
+    return SloAdamW(lr=lr, weight_decay=weight_decay, max_grad_norm=max_grad_norm)
+
+
 def _sanitize(obj):
     if isinstance(obj, dict):
         return {k: _sanitize(v) for k, v in obj.items()}

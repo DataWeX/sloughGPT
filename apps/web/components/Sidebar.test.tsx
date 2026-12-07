@@ -84,9 +84,9 @@ describe('Sidebar', () => {
     expect(screen.getByText('app.console')).toBeDefined()
   })
 
-  it('renders the Man brand mark', () => {
+  it('renders the sloughGPT brand mark', () => {
     render(<Sidebar />)
-    expect(screen.getByTestId('man-mark')).toHaveTextContent('M')
+    expect(screen.getByTestId('brand-mark')).toHaveTextContent('S')
   })
 
   it('hides nav labels and section labels when collapsed', () => {

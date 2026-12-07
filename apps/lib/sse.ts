@@ -3,6 +3,54 @@ import { consumeSSEChunk, consumeSSEDrain } from './sse-parse'
 import { _corrId, _trackCorrId } from './corr-id'
 import { _resolveUrl } from './url'
 
+/**
+ * Set once the document has started tearing down (navigating away or closing).
+ * `beforeunload` fires before Firefox rejects the in-flight fetch with a
+ * `NetworkError`, and at that instant `document.visibilityState` can still
+ * read `visible`; `pagehide` covers the tab-close case. A bfcache restore puts
+ * the document back in use.
+ */
+let pageTeardownStarted = false
+if (typeof window !== 'undefined') {
+  const markTeardown = () => {
+    pageTeardownStarted = true
+  }
+  // `beforeunload` is the signal that precedes the fetch rejection (Firefox
+  // rejects the in-flight request before `pagehide`); `pagehide` covers tab
+  // close, where the rejection can arrive first. A cancelled navigation
+  // leaves the flag set until the window regains focus, so reset it there.
+  window.addEventListener('beforeunload', markTeardown)
+  window.addEventListener('pagehide', markTeardown)
+  window.addEventListener('focus', () => {
+    pageTeardownStarted = false
+  })
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) pageTeardownStarted = false
+  })
+}
+
+/**
+ * A failed fetch/read is either the caller aborting or the page being torn
+ * down — neither is a failed request. Aborts are explicit: the signal is
+ * aborted or the rejection is an `AbortError`. A navigation is not: Firefox
+ * rejects the in-flight fetch with `NetworkError when attempting to fetch
+ * resource.` while the caller's signal is still unaborted (the page is
+ * unloading, so nothing got the chance to abort it). Teardown is recognised
+ * by the pagehide/beforeunload flag, or by a hidden document for the cases
+ * where the page was backgrounded before the connection dropped. The same
+ * error on a live, visible page is a genuine failure and keeps logging at
+ * error level.
+ */
+function isAbortOrTeardown(e: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted === true) return true
+  if (e instanceof Error && e.name === 'AbortError') return true
+  if (!(e instanceof Error) || !e.message.includes('NetworkError')) return false
+  return (
+    pageTeardownStarted ||
+    (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+  )
+}
+
 export interface SSEEvent {
   stream?: string
   phase?: string
@@ -90,9 +138,7 @@ export async function* streamSSE(url: string, opts?: StreamSSEOptions): AsyncGen
       })
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Network error'
-      const aborted =
-        opts?.signal?.aborted === true || (e instanceof Error && e.name === 'AbortError')
-      if (aborted) {
+      if (isAbortOrTeardown(e, opts?.signal)) {
         _log().debug(`<<< SSE ${method} ${url} aborted corr=${corrId}`, { corrId, reason: msg })
       } else {
         _log().error(`<<< SSE ${method} ${url} FAILED corr=${corrId}: ${msg}`, { corrId })
@@ -139,7 +185,7 @@ export async function* streamSSE(url: string, opts?: StreamSSEOptions): AsyncGen
         try {
           chunk = await reader.read()
         } catch (e) {
-          if (opts?.signal?.aborted === true || (e instanceof Error && e.name === 'AbortError')) {
+          if (isAbortOrTeardown(e, opts?.signal)) {
             yield { status: 'error', message: 'Stream aborted' }
             return
           }

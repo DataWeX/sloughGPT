@@ -119,6 +119,37 @@ class TestCrossEntropyLoss:
 
 
 class TestTrainChatModel:
+    """The chat training loop must live in ONE place: the shared
+    SloughGPTTrainer loop (card 20261114_151505, consolidation lane).
+
+    Red-first gate: while chat_trainer still owns its own forward/loss/
+    backward/clip/step loop, this test is red; it turns green only once the
+    duplicated loop has been migrated (delegating) and the copy deleted.
+    Behaviour stays byte-identical — the existing behaviour tests above are the
+    non-negotiable gate on the way there.
+    """
+
+    def test_chat_trainer_no_longer_owns_a_training_loop(self):
+        from pathlib import Path as _Path
+
+        src_path = (
+            _Path(__file__).resolve().parent.parent
+            / "domain"
+            / "training"
+            / "_internal"
+            / "chat_trainer.py"
+        )
+        src = src_path.read_text()
+
+        # The duplicated loop markers must be gone from chat_trainer — the
+        # copy of the forward/loss/backward/clip/step loop must not remain.
+        assert "loss.backward()" not in src, (
+            "chat_trainer still owns a training loop (loss.backward) — migrate onto SloughGPTTrainer"
+        )
+        assert "SloAdam(lr=config.lr)" not in src, (
+            "chat_trainer still owns the optimizer step (SloAdam) — migrate onto SloughGPTTrainer"
+        )
+
     def test_basic_training(self):
         from domain.training._internal.chat_trainer import ChatTrainConfig, train_chat_model
 

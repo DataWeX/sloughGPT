@@ -121,9 +121,9 @@ describe('MagazinePage', () => {
   it('renders page header with title and subtitle', () => {
     render(<MagazinePage />)
     expect(screen.getAllByRole('heading', { name: /Noir Violet/ }).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('A design system reference for Man').length).toBeGreaterThanOrEqual(
-      1,
-    )
+    expect(
+      screen.getAllByText('A design system reference for sloughGPT').length,
+    ).toBeGreaterThanOrEqual(1)
   })
 
   it('renders hero section with primary color swatch', () => {
@@ -305,7 +305,9 @@ describe('MagazinePage', () => {
 
   it('renders footer with branding text', () => {
     render(<MagazinePage />)
-    expect(screen.getAllByText(/Man.*Noir Violet Design System/).length).toBeGreaterThanOrEqual(1)
+    expect(
+      screen.getAllByText(/sloughGPT.*Noir Violet Design System/).length,
+    ).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Locked').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('v1.0').length).toBeGreaterThanOrEqual(1)
   })

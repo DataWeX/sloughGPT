@@ -22,13 +22,13 @@ import numpy as np
 from domain.training._internal.pair_extractor import extract_pairs_from_sessions
 from domain.training._internal.quality_scorer import score_batch
 from domain.training._internal.slonet import (
-    SloAdam,
     SloTransformer,
+    create_optimizer,
     export_to_sou,
     tensor,
 )
 from domain.training._internal.trace import fingerprint_array
-from domain.training._internal.training_handler import clip_gradients, zero_grads
+from domain.training._internal.training_handler import DirectGradientHandler
 
 logger = logging.getLogger("slo.training.chat_trainer")
 
@@ -71,7 +71,12 @@ class ChatTextDataset:
         self.text = text
         self.block_size = block_size
         self.stoi = stoi
-        self.ids = [stoi.get(c, 0) for c in text]
+        # Encode once: a Python list costs ~28 bytes/token and re-converting it
+        # to int32 in every get_batch was O(text) per batch (195 ms/batch on a
+        # 5M-char corpus — as much as a whole training step at 64d). The int32
+        # array is 4 bytes/token and is indexed directly (same pattern as the
+        # training feed's FeedBatchSampler).
+        self.ids = np.asarray([stoi.get(c, 0) for c in text], dtype=np.int32)
         self.n_samples = max(1, len(self.ids) - block_size - 1)
 
     def __len__(self) -> int:
@@ -84,10 +89,9 @@ class ChatTextDataset:
         """
         indices = rng.integers(0, self.n_samples, size=batch_size)
         offsets = np.arange(self.block_size)
-        ids = np.asarray(self.ids, dtype=np.int32)
         pos = indices[:, None] + offsets
-        x = ids[pos]
-        y = ids[pos + 1]
+        x = self.ids[pos]
+        y = self.ids[pos + 1]
         return x.astype(np.int32), y.astype(np.int32)
 
 
@@ -302,7 +306,11 @@ def _fit_char_lm(
         extra={"tag": "TRAIN"},
     )
 
-    optimizer = SloAdam(lr=config.lr)
+    # Optimizer — ONE creation site (create_optimizer → SloAdamW + decoupled
+    # decay). The chat run keeps its legacy decay default (0.0, no decay) while
+    # riding the shared AdamW implementation the owned trainer loop uses.
+    optimizer = create_optimizer(lr=config.lr, weight_decay=0.0, max_grad_norm=None)
+    step_handler = DirectGradientHandler(grad_clip=config.grad_clip)
     rng = np.random.default_rng(42)
 
     # Restore optimizer state from checkpoint
@@ -359,17 +367,13 @@ def _fit_char_lm(
             # Forward + loss in one pass — loss Tensor is connected to the
             # model's autograd graph, so .backward() produces real gradients.
             _, loss = model.forward(x_t, targets=y_t)
-            loss_val = loss.item()
-            loss.backward()
 
-            # Clip gradients then step + zero — shared helpers, single source
-            # of truth (same as SloughGPTTrainer.train_step).
-            params = model.parameters()
-            if config.grad_clip > 0:
-                clip_gradients(params, config.grad_clip)
-
-            optimizer.step(params)
-            zero_grads(params)
+            # Clip gradients then step + zero through the SHARED gradient
+            # handler — the single backward → clip → optimizer-step → zero-grads
+            # implementation (the SloughGPTTrainer.train_step seam). The chat
+            # run no longer owns a private copy of the update math.
+            step_metrics = step_handler.step(model, loss, optimizer, scheduler=None)
+            loss_val = float(step_metrics["loss"])
 
             step += 1
             bs, sl = x_batch.shape
