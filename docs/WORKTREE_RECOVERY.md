@@ -1,4 +1,11 @@
-# Worktree Wipe — Prevention & Recovery Runbook
+# Checkout Damage — Prevention & Recovery Runbook
+
+Two failure classes have damaged checkouts in this repo. **Class 1 — the
+2026-10-21 wipe** (below): a heuristic `rm -rf` deleted live worktrees.
+**Class 2 — crash truncation** (recurring; see § Second failure class): an
+unclean host reset leaves zero-byte git objects/refs and NUL-filled files. Both
+are repairable without losing committed work, and both have a "never do this"
+list.
 
 > Incident 2026-10-21: a disk-pressure cleanup script deleted **75 directories
 > under `~/.cache`**, including ~60 registered git-worktree checkouts created by
@@ -16,6 +23,10 @@
 - **There is no opencode "restart GC"** (see Diagnosis) — no tool setting to
   disable, nothing to hook an auto-stash into. The real hazard was one session's
   heuristic `rm -rf` glob over `~/.cache`.
+- **Crash truncation is a different class** — zero-byte `.git` objects/refs and
+  NUL-filled files after an unclean host reset. Delete only **empty** files,
+  `git fetch --refetch origin`, verify with `git fsck --connectivity-only`.
+  Full repair: § Second failure class.
 
 ## Diagnosis (evidence, verbatim)
 
@@ -144,6 +155,103 @@ Proven on 2026-10-21 for the CI-red lane:
 git worktree prune
 git worktree add /home/mana/.cache/wt-web-act fix/ci-negative-k-pin   # recovered, work intact
 ```
+
+## Second failure class — crash truncation (zero-byte objects/refs, NUL-filled files)
+
+**Recurs on unclean host shutdown, not on worktree deletion.** Three occurrences
+recorded (2026-12-04, 2026-12-06, 2026-12-07), each costing 15–30 min of repair.
+Card: `20261207_041201`.
+
+### Symptoms
+
+- `git fsck` / `git fetch` report **empty object files** —
+  `error: object file .git/objects/fe/2b89… is empty` — followed by
+  `invalid sha1 pointer` for whatever ref points at them (often
+  `refs/remotes/origin/main` and `origin/HEAD`).
+- `find .git/refs -type f -size 0` lists a branch or remote ref.
+- `git cat-file -t <sha>` fails for a commit that is definitely on the remote.
+- A file you were editing ends in thousands of NUL bytes (`SyntaxError: source
+  code cannot contain null bytes`), or a JSONL journal is NUL-truncated
+  mid-record.
+- A tracked `.kanban/board.jsonl` / `manifest.json` is 0 bytes in a worktree.
+
+### Repair (verified on every occurrence)
+
+```bash
+# 1. Delete only EMPTY objects/refs — a size test, never a name test.
+find .git/objects -mindepth 2 -maxdepth 2 -type f -size 0 -delete
+find .git/refs -type f -size 0 -delete
+
+# 2. Restore the objects. Plain fetch is enough when refs moved. When the ref
+#    tips are already correct but their objects are empty, negotiation says
+#    "up to date" — force a full re-download instead:
+git fetch origin
+git fetch --refetch origin
+
+# 3. Verify. Both must be clean.
+git rev-list --objects --missing=print origin/main | grep -c '^?'   # expect 0
+git fsck --connectivity-only                                        # expect no errors
+```
+
+Tracked files:
+
+- **NUL-filled tracked file:** `git checkout -- <file>`, then re-apply the
+  uncommitted edits. Truncating at the first NUL only works when the content
+  before it is complete — the 2026-12-07 script had NULs interleaved, so
+  truncation silently lost code and restoring from HEAD was the correct call.
+- **0-byte `.kanban/*` in a sync worktree:** that is an interrupted export, not
+  canonical data. The next `scripts/kanban_sync.sh` run resets the worktree to
+  `origin/main` and re-exports, so it self-heals — do not commit the empty copy.
+  The canonical store (`~/.config/kanban/`) is the source of truth.
+
+### What must not be done
+
+- **Never delete non-empty objects.** The repair is a size test (`-size 0`),
+  not a directory sweep.
+- **Never `git reset` or rewrite a ref** to silence fsck — the ref is fine; the
+  object behind it is missing.
+- **Never `git gc --prune=now`** while objects are empty; it can bake the loss in.
+- **Never bulk-remove worktrees** (class 1's rule still applies).
+
+### Cause (named: lifecycle + writers)
+
+**Lifecycle — the host resets; it does not shut down.** Evidence from the
+2026-12-07 occurrence: the previous boot's journal ends mid-activity (a
+`GET /health 200` line) with **zero** `Reached target Shutdown` /
+`systemd-shutdown` markers; the next boot starts **2 s later**; `last -x`
+records no `shutdown` entry at all; and the journal shows a burst of 0–11 s
+boots (19:38–19:40) — a boot loop, not a reboot. This is a power-loss-class
+reset (battery/thermal/forced). The opencode server restart that surfaces the
+corruption is a **consequence** of the machine reset, not its cause.
+
+**Writers — nothing fsyncs.** Measured on this box (git 2.43.0, `core.fsync`
+unset): `git hash-object -w` makes **0** fsync calls and `git add` + `commit`
+makes **0**; with `core.fsync=all` the loose object gets 1. The grib journal and
+opencode's file writes do not fsync either. On ext4 with delayed allocation, an
+unclean reset can journal a new file's inode (size 0) without its data — the
+zero-byte loose object or ref — or extend a file's size while the new tail
+reads back as NUL. Those are exactly the two signatures above.
+
+**Why no utility:** the writes are lost in the kernel/disk gap before any
+process can observe them; a CLI would only automate the commands above. The
+card's product call is therefore **defer automation** — document the repair and
+name the writer.
+
+### Optional hardening (measured; not applied)
+
+`git config core.fsync all` makes git fsync loose objects and refs (1 fsync per
+object write): a 30-commit probe went **0.86 s → 2.63 s** (+59 ms/commit). It
+shrinks the window for git's own files only — tracked files written by
+grib/opencode still need their own fsync, and a storage stack that reports
+unflushed data as flushed can still lose it. Left as a deliberate decision.
+
+### Recurrence log
+
+| Date       | Found                                                                                                                     | Recovery                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 2026-12-04 | zero-byte loose objects                                                                                                   | delete empties + fetch                                            |
+| 2026-12-06 | 5 empty objects + empty `refs/heads/pr451`                                                                                | same                                                              |
+| 2026-12-07 | 12 empty loose objects (incl. pushed commits `de6372ff2`, `a197f8b29`), empty remote ref, 0-byte `.kanban/*` in a worktree, NUL-filled tracked script, NUL-truncated `claims.jsonl` | delete empties, `git fetch --refetch`, restore from HEAD / backup |
 
 ## Open — survey of affected sessions
 
