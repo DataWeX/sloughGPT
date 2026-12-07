@@ -112,10 +112,10 @@ export function apiRoutesPlugin(): Plugin {
 
           const matched = matchApiRoute(pathname, routes)
           if (!matched) {
-            res.statusCode = 404
-            res.setHeader('content-type', 'application/json')
-            res.end(JSON.stringify({ error: 'Not found' }))
-            return
+            // Not a route this plugin serves (e.g. a mounted API route whose
+            // app/api twin was retired). Hand it to the next middleware — the
+            // api relay — instead of answering 404 for the whole scope.
+            return next()
           }
 
           const method = (req.method || 'GET').toUpperCase()
