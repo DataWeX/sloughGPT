@@ -16,8 +16,10 @@ function mountPlugin() {
     },
     ssrLoadModule: vi.fn(),
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugin.configureServer?.(server as any)
+  const hook = plugin.configureServer
+  const run = (typeof hook === 'function' ? hook : hook?.handler) as
+    ((s: unknown) => void) | undefined
+  run?.(server)
   return { middleware, server }
 }
 
