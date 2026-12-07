@@ -71,7 +71,12 @@ class ChatTextDataset:
         self.text = text
         self.block_size = block_size
         self.stoi = stoi
-        self.ids = [stoi.get(c, 0) for c in text]
+        # Encode once: a Python list costs ~28 bytes/token and re-converting it
+        # to int32 in every get_batch was O(text) per batch (195 ms/batch on a
+        # 5M-char corpus — as much as a whole training step at 64d). The int32
+        # array is 4 bytes/token and is indexed directly (same pattern as the
+        # training feed's FeedBatchSampler).
+        self.ids = np.asarray([stoi.get(c, 0) for c in text], dtype=np.int32)
         self.n_samples = max(1, len(self.ids) - block_size - 1)
 
     def __len__(self) -> int:
@@ -84,10 +89,9 @@ class ChatTextDataset:
         """
         indices = rng.integers(0, self.n_samples, size=batch_size)
         offsets = np.arange(self.block_size)
-        ids = np.asarray(self.ids, dtype=np.int32)
         pos = indices[:, None] + offsets
-        x = ids[pos]
-        y = ids[pos + 1]
+        x = self.ids[pos]
+        y = self.ids[pos + 1]
         return x.astype(np.int32), y.astype(np.int32)
 
 

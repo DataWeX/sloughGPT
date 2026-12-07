@@ -109,7 +109,10 @@ class TextDataset:
         self.text = text
         self.block_size = block_size
         self.stoi = stoi
-        self.ids = [stoi.get(c, 0) for c in text]
+        # Encode once — re-converting a Python list to int32 on every batch is
+        # O(text) per batch; the array is indexed directly (same pattern as the
+        # training feed's FeedBatchSampler).
+        self.ids = np.asarray([stoi.get(c, 0) for c in text], dtype=np.int32)
         self.n_samples = max(1, len(self.ids) - block_size - 1)
 
     def __len__(self):
@@ -122,10 +125,9 @@ class TextDataset:
         """
         indices = rng.integers(0, self.n_samples, size=batch_size)
         offsets = np.arange(self.block_size)
-        ids = np.asarray(self.ids, dtype=np.int32)
         pos = indices[:, None] + offsets
-        x = ids[pos]
-        y = ids[pos + 1]
+        x = self.ids[pos]
+        y = self.ids[pos + 1]
         return x.astype(np.int32), y.astype(np.int32)
 
 
