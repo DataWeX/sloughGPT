@@ -12,6 +12,7 @@ from domain.training._internal.slonet import (
     SloTransformer,
     Tensor,
     _add,
+    _apply_rope_t,
     _conv2d,
     _layernorm,
     _matmul,
@@ -616,3 +617,73 @@ class TestRepeatedBackward:
                         "leaking state between backward passes"
                     ),
                 )
+
+
+class TestRoPEBackward:
+    """RoPE's backward is a *transpose*, not the forward rotation again.
+
+    ``rotate_half`` is a 90° rotation ``R``, so the VJP of
+    ``x*cos + rotate_half(x)*sin`` is ``g*cos - rotate_half(g)*sin``. The
+    forward form (+sin) was used as the backward for months: attention still
+    trained, so losses fell to the unigram floor and stopped, and no test
+    noticed because the forward was correct. This finite-difference check is
+    the guard.
+    """
+
+    @staticmethod
+    def _rope_angles(n: int, e: int) -> tuple[np.ndarray, np.ndarray]:
+        inv_freq = 1.0 / (10000.0 ** (np.arange(0, e, 2) / e))
+        freqs = np.outer(np.arange(n, dtype=np.float64), inv_freq)
+        emb = np.concatenate([freqs, freqs], axis=-1).reshape(1, n, 1, e)
+        return np.cos(emb).astype(np.float32), np.sin(emb).astype(np.float32)
+
+    def test_rope_gradients_match_finite_differences(self):
+        rng = np.random.default_rng(0)
+        n, e = 4, 8
+        cos, sin = self._rope_angles(n, e)
+        q0 = rng.standard_normal((1, n, 1, e)).astype(np.float32)
+        k0 = rng.standard_normal((1, n, 1, e)).astype(np.float32)
+        gq = rng.standard_normal((1, n, 1, e)).astype(np.float32)
+        gk = rng.standard_normal((1, n, 1, e)).astype(np.float32)
+
+        def loss_of(qd, kd):
+            q = Tensor(qd, requires_grad=True)
+            k = Tensor(kd, requires_grad=True)
+            qo, ko = _apply_rope_t(q, k, cos, sin)
+            return (qo * Tensor(gq)).sum() + (ko * Tensor(gk)).sum(), q, k
+
+        total, q, k = loss_of(q0, k0)
+        total.backward()
+        analytic_q, analytic_k = q.grad.data.copy(), k.grad.data.copy()
+
+        eps = 1e-3
+        numeric_q = np.zeros_like(q0, dtype=np.float64)
+        for idx in np.ndindex(q0.shape):
+            delta = np.zeros_like(q0)
+            delta[idx] = eps
+            plus = loss_of(q0 + delta, k0)[0].data.astype(np.float64).sum()
+            minus = loss_of(q0 - delta, k0)[0].data.astype(np.float64).sum()
+            numeric_q[idx] = (plus - minus) / (2 * eps)
+
+        numeric_k = np.zeros_like(k0, dtype=np.float64)
+        for idx in np.ndindex(k0.shape):
+            delta = np.zeros_like(k0)
+            delta[idx] = eps
+            plus = loss_of(q0, k0 + delta)[0].data.astype(np.float64).sum()
+            minus = loss_of(q0, k0 - delta)[0].data.astype(np.float64).sum()
+            numeric_k[idx] = (plus - minus) / (2 * eps)
+
+        for name, analytic, numeric in (
+            ("q", analytic_q, numeric_q),
+            ("k", analytic_k, numeric_k),
+        ):
+            np.testing.assert_allclose(
+                analytic,
+                numeric,
+                rtol=5e-2,
+                atol=2e-3,
+                err_msg=(
+                    f"RoPE backward for {name} is not the transpose of its forward — "
+                    "the gradient picks up a reflected rotation"
+                ),
+            )

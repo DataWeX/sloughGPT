@@ -44,8 +44,6 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
     max_positions = int(cfg.get("max_seq_len") or block_size)
     vocab_size = int(meta.get("vocab_size") or cfg.get("vocab_size") or 256)
 
-    has_w3 = any(k.endswith(".ff.w3.weight") for k in state_dict)
-    has_gate = any(k.endswith(".ff.w1.weight") for k in state_dict)
     # Intermediate dim from w1/w3 (out features)
     n_inner = n_embed * 4
     for k, v in state_dict.items():
@@ -55,6 +53,15 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
 
     use_rope = True if cfg.get("use_rope") is None else bool(cfg["use_rope"])
     positions = max_positions if use_rope else block_size
+
+    # Activation is a property of the trained function, not of weight topology:
+    # a gated FFN (w1/w3) gates GELU just as validly as SiLU. Presence of w3
+    # therefore says nothing about the activation — inferring "swiglu" from it
+    # served GELU checkpoints (e.g. this model, and GPT-2's synthesized gate)
+    # through a SiLU forward. Older .soul files predate the field and were
+    # trained with SloFeedForward's GELU default.
+    _act = str(cfg.get("activation") or "gelu").lower()
+    _hidden_act = "silu" if _act in ("silu", "swiglu") else "gelu"
 
     config: dict[str, Any] = {
         "architectures": ["SloTransformer"],
@@ -74,7 +81,7 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
         "intermediate_size": n_inner,
         "vocab_size": vocab_size,
         "native_arch": True,
-        "native_activation": "swiglu" if (has_w3 or has_gate) else "gelu",
+        "native_activation": "swiglu" if _hidden_act == "silu" else "gelu",
         # SloughGPTModel trains with RoPE — mark it so build_model_from_config
         # reconstructs the same architecture (no absolute pos_emb).
         "position_embedding_type": "rope",
@@ -84,8 +91,8 @@ def build_slnc_config_from_soul(soul: Any, state_dict: dict) -> dict:
         "norm_type": cfg.get("norm_type") or "rms_norm",
         # SloughGPTModel / SloTransformer default norm is RMSNorm
         "rms_norm_eps": 1e-5,
-        # build_model_from_config maps silu → SwiGLU (w1/w2/w3)
-        "hidden_act": "silu" if (has_w3 or has_gate) else "gelu",
+        # build_model_from_config maps silu → SwiGLU, everything else → GELU.
+        "hidden_act": _hidden_act,
         "slo_tokenizer": _embed_tokenizer(meta),
     }
     return config

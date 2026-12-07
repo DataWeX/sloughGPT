@@ -46,8 +46,24 @@ def main() -> int:
     parser.add_argument("--n-layer", type=int, default=2)
     parser.add_argument("--n-head", type=int, default=4)
     parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument(
+        "--dropout",
+        type=float,
+        default=0.1,
+        help="Dropout; 0.0 is stable on the tiny chat-sft seed",
+    )
     parser.add_argument("--lora-rank", type=int, default=8)
     parser.add_argument("--lora-alpha", type=int, default=16)
+    parser.add_argument(
+        "--no-lora",
+        action="store_true",
+        help=(
+            "Train densely instead of adapter-only. LoRA adapts a PRETRAINED base; "
+            "on a from-scratch random init the frozen embeddings/head bound the loss "
+            "(measured 2.79 LoRA vs 2.14 dense at equal steps), so the first owned "
+            "checkpoint trains densely."
+        ),
+    )
     parser.add_argument("--log-interval", type=int, default=5)
     parser.add_argument("--soul-name", default="chat-sft-lora")
     args = parser.parse_args()
@@ -69,10 +85,10 @@ def main() -> int:
         n_layer=args.n_layer,
         n_head=args.n_head,
         block_size=args.block_size,
-        dropout=0.1,
+        dropout=args.dropout,
         batch_size=args.batch_size,
-        max_steps=args.steps,
         epochs=args.epochs,
+        max_steps=args.steps,
         learning_rate=args.lr,
         warmup_steps=10,
         scheduler_type="cosine",
@@ -81,7 +97,7 @@ def main() -> int:
         checkpoint_interval=args.steps + 1,  # the runner saves explicitly at the end
         eval_interval=max(args.steps // 2, 1),
         log_interval=args.log_interval,
-        use_lora=True,
+        use_lora=not args.no_lora,
         lora_rank=args.lora_rank,
         lora_alpha=args.lora_alpha,
         device=args.device,
@@ -120,25 +136,29 @@ def main() -> int:
     # Step 4 — adapter contribution: paired eval on IDENTICAL val batches
     # (reseeded; disable_lora zeroes adapters, restores byte-perfect). With
     # the frozen base both evaluations share byte-identical weights, so the
-    # delta is purely the adapter's contribution.
-    from domain.training._internal.lora import disable_lora
+    # delta is purely the adapter's contribution. A dense run has no adapter
+    # to attribute, so the pair is skipped.
+    if config.use_lora:
+        from domain.training._internal.lora import disable_lora
 
-    rng_state = np.random.get_state()
-    try:
-        np.random.seed(1337)
-        eval_with_adapters = trainer.evaluate()["eval_loss"]
-        np.random.seed(1337)
-        with disable_lora(trainer.model):
-            eval_base_only = trainer.evaluate()["eval_loss"]
-    finally:
-        np.random.set_state(rng_state)
-    adapter_delta = eval_with_adapters - eval_base_only
-    adapter_delta_pct = 100.0 * adapter_delta / eval_base_only
-    print(
-        f"adapter contribution: with={eval_with_adapters:.4f} "
-        f"base-only={eval_base_only:.4f} delta={adapter_delta:+.4f} "
-        f"({adapter_delta_pct:+.1f}%)"
-    )
+        rng_state = np.random.get_state()
+        try:
+            np.random.seed(1337)
+            eval_with_adapters = trainer.evaluate()["eval_loss"]
+            np.random.seed(1337)
+            with disable_lora(trainer.model):
+                eval_base_only = trainer.evaluate()["eval_loss"]
+        finally:
+            np.random.set_state(rng_state)
+        adapter_delta = eval_with_adapters - eval_base_only
+        adapter_delta_pct = 100.0 * adapter_delta / eval_base_only
+        print(
+            f"adapter contribution: with={eval_with_adapters:.4f} "
+            f"base-only={eval_base_only:.4f} delta={adapter_delta:+.4f} "
+            f"({adapter_delta_pct:+.1f}%)"
+        )
+    else:
+        eval_with_adapters = eval_base_only = adapter_delta = adapter_delta_pct = None
 
     final_loss = result.get("train_loss") or result.get("best_eval_loss")
     summary = {

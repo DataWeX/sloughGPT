@@ -360,6 +360,55 @@ class TestGenerate:
         assert isinstance(state, NumpyKVState)
 
 
+# ── generate_numpy parity with the training forward ────────────────────────
+
+
+class TestGenerateNumpyParity:
+    """The serving path must run the same function the model was trained with.
+
+    ``generate_numpy``/``generate_numpy_stream`` flatten the block FFN into one
+    ``[w1; w3]`` matmul. That inlined path used to hardcode SiLU, so every GELU
+    block (``SloFeedForward``'s default) decoded from a different activation than
+    it trained with — fluent-but-wrong text at a loss that looked fine. Greedy
+    tokens are the observable contract; compare them for both activations.
+    """
+
+    @staticmethod
+    def _model(activation):
+        # vocab=128 / seed=1 makes a GELU model whose first greedy token differs
+        # from a SiLU decode, so the old hardcoded-SiLU path fails immediately.
+        rng = np.random.default_rng(1)
+        model = SloTransformer(
+            vocab_size=128,
+            n_embed=32,
+            n_layer=2,
+            n_head=4,
+            max_seq_len=64,
+            activation=activation,
+        )
+        return model, np.array([rng.integers(0, 128, size=8).tolist()], dtype=np.int64)
+
+    @pytest.mark.parametrize("activation", ["gelu", "silu"])
+    def test_greedy_matches_generate(self, activation):
+        model, ids = self._model(activation)
+        ref = np.asarray(
+            model.generate(ids.copy(), max_new_tokens=20, temperature=0.0).data
+        ).reshape(-1)
+        got = np.asarray(
+            model.generate_numpy(ids.copy(), max_new_tokens=20, temperature=0.0).token_ids
+        ).reshape(-1)
+        np.testing.assert_array_equal(got, ref)
+
+    @pytest.mark.parametrize("activation", ["gelu", "silu"])
+    def test_stream_matches_generate(self, activation):
+        model, ids = self._model(activation)
+        ref = np.asarray(
+            model.generate(ids.copy(), max_new_tokens=20, temperature=0.0).data
+        ).reshape(-1)
+        streamed = list(model.generate_numpy_stream(ids.copy(), max_new_tokens=20, temperature=0.0))
+        assert streamed == ref[ids.shape[1] :].tolist()
+
+
 # ── NumpyKVState ────────────────────────────────────────────────────────────
 
 
