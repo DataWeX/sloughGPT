@@ -1127,6 +1127,10 @@ class SloNetChatProvider:
             "block_size": max_pos,
             "use_rope": use_rope,
             "norm_type": norm_type,
+            # Reload the activation the model was trained with. Absent in older
+            # checkpoints; SloFeedForward's default is GELU, and the presence of
+            # w3 does not imply SiLU (gated-GELU is valid).
+            "hidden_act": cfg.get("activation") or "gelu",
         }
         if intermediate_size:
             build_cfg["intermediate_size"] = intermediate_size

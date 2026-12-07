@@ -225,6 +225,22 @@ def _swiglu(h1: np.ndarray, h3: np.ndarray) -> np.ndarray:
     return h1f * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1f))) * h3f
 
 
+def _ffn_gate(gate: np.ndarray, value: np.ndarray, act_name: str, use_kernels: bool) -> np.ndarray:
+    """``act(gate) * value`` for a gated FFN, honouring the block's activation.
+
+    The inlined generation paths flatten the FFN into one ``[w1; w3]`` matmul,
+    so they must apply the *same* activation the block was trained with.
+    ``_swiglu`` is a fused SiLU kernel and is only valid for ``silu`` blocks;
+    GELU (``SloFeedForward``'s default) falls back to ``gelu_np`` — exactly the
+    function ``forward_numpy`` uses — so generation and training agree.
+    """
+    if act_name == "silu":
+        if use_kernels:
+            return _swiglu(gate, value)
+        return silu_np(gate) * value
+    return gelu_np(gate) * value
+
+
 # Global no_grad mode — skips backward graph construction
 _NO_GRAD = False
 
@@ -6714,7 +6730,10 @@ class SloTransformer(SloNet):
 
         # ── Weight cache: flatten block weights once, reuse across calls ──
         n_blocks = sum(1 for l in self.layers[1:-2] if isinstance(l, SloTransformerBlock))
-        _cache_key = (n_blocks, _is_quantized, _use_kvq)
+        _ff_acts = tuple(
+            l.ff.act_name for l in self.layers[1:-2] if isinstance(l, SloTransformerBlock)
+        )
+        _cache_key = (n_blocks, _is_quantized, _use_kvq, _ff_acts)
         _cache = getattr(self, "_gen_cache", None)
         if _cache is not None and _cache.get("key") == _cache_key:
             n_an_w = _cache["n_an_w"]
@@ -6766,9 +6785,11 @@ class SloTransformer(SloNet):
             _use_bias_bo = _cache["_use_bias_bo"]
             _use_bias_b13 = _cache["_use_bias_b13"]
             _use_bias_b2 = _cache["_use_bias_b2"]
+            _ff_act = _cache["ff_act"]
             n_blocks = _cache["n_blocks"]
         else:
             # Flatten block weights into parallel lists — eliminates dict hash lookups.
+            _ff_act = []
             n_an_w = []
             n_an_b = []
             n_an_e = []
@@ -6802,6 +6823,7 @@ class SloTransformer(SloNet):
                     n_fn_w.append(b.ff_norm.weight.data)
                     n_fn_b.append(b.ff_norm.bias.data if has_ln else None)
                     n_fn_e.append(b.ff_norm.eps)
+                    _ff_act.append(b.ff.act_name)
                     if _is_quantized:
                         q_wq.append(b.attn.W_q)
                         q_wk.append(b.attn.W_k)
@@ -7013,6 +7035,7 @@ class SloTransformer(SloNet):
                 "_use_bias_bo": _use_bias_bo,
                 "_use_bias_b13": _use_bias_b13,
                 "_use_bias_b2": _use_bias_b2,
+                "ff_act": _ff_act,
             }
 
         # ── Metrics ───────────────────────────────────────────────────────
@@ -7218,41 +7241,25 @@ class SloTransformer(SloNet):
                     if f_ff4[bi] is not None:
                         Wp, Sp, zp, Bp = f_ff4[bi]
                         h13 = _ql4(h, Wp, Sp, zp, _he, Bp)  # (1, seq_len, 2*ff_dim)
-                        if _use_kernels:
-                            h = _swiglu(h13[..., :_ff_dim], h13[..., _ff_dim:])
-                        else:
-                            h1 = h13[..., :_ff_dim]
-                            h3 = h13[..., _ff_dim:]
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(
+                            h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels
+                        )
                     elif f_ff[bi] is not None:
                         Wf, Sf, Bf = f_ff[bi]
                         h13 = _ql(h, Wf, Sf, 0, Bf)  # (1, seq_len, 2*ff_dim)
-                        if _use_kernels:
-                            h = _swiglu(h13[..., :_ff_dim], h13[..., _ff_dim:])
-                        else:
-                            h1 = h13[..., :_ff_dim]
-                            h3 = h13[..., _ff_dim:]
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(
+                            h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels
+                        )
                     else:
                         h1 = q_w1[bi].forward_numpy(h)
                         h3 = q_w3[bi].forward_numpy(h)
-                        if _use_kernels:
-                            h = _swiglu(h1, h3)
-                        else:
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(h1, h3, _ff_act[bi], _use_kernels)
                     h = q_w2[bi].forward_numpy(h)
                 else:
                     h13 = h @ m_w13[bi]
                     if _use_bias_b13:
                         h13 = h13 + m_b13[bi]
-                    if _use_kernels:
-                        h = _swiglu(h13[..., :_ff_dim], h13[..., _ff_dim:])
-                    else:
-                        h = (
-                            h13[..., :_ff_dim]
-                            * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h13[..., :_ff_dim])))
-                            * h13[..., _ff_dim:]
-                        )
+                    h = _ffn_gate(h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels)
                     h = h @ m_w2[bi]
                     if _use_bias_b2:
                         h = h + m_b2[bi]
@@ -7428,6 +7435,7 @@ class SloTransformer(SloNet):
         m_bqkv = []
         m_wo = []
         m_bo = []
+        _ff_act = []
         m_w13 = []
         m_b13 = []
         m_w2 = []
@@ -7451,6 +7459,7 @@ class SloTransformer(SloNet):
                 n_fn_w.append(b.ff_norm.weight.data)
                 n_fn_b.append(b.ff_norm.bias.data if has_ln else None)
                 n_fn_e.append(b.ff_norm.eps)
+                _ff_act.append(b.ff.act_name)
                 if _is_quantized:
                     q_wq.append(b.attn.W_q)
                     q_wk.append(b.attn.W_k)
@@ -7794,39 +7803,25 @@ class SloTransformer(SloNet):
                     if f_ff4[bi] is not None:
                         Wp, Sp, zp, Bp = f_ff4[bi]
                         h13 = _ql4(h, Wp, Sp, zp, _he, Bp)  # (1, seq_len, 2*ff_dim)
-                        if _use_kernels:
-                            h = _swiglu(h13[..., :_ff_dim], h13[..., _ff_dim:])
-                        else:
-                            h1 = h13[..., :_ff_dim]
-                            h3 = h13[..., _ff_dim:]
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(
+                            h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels
+                        )
                     elif f_ff[bi] is not None:
                         Wf, Sf, Bf = f_ff[bi]
                         h13 = _ql(h, Wf, Sf, 0, Bf)  # (1, seq_len, 2*ff_dim)
-                        if _use_kernels:
-                            h = _swiglu(h13[..., :_ff_dim], h13[..., _ff_dim:])
-                        else:
-                            h1 = h13[..., :_ff_dim]
-                            h3 = h13[..., _ff_dim:]
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(
+                            h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels
+                        )
                     else:
                         h1 = q_w1[bi].forward_numpy(h)
                         h3 = q_w3[bi].forward_numpy(h)
-                        if _use_kernels:
-                            h = _swiglu(h1, h3)
-                        else:
-                            h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                        h = _ffn_gate(h1, h3, _ff_act[bi], _use_kernels)
                     h = q_w2[bi].forward_numpy(h)
                 else:
                     h13 = h @ m_w13[bi]
                     if _use_bias_b13:
                         h13 = h13 + m_b13[bi]
-                    h1 = h13[..., :_ff_dim]
-                    h3 = h13[..., _ff_dim:]
-                    if _use_kernels:
-                        h = _swiglu(h1, h3)
-                    else:
-                        h = h1 * (np.float32(1.0) / (np.float32(1.0) + np.exp(-h1))) * h3
+                    h = _ffn_gate(h13[..., :_ff_dim], h13[..., _ff_dim:], _ff_act[bi], _use_kernels)
                     h = h @ m_w2[bi]
                     if _use_bias_b2:
                         h = h + m_b2[bi]

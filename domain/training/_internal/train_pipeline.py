@@ -3334,6 +3334,15 @@ class SloughGPTTrainer:
             _intermediate = int(_w1.shape[0])
         except Exception:
             _intermediate = getattr(self.config, "intermediate_size", None)
+        # Record the FFN activation the model was actually built with. A gated
+        # FFN (w1/w3) is not the same thing as SiLU: this model gates GELU, and
+        # silently reloading it as SwiGLU serves a different function than it
+        # trained (measured 2.3-logit drift, fluent-wrong text). The weights
+        # cannot distinguish the two, so the truth has to be written down.
+        try:
+            _activation = self.model.blocks[0].ff.act_name
+        except Exception:
+            _activation = getattr(self.config, "activation", "gelu")
         soul.metadata["config"] = {
             "n_embed": self.config.n_embed,
             "n_layer": self.config.n_layer,
@@ -3343,6 +3352,7 @@ class SloughGPTTrainer:
             "model_type": "sloughgpt",
             "use_rope": True,
             "norm_type": "rms_norm",
+            "activation": _activation,
             "max_seq_len": getattr(self.model, "max_seq_len", 2048),
         }
         if _intermediate:
