@@ -30,6 +30,13 @@ def main() -> int:
         help="trajectory JSONL the chat-sft adapter builds from",
     )
     parser.add_argument("--steps", type=int, default=60)
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=10,
+        help="full passes over the seed; the TrainerConfig default binds before "
+        "--steps when larger, so raise this to actually reach --steps",
+    )
     parser.add_argument("--device", default="auto")
     parser.add_argument("--precision", default="fp16", choices=("auto", "fp32", "fp16"))
     parser.add_argument("--out", type=Path, default=repo_root / "checkpoints" / "chat_sft_lora")
@@ -65,6 +72,7 @@ def main() -> int:
         dropout=0.1,
         batch_size=args.batch_size,
         max_steps=args.steps,
+        epochs=args.epochs,
         learning_rate=args.lr,
         warmup_steps=10,
         scheduler_type="cosine",
