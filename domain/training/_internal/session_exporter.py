@@ -1,11 +1,22 @@
-"""OpenCode session → chat-sft trajectory exporter (card 20261123_135823).
+"""OpenCode session capture: raw event store → training and context views.
 
 Reads sessions through the documented OpenCode HTTP API — ``opencode api``
 handles service discovery and authentication, so this is the SDK/session
-read path, never a storage scrape. Each user turn maps to the seed's
-canonical trajectory shape (plan → tool_calls → observation → synthesis),
-``filter_records`` applies the step-2 seed discipline, and the runner emits
-chat-sft adapter JSONL (``{messages, source: "session", split}``).
+read path, never a storage scrape.
+
+Card 20261123_135823 built the training view (plan → tool_calls → observation
+→ synthesis, ``filter_records`` discipline, chat-sft JSONL). Card
+20261123_135115 adds the two-artifact capture the vision asked for:
+
+- **raw** — ``normalize_session`` turns a full transcript into lossless events
+  and ``append_raw_events`` stores them append-only (nothing discarded);
+- **context** — ``build_context_view`` derives near-raw per-turn summaries for
+  brainstorm retrieval;
+- **training** — ``events_to_messages`` rebuilds the message stream so the
+  existing ``extract_trajectories`` + ``filter_records`` path runs from the raw
+  events, not a second fetch.
+
+Both views are rebuildable from the raw store; only the raw store is canonical.
 """
 
 from __future__ import annotations
@@ -24,6 +35,12 @@ PLAN_MAX = 500
 OBSERVATION_MAX = 2000
 SYNTHESIS_MAX = 2000
 HELDOUT_PERCENT = 16  # matches the seed's 63/12 train/heldout ratio
+
+# Raw capture is lossless (no caps). The context view is a retrieval summary,
+# so it bounds strings; commands/files keep a short preview and a bounded list.
+CONTEXT_MAX = 4000
+CONTEXT_LIST_MAX = 20
+PREVIEW_MAX = 200
 
 
 def api_get(path: str) -> dict:
@@ -63,6 +80,99 @@ def export_session(session_id: str, *, api=api_get) -> list[dict]:
     """Full transcript in one export call (``{data: {info, messages}}``)."""
     payload = api(f"/api/experimental/session/{session_id}/export")
     return (payload.get("data") or {}).get("messages") or []
+
+
+def _normalize_part(part: dict) -> dict:
+    """One assistant part → a stable event part; unknown fields kept under meta."""
+    ptype = str(part.get("type") or "")
+    out: dict = {"type": ptype}
+    if "text" in part:
+        out["text"] = part["text"]
+    if ptype == "tool":
+        out["tool"] = {
+            "name": str(part.get("name") or ""),
+            "state": part.get("state") or {},
+        }
+        extra = {
+            key: value
+            for key, value in part.items()
+            if key not in ("type", "text", "name", "state")
+        }
+    else:
+        extra = {key: value for key, value in part.items() if key not in ("type", "text")}
+    if extra:
+        out["meta"] = extra
+    return out
+
+
+def _denormalize_part(part: dict) -> dict:
+    """Inverse of ``_normalize_part`` for the fields the training extractor reads."""
+    out: dict = {"type": part.get("type") or ""}
+    if "text" in part:
+        out["text"] = part["text"]
+    tool = part.get("tool")
+    if isinstance(tool, dict):
+        out["name"] = tool.get("name") or ""
+        out["state"] = tool.get("state") or {}
+    out.update(part.get("meta") or {})
+    return out
+
+
+def normalize_session(session_id: str, messages: list[dict]) -> list[dict]:
+    """Full transcript → append-only normalized events (nothing discarded).
+
+    One event per message. Assistant parts become ``{type, text?, tool?, meta?}``
+    and the tool block keeps ``name`` + the whole ``state`` verbatim, so both
+    derived views (training and context) can be rebuilt from the raw store.
+    """
+    events: list[dict] = []
+    for seq, message in enumerate(messages):
+        kind = str(message.get("type") or "")
+        event: dict = {
+            "session_id": session_id,
+            "seq": seq,
+            "message_id": message.get("id"),
+            "kind": kind,
+        }
+        if "text" in message:
+            event["text"] = message["text"]
+        if kind == "assistant":
+            event["parts"] = [
+                _normalize_part(part)
+                for part in (message.get("content") or [])
+                if isinstance(part, dict)
+            ]
+            meta = {
+                key: value
+                for key, value in message.items()
+                if key not in ("type", "id", "text", "content")
+            }
+        else:
+            # Non-assistant messages keep their content verbatim (a system
+            # message's content is a string, not a part list).
+            meta = {
+                key: value for key, value in message.items() if key not in ("type", "id", "text")
+            }
+        if meta:
+            event["meta"] = meta
+        events.append(event)
+    return events
+
+
+def events_to_messages(events: list[dict]) -> list[dict]:
+    """Rebuild the message stream from normalized events (training-view input)."""
+    messages: list[dict] = []
+    for event in events:
+        message: dict = {"type": event.get("kind") or ""}
+        if event.get("message_id") is not None:
+            message["id"] = event["message_id"]
+        if "text" in event:
+            message["text"] = event["text"]
+        if "parts" in event:
+            message["content"] = [_denormalize_part(part) for part in event["parts"]]
+        message.update(event.get("meta") or {})
+        messages.append(message)
+    return messages
 
 
 def is_repo_session(info: dict, repo_dirs) -> bool:
@@ -252,3 +362,154 @@ def assign_split(record_id: str) -> str:
     """Deterministic ~16% heldout split (content-independent, stable across runs)."""
     digest = blake2b(record_id.encode("utf-8"), digest_size=8).digest()
     return "heldout" if digest[0] % 100 < HELDOUT_PERCENT else "train"
+
+
+def _preview(value: object) -> str:
+    text = str(value or "").strip()
+    return text if len(text) <= PREVIEW_MAX else text[:PREVIEW_MAX] + "…"
+
+
+def build_context_view(events: list[dict], *, max_chars: int = CONTEXT_MAX) -> list[dict]:
+    """Raw events → one near-raw summary per user turn (brainstorm retrieval).
+
+    This is the context view, not the training view: prose, tool names,
+    commands and touched files are kept for recall; the seed discipline
+    (tool_calls required, refusal/degeneracy/dedupe) still applies only to
+    ``filter_records`` on the training path.
+    """
+    turns: list[dict] = []
+    current: dict | None = None
+
+    def start(event: dict) -> dict:
+        turn = {
+            "session_id": event.get("session_id"),
+            "turn": len(turns),
+            "user": str(event.get("text") or "").strip(),
+            "assistant": [],
+            "tools": Counter(),
+            "commands": [],
+            "files": [],
+        }
+        turns.append(turn)
+        return turn
+
+    for event in events:
+        kind = event.get("kind")
+        if kind == "user":
+            current = start(event)
+        elif kind == "assistant" and current is not None:
+            for part in event.get("parts") or []:
+                ptype = part.get("type")
+                if ptype == "text":
+                    text = str(part.get("text") or "").strip()
+                    if text:
+                        current["assistant"].append(text)
+                elif ptype == "tool":
+                    tool = part.get("tool") or {}
+                    state = tool.get("state") or {}
+                    name = str(tool.get("name") or "")
+                    if name:
+                        current["tools"][name] += 1
+                    tool_input = state.get("input") or {}
+                    if isinstance(tool_input, dict):
+                        command = tool_input.get("command")
+                        if (
+                            isinstance(command, str)
+                            and command.strip()
+                            and command not in current["commands"]
+                            and len(current["commands"]) < CONTEXT_LIST_MAX
+                        ):
+                            current["commands"].append(_preview(command))
+                        for key in ("filePath", "path"):
+                            value = tool_input.get(key)
+                            if (
+                                isinstance(value, str)
+                                and value.strip()
+                                and value not in current["files"]
+                                and len(current["files"]) < CONTEXT_LIST_MAX
+                            ):
+                                current["files"].append(value)
+
+    records: list[dict] = []
+    for turn in turns:
+        assistant = "\n".join(turn["assistant"]).strip()
+        if len(assistant) > max_chars:
+            assistant = assistant[:max_chars] + "…"
+        if not turn["user"] and not assistant and not turn["tools"]:
+            continue  # nothing retrievable in this turn
+        records.append(
+            {
+                "session_id": turn["session_id"],
+                "turn": turn["turn"],
+                "user": turn["user"],
+                "assistant": assistant,
+                "tools": dict(turn["tools"].most_common()),
+                "commands": turn["commands"],
+                "files": turn["files"],
+            }
+        )
+    return records
+
+
+def _event_key(event: dict) -> str:
+    message_id = event.get("message_id")
+    if message_id:
+        return f"{event.get('session_id')}:{message_id}"
+    return f"{event.get('session_id')}:seq:{event.get('seq')}"
+
+
+def append_raw_events(path: Path | str, events: list[dict]) -> int:
+    """Append unseen events to the raw store; return how many were added.
+
+    Append-only by construction: the file is opened in ``"a"`` mode and never
+    rewritten, so a re-run over the same sessions adds nothing. A torn tail
+    line (an earlier crash) is skipped instead of blocking new captures.
+
+    First capture wins for a given ``(session_id, message_id)``: a message
+    captured mid-stream is not replaced. Run the capture after a session
+    settles when the final form matters.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    seen: set[str] = set()
+    if target.exists():
+        with target.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    seen.add(_event_key(json.loads(line)))
+                except (ValueError, TypeError):
+                    continue
+    added = 0
+    with target.open("a", encoding="utf-8") as handle:
+        for event in events:
+            key = _event_key(event)
+            if key in seen:
+                continue
+            seen.add(key)
+            handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+            added += 1
+    return added
+
+
+def build_yield_report(
+    *,
+    sessions: int,
+    messages: int,
+    events: int,
+    raw_added: int,
+    training: dict,
+    context: int,
+) -> dict:
+    """Honest capture yield: what was seen, what was kept, why the rest dropped."""
+    return {
+        "sessions": sessions,
+        "messages": messages,
+        "events": events,
+        "raw_added": raw_added,
+        "turns": training.get("total", 0),
+        "training": dict(training),
+        "context": context,
+    }
