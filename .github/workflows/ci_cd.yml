@@ -138,18 +138,25 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           # torch/transformers/peft removed 2026-11-12: domain/ is torch-free
           # (own engine), the suite runs green without them, and the two
           # torch-touching tests importorskip by design (card 20261112_062436).
           # pyyaml: transformers used to supply it transitively —
           # domain/benchmark/weighted.py imports it at module level.
           python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml
-          # pytest-testmon: PRs select the affected closure against main's
-          # recording; main's full run records it (card 20261104_085623).
-          python -m pip install pytest pytest-cov pytest-asyncio pytest-xdist pytest-timeout pytest-testmon
           # test_vfs_addon.py imports lz4 at module scope -> collection error
           python -m pip install lz4
+          # pytest-testmon: PRs select the affected closure against main's
+          # recording; main's full run records it (card 20261104_085623).
+          # PINNED, and installed LAST so no earlier line can move a pin.
+          # testmon's environment identity is every installed distribution
+          # (patch versions dropped), so an unpinned tool release silently
+          # forced the next PR to re-execute the whole suite — 42,706 tests /
+          # 11m42s on PR #444 (2026-12-04), the day pytest 9.2.0, coverage
+          # 7.18.0 and pytest-testmon 2.4.1 landed (card 20261204_131712).
+          # MUST equal test-vm-life's install step — see the fingerprint
+          # invariant below and tests/test_workflow_testmon_split.py.
+          python -m pip install -r .github/ci-test-tools.txt
 
       # ── seam gate: command parity always runs on PRs (card 20261104_085623) ──
       # Testmon selection is dependency-based, so for most diffs the parity
@@ -165,23 +172,33 @@ jobs:
       # ── PR mode: affected closure (Test Rule clause 3, card 20261104_085623) ──
       # The testmon DB is written ONLY by main's full runs (single writer: a
       # partial PR record would poison the canonical selection state). PRs
-      # restore main's freshest recording and select against it; a cache miss
-      # (first run after this card lands) degrades to run_affected's
-      # documented full-record fallback — unknown state is a full run, never
-      # a guess. Coverage is deliberately absent here: a % measured on the
+      # restore main's freshest recording FROM THEIR OWN ENVIRONMENT (the
+      # key carries testmon's identity hash, card 20261204_131712) and select
+      # against it; a cache miss degrades to run_affected's documented
+      # full-record fallback — unknown state is a full run, never a guess.
+      # Coverage is deliberately absent here: a % measured on the
       # affected closure measures the subset, not the codebase — the 50%
       # floor stays on main's full run, where it measures the whole tree.
       # The seam gates (contract, feature tags, board, lint) are separate
       # seconds-jobs and run unchanged on every PR; command parity runs as
       # the always-on step above (in-job — the env is already set up).
+      - name: Testmon environment identity
+        id: testmon_env
+        # The cache key carries testmon's OWN identity (card 20261204_131712):
+        # restoring a DB recorded under a different package set is a false hit
+        # — testmon deletes it and re-executes the whole suite anyway. With
+        # the identity in the key that moment is an honest `Cache not found`,
+        # and run_affected.sh's documented fallback (full record) takes over.
+        run: echo "hash=$(python scripts/testmon_env_key.py --live)" >> "$GITHUB_OUTPUT"
+
       - name: Restore testmon DB (PR selection basis)
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@v4
         with:
           path: .testmondata
-          key: testmon-v1-${{ github.sha }}
+          key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
           restore-keys: |
-            testmon-v1-
+            testmon-v2-${{ steps.testmon_env.outputs.hash }}-
 
       - name: Run affected core-py tests (PR)
         if: github.event_name == 'pull_request'
@@ -375,7 +392,11 @@ jobs:
   # So this job's install step is IDENTICAL to test-core-py's, tracers
   # included (installing pytest-cov does not enable coverage; it only keeps
   # the fingerprint equal). tests/test_workflow_testmon_split.py fails if
-  # the two pip lists drift.
+  # the two install steps drift.
+  #
+  # The cache key carries that same identity (testmon-v2-<hash>-<sha>,
+  # scripts/testmon_env_key.py) so a PR only ever restores a recording made
+  # by its own package set — card 20261204_131712.
   test-vm-life:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -395,24 +416,29 @@ jobs:
           cache-dependency-path: apps/api/server/requirements.txt
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           # MUST equal test-core-py's install step — see the fingerprint
-          # invariant above. pytest-testmon is required to select at all
-          # (and is the one package testmon ignores in the fingerprint);
-          # pytest-cov/xdist/timeout are installed but not used by the run
-          # below.
+          # invariant above, and install the SAME pinned tooling file, not a
+          # hand-copied list (card 20261204_131712). pytest-testmon is
+          # required to select at all (and is the one package testmon ignores
+          # in the fingerprint); pytest-cov/xdist/timeout are installed but
+          # not used by the run below.
           python -m pip install fastapi uvicorn pydantic httpx numpy scipy psutil python-multipart requests pillow pyyaml
-          python -m pip install pytest pytest-cov pytest-asyncio pytest-xdist pytest-timeout pytest-testmon
           python -m pip install lz4
+          python -m pip install -r .github/ci-test-tools.txt
       # The same restore the PR job uses: main's freshest merged recording is
-      # both the selection basis and the rows step 1 carries forward.
+      # both the selection basis and the rows step 1 carries forward. Same
+      # environment-scoped key, so this job never selects against a recording
+      # made by a different package set (card 20261204_131712).
+      - name: Testmon environment identity
+        id: testmon_env
+        run: echo "hash=$(python scripts/testmon_env_key.py --live)" >> "$GITHUB_OUTPUT"
       - name: Restore testmon DB (selection basis)
         uses: actions/cache/restore@v4
         with:
           path: .testmondata
-          key: testmon-v1-${{ github.sha }}
+          key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
           restore-keys: |
-            testmon-v1-
+            testmon-v2-${{ steps.testmon_env.outputs.hash }}-
       - name: Select, record and carry forward (traced only when affected)
         run: |
           # --testmon-forceselect, not --testmon: pytest.ini's addopts carry
@@ -531,13 +557,20 @@ jobs:
           python scripts/merge_testmon.py .testmondata \
             --overlay vm-life-testmondata/.testmondata \
             testmondata-*/.testmondata
+      - name: Testmon environment identity (from the merged recording)
+        id: testmon_env
+        # Read back from the DB the shards actually produced, not from this
+        # job's environment (it installs nothing): the key must name the
+        # identity testmon stored, so a PR whose live environment hashes the
+        # same finds it and anything else misses honestly (card 20261204_131712).
+        run: echo "hash=$(python scripts/testmon_env_key.py --db .testmondata)" >> "$GITHUB_OUTPUT"
       - name: "Save testmon DB (single writer: main only)"
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: .testmondata
-          key: testmon-v1-${{ github.sha }}
+          key: testmon-v2-${{ steps.testmon_env.outputs.hash }}-${{ github.sha }}
 
   # ─── Server API tests ───────────────────────────────────────────
   test-server:
