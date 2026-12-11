@@ -33,7 +33,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.27.1",
+    "@babel/core": "^8.1.5",
     "@babel/preset-env": "^7.27.1",
     "@babel/runtime": "^8.1.0",
     "@react-native-community/cli": "^20.1.3",
