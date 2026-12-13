@@ -23,6 +23,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any
@@ -141,9 +142,18 @@ class MultiAgentOrchestrator:
     wall-clock time for goals that decompose into independent subtasks.
     """
 
-    def __init__(self, agents: dict[str, SpecializedAgent] | None = None):
+    def __init__(
+        self,
+        agents: dict[str, SpecializedAgent] | None = None,
+        approve: Callable[..., bool] | None = None,
+    ):
         self.agents = agents or dict(DEFAULT_AGENTS)
         self._cmds = ShellCommands
+        # Approval policy for requires_approval tools (web_search, run_code):
+        # None = fail-closed refusal, exactly as before this seam existed.
+        # Callers with a human (REPL) or a policy (headless routines, API)
+        # pass make_approver(...) — see domain.agents._internal.approver.
+        self._approve = approve
         self._load_custom_agents()
 
     def _load_custom_agents(self):
@@ -443,6 +453,26 @@ class MultiAgentOrchestrator:
             return f"[LLM error: {result['error']}]"
         return str(result)
 
+    def _gate_approval(
+        self, registry: Any, tool_name: str, args: dict[str, Any]
+    ) -> tuple[bool, Callable[..., bool] | None]:
+        """Decide approval for one detected intent (mirrors loop._run_call).
+
+        Returns ``(False, None)`` to refuse the call; otherwise ``(True,
+        approve)`` where ``approve`` is the callable to pass to ``execute()``
+        as the approval-obtained-upstream declaration (``None`` when the tool
+        needs none). Without an installed approver, approval-requiring tools
+        refuse — the pre-seam behavior, now policy-driven instead of bare.
+        """
+        from .protocol import ToolCall
+
+        spec = registry.get(tool_name)
+        if spec is None or not spec.requires_approval:
+            return True, None
+        if self._approve is None or not self._approve(ToolCall(name=tool_name, args=args)):
+            return False, None
+        return True, self._approve
+
     def _try_execute_tool(self, text: str, agent_tools: list[str]) -> str | None:
         """Detect and execute a tool from agent output text. Returns result or None."""
         from .tools import get_tool_registry
@@ -454,13 +484,16 @@ class MultiAgentOrchestrator:
         tool_name, args = intent
         if tool_name not in agent_tools:
             return None
+        granted, approve_arg = self._gate_approval(registry, tool_name, args)
+        if not granted:
+            return None
         import asyncio
 
         try:
             loop = asyncio.get_event_loop()
             if loop.is_running():
                 return None
-            result = loop.run_until_complete(registry.execute(tool_name, args))
+            result = loop.run_until_complete(registry.execute(tool_name, args, approve=approve_arg))
         except Exception:
             return None
         if result.success:
@@ -478,8 +511,11 @@ class MultiAgentOrchestrator:
         tool_name, args = intent
         if tool_name not in agent_tools:
             return None
+        granted, approve_arg = self._gate_approval(registry, tool_name, args)
+        if not granted:
+            return None
         try:
-            result = await registry.execute(tool_name, args)
+            result = await registry.execute(tool_name, args, approve=approve_arg)
         except Exception:
             return None
         if result.success:
@@ -587,10 +623,15 @@ class MultiAgentOrchestrator:
 _orchestrator: MultiAgentOrchestrator | None = None
 
 
-def get_orchestrator() -> MultiAgentOrchestrator:
+def get_orchestrator(approve: Callable[..., bool] | None = None) -> MultiAgentOrchestrator:
     global _orchestrator
     if _orchestrator is None:
-        _orchestrator = MultiAgentOrchestrator()
+        _orchestrator = MultiAgentOrchestrator(approve=approve)
+    elif approve is not None:
+        # A caller with a live human (the REPL) re-points the shared
+        # orchestrator at its approver; headless callers pass nothing and
+        # keep whatever policy the process installed.
+        _orchestrator._approve = approve
     return _orchestrator
 
 

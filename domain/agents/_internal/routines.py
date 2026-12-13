@@ -272,18 +272,22 @@ class AgentRoutineRunner:
         as coarse events (start → final → end) instead of SSE frames, with
         the same ``AgentRunStore`` durability (start/set_tasks/complete/fail).
         """
-        from domain.agents import MultiAgentOrchestrator, get_agent_run_store
+        from domain.agents import MultiAgentOrchestrator, get_agent_run_store, make_approver
 
         routine_id = str(payload.get("routine_id", ""))
         goal = str(payload.get("prompt", ""))
         context = str(payload.get("context", ""))
         members = [str(m) for m in payload.get("members") or []]
 
-        orch = MultiAgentOrchestrator()
+        # Headless: no human to prompt. Auto policy — read-only approval
+        # tools (web_search) run, execution tools (run_code) stay denied;
+        # every decision is audit-logged by the approver.
+        approve = make_approver(mode="auto")
+        orch = MultiAgentOrchestrator(approve=approve)
         if members:
             filtered = {k: v for k, v in orch.agents.items() if k in members or v.name in members}
             if filtered:
-                orch = MultiAgentOrchestrator(agents=filtered)
+                orch = MultiAgentOrchestrator(agents=filtered, approve=approve)
 
         store = get_agent_run_store()
         run_id = store.start(goal, context)

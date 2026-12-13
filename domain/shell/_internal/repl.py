@@ -3841,6 +3841,22 @@ Examples:
             self._print(f"  Unknown preset: {name}")
             self._print("  Available presets: demo, cornell, spheres")
 
+    def _prompt_tool_approval(self, call) -> bool:
+        """Interactive approver for approval-requiring tools (multi-agent).
+
+        The prompt callable injected into ``make_approver(mode="interactive")``
+        for the ``agents`` command — same shape as the shell agent loop's
+        ``_get_approval``: fail-closed on EOF/interrupt, y/yes/ok/approve wins.
+        """
+        self._print(f"  Tool '{call.name}' requires approval (args: {sorted(call.args)})")
+        try:
+            self.io.write("  Approve? [y/n]: ", end="")
+            answer = self.io.read("").strip().lower()
+        except (EOFError, KeyboardInterrupt, OSError):
+            # Closed/unreadable terminal (piped stdin, no tty): fail closed.
+            return False
+        return answer in ("y", "yes", "ok", "approve")
+
     def _cmd_agents(self, args: str = "") -> None:
         """Multi-agent orchestration: agents <goal> or agents list."""
         from domain.agents._internal.multi import SpecializedAgent, get_orchestrator
@@ -3855,6 +3871,7 @@ Examples:
         elif verb in ("-h", "--help", "help"):
             self._print("  Usage:")
             self._print("    agents <goal>     — Run multi-agent on a goal")
+            self._print("    agents --auto <goal> — Run multi-agent, auto-approve all tools")
             self._print("    agents list       — List available agents")
             self._print("    agents add <name> <role> <prompt> — Add agent")
         elif verb in ("add",):
@@ -3893,9 +3910,23 @@ Examples:
         elif not args:
             self._cmd_help("agents")
         else:
+            auto = verb == "--auto"
+            goal = (parts[1] if len(parts) > 1 else "") if auto else args.strip()
+            if not goal:
+                self._cmd_help("agents")
+                return
             if not self._require_api("agents"):
                 return
-            goal = args.strip()
+            from domain.agents import make_approver
+
+            # Approval policy at the one seam (domain.agents.approver):
+            # interactive by default — read-only tools (web_search)
+            # auto-allow, the rest prompt here; --auto approves everything.
+            get_orchestrator(
+                approve=make_approver(mode="auto", auto_all=True)
+                if auto
+                else make_approver(mode="interactive", prompt=self._prompt_tool_approval)
+            )
             self._print(f"  \U0001f916 Orchestrating agents for: {goal}")
             try:
                 result = self._spinner_call("Planning & executing", lambda: orch.execute(goal))
