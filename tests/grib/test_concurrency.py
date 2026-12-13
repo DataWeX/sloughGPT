@@ -53,7 +53,7 @@ def _worker(payload: tuple[Any, ...]) -> str:
     if kind == "add":
         _tag, n = payload[3], payload[4]
         for i in range(n):
-            store.add_card(f"{_tag}-{i}", column="todo")
+            store.add_card(f"{_tag}-{i}", column="inbox")
     elif kind == "note":
         _tag, n = payload[3], payload[4]
         for i in range(n):

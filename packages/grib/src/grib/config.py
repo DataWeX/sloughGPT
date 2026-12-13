@@ -34,32 +34,67 @@ NOTES_FALLBACK = Path.home() / ".config" / "dev-notes"
 BOARD_FALLBACK = Path.home() / ".config" / "kanban"
 BACKENDS = ("file", "mogdb")
 
+# Column vocabulary is the planner engine's (``planner.engine.CardState``):
+# inbox -> ready -> doing -> review -> verify -> done, blocked lateral.
+# The status dialect below is the *note* side; sync projects status ->
+# column on every run, so the maps must retract:
+# ``STATUS_TO_COLUMN[COLUMN_TO_STATUS[c]] == c`` for every column c, or a
+# card parked in that column snaps back on the next sync. Legacy note
+# statuses (``todo``) still project; they just land in ``ready`` now.
 STATUS_TO_COLUMN = {
     "done": "done",
-    "wip": "wip",
+    "verify": "verify",
     "review": "review",
-    "todo": "todo",
-    "open": "todo",
-    "blocked": "todo",
-    "": "todo",
-    None: "todo",
+    "wip": "doing",
+    "doing": "doing",
+    "blocked": "blocked",
+    "todo": "ready",
+    "open": "ready",
+    "ready": "ready",
+    "inbox": "inbox",
+    "": "ready",
+    None: "ready",
 }
 
 COLUMN_TO_STATUS = {
-    "todo": "open",
-    "wip": "wip",
+    "inbox": "inbox",
+    "ready": "open",
+    "doing": "wip",
     "review": "review",
+    "verify": "verify",
+    "blocked": "blocked",
     "done": "done",
 }
 
-STATUSES = ["open", "wip", "done", "blocked", "review", "todo"]
+# Legacy board column spellings (pre-engine-vocabulary boards). Reads
+# normalize through this map at the store boundary — writes stay strict
+# (``validate_column`` rejects non-canonical spellings and lists the valid
+# ones), so history migrates on load without new writes entering in the
+# old spelling.
+LEGACY_COLUMN_ALIASES = {
+    "todo": "ready",
+    "wip": "doing",
+    "in_progress": "doing",
+    "in-progress": "doing",
+}
+
+
+def normalize_column_name(name: str) -> str:
+    """Canonical spelling for a legacy board column name (identity if current)."""
+    return LEGACY_COLUMN_ALIASES.get(name, name)
+
+
+STATUSES = ["inbox", "open", "wip", "doing", "done", "blocked", "review", "verify", "todo"]
 
 STATUS_ICONS = {
+    "inbox": "\u25cb",
     "open": "\u25cb",
     "wip": "\u25d0",
+    "doing": "\u25d0",
     "done": "\u25cf",
     "blocked": "\u2715",
     "review": "\u25c8",
+    "verify": "\u25c8",
     "todo": "\u25cb",
 }
 

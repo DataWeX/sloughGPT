@@ -338,7 +338,7 @@ def _board_add(args: argparse.Namespace) -> int:
     try:
         card = store.add_card(
             args.title,
-            column=args.column or "todo",
+            column=args.column or "inbox",
             priority=args.priority or "medium",
             description=args.description or "",
             tags=tags,

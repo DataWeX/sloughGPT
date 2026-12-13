@@ -84,7 +84,7 @@ def test_is_uuid_id_is_strict():
 
 
 def test_store_add_card_produces_readable_id(store):
-    card = store.add_card("Wire the funnel", column="todo")
+    card = store.add_card("Wire the funnel", column="inbox")
     assert _READABLE_RE.match(card.id), card.id
     assert is_readable_id(card.id)
 
@@ -141,15 +141,15 @@ def test_get_note_exact_beats_prefix(store):
 
 
 def test_get_card_unique_prefix_resolves(store):
-    card = store.add_card("Wire the funnel", column="todo")
+    card = store.add_card("Wire the funnel", column="inbox")
     got = store.get_card(card.id[:12])
     assert got is not None
     assert got.id == card.id
 
 
 def test_get_card_ambiguous_prefix_picks_most_recent(store):
-    a = store.add_card("twin alpha", column="todo")
-    b = store.add_card("twin beta", column="todo")
+    a = store.add_card("twin alpha", column="inbox")
+    b = store.add_card("twin beta", column="inbox")
     prefix = a.id[:8]  # same-day timestamp prefix — matches both
     got = store.get_card(prefix)
     assert got is not None
@@ -157,8 +157,8 @@ def test_get_card_ambiguous_prefix_picks_most_recent(store):
 
 
 def test_get_card_exact_beats_prefix(store):
-    a = store.add_card("alpha card", column="todo")
-    b = store.add_card("beta card", column="todo")
+    a = store.add_card("alpha card", column="inbox")
+    b = store.add_card("beta card", column="inbox")
     got = store.get_card(b.id)
     assert got is not None
     assert got.id == b.id

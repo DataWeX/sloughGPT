@@ -180,7 +180,7 @@ class Board:
 # Render
 # ---------------------------------------------------------------------------
 
-_DEFAULT_COLUMNS = ["TODO", "IN PROGRESS", "REVIEW", "DONE"]
+_DEFAULT_COLUMNS = ["INBOX", "READY", "DOING", "REVIEW", "VERIFY", "BLOCKED", "DONE"]
 
 
 def _render_board(board: Board) -> str:

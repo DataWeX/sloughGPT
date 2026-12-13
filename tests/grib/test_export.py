@@ -166,7 +166,7 @@ def test_export_canonical_wins_on_shared_id(tmp_path):
 
     card = _dest_cards(repo)[card_id]
     assert card.title == "sync me"
-    assert card.column == "todo"
+    assert card.column == "inbox"
 
 
 def test_export_seals_chain_after_union(tmp_path):
@@ -265,13 +265,13 @@ def test_export_canonical_reopen_beats_stale_repo_done(tmp_path):
     # canonical: reopened afterwards
     canon = PlannerStore(board_dir=board_dir, notes_dir=notes_dir)
     canon_board = canon.load_board()
-    canon_board.cards[0].column = "wip"
+    canon_board.cards[0].column = "doing"
     canon_board.cards[0].updated_at = "2026-01-02T00:00:00+00:00"
     canon.save_board(canon_board)
 
     export(repo, board_dir=board_dir, notes_dir=notes_dir)
 
-    assert _dest_cards(repo)[card_id].column == "wip"
+    assert _dest_cards(repo)[card_id].column == "doing"
 
 
 def test_export_non_done_conflict_still_canonical_wins(tmp_path):
@@ -297,7 +297,7 @@ def test_export_non_done_conflict_still_canonical_wins(tmp_path):
 
     export(repo, board_dir=board_dir, notes_dir=notes_dir)
 
-    assert _dest_cards(repo)[card_id].column == "todo"
+    assert _dest_cards(repo)[card_id].column == "inbox"
 
 
 def test_cli_export_handler_reports_counts(tmp_path):

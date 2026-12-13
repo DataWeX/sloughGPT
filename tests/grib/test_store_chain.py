@@ -135,7 +135,7 @@ class TestChainVerify:
         assert store.verify_chain() == []
         store.update_card(a.id, title="renamed")
         assert store.verify_chain() == []
-        store.move_card(b.id, "wip")
+        store.move_card(b.id, "doing")
         assert store.verify_chain() == []
         store.block_card(b.id, a.id)
         assert store.verify_chain() == []
@@ -218,9 +218,9 @@ class TestCardRevision:
 
     def test_move_bumps_rev(self, store: PlannerStore):
         card = store.add_card("movable")
-        store.move_card(card.id, "wip")
+        store.move_card(card.id, "doing")
         assert store.get_card(card.id).rev == 1
-        assert store.get_card(card.id).column == "wip"
+        assert store.get_card(card.id).column == "doing"
 
     def test_block_and_unblock_bump_rev(self, store: PlannerStore):
         blocker = store.add_card("blocker")

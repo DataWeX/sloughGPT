@@ -35,8 +35,8 @@ def store(tmp_path):
 
 def _seed(store: PlannerStore) -> None:
     store.add_card("Port readers to MogDB", column="done", priority="high", tags=["mogdb"])
-    store.add_card("Write index tests", column="wip", priority="medium", tags=["testing", "mogdb"])
-    store.add_card("Design doc", column="todo", priority="low", tags=["docs"])
+    store.add_card("Write index tests", column="doing", priority="medium", tags=["testing", "mogdb"])
+    store.add_card("Design doc", column="inbox", priority="low", tags=["docs"])
 
 
 def _run(store_dir, *parts) -> tuple[int, str]:
@@ -69,7 +69,7 @@ class TestRoundtrip:
             index.sync()
             assert [c["title"] for c in index.query(column="done")] == ["Port readers to MogDB"]
             assert len(index.query(priority="medium")) == 1
-            assert index.query(column="todo")[0]["title"] == "Design doc"
+            assert index.query(column="inbox")[0]["title"] == "Design doc"
             store.update_card(
                 [c.id for c in store.load_board().cards if c.title == "Design doc"][0],
                 assignee="alex",
@@ -88,7 +88,7 @@ class TestRoundtrip:
             # text is case-insensitive over title+description
             assert "design-doc" in index.query(text="design")[0]["id"]
             assert index.query(text="DOCS") == []
-            assert len(index.query(tag="mogdb", column="wip")) == 1
+            assert len(index.query(tag="mogdb", column="doing")) == 1
         finally:
             index.close()
 
@@ -122,7 +122,7 @@ class TestStalenessAndPruning:
         try:
             index.sync()
             assert len(index.query()) == 3
-            store.add_card("Fresh card", column="todo")
+            store.add_card("Fresh card", column="inbox")
             # No explicit sync — the mtime check must re-sync transparently.
             assert len(index.query()) == 4
         finally:
@@ -149,10 +149,10 @@ class TestStalenessAndPruning:
             index.sync()
             board = store.load_board()
             cid = [c.id for c in board.cards if c.title == "Design doc"][0]
-            store.update_card(cid, title="Design doc v2", column="wip")
+            store.update_card(cid, title="Design doc v2", column="doing")
             found = index.query(text="v2")
             assert len(found) == 1
-            assert found[0]["column"] == "wip"
+            assert found[0]["column"] == "doing"
             assert len(index.query()) == 3  # no duplicate
         finally:
             index.close()
@@ -227,7 +227,7 @@ class TestReadOnlyAndIsolation:
         try:
             index.sync()
             index.query()
-            index.query(column="wip")
+            index.query(column="doing")
         finally:
             index.close()
         assert board_file.read_bytes() == before, "index mutated board.jsonl"

@@ -51,9 +51,9 @@ def _add(board_dir: Path, title: str, *extra: str) -> tuple[int, str]:
 
 class TestPlannerStore:
     def test_add_card(self, store):
-        card = store.add_card("Test card", column="todo", priority="high")
+        card = store.add_card("Test card", column="inbox", priority="high")
         assert card.title == "Test card"
-        assert card.column == "todo"
+        assert card.column == "inbox"
         assert card.priority == "high"
         assert card.id
 
@@ -108,12 +108,12 @@ class TestPlannerStore:
         assert store.delete_card("nonexistent") is False
 
     def test_move_card(self, store):
-        card = store.add_card("Move me", column="todo")
+        card = store.add_card("Move me", column="inbox")
         assert store.move_card(card.id, "done") is True
         assert store.get_card(card.id).column == "done"
 
     def test_move_card_slug_substring(self, store):
-        card = store.add_card("Slug mover here", column="todo")
+        card = store.add_card("Slug mover here", column="inbox")
         assert store.move_card("mover", "done") is True
         found = store.get_card(card.id)
         assert found is not None
@@ -123,10 +123,10 @@ class TestPlannerStore:
         assert store.move_card("nonexistent", "done") is False
 
     def test_list_cards(self, store):
-        store.add_card("A", column="todo")
+        store.add_card("A", column="inbox")
         store.add_card("B", column="done")
         assert len(store.list_cards()) == 2
-        assert len(store.list_cards(column="todo")) == 1
+        assert len(store.list_cards(column="inbox")) == 1
 
     def test_search_cards(self, store):
         store.add_card("Engine tuning", tags=["kernel"])
@@ -143,11 +143,11 @@ class TestPlannerStore:
         assert tags["bug"] == 1
 
     def test_get_stats(self, store):
-        store.add_card("A", column="todo")
+        store.add_card("A", column="inbox")
         store.add_card("B", column="done")
         stats = store.get_stats()
         assert stats["total"] == 2
-        assert stats["byColumn"]["todo"] == 1
+        assert stats["byColumn"]["inbox"] == 1
         assert stats["byColumn"]["done"] == 1
 
     def test_get_stats_reports_dup_diagnostics(self, store):
@@ -296,7 +296,7 @@ class TestSurgicalBoardUpdates:
 
 class TestCLI:
     def test_board_add_and_show(self, tmp_dir):
-        code, out = _add(tmp_dir, "My Task", "--column", "todo", "--priority", "high")
+        code, out = _add(tmp_dir, "My Task", "--column", "inbox", "--priority", "high")
         assert code == 0
         assert "Created" in out
 
@@ -306,7 +306,7 @@ class TestCLI:
 
     def test_board_move(self, tmp_dir):
         store = PlannerStore(board_dir=tmp_dir, notes_dir=tmp_dir / "notes")
-        card = store.add_card("Movable", column="todo")
+        card = store.add_card("Movable", column="inbox")
         code, out = _run(tmp_dir, "board", "move", card.id, "done")
         assert code == 0
         assert "Moved" in out
@@ -318,14 +318,14 @@ class TestCLI:
         rejected every slug, forcing 40+ char ids on the CLI.
         """
         store = PlannerStore(board_dir=tmp_dir, notes_dir=tmp_dir / "notes")
-        store.add_card("uxdatasets failed empty imports", column="todo")
-        code, out = _run(tmp_dir, "board", "move", "uxdatasets", "wip")
+        store.add_card("uxdatasets failed empty imports", column="inbox")
+        code, out = _run(tmp_dir, "board", "move", "uxdatasets", "doing")
         assert code == 0
         assert "Moved" in out
         # And the write landed: show resolves the same slug back.
         code, out = _run(tmp_dir, "board", "show", "uxdatasets")
         assert code == 0
-        assert "Column:      wip" in out
+        assert "Column:      doing" in out
 
     def test_board_show_prints_the_ticket_id_and_its_notes(self, tmp_dir):
         """The card is the durable ticket; show must name it and its notes.
@@ -373,7 +373,7 @@ class TestCLI:
 
     def test_board_edit_works_on_a_hand_added_card(self, tmp_dir):
         store = PlannerStore(board_dir=tmp_dir, notes_dir=tmp_dir)
-        card = store.add_card("Hand added", column="todo")
+        card = store.add_card("Hand added", column="inbox")
 
         code, _ = _run(tmp_dir, "board", "edit", card.id, "--title", "Renamed")
 

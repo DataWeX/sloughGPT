@@ -40,7 +40,7 @@ def test_sync_is_idempotent(store):
 
 def test_sync_skips_notes_with_existing_card(store):
     store.create_note("Existing")
-    store.add_card("Existing", column="todo")
+    store.add_card("Existing", column="ready")
     added, updated, total = store.sync()
     assert added == 0
     assert updated == 0
@@ -54,7 +54,7 @@ def test_sync_derives_column_from_status(store):
     store.create_note("D", status="open")
     store.sync()
     columns = {c.title: c.column for c in store.list_cards()}
-    assert columns == {"A": "done", "B": "wip", "C": "review", "D": "todo"}
+    assert columns == {"A": "done", "B": "doing", "C": "review", "D": "ready"}
 
 
 def test_sync_card_carries_tags_and_body(store):
@@ -106,7 +106,7 @@ def test_sync_body_projection_is_idempotent(store):
 def test_sync_moves_card_when_status_changes(store):
     note = store.create_note("Rotating task", status="wip")
     store.sync()
-    assert store.list_cards()[0].column == "wip"
+    assert store.list_cards()[0].column == "doing"
     store.update_note(note.id, status="done")
     added, updated, total = store.sync()
     assert added == 0
@@ -147,10 +147,10 @@ def test_sync_twin_winner_is_latest_edit(store):
     store.update_note(wip.id, status="wip")
     added, updated, total = store.sync()
     assert (added, updated) == (1, 0), "card is created directly in the winner's column"
-    assert store.list_cards()[0].column == "wip"
+    assert store.list_cards()[0].column == "doing"
     for _ in range(3):
         assert store.sync()[:2] == (0, 0), "card must never flip again"
-    assert store.list_cards()[0].column == "wip"
+    assert store.list_cards()[0].column == "doing"
 
 
 def test_sync_twin_notes_never_duplicate_board_ids(store):
@@ -231,7 +231,7 @@ def test_sync_prune_leaves_cards_that_have_notes(store):
     assert total == 2, "prune must not touch cards whose notes exist"
     assert (added, updated) == (0, 0)
     assert {c.title: c.column for c in store.list_cards()} == {
-        "Keeper A": "wip",
+        "Keeper A": "doing",
         "Keeper B": "done",
     }
 

@@ -122,7 +122,7 @@ class TestEditsKeepTheLink:
         a = store.create_note(title="Twin", status="todo")
         b = store.create_note(title="Twin", status="todo")
         store.sync()
-        assert _cards(store)[0].column == "todo"
+        assert _cards(store)[0].column == "ready"
 
         store.update_note(b.id, status="done")
         store.sync()

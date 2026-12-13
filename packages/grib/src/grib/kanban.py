@@ -11,15 +11,15 @@ Usage as a module::
     from grib import KanbanStore
 
     store = KanbanStore()
-    card = store.add_card("Fix boot order", column="todo", priority="high")
-    store.move_card(card.id, "wip")
+    card = store.add_card("Fix boot order", column="inbox", priority="high")
+    store.move_card(card.id, "doing")
     store.add_note(card.id, "Started debugging the init script")
 
 Usage as a CLI::
 
     grib board show
     grib board add "Fix boot order" --priority high
-    grib board move <id> wip
+    grib board move <id> doing
     grib board delete <id>
     grib sync
 """
@@ -44,10 +44,13 @@ _BOARD_FILE = "board.json"  # legacy whole-board file — read-only fallback
 _LIVE_BOARD_FILE = "board.jsonl"  # canonical JSONL board (PlannerStore format)
 
 DEFAULT_COLUMNS: list[dict[str, Any]] = [
-    {"name": "todo", "wip_limit": 0, "order": 0},
-    {"name": "wip", "wip_limit": 3, "order": 1},
-    {"name": "review", "wip_limit": 0, "order": 2},
-    {"name": "done", "wip_limit": 0, "order": 3},
+    {"name": "inbox", "wip_limit": 0, "order": 0},
+    {"name": "ready", "wip_limit": 0, "order": 1},
+    {"name": "doing", "wip_limit": 3, "order": 2},
+    {"name": "review", "wip_limit": 0, "order": 3},
+    {"name": "verify", "wip_limit": 0, "order": 4},
+    {"name": "blocked", "wip_limit": 0, "order": 5},
+    {"name": "done", "wip_limit": 0, "order": 6},
 ]
 
 PRIORITIES = ("low", "medium", "high", "critical")
@@ -154,7 +157,7 @@ class Card:
     id: str = ""
     title: str = ""
     description: str = ""
-    column: str = "todo"
+    column: str = "inbox"
     priority: str = "medium"
     card_type: str = "task"
     effort: float = 0.0
@@ -289,12 +292,22 @@ def _coerce_columns(board: Board) -> None:
     or misspelled column must not yield a card that header-driven renders
     silently hide.
     """
+    seen: set[str] = set()
+    unique_columns = []
+    for col in board.columns:
+        col.name = config.normalize_column_name(col.name)
+        if col.name in seen:
+            continue
+        seen.add(col.name)
+        unique_columns.append(col)
+    board.columns = unique_columns
     declared = [c.name for c in board.columns]
     if not declared:
         return
     declared_set = set(declared)
-    fallback = "todo" if "todo" in declared_set else declared[0]
+    fallback = "ready" if "ready" in declared_set else declared[0]
     for card in board.cards:
+        card.column = config.normalize_column_name(card.column)
         if card.column not in declared_set:
             logger.warning(
                 "Card %s has undeclared column %r — coercing to %r",
@@ -434,7 +447,9 @@ class _JSONBackend:
         token = _token_of(raw)
         declared = {c.name for c in board.columns}
         fallback = (
-            "todo" if "todo" in declared else (board.columns[0].name if board.columns else "todo")
+            "ready"
+            if "ready" in declared
+            else (board.columns[0].name if board.columns else "ready")
         )
 
         lines = raw.splitlines()
@@ -582,7 +597,7 @@ class KanbanStore:
     ) -> Card:
         board = self.load_board()
         baseline = _clone_board(board)
-        column = column or (board.columns[0].name if board.columns else "todo")
+        column = column or (board.columns[0].name if board.columns else "inbox")
         now = datetime.now(UTC).isoformat()
         card = Card(
             id=_make_id(title),
@@ -867,7 +882,7 @@ class KanbanStore:
                 return True
         return False
 
-    def remove_column(self, name: str, move_to: str = "todo") -> bool:
+    def remove_column(self, name: str, move_to: str = "ready") -> bool:
         board = self.load_board()
         baseline = _clone_board(board)
         before = len(board.columns)

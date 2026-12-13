@@ -6,6 +6,7 @@ and the shared status <-> column maps.
 import json
 from pathlib import Path
 
+import pytest
 from grib import config
 
 
@@ -166,18 +167,51 @@ def test_every_status_has_a_column():
 def test_status_to_column_mapping():
     expected = {
         "done": "done",
-        "wip": "wip",
+        "verify": "verify",
         "review": "review",
-        "todo": "todo",
-        "open": "todo",
-        "blocked": "todo",
-        "": "todo",
+        "wip": "doing",
+        "doing": "doing",
+        "blocked": "blocked",
+        "todo": "ready",
+        "open": "ready",
+        "ready": "ready",
+        "inbox": "inbox",
+        "": "ready",
     }
     for status, col in expected.items():
         assert config.STATUS_TO_COLUMN[status] == col
 
 
 def test_column_to_status_mapping():
-    expected = {"todo": "open", "wip": "wip", "review": "review", "done": "done"}
+    expected = {
+        "inbox": "inbox",
+        "ready": "open",
+        "doing": "wip",
+        "review": "review",
+        "verify": "verify",
+        "blocked": "blocked",
+        "done": "done",
+    }
     for col, status in expected.items():
         assert config.COLUMN_TO_STATUS[col] == status
+
+
+def test_status_column_maps_retract():
+    # Sync projects note status -> column on every run; if the round trip
+    # through COLUMN_TO_STATUS left a column, a parked card would snap back
+    # (the revert class of card 20261102_001441).
+    for col in config.COLUMN_TO_STATUS:
+        assert config.STATUS_TO_COLUMN[config.COLUMN_TO_STATUS[col]] == col
+
+
+def test_default_columns_match_planner_engine_states():
+    # The board vocabulary and the transition engine's states are one
+    # vocabulary (card 20261207_044630): a forward move through the engine
+    # must never 409 "Unknown state" for a column the board declares.
+    pytest.importorskip("planner.engine")
+    from grib.kanban import DEFAULT_COLUMNS
+    from planner.engine import CardState
+
+    # Set parity: the vocabulary is one; board column order is presentation
+    # (blocked parks before done on the board, after it in the enum).
+    assert {c["name"] for c in DEFAULT_COLUMNS} == {s.value for s in CardState}

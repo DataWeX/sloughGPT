@@ -12,7 +12,7 @@ Usage::
     from grib.store import PlannerStore
 
     store = PlannerStore()
-    card = store.add_card("Fix boot order", column="todo", priority="high")
+    card = store.add_card("Fix boot order", column="inbox", priority="high")
     note = store.create_note("Debugged init script", status="done")
     store.sync()  # reconcile notes ↔ board
 """
@@ -55,7 +55,7 @@ class Card:
     id: str = ""
     title: str = ""
     description: str = ""
-    column: str = "todo"
+    column: str = "inbox"
     priority: str = "medium"
     tags: list[str] = field(default_factory=list)
     assignee: str = ""
@@ -87,7 +87,7 @@ class Card:
             id=d.get("id", ""),
             title=d.get("title", ""),
             description=d.get("description", ""),
-            column=d.get("column", "todo"),
+            column=d.get("column", "inbox"),
             priority=d.get("priority", "medium"),
             tags=d.get("tags", []),
             assignee=d.get("assignee", ""),
@@ -178,10 +178,13 @@ class Board:
     name: str = "Main"
     columns: list[dict[str, Any]] = field(
         default_factory=lambda: [
-            {"name": "todo", "wip_limit": 5, "order": 0},
-            {"name": "wip", "wip_limit": 3, "order": 1},
-            {"name": "review", "wip_limit": 2, "order": 2},
-            {"name": "done", "wip_limit": 0, "order": 3},
+            {"name": "inbox", "wip_limit": 0, "order": 0},
+            {"name": "ready", "wip_limit": 0, "order": 1},
+            {"name": "doing", "wip_limit": 3, "order": 2},
+            {"name": "review", "wip_limit": 2, "order": 3},
+            {"name": "verify", "wip_limit": 0, "order": 4},
+            {"name": "blocked", "wip_limit": 0, "order": 5},
+            {"name": "done", "wip_limit": 0, "order": 6},
         ]
     )
     cards: list[Card] = field(default_factory=list)
@@ -492,23 +495,45 @@ class PlannerStore:
 
         The JSONL is hand-editable by design, so defense belongs on READ too
         (card b538ecbd): a retired or misspelled spelling — ``in-progress``,
-        ``TODO`` — is downgraded to ``todo`` with a warning instead of
+        ``TODO`` — is downgraded to ``ready`` with a warning instead of
         silently yielding a card that header-driven readers (board show)
-        never render while stats counts it. Write paths reject the same
-        spelling via :meth:`validate_column`.
+        never render while stats counts it. Write paths reject non-canonical
+        spellings via :meth:`validate_column`. Pre-engine-vocabulary boards
+        (``todo``/``wip`` columns, card 20261207_044630) are the one
+        exception on read: legacy names canonicalize via
+        ``config.LEGACY_COLUMN_ALIASES`` so the existing board keeps working
+        and migrates persistently on the next save.
         """
         lines = self._read_board_lines()
         board = Board()
+        header_renames: list[str] = []
         for obj in lines:
             if obj.get("schema") == "planner/1" and obj.get("columns"):
                 board.name = obj.get("name", "Main")
-                board.columns = obj["columns"]
+                seen: set[str] = set()
+                deduped: list[dict[str, Any]] = []
+                for col in obj["columns"]:
+                    raw_name = col.get("name", "")
+                    name = config.normalize_column_name(raw_name)
+                    if name != raw_name and raw_name not in header_renames:
+                        header_renames.append(raw_name)
+                    if name in seen:
+                        continue
+                    seen.add(name)
+                    col["name"] = name
+                    deduped.append(col)
+                board.columns = deduped
             elif obj.get("id") and obj.get("title"):
                 board.cards.append(Card.from_dict(obj))
         declared = [c.get("name") for c in board.columns]
         declared_set = set(declared)
-        fallback = "todo" if "todo" in declared_set else (declared[0] if declared else "todo")
+        fallback = "ready" if "ready" in declared_set else (declared[0] if declared else "ready")
+        renamed: dict[str, int] = {}
         for card in board.cards:
+            canonical = config.normalize_column_name(card.column)
+            if canonical != card.column:
+                renamed[card.column] = renamed.get(card.column, 0) + 1
+                card.column = canonical
             if card.column not in declared_set:
                 logger.warning(
                     "Card %s has undeclared column %r — coercing to %r (declared: %s)",
@@ -518,6 +543,22 @@ class PlannerStore:
                     ", ".join(declared),
                 )
                 card.column = fallback
+        for legacy_name in header_renames:
+            if legacy_name not in renamed:
+                logger.warning(
+                    "Legacy column %r in board header normalized to %r; "
+                    "the board migrates persistently on next save",
+                    legacy_name,
+                    config.normalize_column_name(legacy_name),
+                )
+        for legacy_name, count in sorted(renamed.items()):
+            logger.warning(
+                "Legacy column %r normalized to %r for %d card(s); "
+                "the board migrates persistently on next save",
+                legacy_name,
+                config.normalize_column_name(legacy_name),
+                count,
+            )
         return board
 
     def column_names(self) -> list[str]:
@@ -539,7 +580,12 @@ class PlannerStore:
                     except json.JSONDecodeError:
                         continue
                     if obj.get("schema") == "planner/1" and obj.get("columns"):
-                        return [c.get("name") for c in obj["columns"]]
+                        names: list[str] = []
+                        for c in obj["columns"]:
+                            name = config.normalize_column_name(c.get("name", ""))
+                            if name not in names:
+                                names.append(name)
+                        return names
         return [c["name"] for c in Board().columns]
 
     def validate_column(self, column: str) -> str:
@@ -548,10 +594,14 @@ class PlannerStore:
         The single source of truth for the column vocabulary: every write
         path (CLI add/move, ``update_card``, sync) funnels through here, so a
         retired or misspelled spelling — ``in_progress``, ``in-progress``,
-        ``TODO`` — can never enter the board again. Reads meet the same
-        vocabulary at the boundary instead of raising: ``load_board()``
-        coerces an undeclared column to the fallback and warns (stale data
-        stays visible and consistently counted, never silently filtered).
+        ``TODO``, legacy ``todo``/``wip`` — can never enter the board again.
+        Reads forgive at the boundary instead of raising: ``load_board()``
+        canonicalizes legacy names (``config.LEGACY_COLUMN_ALIASES``) and
+        coerces anything still undeclared to the fallback, with a warning
+        (stale data stays visible and consistently counted, never silently
+        filtered). ``column_names()`` likewise returns the canonical
+        vocabulary of a legacy-headed board, so canonical writes validate
+        against pre-migration data.
         """
         valid = self.column_names()
         if column not in valid:
@@ -599,7 +649,7 @@ class PlannerStore:
     def add_card(
         self,
         title: str,
-        column: str = "todo",
+        column: str = "inbox",
         priority: str = "medium",
         description: str = "",
         tags: list[str] | None = None,
@@ -674,6 +724,7 @@ class PlannerStore:
         board = self.load_board()
         cards = board.cards
         if column:
+            column = config.normalize_column_name(column)
             cards = [c for c in cards if c.column == column]
         if assignee:
             cards = [c for c in cards if c.assignee == assignee]
@@ -1132,7 +1183,7 @@ class PlannerStore:
             """Link every note to *card*; the latest note decides its state."""
             nonlocal updated
             winner = max(group, key=rank)
-            col = config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "todo")
+            col = config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "ready")
 
             by_id[card.id] = card
             by_title.setdefault(title, card)
@@ -1187,7 +1238,7 @@ class PlannerStore:
                 origin = min(group, key=lambda n: (n.created_at or "", n.id or ""))
                 card = self.add_card(
                     title=title,
-                    column=config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "todo"),
+                    column=config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "ready"),
                     tags=list(winner.tags or []),
                     description=winner.body or "",
                     assignee=winner.assignee or "",

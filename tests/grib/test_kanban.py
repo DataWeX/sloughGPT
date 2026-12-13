@@ -48,9 +48,9 @@ def _add(store_dir, title, *extra) -> tuple[int, str]:
 
 class TestPlannerStore:
     def test_add_card(self, store):
-        card = store.add_card("Test card", column="todo", priority="high")
+        card = store.add_card("Test card", column="inbox", priority="high")
         assert card.title == "Test card"
-        assert card.column == "todo"
+        assert card.column == "inbox"
         assert card.priority == "high"
         assert card.id
 
@@ -79,7 +79,7 @@ class TestPlannerStore:
         assert store.delete_card("nonexistent") is False
 
     def test_move_card(self, store):
-        card = store.add_card("Move me", column="todo")
+        card = store.add_card("Move me", column="inbox")
         assert store.move_card(card.id, "done") is True
         assert store.get_card(card.id).column == "done"
 
@@ -87,10 +87,10 @@ class TestPlannerStore:
         assert store.move_card("nonexistent", "done") is False
 
     def test_list_cards(self, store):
-        store.add_card("A", column="todo")
+        store.add_card("A", column="inbox")
         store.add_card("B", column="done")
         assert len(store.list_cards()) == 2
-        assert len(store.list_cards(column="todo")) == 1
+        assert len(store.list_cards(column="inbox")) == 1
 
     def test_list_cards_by_assignee(self, store):
         store.add_card("Mine", assignee="mana")
@@ -126,15 +126,15 @@ class TestPlannerStore:
         assert tags["bug"] == 1
 
     def test_get_stats(self, store):
-        store.add_card("A", column="todo")
+        store.add_card("A", column="inbox")
         store.add_card("B", column="done")
         stats = store.get_stats()
         assert stats["total"] == 2
-        assert stats["byColumn"]["todo"] == 1
+        assert stats["byColumn"]["inbox"] == 1
         assert stats["byColumn"]["done"] == 1
 
     def test_archive_done(self, store):
-        store.add_card("Keep", column="wip")
+        store.add_card("Keep", column="doing")
         store.add_card("Done one", column="done")
         archived = store.archive_done()
         assert archived == 1
@@ -143,7 +143,7 @@ class TestPlannerStore:
         assert cards[0].title == "Keep"
 
     def test_archive_done_empty(self, store):
-        store.add_card("Keep", column="todo")
+        store.add_card("Keep", column="inbox")
         assert store.archive_done() == 0
 
     def test_block_and_unblock_card(self, store):
@@ -182,7 +182,7 @@ class TestPlannerStore:
 
 class TestCLI:
     def test_board_add_and_show(self, tmp_path):
-        code, out = _add(tmp_path, "My Task", "--column", "todo", "--priority", "high")
+        code, out = _add(tmp_path, "My Task", "--column", "inbox", "--priority", "high")
         assert code == 0
         assert "Created" in out
 
@@ -195,7 +195,7 @@ class TestCLI:
             tmp_path,
             "Ship v2",
             "--column",
-            "wip",
+            "doing",
             "--priority",
             "high",
             "--tags",
@@ -210,14 +210,14 @@ class TestCLI:
         assert len(cards) == 1
         card = cards[0]
         assert card.title == "Ship v2"
-        assert card.column == "wip"
+        assert card.column == "doing"
         assert card.priority == "high"
         assert card.tags == ["kernel", "os"]
         assert "release the kraken" in card.description
 
     def test_board_move(self, tmp_path):
         store = PlannerStore(board_dir=tmp_path, notes_dir=tmp_path)
-        card = store.add_card("Movable", column="todo")
+        card = store.add_card("Movable", column="inbox")
         code, out = _run(tmp_path, "board", "move", card.id, "done")
         assert code == 0
         assert "Moved" in out
@@ -289,11 +289,11 @@ class TestCLI:
         """`board index` rebuilds the read-only query index; `board query`
         filters through it (both CLI handlers were uncovered, F5 — the
         index class itself is tested in test_board_index.py)."""
-        _add(tmp_path, "Indexed Task", "--column", "todo")
+        _add(tmp_path, "Indexed Task", "--column", "inbox")
         code, out = _run(tmp_path, "board", "index")
         assert code == 0
         assert "Indexed 1" in out
-        code, out = _run(tmp_path, "board", "query", "--column", "todo")
+        code, out = _run(tmp_path, "board", "query", "--column", "inbox")
         assert code == 0
         assert "Indexed Task" in out
         assert "1 card(s)" in out
@@ -316,8 +316,8 @@ class TestColumnValidation:
             store.add_card("Shouty", column="TODO")
 
     def test_add_accepts_canonical_wip(self, store):
-        card = store.add_card("Real work", column="wip")
-        assert card.column == "wip"
+        card = store.add_card("Real work", column="doing")
+        assert card.column == "doing"
 
     def test_rejected_add_writes_nothing(self, store):
         with pytest.raises(ValueError):
@@ -325,19 +325,19 @@ class TestColumnValidation:
         assert store.load_board().cards == []
 
     def test_move_rejects_unknown_column_and_leaves_card(self, store):
-        card = store.add_card("Mover", column="todo")
+        card = store.add_card("Mover", column="inbox")
         with pytest.raises(ValueError, match="Invalid column: in-progress"):
             store.move_card(card.id, "in-progress")
-        assert store.get_card(card.id).column == "todo"
+        assert store.get_card(card.id).column == "inbox"
 
     def test_update_column_rejects_unknown_and_leaves_card(self, store):
-        card = store.add_card("Updater", column="todo")
+        card = store.add_card("Updater", column="inbox")
         with pytest.raises(ValueError, match="Invalid column: in_progress"):
             store.update_card(card.id, column="in_progress")
-        assert store.get_card(card.id).column == "todo"
+        assert store.get_card(card.id).column == "inbox"
 
     def test_valid_move_still_works(self, store):
-        card = store.add_card("Mover", column="todo")
+        card = store.add_card("Mover", column="inbox")
         assert store.move_card(card.id, "review") is True
         assert store.get_card(card.id).column == "review"
 
@@ -354,7 +354,7 @@ class TestColumnValidation:
         card = store.load_board().cards[0]
         code, _ = _run(tmp_path, "board", "move", card.id, "in_progress")
         assert code == 1
-        assert store.get_card(card.id).column == "todo"
+        assert store.get_card(card.id).column == "inbox"
 
 
 class TestReadPathColumnValidation:
@@ -385,14 +385,14 @@ class TestReadPathColumnValidation:
         self._write_board(
             store,
             {"id": "good-1", "title": "Good", "column": "wip"},
-            {"id": "bad-1", "title": "Hand-edited", "column": "in-progress"},
+            {"id": "bad-1", "title": "Hand-edited", "column": "in-progres"},
         )
         cards = {c.id: c for c in store.load_board().cards}
-        # The phantom card stays visible (coerced, not dropped) and the
-        # healthy card is untouched.
+        # The phantom card stays visible (coerced, not dropped); the healthy
+        # card's legacy column canonicalizes (wip -> doing) on read.
         assert set(cards) == {"good-1", "bad-1"}
-        assert cards["bad-1"].column == "todo"
-        assert cards["good-1"].column == "wip"
+        assert cards["bad-1"].column == "ready"
+        assert cards["good-1"].column == "doing"
 
     def test_load_board_warns_on_undeclared_column(self, store, caplog):
         self._write_board(store, {"id": "bad-1", "title": "Typo", "column": "in-progres"})
@@ -406,13 +406,13 @@ class TestReadPathColumnValidation:
         self._write_board(
             store,
             {"id": "good-1", "title": "Good", "column": "done"},
-            {"id": "bad-1", "title": "Phantom", "column": "in-progress"},
+            {"id": "bad-1", "title": "Phantom", "column": "in-progres"},
         )
         stats = store.get_stats()
         board = store.load_board()
         assert stats["total"] == len(board.cards) == 2
-        assert "in-progress" not in stats["byColumn"]
-        assert stats["byColumn"]["todo"] == 1
+        assert "in-progres" not in stats["byColumn"]
+        assert stats["byColumn"]["ready"] == 1
         declared = {c["name"] for c in board.columns}
         assert set(stats["byColumn"]) <= declared
 

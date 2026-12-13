@@ -197,7 +197,7 @@ class NotesController:
             if isinstance(note_or_status, str)
             else getattr(note_or_status, "status", "")
         )
-        return config.STATUS_TO_COLUMN.get((status or "").lower(), "todo")
+        return config.STATUS_TO_COLUMN.get((status or "").lower(), "ready")
 
     @staticmethod
     def status_for(column: str) -> str:
