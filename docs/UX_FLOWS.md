@@ -383,8 +383,11 @@ growth.
   station the moment it lands; no refresh, no polling lag
 - Completed and failed runs from history hydrate the same floor (same
   stations, final states) — one view of past and present
+- One agent at a time from the Agent Loop panel: type a task, run it, and
+  watch its steps land live (planning, each tool call and result, then the
+  final answer or a plain-language reason it could not run)
 - Goal text and task descriptions only — never model names, token counts,
-  raw event names, or JSON payloads
+  raw event names, or JSON payloads in the default view
 
 **User flow:**
 
@@ -394,10 +397,16 @@ growth.
 3. **Watch a run move** (click 3) — start an orchestration or watch one
    start: stations light up as tasks dispatch and complete, the run settles
    into done or failed with a visible outcome
+4. **Run one agent** (click 4) — in the Agent Loop panel, type a task and
+   run it: steps appear as the agent works, settling into the Result or a
+   plain-language "no model is running" message. Each step can be expanded
+   to its raw frame — deliberately, per step, never by default
 
 **What they should NOT see:**
 
 - Raw SSE frames or internal event vocabulary (`run_start`, `EXECUTE`, …)
+  pushed at them — raw frame detail exists only behind an explicit expand
+  on a step the operator chose to inspect
 - A floor that only updates on refresh — live means live (loading is an
   explicit state, never inferred from an empty floor)
 - Ghost activity — a station still showing "working" after its run ended,

@@ -119,6 +119,18 @@ def s_send(prompt: str, reply_timeout: float = 90):
     return _step("send + assistant reply", action)
 
 
+def s_fill(selector: str, text: str, description: str | None = None):
+    """Fill the field at ``selector`` (no submit) — form journeys that are not the chat composer."""
+
+    async def action(ctx):
+        page = ctx["backend"].page
+        loc = page.locator(selector).first
+        await loc.wait_for(timeout=20000)
+        await loc.fill(text)
+
+    return _step(f"fill {description or selector}", action)
+
+
 def s_exists(selector: str, description: str, timeout: float = 15):
     async def action(ctx):
         page = ctx["backend"].page
