@@ -5,6 +5,9 @@ const mockApi = vi.hoisted(() => ({
   apiPost: vi.fn(),
   apiPut: vi.fn(),
   apiDelete: vi.fn(),
+  ApiError: class ApiError extends Error {
+    data?: { raw?: string }
+  },
 }))
 
 vi.mock('./http-client', () => mockApi)
@@ -22,6 +25,7 @@ import {
   deleteNote,
   fetchStats,
   syncNotes,
+  transitionCard,
 } from './planner-client'
 
 beforeEach(() => {
@@ -40,6 +44,26 @@ describe('fetchBoard', () => {
   it('throws on failure', async () => {
     mockApi.apiGet.mockRejectedValue(new Error('fetch failed'))
     await expect(fetchBoard()).rejects.toThrow('fetch failed')
+  })
+})
+
+describe('transitionCard', () => {
+  it('calls POST /api/planner/board/transition on the mounted API', async () => {
+    const result = { ok: true, card_id: 'c1', from_state: 'todo', to_state: 'doing' }
+    mockApi.apiPost.mockResolvedValue(result)
+    const payload = { card_id: 'c1', to_state: 'doing' }
+    await expect(transitionCard(payload)).resolves.toEqual(result)
+    expect(mockApi.apiPost).toHaveBeenCalledWith('/api/planner/board/transition', payload, {
+      silent: true,
+      skipCircuitBreaker: true,
+    })
+  })
+
+  it('throws on failure', async () => {
+    mockApi.apiPost.mockRejectedValue(new Error('transition failed'))
+    await expect(transitionCard({ card_id: 'c1', to_state: 'doing' })).rejects.toThrow(
+      'transition failed',
+    )
   })
 })
 
