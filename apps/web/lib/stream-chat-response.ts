@@ -33,6 +33,8 @@ interface StreamChatParams {
   maxTokens?: number
   /** Turn-layer override — same precedence rule as `maxTokens`. */
   temperature?: number
+  /** Companion plugin's context-core/memory flag; omitted on plain /chat. */
+  useContextCore?: boolean
   userId: string
   sessionId: string
   images?: string[]
@@ -100,6 +102,8 @@ function buildBody(params: StreamChatParams) {
   }
   if (params.temperature !== undefined) body.temperature = params.temperature
   if (params.maxTokens !== undefined) body.max_new_tokens = params.maxTokens
+  // Absence is the general-chat default; only the companion plugin turns it on.
+  if (params.useContextCore) body.use_context_core = true
   return body
 }
 

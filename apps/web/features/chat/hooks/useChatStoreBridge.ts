@@ -22,7 +22,8 @@ import { useFeedbackStore } from '@/lib/feedback-store'
 import type { ChatPageController } from '@/features/chat/hooks/useChatPageController'
 
 export function useChatStoreBridge(controller: ChatPageController) {
-  const { model, showToast, vision, agents, engine, customSystemPrompt, chat } = controller
+  const { model, showToast, vision, agents, engine, customSystemPrompt, chat, companion } =
+    controller
   const { recordFeedback } = useFeedbackStore()
   const initRef = useRef(false)
 
@@ -38,6 +39,8 @@ export function useChatStoreBridge(controller: ChatPageController) {
       engineLoadingRef: engine.engineLoadingRef,
       initLocalEngine: engine.initLocalEngine,
       customSystemPrompt: customSystemPrompt || '',
+      personaPrompt: companion?.personaPrompt ?? '',
+      useContextCore: companion?.useContextCore ?? false,
       showToast,
       recordFeedback,
       onVisionUpdate: (caps, history, vocab) => {
@@ -53,7 +56,7 @@ export function useChatStoreBridge(controller: ChatPageController) {
       saveSessionToStorage: (msgs, sessionId) => chat.saveSessionToStorage(msgs, sessionId),
       renameSession: (id, name) => chat.renameSession(id, name),
     }),
-    [model, showToast, vision, agents, engine, customSystemPrompt, recordFeedback, chat],
+    [model, showToast, vision, agents, engine, customSystemPrompt, companion, recordFeedback, chat],
   )
 
   // Bootstrap once: sessionId/userId hydration lives in store.init.

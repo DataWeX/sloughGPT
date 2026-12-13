@@ -35,15 +35,22 @@ export const companionController = {
     return apiGet<CompanionInfo>('/companion/')
   },
 
-  async setPersonality(traits: CompanionTraits): Promise<{ status: string; traits: CompanionTraits }> {
+  async setPersonality(
+    traits: CompanionTraits,
+  ): Promise<{ status: string; traits: CompanionTraits }> {
     return apiPost('/companion/personality', traits)
   },
 
-  async patchPersonality(partial: Partial<CompanionTraits>): Promise<{ status: string; traits: CompanionTraits }> {
+  async patchPersonality(
+    partial: Partial<CompanionTraits>,
+  ): Promise<{ status: string; traits: CompanionTraits }> {
     return apiPatch('/companion/personality', partial)
   },
 
-  async setPreset(preset: string, name?: string): Promise<{ status: string; preset: string; traits: CompanionTraits }> {
+  async setPreset(
+    preset: string,
+    name?: string,
+  ): Promise<{ status: string; preset: string; traits: CompanionTraits }> {
     return apiPost('/companion/preset', { preset, name: name ?? 'Friend' })
   },
 
@@ -59,12 +66,7 @@ export const companionController = {
     return apiDelete('/companion/')
   },
 
-  async chat(message: string, opts?: { user_name?: string; user_mood?: string }): Promise<{ response: string; system_prompt: string }> {
-    return apiPost('/companion/chat', {
-      message,
-      user_name: opts?.user_name,
-      user_mood: opts?.user_mood,
-      include_system_prompt: true,
-    })
-  },
+  // No chat() here on purpose: conversation goes through POST /chat only.
+  // This controller owns the personality-pack identity (prompt/traits) that
+  // the single chat turn reads as its system prompt.
 }

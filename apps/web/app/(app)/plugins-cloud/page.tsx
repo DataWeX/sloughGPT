@@ -19,6 +19,7 @@ import {
 import { apiGet, apiPost } from '@/lib/http-client'
 import { addGlobalError } from '@/lib/error-store'
 import { MolePluginPanel } from '@/components/mole/MolePluginPanel'
+import { CompanionPluginPanel } from '@/components/companion/CompanionPluginPanel'
 
 interface CloudJob {
   job_id: string
@@ -262,6 +263,21 @@ export default function PluginsCloudPage() {
               </CardHeader>
               <CardContent>
                 <MolePluginPanel plugin={molePlugin} />
+              </CardContent>
+            </Card>
+          )}
+
+          {!loading && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Companion — Avatar</CardTitle>
+                <CardDescription>
+                  Built-in companion avatar — personality comes from Personalities, then chat with
+                  it in /chat
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CompanionPluginPanel />
               </CardContent>
             </Card>
           )}

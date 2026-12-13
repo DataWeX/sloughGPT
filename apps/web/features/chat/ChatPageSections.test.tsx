@@ -149,6 +149,20 @@ function makeController(overrides?: Partial<ChatPageController>): ChatPageContro
     handleSaveSystemPrompt: vi.fn(),
     convCollapsed: false,
     toggleConv: vi.fn(),
+    companion: {
+      enabled: false,
+      userName: '',
+      setUserName: vi.fn(),
+      userMood: '',
+      setUserMood: vi.fn(),
+      useContextCore: false,
+      speaker: 'Companion',
+      personaPrompt: '',
+      voiceSystemPrompt: '',
+      lastReply: '',
+      speaking: false,
+      replay: vi.fn(),
+    },
   }
   return base as unknown as ChatPageController
 }

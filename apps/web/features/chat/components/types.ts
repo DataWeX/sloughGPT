@@ -14,4 +14,6 @@ export interface ChatMessage {
   toolCalls?: Array<{ id?: string; name?: string; arguments?: string; status?: string }>
   /** Per-turn stream metrics, set when the assistant turn completes. */
   metrics?: { tokens?: number; elapsedMs?: number }
+  /** Persona label for companion turns — rendered inside the frame footer. */
+  speaker?: string
 }

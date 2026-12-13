@@ -8,6 +8,7 @@ import { ChatArea, ErrorBanner } from '@/features/chat/components'
 import { ToolApprovalDialog } from '@/features/chat/components/ToolApprovalDialog'
 import { ContextInjectionBar } from '@/features/chat/components/ContextInjectionBar'
 import { ImageDropZone } from '@/features/chat/components/layout/ImageDropZone'
+import { CompanionStrip } from '@/features/chat/components/layout/CompanionStrip'
 import { ChatToolbar } from '@/features/chat/components/toolbar/ChatToolbar'
 import { logger } from '@/lib/dev-log'
 import { ChatToolbarProvider } from '@/features/chat/contexts/ChatToolbarContext'
@@ -225,6 +226,7 @@ export const ChatChatSection = memo(function ChatChatSection({ controller }: Cha
   // ── Controller for actions and non-hot-path state ──
   const {
     chat,
+    companion,
     ui,
     model,
     health,
@@ -386,6 +388,21 @@ export const ChatChatSection = memo(function ChatChatSection({ controller }: Cha
         onFileSelected={handleReadFile}
         onRemove={handleRemoveReadFile}
       />
+
+      {/* Identity only on companion-entered turns; plain /chat stays generic. */}
+      {companion.enabled && (
+        <CompanionStrip
+          speaker={companion.speaker}
+          userName={companion.userName}
+          userMood={companion.userMood}
+          speaking={companion.speaking}
+          canReplay={!!companion.lastReply}
+          onUserNameChange={companion.setUserName}
+          onUserMoodChange={companion.setUserMood}
+          onSpeak={() => ui.setVoiceMode(true)}
+          onReplay={companion.replay}
+        />
+      )}
 
       {/* ChatStore is the single write path for input since card
           20261116_124020: the controller's setInput IS the store action, so
@@ -551,6 +568,7 @@ export const ChatDialogSection = memo(function ChatDialogSection({
     onReplyInThread,
     onCloseThread,
   } = controller
+  const companion = controller.companion
 
   return (
     <>
@@ -570,7 +588,12 @@ export const ChatDialogSection = memo(function ChatDialogSection({
       {ui.voiceMode && (
         <VoiceChatMode
           voice={controller.agents.currentAgent?.voice}
+          label={companion.enabled ? `Companion · ${companion.speaker}` : undefined}
+          systemPrompt={companion.enabled ? companion.voiceSystemPrompt : undefined}
+          useContextCore={companion.enabled ? companion.useContextCore : undefined}
           onMessage={async (text) => {
+            // Spoken turns ride the same /chat stream as typed turns. Persona
+            // and context-core ride along only on companion-entered turns.
             chat.setInput(text)
             await chat.sendMessage(text)
           }}

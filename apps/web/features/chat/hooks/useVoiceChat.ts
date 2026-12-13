@@ -18,6 +18,14 @@ export interface VoiceExchange {
 
 export interface VoiceChatCallbacks {
   onMessage: (text: string) => void
+  /**
+   * Identity of the loaded persona, carried as `system_prompt` on the SAME
+   * `/chat` stream typed turns use. The overlay's sentence-by-sentence TTS
+   * then speaks that reply — no second endpoint, no second conversation.
+   */
+  systemPrompt?: string
+  /** Companion plugin's context-core/memory flag; omitted on plain /chat. */
+  useContextCore?: boolean
   onExchange?: (exchange: VoiceExchange) => void
   /**
    * Speaker preset of the agent this session is talking to (phase-1
@@ -226,7 +234,13 @@ function createAudioLevelMonitor(): {
 
 // ── Hook ───────────────────────────────────────────────────────────────
 
-export function useVoiceChat({ onMessage, onExchange, voice }: VoiceChatCallbacks) {
+export function useVoiceChat({
+  onMessage,
+  systemPrompt,
+  useContextCore,
+  onExchange,
+  voice,
+}: VoiceChatCallbacks) {
   const [state, setState] = useState<VoiceState>('idle')
   const [interimText, setInterimText] = useState('')
   const [finalText, setFinalText] = useState('')
@@ -255,6 +269,8 @@ export function useVoiceChat({ onMessage, onExchange, voice }: VoiceChatCallback
   const finalTextRef = useRef('')
   const stateRef = useRef<VoiceState>('idle')
   const onMessageRef = useRef(onMessage)
+  const systemPromptRef = useRef(systemPrompt)
+  const useContextCoreRef = useRef(useContextCore)
   const onExchangeRef = useRef(onExchange)
   /** Latest agent speaker preset — read at speak time, not captured per render. */
   const voiceRef = useRef(voice)
@@ -280,6 +296,12 @@ export function useVoiceChat({ onMessage, onExchange, voice }: VoiceChatCallback
   useEffect(() => {
     onMessageRef.current = onMessage
   }, [onMessage])
+  useEffect(() => {
+    systemPromptRef.current = systemPrompt
+  }, [systemPrompt])
+  useEffect(() => {
+    useContextCoreRef.current = useContextCore
+  }, [useContextCore])
   useEffect(() => {
     onExchangeRef.current = onExchange
   }, [onExchange])
@@ -508,7 +530,12 @@ export function useVoiceChat({ onMessage, onExchange, voice }: VoiceChatCallback
           }
         }
 
-        for await (const token of chatController.stream(text)) {
+        // One engine for every spoken turn: the same POST /chat stream typed
+        // turns use. Persona/context-core ride along only on companion turns.
+        for await (const token of chatController.stream(text, {
+          system_prompt: systemPromptRef.current,
+          ...(useContextCoreRef.current && { use_context_core: true }),
+        })) {
           fullResponse += token
           setResponseText(fullResponse)
 

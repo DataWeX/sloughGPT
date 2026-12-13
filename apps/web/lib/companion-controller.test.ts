@@ -42,7 +42,14 @@ describe('companionController', () => {
 
   describe('setPersonality', () => {
     it('posts full traits', async () => {
-      const traits = { name: 'Test', warmth: 0.8, curiosity: 0.5, creativity: 0.5, confidence: 0.5, humor: 0.5 }
+      const traits = {
+        name: 'Test',
+        warmth: 0.8,
+        curiosity: 0.5,
+        creativity: 0.5,
+        confidence: 0.5,
+        humor: 0.5,
+      }
       mockApiPost.mockResolvedValue({ status: 'ok', traits })
       const result = await companionController.setPersonality(traits)
       expect(mockApiPost).toHaveBeenCalledWith('/companion/personality', traits)
@@ -63,13 +70,19 @@ describe('companionController', () => {
     it('posts preset with default name', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok', preset: 'warm' })
       await companionController.setPreset('warm')
-      expect(mockApiPost).toHaveBeenCalledWith('/companion/preset', { preset: 'warm', name: 'Friend' })
+      expect(mockApiPost).toHaveBeenCalledWith('/companion/preset', {
+        preset: 'warm',
+        name: 'Friend',
+      })
     })
 
     it('posts preset with custom name', async () => {
       mockApiPost.mockResolvedValue({ status: 'ok', preset: 'curious' })
       await companionController.setPreset('curious', 'Alice')
-      expect(mockApiPost).toHaveBeenCalledWith('/companion/preset', { preset: 'curious', name: 'Alice' })
+      expect(mockApiPost).toHaveBeenCalledWith('/companion/preset', {
+        preset: 'curious',
+        name: 'Alice',
+      })
     })
   })
 
@@ -84,7 +97,9 @@ describe('companionController', () => {
 
   describe('listPresets', () => {
     it('fetches presets list', async () => {
-      mockApiGet.mockResolvedValue({ presets: [{ id: '1', name: 'Warm', description: 'Friendly' }] })
+      mockApiGet.mockResolvedValue({
+        presets: [{ id: '1', name: 'Warm', description: 'Friendly' }],
+      })
       const result = await companionController.listPresets()
       expect(mockApiGet).toHaveBeenCalledWith('/companion/presets')
       expect(result.presets).toHaveLength(1)
@@ -101,28 +116,7 @@ describe('companionController', () => {
     })
   })
 
-  describe('chat', () => {
-    it('sends message', async () => {
-      mockApiPost.mockResolvedValue({ response: 'Hello!', system_prompt: 'You are friendly.' })
-      const result = await companionController.chat('Hi there')
-      expect(mockApiPost).toHaveBeenCalledWith('/companion/chat', {
-        message: 'Hi there',
-        user_name: undefined,
-        user_mood: undefined,
-        include_system_prompt: true,
-      })
-      expect(result.response).toBe('Hello!')
-    })
-
-    it('sends message with opts', async () => {
-      mockApiPost.mockResolvedValue({ response: 'Hi!', system_prompt: '...' })
-      await companionController.chat('Hey', { user_name: 'Bob', user_mood: 'happy' })
-      expect(mockApiPost).toHaveBeenCalledWith('/companion/chat', {
-        message: 'Hey',
-        user_name: 'Bob',
-        user_mood: 'happy',
-        include_system_prompt: true,
-      })
-    })
+  it('does not expose a second chat transport', () => {
+    expect('chat' in companionController).toBe(false)
   })
 })

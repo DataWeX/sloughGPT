@@ -4,7 +4,19 @@ import userEvent from '@testing-library/user-event'
 
 const mockApiGet = vi.fn()
 const mockApiPost = vi.fn()
-const { mockAddToast } = vi.hoisted(() => ({ mockAddToast: vi.fn() }))
+const {
+  mockAddToast,
+  mockCompanionKV,
+  mockCompanionSetKV,
+  mockCompanionGetInfo,
+  mockCompanionGetPrompt,
+} = vi.hoisted(() => ({
+  mockAddToast: vi.fn(),
+  mockCompanionKV: vi.fn(),
+  mockCompanionSetKV: vi.fn(),
+  mockCompanionGetInfo: vi.fn(),
+  mockCompanionGetPrompt: vi.fn(),
+}))
 
 vi.mock('@/lib/http-client', () => ({
   apiGet: (...args: unknown[]) => mockApiGet(...args),
@@ -19,6 +31,14 @@ vi.mock('@/lib/notify', () => ({
 
 vi.mock('@/vite/next-compat/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+}))
+
+vi.mock('@/lib/db', () => ({
+  chatDB: { getKV: mockCompanionKV, setKV: mockCompanionSetKV },
+}))
+
+vi.mock('@/lib/companion-controller', () => ({
+  companionController: { getInfo: mockCompanionGetInfo, getPrompt: mockCompanionGetPrompt },
 }))
 
 vi.mock('@/components/PageContainer', () => ({
@@ -48,6 +68,12 @@ vi.mock('@sloughgpt/strui', () => {
     ),
     Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
     Skeleton: ({ className }: any) => <div className={className} data-testid="skeleton" />,
+    EmptyCard: ({ message, description }: any) => (
+      <div role="status">
+        <div>{message}</div>
+        <div>{description}</div>
+      </div>
+    ),
   }
 })
 
@@ -61,6 +87,12 @@ describe('PluginsCloudPage', () => {
       if (url === '/plugins') return { plugins: [] }
       return {}
     })
+    mockCompanionKV.mockImplementation((key: string) =>
+      Promise.resolve(key === 'companion:enabled' ? '1' : null),
+    )
+    mockCompanionSetKV.mockResolvedValue(undefined)
+    mockCompanionGetInfo.mockResolvedValue({ traits: { name: 'Rhea' } })
+    mockCompanionGetPrompt.mockResolvedValue({ system_prompt: 'You are Rhea.' })
   })
 
   it('renders without crashing', async () => {
@@ -153,6 +185,15 @@ describe('PluginsCloudPage', () => {
     await user.click(screen.getByText('Plugins'))
     expect(screen.getByText('my-plugin')).toBeTruthy()
     expect(screen.getByText('v1.0.0')).toBeTruthy()
+  })
+
+  it('shows the built-in companion plugin panel on the Plugins tab', async () => {
+    const user = userEvent.setup()
+    render(<PluginsCloudPage />)
+    await waitFor(() => expect(screen.getByText('Submit Training Job')).toBeTruthy())
+    await user.click(screen.getByText('Plugins'))
+    await waitFor(() => expect(screen.getByTestId('companion-plugin-panel')).toBeTruthy())
+    expect(screen.getAllByText('Companion — Avatar').length).toBeGreaterThan(0)
   })
 
   it('shows success toast when job is submitted', async () => {

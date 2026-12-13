@@ -19,6 +19,7 @@ import { useChatKeyboard } from '@/features/chat/hooks/useChatKeyboard'
 import { useChatBookmarks } from '@/features/chat/hooks/useChatBookmarks'
 import { useChatMessages } from '@/features/chat/hooks/useChatMessages'
 import { useChatMode } from '@/features/chat/hooks/useChatMode'
+import { useCompanionChat } from '@/features/chat/hooks/useCompanionChat'
 import { useMessageNotes } from '@/features/chat/hooks/useMessageNotes'
 import { useMessageThreads } from '@/features/chat/hooks/useMessageThreads'
 import { computeSearchMatches } from '@/lib/chat-utils'
@@ -69,13 +70,16 @@ export function useChatPageController(
       if (v) setCustomSystemPrompt(v)
     })
   }, [])
-  // Legacy deep links: /voice → /chat?mode=talk opens the voice overlay.
-  // Other historic mode params are ignored — intent comes from the text.
+  // Plain `/chat` is the general text chat. Only the built-in Companion plugin
+  // hands off here with `?companion=1`; that is the sole identity gate.
+  // `/voice → /chat?mode=talk` still opens the existing voice overlay.
   const modeValue = searchParams.get('mode')
+  const companionActive = searchParams.get('companion') === '1'
   useEffect(() => {
     if (modeValue === 'talk') ui.setVoiceMode(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modeValue])
+  const companion = useCompanionChat({ enabled: companionActive, showToast })
   const [systemPromptOpen, setSystemPromptOpen] = useState(false)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false)
   const [noteDialogMessageId, setNoteDialogMessageId] = useState<string | null>(null)
@@ -374,6 +378,9 @@ export function useChatPageController(
   }, [])
 
   const handleWriteSend = useCallback(async () => {
+    // One send path for every turn: ChatStore streams through POST /chat.
+    // The persona/context-core fields are attached only on companion-entered
+    // turns by the bridge; no mode branch, no second endpoint.
     await handleModeSend(readFileData)
   }, [readFileData, handleModeSend])
 
@@ -569,6 +576,7 @@ export function useChatPageController(
     showToast,
     ui,
     chat,
+    companion,
     model,
     agents,
     vision,

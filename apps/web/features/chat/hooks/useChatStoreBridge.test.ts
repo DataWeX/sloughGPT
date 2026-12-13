@@ -46,6 +46,7 @@ function makeController(overrides: Record<string, unknown> = {}) {
       initLocalEngine: vi.fn(),
     },
     customSystemPrompt: '',
+    companion: { personaPrompt: 'You are Rhea.', useContextCore: true },
     chat: {
       saveSessionToStorage: vi.fn(async () => {}),
       renameSession: vi.fn(async () => {}),
@@ -73,6 +74,8 @@ describe('useChatStoreBridge — config seam', () => {
     expect(config!.maxTokens).toBe(256)
     expect(config!.showToast).toBeDefined()
     expect(config!.recordFeedback).toBe(mockRecordFeedback)
+    expect(config!.personaPrompt).toBe('You are Rhea.')
+    expect(config!.useContextCore).toBe(true)
   })
 
   it('follows controller input changes on rerender (config is never frozen)', () => {
