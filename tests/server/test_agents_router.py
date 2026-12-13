@@ -564,6 +564,102 @@ class TestOrchestrate:
         body = resp.text
         assert "agent-orchestrate" in body
 
+    @patch("domain.agents._internal.run_history.get_agent_run_store")
+    @patch("domain.agents._internal.multi.MultiAgentOrchestrator")
+    def test_orchestrate_threads_auto_approver(self, mock_orch, mock_store, client):
+        from domain.agents._internal.protocol import ToolCall
+
+        store = mock_store.return_value
+        store.start.return_value = "run-approve"
+        mock_orch.return_value._async_plan = AsyncMock(return_value=[])
+
+        resp = client.post("/agents/orchestrate", json={"goal": "Research X"})
+        assert resp.status_code == 200
+        approve = mock_orch.call_args.kwargs["approve"]
+        assert approve is not None
+        assert approve(ToolCall(name="web_search", args={"query": "x"})) is True
+        assert approve(ToolCall(name="run_code", args={"code": "x"})) is False
+
+
+class TestLoopRun:
+    """POST /agents/loop — canonical AgentLoop streamed as SSE.
+
+    The web stream is one-way, so approval is server-side policy: the router
+    must thread a ``make_approver(mode="auto")`` into ``loop.run`` — default
+    read-only set, request-scoped ``auto_approve_tools`` override.
+    """
+
+    @pytest.fixture
+    def fake_loop(self, monkeypatch):
+        from domain.agents._internal.loop import Event
+
+        captured: dict = {}
+
+        class _FakeLoop:
+            def __init__(self, max_iters: int = 10) -> None:
+                self.max_iters = max_iters
+                captured["max_iters"] = max_iters
+
+            async def run(
+                self, task, infer=None, tools=None, system_prompt=None, approve=None, **kw
+            ):
+                captured["approve"] = approve
+                captured["task"] = task
+                yield Event("plan", {"task": task, "tools": [], "max_iters": self.max_iters})
+                yield Event("final", {"text": "done", "termination": "model_final"})
+
+        monkeypatch.setattr("domain.agents.AgentLoop", _FakeLoop)
+        monkeypatch.setattr("domain.agents.resolve_provider", lambda: object())
+        monkeypatch.setattr("domain.agents.make_provider_infer", lambda provider: lambda prompt: "")
+        return captured
+
+    @staticmethod
+    def _approve_outcome(approve, name):
+        from domain.agents._internal.protocol import ToolCall
+
+        return approve(
+            ToolCall(name=name, args={"query": "x"})
+            if name != "run_code"
+            else ToolCall(name=name, args={"code": "x"})
+        )
+
+    def test_loop_passes_auto_approver_with_read_only_default(self, client, fake_loop):
+        resp = client.post("/agents/loop", json={"task": "search for cats"})
+        assert resp.status_code == 200
+        assert "done" in resp.text
+        approve = fake_loop["approve"]
+        assert approve is not None
+        assert self._approve_outcome(approve, "web_search") is True
+        assert self._approve_outcome(approve, "run_code") is False
+
+    def test_loop_auto_approve_tools_override_allowlist(self, client, fake_loop):
+        resp = client.post(
+            "/agents/loop",
+            json={"task": "run it", "auto_approve_tools": ["run_code"]},
+        )
+        assert resp.status_code == 200
+        approve = fake_loop["approve"]
+        assert self._approve_outcome(approve, "run_code") is True
+        assert self._approve_outcome(approve, "web_search") is False
+
+    def test_loop_auto_approve_tools_empty_denies_all(self, client, fake_loop):
+        resp = client.post(
+            "/agents/loop",
+            json={"task": "search", "auto_approve_tools": []},
+        )
+        assert resp.status_code == 200
+        approve = fake_loop["approve"]
+        assert self._approve_outcome(approve, "web_search") is False
+        assert self._approve_outcome(approve, "run_code") is False
+
+    def test_loop_no_provider_streams_error(self, client, monkeypatch):
+        from domain.agents import NO_PROVIDER_MSG
+
+        monkeypatch.setattr("domain.agents.resolve_provider", lambda: None)
+        resp = client.post("/agents/loop", json={"task": "anything"})
+        assert resp.status_code == 200
+        assert NO_PROVIDER_MSG in resp.text
+
 
 class TestAgentMethodCoverage:
     """405s for method mismatches on agents routes."""

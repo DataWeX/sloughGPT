@@ -73,6 +73,14 @@ class LoopRunRequest(BaseModel):
     tools: list[str] = Field(
         default_factory=list, description="Tool names to expose (empty = all defaults)"
     )
+    auto_approve_tools: list[str] | None = Field(
+        default=None,
+        description=(
+            "Approval-requiring tools to auto-approve server-side. "
+            "Omitted = read-only set (web_search); [] = approve none "
+            "(run_code is never in the default set)."
+        ),
+    )
 
 
 class AgentsRouter:
@@ -302,7 +310,11 @@ class AgentsRouter:
             Streams plan → per-level task execution → composition → complete.
             Uses async HTTP for non-blocking inference calls.
             """
-            from domain.agents import MultiAgentOrchestrator, get_agent_run_store
+            from domain.agents import (
+                MultiAgentOrchestrator,
+                get_agent_run_store,
+                make_approver,
+            )
 
             store = get_agent_run_store()
 
@@ -310,7 +322,10 @@ class AgentsRouter:
                 """event_stream."""
                 run_id = None
                 try:
-                    orch = MultiAgentOrchestrator()
+                    # Headless like routines: no human to prompt over SSE —
+                    # auto policy (read-only approval tools only, audited).
+                    approve = make_approver(mode="auto")
+                    orch = MultiAgentOrchestrator(approve=approve)
                     # Filter agents if specific IDs provided
                     if req.agent_ids:
                         filtered = {
@@ -319,7 +334,7 @@ class AgentsRouter:
                             if k in req.agent_ids or v.name in req.agent_ids
                         }
                         if filtered:
-                            orch = MultiAgentOrchestrator(agents=filtered)
+                            orch = MultiAgentOrchestrator(agents=filtered, approve=approve)
                     run_id = store.start(req.goal, req.context or "")
                     safe_audit_log("agent.orchestrate", resource=run_id, detail=req.goal[:200])
                     yield sse_event(
@@ -505,6 +520,7 @@ class AgentsRouter:
             NO_PROVIDER_MSG,
             AgentLoop,
             get_tool_registry,
+            make_approver,
             make_provider_infer,
             resolve_provider,
         )
@@ -540,11 +556,17 @@ class AgentsRouter:
                 loop = AgentLoop(max_iters=req.max_iters)
                 safe_audit_log("agent.loop", detail=req.task[:200])
 
+                # Server-side approval policy at the canonical seam: the
+                # stream is one-way, so no interactive prompt is possible —
+                # auto mode with a request-scoped allowlist (default:
+                # read-only tools only; decisions audit-logged downstream).
+                approve = make_approver(mode="auto", auto_tools=req.auto_approve_tools)
                 async for ev in loop.run(
                     req.task,
                     infer=infer,
                     tools=registry,
                     system_prompt=req.system_prompt or None,
+                    approve=approve,
                 ):
                     if await request.is_disconnected():
                         return
