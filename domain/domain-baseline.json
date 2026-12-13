@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "ef83f05598253bd58dd741859f8b8488a6eb9a44",
+    "recorded_commit": "a50a062017473f88590285cd4d3c37b9d5f30be7",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -38,7 +38,7 @@
       ],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
-      "tree_hash": "77f6b2dcece1d26a84ee057974b9b1ff547dea6c"
+      "tree_hash": "b45912f673787f27f05efb43a625ed0c136803e9"
     },
     "ai_personality": {
       "class": "feature",
@@ -451,7 +451,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "4211bc96b0f969c5ccb60f55af615571d8164dfc"
+      "tree_hash": "3b22c3ffe8004e58c99ec546ec7a07e91317ac71"
     },
     "slolib": {
       "class": "core-capability",
@@ -523,7 +523,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "22b072966f1dc0816ba450f682b0c932b43d6bff"
+      "tree_hash": "5e2b4900ddb6b7548da3e80c00fb33a50dcc60ae"
     },
     "voice": {
       "class": "core-capability",
