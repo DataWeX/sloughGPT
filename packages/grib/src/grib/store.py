@@ -396,49 +396,191 @@ class PlannerStore:
         if not self._board_file.exists():
             return 0
 
-        def attempt() -> int:
+        def attempt() -> tuple[int, bool]:
             old_text = self._board_file.read_text(encoding="utf-8")
             token = _token_of(old_text)
-            out: list[str] = []
-            matched = 0
+            # Parse each line once; both seal strategies build on this.
+            entries: list[tuple[str, Any]] = []
             for raw in old_text.splitlines():
                 stripped = raw.strip()
                 if not stripped:
                     continue
                 try:
-                    obj = json.loads(stripped)
+                    obj: Any = json.loads(stripped)
                 except json.JSONDecodeError:
-                    out.append(raw)
-                    continue
-                if isinstance(obj, dict) and obj.get("id") in replacements:
-                    new_line = replacements[obj["id"]]
-                    matched += 1
-                    if new_line is not None:
-                        # Preserve legacy keys the Card round-trip drops
-                        # (note-schema ``body``): fresh line over the
-                        # original, fresh wins on conflicts.
-                        out.append(
-                            json.dumps(
-                                {**obj, **json.loads(new_line)},
-                                sort_keys=True,
-                                ensure_ascii=False,
+                    obj = None  # unparsable line: preserved raw below
+                entries.append((raw, obj))
+            out = self._incremental_seal_lines(entries, replacements)
+            sealed = out is not None
+            matched = 0
+            if not sealed:
+                out = []
+                for raw, obj in entries:
+                    if isinstance(obj, dict) and obj.get("id") in replacements:
+                        new_line = replacements[obj["id"]]
+                        matched += 1
+                        if new_line is not None:
+                            # Preserve legacy keys the Card round-trip drops
+                            # (note-schema ``body``): fresh line over the
+                            # original, fresh wins on conflicts.
+                            out.append(
+                                json.dumps(
+                                    {**obj, **json.loads(new_line)},
+                                    sort_keys=True,
+                                    ensure_ascii=False,
+                                )
                             )
-                        )
-                    continue
-                out.append(raw)
+                        continue
+                    out.append(raw)
             new_text = "\n".join(out) + "\n" if out else ""
             if new_text != old_text:
                 self._atomic_write(new_text, expect=token)
-            return matched
+            return (len(replacements) if sealed else matched), sealed
 
-        matched = self._occ(attempt)
-        if matched:
+        matched, sealed = self._occ(attempt)
+        if matched and not sealed:
             # Seal-at-write (card 20261109_112756): the rewritten line's
             # content changed, invalidating its own hash link and every
             # successor's. Re-chain immediately so verify_chain() != []
             # means tampering — not routine editing.
             self.compute_chains()
         return matched
+
+    def _incremental_seal_lines(
+        self, entries: list[tuple[str, Any]], replacements: dict[str, str | None]
+    ) -> list[str] | None:
+        """Replacement lines with the chain re-sealed inline, or ``None``.
+
+        The common edit (move/update one card) leaves the topological
+        chain order untouched, so the full ``compute_chains`` re-seal —
+        a re-read, a second full parse, a merge/rewrite of every line —
+        is pure waste: the hash of each card depends only on its content
+        and its predecessor, so changing card *k* invalidates only the
+        suffix from *k*. This builder re-seals exactly that suffix in
+        the single read/parse the rewrite already did, one atomic write.
+
+        Eligibility is strict — any doubt returns ``None`` and the
+        caller falls back to the full seal path unchanged:
+
+        - no deletions (they shift every successor's index);
+        - every replacement targets exactly one chained card (id+title
+          line, no duplicate ids) and leaves topo inputs (``id``,
+          ``created_at``, ``blocked_by``) unchanged;
+        - chained lines form one contiguous block (else the full path's
+          block-emitting reorder would move lines around them);
+        - the stored chain verifies against current content (index,
+          prev-link, and hash per card, with ``load_board``'s column
+          canonicalization applied) — a broken board takes the full
+          path's heal-on-edit, exactly as before;
+        - prefix cards' columns are already canonical, since only
+          suffix lines are rewritten here (the full path would
+          canonicalize them during its load).
+
+        Under those conditions the output is identical to what the
+        write-then-``compute_chains`` path produces for a board this
+        code sealed: prefix hashes verify unchanged, order is the same
+        topological order, suffix hashes recompute from the same prev.
+        """
+        if not replacements or any(line is None for line in replacements.values()):
+            return None
+        # Chained cards, in file order == load_board order.
+        positions: list[tuple[int, dict[str, Any]]] = []
+        for idx, (_raw, obj) in enumerate(entries):
+            if isinstance(obj, dict) and obj.get("id") and obj.get("title"):
+                positions.append((idx, obj))
+        if not positions:
+            return None
+        ids = [obj["id"] for _idx, obj in positions]
+        if len(set(ids)) != len(ids) or not set(replacements) <= set(ids):
+            return None
+        entry_idxs = [idx for idx, _obj in positions]
+        if entry_idxs != list(range(entry_idxs[0], entry_idxs[0] + len(entry_idxs))):
+            return None
+        pos_of = {obj["id"]: pos for pos, (_idx, obj) in enumerate(positions)}
+
+        # Declared columns last-header-wins, mirroring load_board.
+        declared: list[str] | None = None
+        for _raw, obj in entries:
+            if isinstance(obj, dict) and obj.get("schema") == "planner/1" and obj.get("columns"):
+                names: list[str] = []
+                for col in obj["columns"]:
+                    name = config.normalize_column_name(col.get("name", ""))
+                    if name not in names:
+                        names.append(name)
+                declared = names
+        if declared is None:
+            declared = [c["name"] for c in Board().columns]
+        declared_set = set(declared)
+        fallback = "ready" if "ready" in declared_set else (declared[0] if declared else "ready")
+
+        def canonical(card: Card) -> Card:
+            # Mirrors load_board's per-card column coercion exactly.
+            card.column = config.normalize_column_name(card.column)
+            if card.column not in declared_set:
+                card.column = fallback
+            return card
+
+        # The stored chain must verify against current content, or the
+        # full path's heal-on-edit owns this write.
+        prev = CHAIN_GENESIS
+        for pos, (_idx, obj) in enumerate(positions):
+            card = canonical(Card.from_dict(obj))
+            if (
+                card.chain_index != pos
+                or card.chain_prev != prev
+                or card.chain_hash != chain_hash_for(card, prev)
+            ):
+                return None
+            prev = card.chain_hash
+
+        merged: dict[str, dict[str, Any]] = {}
+        first = len(positions)
+        for rid, line in replacements.items():
+            _idx, obj = positions[pos_of[rid]]
+            try:
+                fresh = json.loads(line)
+            except json.JSONDecodeError:
+                return None
+            merged_obj = {**obj, **fresh}
+            old_card = Card.from_dict(obj)
+            new_card = Card.from_dict(merged_obj)
+            if (new_card.id, new_card.created_at, list(new_card.blocked_by or [])) != (
+                old_card.id,
+                old_card.created_at,
+                list(old_card.blocked_by or []),
+            ):
+                return None  # topo inputs changed → full re-chain
+            merged[rid] = merged_obj
+            first = min(first, pos_of[rid])
+
+        # Prefix lines stay byte-for-byte; only sealed-canonical columns
+        # survive that (the full path would rewrite spellings on load).
+        for pos in range(first):
+            raw_column = positions[pos][1].get("column", "inbox")
+            if (
+                config.normalize_column_name(raw_column) != raw_column
+                or raw_column not in declared_set
+            ):
+                return None
+
+        out = [raw for raw, _obj in entries]
+        prev = positions[first - 1][1].get("chain_hash", "") if first else CHAIN_GENESIS
+        for pos in range(first, len(positions)):
+            entry_idx, obj = positions[pos]
+            merged_obj = merged.get(obj["id"], obj)
+            card = canonical(Card.from_dict(merged_obj))
+            card.chain_index = pos
+            card.chain_prev = prev
+            card.chain_hash = chain_hash_for(card, prev)
+            prev = card.chain_hash
+            # Same legacy-key merge _reorder_cards performs: original
+            # line under the fresh canonical line, fresh wins.
+            out[entry_idx] = json.dumps(
+                {**merged_obj, **json.loads(self._card_line(card))},
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+        return out
 
     def _append_card(self, card: Card) -> None:
         """Append a single card line, adding the schema header only if missing.
