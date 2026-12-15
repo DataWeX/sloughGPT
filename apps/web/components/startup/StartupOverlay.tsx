@@ -261,7 +261,7 @@ export function StartupOverlay() {
           <div className="flex flex-col items-center gap-1.5 mb-4">
             {activeHooks.map((hook: HookStatus) => (
               <div key={hook.name} className="flex items-center gap-2 text-xs">
-                <span className="w-1 h-1 rounded-full bg-term-minimize animate-pulse" />
+                <span className="w-1 h-1 rounded-full bg-term-minimize animate-pulse motion-reduce:animate-none" />
                 <span className="text-term-text-muted">{HOOK_LABELS[hook.name] ?? hook.name}</span>
               </div>
             ))}
