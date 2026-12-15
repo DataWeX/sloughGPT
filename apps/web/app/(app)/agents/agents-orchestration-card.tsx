@@ -24,6 +24,11 @@ export function OrchestrationCard({
   orchError,
   orchAgentIds,
   setOrchAgentIds,
+  orchAutoApproveCode,
+  setOrchAutoApproveCode,
+  orchPendingApproval,
+  orchResolvingApproval,
+  resolveOrchestrationApproval,
   orchErrors,
   handleOrchestrate,
   setOrchErrors,
@@ -44,6 +49,11 @@ export function OrchestrationCard({
   orchError: AgentsWorkbench['orchError']
   orchAgentIds: AgentsWorkbench['orchAgentIds']
   setOrchAgentIds: AgentsWorkbench['setOrchAgentIds']
+  orchAutoApproveCode: AgentsWorkbench['orchAutoApproveCode']
+  setOrchAutoApproveCode: AgentsWorkbench['setOrchAutoApproveCode']
+  orchPendingApproval: AgentsWorkbench['orchPendingApproval']
+  orchResolvingApproval: AgentsWorkbench['orchResolvingApproval']
+  resolveOrchestrationApproval: AgentsWorkbench['resolveOrchestrationApproval']
   orchErrors: AgentsWorkbench['orchErrors']
   handleOrchestrate: AgentsWorkbench['handleOrchestrate']
   setOrchErrors: AgentsWorkbench['setOrchErrors']
@@ -58,6 +68,8 @@ export function OrchestrationCard({
         <CardContent className="px-2.5 pb-2.5 space-y-3">
           <p className="text-xs text-muted-foreground">
             Decompose a goal into subtasks and execute them across multiple agents in parallel.
+            Searches run automatically; before code runs, the run pauses and asks — Approve or Deny
+            below.
           </p>
           <div>
             <Input
@@ -91,6 +103,15 @@ export function OrchestrationCard({
             onChange={(e) => setOrchContext(e.target.value)}
             aria-label="Orchestration context"
           />
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={orchAutoApproveCode}
+              onChange={(e) => setOrchAutoApproveCode(e.target.checked)}
+              className="h-3.5 w-3.5"
+            />
+            Auto-approve code execution for this run
+          </label>
           {agents.length > 0 && (
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5">
@@ -128,12 +149,7 @@ export function OrchestrationCard({
               {orchRunning ? 'Orchestrating...' : 'Orchestrate'}
             </Button>
             {(orchResponse || orchError) && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clearOrchState}
-                className="h-6 text-xs"
-              >
+              <Button size="sm" variant="ghost" onClick={clearOrchState} className="h-6 text-xs">
                 Clear
               </Button>
             )}
@@ -155,8 +171,43 @@ export function OrchestrationCard({
               {orchPhase === 'PLAN' && 'Planning subtasks...'}
               {orchPhase === 'EXECUTE' && `Executing level ${orchLevel}/${orchTotalLevels}...`}
               {orchPhase === 'COMPOSE' && 'Composing final response...'}
+              {orchPhase === 'APPROVAL_REQUESTED' && 'Waiting for your approval...'}
               {orchPhase === 'COMPLETE' && 'Complete'}
               {orchPhase === 'ERROR' && 'Failed'}
+            </div>
+          )}
+
+          {orchPendingApproval && (
+            <div
+              className="rounded-lg border border-warning/50 bg-warning/10 px-2.5 py-2"
+              role="alert"
+            >
+              <p className="text-xs font-medium">Waiting for your approval</p>
+              <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
+                An agent wants to run{' '}
+                <span className="font-medium">{orchPendingApproval.name}</span>
+                {orchPendingApproval.detail ? ` — ${orchPendingApproval.detail}` : ''}. It stays
+                paused until you decide.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button
+                  size="sm"
+                  className="h-7 text-[11px]"
+                  disabled={orchResolvingApproval}
+                  onClick={() => void resolveOrchestrationApproval(true)}
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px]"
+                  disabled={orchResolvingApproval}
+                  onClick={() => void resolveOrchestrationApproval(false)}
+                >
+                  Deny
+                </Button>
+              </div>
             </div>
           )}
 

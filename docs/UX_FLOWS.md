@@ -383,6 +383,9 @@ growth.
   station the moment it lands; no refresh, no polling lag
 - Completed and failed runs from history hydrate the same floor (same
   stations, final states) — one view of past and present
+- During an orchestration, code execution pauses the run and shows
+  **Approve** / **Deny** in the orchestration panel — decisions settle
+  one at a time, and silence means no
 - One agent at a time from the Agent Loop panel: type a task, run it, and
   watch its steps land live (planning, each tool call and result, then the
   final answer or a plain-language reason it could not run). When a tool

@@ -11,6 +11,7 @@
  * `hydrateRun` folds a persisted run record into the same shape.
  */
 import type { OrchestrateTask } from '@/lib/agents-controller'
+import { summarizeArgs, type PendingApproval } from './agents-loop-frames'
 
 export type RunPhase =
   | 'IDLE'
@@ -23,6 +24,7 @@ export type RunPhase =
   | 'PLAN'
   | 'EXECUTE'
   | 'COMPOSE'
+  | 'APPROVAL_REQUESTED'
 
 /** Phases where the run is actively streaming — hydration must not clobber them. */
 const LIVE_PHASES: ReadonlySet<string> = new Set([
@@ -33,6 +35,7 @@ const LIVE_PHASES: ReadonlySet<string> = new Set([
   'PLAN',
   'EXECUTE',
   'COMPOSE',
+  'APPROVAL_REQUESTED',
 ])
 
 export type StationStatus = 'queued' | 'live' | 'done' | 'failed'
@@ -74,6 +77,10 @@ export interface RunState {
   error: string | null
   /** Terminal flag: COMPLETE or ERROR seen (or run record terminal). */
   done: boolean
+  /** Server-issued approval correlation id (plan frames) — resolve handle. */
+  approvalRunId: string | null
+  /** Set between APPROVAL_REQUESTED and the parked task's terminal frame. */
+  pendingApproval: PendingApproval | null
 }
 
 export const initialRunState: RunState = {
@@ -86,6 +93,8 @@ export const initialRunState: RunState = {
   response: null,
   error: null,
   done: false,
+  approvalRunId: null,
+  pendingApproval: null,
 }
 
 /** True when the state is mid-stream (hydration must not overwrite it). */
@@ -132,8 +141,7 @@ export function runReducer(state: RunState, frame: RunFrame): RunState {
   const data = frame.data ?? {}
 
   // A new orchestration un-sticks the previous terminal state.
-  const fresh: RunState =
-    phase === 'PLAN' && status === 'working' ? { ...initialRunState } : state
+  const fresh: RunState = phase === 'PLAN' && status === 'working' ? { ...initialRunState } : state
 
   // Sticky terminal: ignore frames after COMPLETE/ERROR (except a fresh PLAN).
   if (fresh.done && !(phase === 'PLAN' && status === 'working')) return fresh
@@ -144,6 +152,14 @@ export function runReducer(state: RunState, frame: RunFrame): RunState {
     taskStatuses: { ...fresh.taskStatuses },
     stations: { ...fresh.stations },
     tasks: fresh.tasks,
+  }
+
+  // Approval correlation id rides the plan frames (and each request frame).
+  if (typeof data.approval_run_id === 'string' && data.approval_run_id) {
+    next.approvalRunId = data.approval_run_id
+  }
+  if (typeof data.run_id === 'string' && data.run_id) {
+    next.approvalRunId = data.run_id
   }
 
   switch (phase) {
@@ -164,8 +180,15 @@ export function runReducer(state: RunState, frame: RunFrame): RunState {
         next.tasks = parsed
       } else if (status === 'error') {
         next.done = true
-        next.error = frame.error ?? (typeof data.error === 'string' ? data.error : 'Could not plan this goal')
+        next.error =
+          frame.error ?? (typeof data.error === 'string' ? data.error : 'Could not plan this goal')
       }
+      break
+    }
+    case 'APPROVAL_REQUESTED': {
+      const name = typeof data.name === 'string' && data.name ? data.name : 'a tool'
+      const args = (data.args ?? {}) as Record<string, unknown>
+      next.pendingApproval = { name, detail: summarizeArgs(args) }
       break
     }
     case 'EXECUTE': {
@@ -173,10 +196,14 @@ export function runReducer(state: RunState, frame: RunFrame): RunState {
       if (typeof data.level === 'number') next.level = data.level
       const taskId = typeof data.task_id === 'string' ? data.task_id : null
       if (taskId) {
+        // The parked task's terminal frame settles the pending decision
+        // (decisions serialize server-side: one park at a time per run).
+        if (status === 'success' || status === 'error') next.pendingApproval = null
         const prev = next.stations[taskId]
         const station: StationState = {
-          agent: typeof data.agent === 'string' ? data.agent : prev?.agent ?? '',
-          description: typeof data.description === 'string' ? data.description : prev?.description ?? '',
+          agent: typeof data.agent === 'string' ? data.agent : (prev?.agent ?? ''),
+          description:
+            typeof data.description === 'string' ? data.description : (prev?.description ?? ''),
           status: status === 'error' ? 'failed' : status === 'success' ? 'done' : 'live',
         }
         next.stations[taskId] = station
@@ -190,14 +217,17 @@ export function runReducer(state: RunState, frame: RunFrame): RunState {
     }
     case 'COMPOSE': {
       if (status === 'success' && typeof data.response === 'string') next.response = data.response
+      next.pendingApproval = null
       break
     }
     case 'COMPLETE': {
       next.done = true
+      next.pendingApproval = null
       break
     }
     case 'ERROR': {
       next.done = true
+      next.pendingApproval = null
       next.error = frame.error ?? (typeof data.error === 'string' ? data.error : 'Run failed')
       break
     }
@@ -260,11 +290,13 @@ export function hydrateRun(state: RunState, run: RunRecord): RunState {
   const status = run.status ?? ''
   if (status === 'completed') {
     next.done = true
+    next.pendingApproval = null
     next.phase = 'COMPLETE'
     next.response = typeof run.response === 'string' ? run.response : next.response
     next.error = null
   } else if (status === 'failed') {
     next.done = true
+    next.pendingApproval = null
     next.phase = 'ERROR'
     next.error = typeof run.error === 'string' ? run.error : 'Run failed'
   }

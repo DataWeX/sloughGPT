@@ -42,6 +42,8 @@ export interface RunStreamActions {
   consumeAll: (frames: RunFrame[]) => void
   /** Stream ended (COMPLETE/ERROR seen or connection closed). */
   endStream: () => void
+  /** Record the approval correlation id from a plan frame (resolve handle). */
+  setApprovalRunId: (runId: string) => void
   /** History writer: hydrate from GET /agents/runs (fenced while live). */
   hydrate: (run: RunRecord, runId?: string) => void
   /** Back to idle (leaving the page / switching selection). */
@@ -86,6 +88,8 @@ export const useRunStreamStore = create<RunStreamState & RunStreamActions>()(
       })),
 
     endStream: () => set({ live: false }),
+
+    setApprovalRunId: (runId) => set({ approvalRunId: runId }),
 
     hydrate: (run, runId) =>
       set((s) => {

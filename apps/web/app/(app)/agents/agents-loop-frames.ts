@@ -57,7 +57,7 @@ function abbrev(text: string, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
 }
 
-function summarizeArgs(args: Record<string, unknown> | undefined): string {
+export function summarizeArgs(args: Record<string, unknown> | undefined): string {
   if (!args || Object.keys(args).length === 0) return ''
   return abbrev(
     Object.entries(args)

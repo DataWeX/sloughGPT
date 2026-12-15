@@ -15,12 +15,9 @@ import { notify } from '@/lib/notify'
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
-import {
-  agentsController,
-  type Agent,
-  type AgentRun,
-} from '@/lib/agents-controller'
+import { agentsController, type Agent, type AgentRun } from '@/lib/agents-controller'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
+import { apiPost } from '@/lib/http-client'
 import { downloadJson } from '@/lib/download-utils'
 import { todayDateString } from '@/lib/format-bytes'
 import { agentSchema, agentExecuteSchema, orchestrateSchema } from '@/lib/validation-schemas'
@@ -68,6 +65,9 @@ export function useAgentsWorkbench() {
   const [orchGoal, setOrchGoal] = useState('')
   const [orchContext, setOrchContext] = useState('')
   const [orchAgentIds, setOrchAgentIds] = useState<string[]>([])
+  const [orchAutoApproveCode, setOrchAutoApproveCode] = useState(false)
+  const [orchResolvingApproval, setOrchResolvingApproval] = useState(false)
+  const orchResolvingRef = useRef(false)
 
   // Run state is owned by the single-writer store (SSE frames → consume,
   // GET /agents/runs → hydrate); these selectors project it for the
@@ -77,20 +77,36 @@ export function useAgentsWorkbench() {
   // See use-run-stream-store.ts + run-state.ts (run-state.test.ts).
   const orchRunning = useRunStreamStore((s) => s.live)
   const orchPhase = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.phase : ''))
-  const orchTasks = useRunStreamStore((s) =>
-    s.live || s.frameCount > 0 ? s.tasks : EMPTY_TASKS,
-  )
+  const orchTasks = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.tasks : EMPTY_TASKS))
   const orchTaskStatuses = useRunStreamStore((s) =>
     s.live || s.frameCount > 0 ? s.taskStatuses : EMPTY_STATUSES,
   )
   const orchLevel = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.level : 0))
-  const orchTotalLevels = useRunStreamStore((s) =>
-    s.live || s.frameCount > 0 ? s.totalLevels : 0,
-  )
-  const orchResponse = useRunStreamStore((s) =>
-    s.live || s.frameCount > 0 ? s.response : null,
-  )
+  const orchTotalLevels = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.totalLevels : 0))
+  const orchResponse = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.response : null))
   const orchError = useRunStreamStore((s) => (s.live || s.frameCount > 0 ? s.error : null))
+  const orchPendingApproval = useRunStreamStore((s) =>
+    s.live || s.frameCount > 0 ? s.pendingApproval : null,
+  )
+
+  // Interactive approval (mirrors useAgentLoopRun): settle the parked
+  // decision via POST /agents/orchestrate/approve while the stream stays
+  // open. The reducer clears pendingApproval on the task's terminal frame.
+  const resolveOrchestrationApproval = useCallback(async (approved: boolean) => {
+    const approvalRunId = useRunStreamStore.getState().approvalRunId
+    if (!approvalRunId || orchResolvingRef.current) return
+    orchResolvingRef.current = true
+    setOrchResolvingApproval(true)
+    try {
+      await apiPost('/agents/orchestrate/approve', { run_id: approvalRunId, approved })
+    } catch {
+      // The decision stays pending server-side (fail-closed timeout will
+      // deny it); clearing the resolving flag re-enables the buttons.
+    } finally {
+      orchResolvingRef.current = false
+      setOrchResolvingApproval(false)
+    }
+  }, [])
 
   const [runs, setRuns] = useState<AgentRun[]>([])
   const [runsLoading, setRunsLoading] = useState(false)
@@ -467,9 +483,27 @@ export function useAgentsWorkbench() {
       orchGoal,
       orchContext,
       {
+        onApprovalRunId: (runId) => {
+          useRunStreamStore.getState().setApprovalRunId(runId)
+        },
+        onApprovalRequested: ({ name, args, runId }) => {
+          const s = useRunStreamStore.getState()
+          if (runId) s.setApprovalRunId(runId)
+          s.consume({
+            stream: 'agent-orchestrate',
+            phase: 'APPROVAL_REQUESTED',
+            status: 'working',
+            data: { name, args, run_id: runId },
+          })
+        },
         onPlan: (tasks) => {
           const s = useRunStreamStore.getState()
-          s.consume({ stream: 'agent-orchestrate', phase: 'PLAN', status: 'success', data: { tasks } })
+          s.consume({
+            stream: 'agent-orchestrate',
+            phase: 'PLAN',
+            status: 'success',
+            data: { tasks },
+          })
           s.consume({ stream: 'agent-orchestrate', phase: 'EXECUTE', status: 'working' })
         },
         onLevelChange: (level, total) => {
@@ -520,11 +554,19 @@ export function useAgentsWorkbench() {
       },
       undefined,
       orchAgentIds.length > 0 ? orchAgentIds : undefined,
+      {
+        interactiveApproval: true,
+        autoApproveTools: orchAutoApproveCode ? ['web_search', 'run_code'] : undefined,
+      },
     )
   }
 
   /** Clear button on the orchestration card: one store reset, not five setters. */
-  const clearOrchState = useCallback(() => useRunStreamStore.getState().reset(), [])
+  const clearOrchState = useCallback(() => {
+    orchResolvingRef.current = false
+    setOrchResolvingApproval(false)
+    useRunStreamStore.getState().reset()
+  }, [])
 
   const toolCount = agents.reduce((acc, a) => acc + (a.tools?.length ?? 0), 0)
 
@@ -609,6 +651,11 @@ export function useAgentsWorkbench() {
     orchError,
     orchAgentIds,
     setOrchAgentIds,
+    orchAutoApproveCode,
+    setOrchAutoApproveCode,
+    orchPendingApproval,
+    orchResolvingApproval,
+    resolveOrchestrationApproval,
     runs,
     runsLoading,
     expandedRun,

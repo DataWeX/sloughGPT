@@ -156,3 +156,42 @@ describe('hydrateRun — GET /agents/runs → stations (no SSE available)', () =
     expect(hydrated.stations['1'].status).toBe('live')
   })
 })
+
+describe('runReducer — interactive approval', () => {
+  it('captures approval_run_id from plan frames', () => {
+    const s = runReducer(
+      initialRunState,
+      orch('PLAN', 'working', { approval_run_id: 'orch-1' }),
+    )
+    expect(s.approvalRunId).toBe('orch-1')
+  })
+
+  it('parks pendingApproval on APPROVAL_REQUESTED and clears it on the task terminal frame', () => {
+    let s = runReducer(initialRunState, orch('PLAN', 'working', { approval_run_id: 'orch-1' }))
+    s = runReducer(
+      s,
+      orch('APPROVAL_REQUESTED', 'working', {
+        name: 'run_code',
+        args: { code: 'print(1)' },
+        run_id: 'orch-1',
+      }),
+    )
+    expect(s.pendingApproval).toEqual({ name: 'run_code', detail: 'code: print(1)' })
+    expect(s.approvalRunId).toBe('orch-1')
+    expect(s.done).toBe(false)
+
+    s = runReducer(s, orch('EXECUTE', 'success', { task_id: '1', result_preview: 'ok' }))
+    expect(s.pendingApproval).toBeNull()
+  })
+
+  it('clears pendingApproval on COMPLETE', () => {
+    let s = runReducer(
+      initialRunState,
+      orch('APPROVAL_REQUESTED', 'working', { name: 'run_code', args: { code: 'x' } }),
+    )
+    expect(s.pendingApproval).not.toBeNull()
+    s = runReducer(s, orch('COMPLETE', 'complete'))
+    expect(s.pendingApproval).toBeNull()
+    expect(s.done).toBe(true)
+  })
+})

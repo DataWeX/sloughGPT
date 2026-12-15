@@ -58,11 +58,11 @@ Largest files:
 
 ## Web cases (regex estimate)
 
-Files: 984 · cases (`test(`/`it(` occurrences): ~9814.
+Files: 985 · cases (`test(`/`it(` occurrences): ~9822.
 
 | Root | Files | Cases (est.) |
 | --- | ---: | ---: |
-| `apps/web` | 800 | ~7993 |
+| `apps/web` | 801 | ~8001 |
 | `apps/mobile` | 108 | ~965 |
 | `packages/strui` | 75 | ~629 |
 | `packages/sdk-ts` | 1 | ~227 |

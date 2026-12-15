@@ -44,8 +44,23 @@ export interface AgentRun {
   logs: string[]
 }
 
+export interface OrchestrateOptions {
+  /** Park non-auto approval decisions for the client (APPROVAL_REQUESTED frames). */
+  interactiveApproval?: boolean
+  /** Approval-requiring tools to auto-approve server-side for this run. */
+  autoApproveTools?: string[]
+}
+
 export interface OrchestrateCallbacks {
   onPlan?: (tasks: OrchestrateTask[]) => void
+  /** Approval correlation id from plan frames — the resolve handle. */
+  onApprovalRunId?: (runId: string) => void
+  /** A tool call is parked awaiting the operator's Approve/Deny decision. */
+  onApprovalRequested?: (info: {
+    name: string
+    args: Record<string, unknown>
+    runId: string | null
+  }) => void
   onTaskStatus?: (
     taskId: string,
     status: string,
@@ -119,10 +134,14 @@ export const agentsController = {
     callbacks: OrchestrateCallbacks,
     signal?: AbortSignal,
     agentIds?: string[],
+    options?: OrchestrateOptions,
   ): Promise<void> {
     try {
+      const body: Record<string, unknown> = { goal, context, agent_ids: agentIds ?? [] }
+      if (options?.interactiveApproval) body.interactive_approval = true
+      if (options?.autoApproveTools) body.auto_approve_tools = options.autoApproveTools
       for await (const event of streamSSE('/agents/orchestrate', {
-        body: { goal, context, agent_ids: agentIds ?? [] },
+        body,
         signal,
       })) {
         if (event.status === 'error') {
@@ -134,6 +153,21 @@ export const agentsController = {
 
         const phase = event.phase
         const d = event.data ?? {}
+
+        if (phase === 'APPROVAL_REQUESTED') {
+          callbacks.onApprovalRequested?.({
+            name: typeof d.name === 'string' && d.name ? d.name : 'a tool',
+            args: (d.args as Record<string, unknown> | undefined) ?? {},
+            runId: typeof d.run_id === 'string' ? d.run_id : null,
+          })
+          continue
+        }
+
+        if (phase === 'PLAN') {
+          if (typeof d.approval_run_id === 'string' && d.approval_run_id) {
+            callbacks.onApprovalRunId?.(d.approval_run_id)
+          }
+        }
 
         if (phase === 'PLAN' && event.status === 'success') {
           callbacks.onPlan?.((d.tasks as OrchestrateTask[]) ?? [])
