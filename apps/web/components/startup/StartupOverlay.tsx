@@ -23,7 +23,7 @@ type ComponentStatus = 'pending' | 'running' | 'ok' | 'error' | 'timeout'
 // FEATURE_CONCURRENCY run at once), so the UI must not spin for all of them.
 type FeatureState = 'queued' | 'loading' | 'ok' | 'error' | 'skipped'
 
-const FEATURE_LOAD_TIMEOUT_MS = 8_000
+const FEATURE_LOAD_TIMEOUT_MS = 3_000
 const FEATURE_CONCURRENCY = 2
 
 /**
