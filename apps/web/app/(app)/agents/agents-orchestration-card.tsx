@@ -4,9 +4,21 @@
  * Multi-agent orchestration: goal, agent picker, phase/task progress.
  */
 import type { AgentsWorkbench } from './useAgentsWorkbench'
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, cn } from '@sloughgpt/strui'
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  FoldSection,
+  Input,
+  StatusDot,
+  cn,
+} from '@sloughgpt/strui'
 import { SectionErrorBoundary } from '@/components/SectionErrorBoundary'
+import { SectionLabel } from '@/components/composed/SectionLabel'
 import { StatusBanner } from '@/components/composed/StatusBanner'
+import { AgentsApprovalBanner } from './agents-approval-banner'
 
 export function OrchestrationCard({
   agents,
@@ -62,11 +74,11 @@ export function OrchestrationCard({
   return (
     <SectionErrorBoundary sectionName="Orchestrator panel">
       <Card>
-        <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Multi-Agent Orchestration</CardTitle>
+        <CardHeader className="px-4 pb-2 pt-4">
+          <CardTitle className="text-sm font-semibold">Multi-Agent Orchestration</CardTitle>
         </CardHeader>
-        <CardContent className="px-2.5 pb-2.5 space-y-3">
-          <p className="text-xs text-muted-foreground">
+        <CardContent className="space-y-4 px-4 pb-4">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Decompose a goal into subtasks and execute them across multiple agents in parallel.
             Searches run automatically; before code runs, the run pauses and asks — Approve or Deny
             below.
@@ -86,7 +98,7 @@ export function OrchestrationCard({
                   handleOrchestrate()
                 }
               }}
-              className={orchErrors.goal ? 'border-destructive ring-destructive/20' : ''}
+              className={`h-9 text-sm ${orchErrors.goal ? 'border-destructive ring-destructive/20' : ''}`}
               aria-invalid={!!orchErrors.goal}
               aria-describedby={orchErrors.goal ? 'orch-goal-error' : undefined}
             />
@@ -96,60 +108,60 @@ export function OrchestrationCard({
               </p>
             )}
           </div>
-          <textarea
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-[11px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[60px]"
-            placeholder="Additional context (optional)"
-            value={orchContext}
-            onChange={(e) => setOrchContext(e.target.value)}
-            aria-label="Orchestration context"
-          />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <FoldSection heading="Context & agents">
+            <textarea
+              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[60px]"
+              placeholder="Additional context (optional)"
+              value={orchContext}
+              onChange={(e) => setOrchContext(e.target.value)}
+              aria-label="Orchestration context"
+            />
+            {agents.length > 0 && (
+              <div className="mt-3">
+                <SectionLabel>Agents (optional — leave empty for all)</SectionLabel>
+                <div className="flex flex-wrap gap-1.5">
+                  {agents.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => {
+                        setOrchAgentIds((prev) =>
+                          prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
+                        )
+                      }}
+                      className={cn(
+                        'rounded-full px-2.5 py-1 text-xs font-medium border transition-colors',
+                        orchAgentIds.includes(a.id)
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-background text-muted-foreground border-border hover:border-primary/50',
+                      )}
+                    >
+                      {a.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </FoldSection>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={orchAutoApproveCode}
               onChange={(e) => setOrchAutoApproveCode(e.target.checked)}
-              className="h-3.5 w-3.5"
+              className="h-4 w-4"
             />
             Auto-approve code execution for this run
           </label>
-          {agents.length > 0 && (
-            <div>
-              <p className="text-xs font-medium text-muted-foreground mb-1.5">
-                Agents (optional — leave empty for all)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {agents.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setOrchAgentIds((prev) =>
-                        prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id],
-                      )
-                    }}
-                    className={cn(
-                      'rounded-full px-2.5 py-1 text-xs font-medium border transition-colors',
-                      orchAgentIds.includes(a.id)
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background text-muted-foreground border-border hover:border-primary/50',
-                    )}
-                  >
-                    {a.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <div className="flex gap-2">
             <Button
               onClick={handleOrchestrate}
               disabled={orchRunning || !orchGoal.trim()}
-              className="h-7 text-[11px]"
+              className="h-8 text-xs font-semibold"
             >
               {orchRunning ? 'Orchestrating...' : 'Orchestrate'}
             </Button>
             {(orchResponse || orchError) && (
-              <Button size="sm" variant="ghost" onClick={clearOrchState} className="h-6 text-xs">
+              <Button size="sm" variant="ghost" onClick={clearOrchState} className="h-8 text-xs">
                 Clear
               </Button>
             )}
@@ -157,16 +169,16 @@ export function OrchestrationCard({
 
           {/* Phase indicator */}
           {orchPhase && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span
-                className={cn(
-                  'inline-block h-2 w-2 rounded-full',
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <StatusDot
+                tone={
                   orchPhase === 'COMPLETE'
-                    ? 'bg-success'
+                    ? 'success'
                     : orchPhase === 'ERROR'
-                      ? 'bg-destructive'
-                      : 'bg-warning animate-pulse',
-                )}
+                      ? 'destructive'
+                      : 'warning'
+                }
+                pulse={orchPhase !== 'COMPLETE' && orchPhase !== 'ERROR'}
               />
               {orchPhase === 'PLAN' && 'Planning subtasks...'}
               {orchPhase === 'EXECUTE' && `Executing level ${orchLevel}/${orchTotalLevels}...`}
@@ -178,73 +190,47 @@ export function OrchestrationCard({
           )}
 
           {orchPendingApproval && (
-            <div
-              className="rounded-lg border border-warning/50 bg-warning/10 px-2.5 py-2"
-              role="alert"
-            >
-              <p className="text-xs font-medium">Waiting for your approval</p>
-              <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
-                An agent wants to run{' '}
-                <span className="font-medium">{orchPendingApproval.name}</span>
-                {orchPendingApproval.detail ? ` — ${orchPendingApproval.detail}` : ''}. It stays
-                paused until you decide.
-              </p>
-              <div className="mt-2 flex gap-2">
-                <Button
-                  size="sm"
-                  className="h-7 text-[11px]"
-                  disabled={orchResolvingApproval}
-                  onClick={() => void resolveOrchestrationApproval(true)}
-                >
-                  Approve
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-[11px]"
-                  disabled={orchResolvingApproval}
-                  onClick={() => void resolveOrchestrationApproval(false)}
-                >
-                  Deny
-                </Button>
-              </div>
-            </div>
+            <AgentsApprovalBanner
+              pending={orchPendingApproval}
+              resolving={orchResolvingApproval}
+              onResolve={(approved) => void resolveOrchestrationApproval(approved)}
+              actor="An agent"
+            />
           )}
 
           {/* Task status */}
           {orchTasks.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                Tasks ({orchTasks.length})
-              </p>
+              <SectionLabel>Tasks ({orchTasks.length})</SectionLabel>
               {orchTasks.map((task) => {
                 const status = orchTaskStatuses[task.id] || 'pending'
                 return (
                   <div
                     key={task.id}
-                    className="flex items-center gap-2 rounded-lg border border-border/40 px-2.5 py-2 text-[11px]"
+                    className="flex items-center gap-2.5 rounded-lg border border-border/40 px-3 py-2.5"
                   >
-                    <span
-                      className={cn(
-                        'inline-block h-2 w-2 shrink-0 rounded-full',
+                    <StatusDot
+                      tone={
                         status === 'completed'
-                          ? 'bg-success'
+                          ? 'success'
                           : status === 'live'
-                            ? 'bg-warning animate-pulse'
+                            ? 'warning'
                             : status === 'failed'
-                              ? 'bg-destructive'
-                              : 'bg-muted-foreground/30',
-                      )}
+                              ? 'destructive'
+                              : 'muted'
+                      }
+                      pulse={status === 'live'}
                     />
-                    <span className="font-medium text-xs min-w-[64px] text-muted-foreground">
-                      {task.agent}
-                    </span>
-                    <span className="flex-1 truncate">{task.description}</span>
+                    <span className="min-w-[72px] text-sm font-medium">{task.agent}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{task.description}</span>
                     {task.depends_on && task.depends_on.length > 0 && (
-                      <span className="text-xs text-muted-foreground/50">
+                      <span className="shrink-0 text-xs text-muted-foreground/60">
                         after: {task.depends_on.join(', ')}
                       </span>
                     )}
+                    <span className="w-16 shrink-0 text-right text-xs capitalize text-muted-foreground">
+                      {status}
+                    </span>
                   </div>
                 )
               })}
@@ -253,9 +239,9 @@ export function OrchestrationCard({
 
           {/* Final response */}
           {orchResponse && (
-            <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
-              <p className="text-xs font-medium text-muted-foreground mb-1">Result</p>
-              <p className="text-[11px] whitespace-pre-wrap">{orchResponse}</p>
+            <div className="rounded-lg border border-border/40 bg-muted/30 p-4">
+              <SectionLabel>Result</SectionLabel>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">{orchResponse}</p>
             </div>
           )}
 

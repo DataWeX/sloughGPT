@@ -54,6 +54,17 @@ vi.mock('@sloughgpt/strui', () => {
         <span>{String(value)}</span>
       </div>
     ),
+    FoldSection: ({ heading, children }: any) => (
+      <details>
+        <summary>{heading}</summary>
+        {children}
+      </details>
+    ),
+    StatusDot: ({ tone, label, showLabel }: any) => (
+      <span data-testid="status-dot" data-tone={tone}>
+        {showLabel ? label : null}
+      </span>
+    ),
     IconRefresh: iconMock('refresh'),
     IconPlus: iconMock('plus'),
     IconTrash: iconMock('trash'),
