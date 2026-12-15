@@ -246,6 +246,8 @@ describe('StartupOverlay', () => {
     expect(layer.className).not.toContain('opacity-0')
     // App-shaped skeleton ghosted underneath (decorative, never announced).
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy()
+    // Component checklist shows the checked component by its shared label.
+    expect(screen.getByText('Database')).toBeTruthy()
 
     // The overlay's own controls opt back in — pass-through never eats them.
     expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(

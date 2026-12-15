@@ -3,7 +3,7 @@ import { notify } from '@/lib/notify'
 
 import { useEffect, useState } from 'react'
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
-import { Check } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { HOOK_LABELS, STAGE_LABELS, STAGE_ORDER } from './startup-labels'
 import { probeBackendAndRevalidate } from '@/lib/backend-retry'
@@ -134,10 +134,9 @@ export function StartupOverlay() {
     .sort((a: HookStatus, b: HookStatus) => b.duration_seconds - a.duration_seconds)
     .slice(0, 5)
 
-  // Get active hooks (running)
-  const activeHooks = Object.values(startupHooks)
-    .filter((h: HookStatus) => h.status === 'running')
-    .slice(0, 3)
+  // Every component the boot checks, in registration (boot) order — the
+  // checklist the card renders: pending / running / ok / error per component.
+  const allHooks = Object.values(startupHooks)
 
   // Ambient, not modal: the layer is translucent and click-through, so the
   // shell underneath stays visible AND interactive for the whole boot — the
@@ -283,16 +282,45 @@ export function StartupOverlay() {
         {/* Stuck-connecting recovery lives in its own variant above — a
           "no response" screen renders status + action only. */}
 
-        {/* Active hooks */}
-        {activeHooks.length > 0 && (
-          <div className="flex flex-col items-center gap-1.5 mb-4">
-            {activeHooks.map((hook: HookStatus) => (
-              <div key={hook.name} className="flex items-center gap-2 text-xs">
-                <span className="w-1 h-1 rounded-full bg-term-minimize animate-pulse motion-reduce:animate-none" />
-                <span className="text-term-text-muted">{HOOK_LABELS[hook.name] ?? hook.name}</span>
-              </div>
+        {/* Component checklist — every checked component and its live state */}
+        {allHooks.length > 0 && (
+          <ul aria-label="Components" className="mb-4 w-48 space-y-1">
+            {allHooks.map((hook: HookStatus) => (
+              <li key={hook.name} className="flex items-center gap-2 text-[11px]">
+                {hook.status === 'ok' ? (
+                  <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
+                ) : hook.status === 'running' ? (
+                  <Loader2
+                    aria-hidden
+                    className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
+                  />
+                ) : hook.status === 'error' || hook.status === 'timeout' ? (
+                  <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
+                ) : (
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
+                )}
+                <span
+                  className={
+                    hook.status === 'ok'
+                      ? 'text-term-text-muted'
+                      : hook.status === 'running'
+                        ? 'text-term-text'
+                        : 'text-term-text-dim'
+                  }
+                >
+                  {HOOK_LABELS[hook.name] ?? hook.name}
+                </span>
+                {hook.status === 'ok' && hook.duration_seconds > 0 && (
+                  <span className="ml-auto font-mono text-term-text-dim">
+                    {hook.duration_seconds}s
+                  </span>
+                )}
+                {hook.status === 'running' && (
+                  <span className="ml-auto text-term-text-dim">loading…</span>
+                )}
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
         {/* Own controls: timing details + the always-available exit — the
