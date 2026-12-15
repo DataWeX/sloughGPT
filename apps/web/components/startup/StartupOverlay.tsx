@@ -1,7 +1,7 @@
 'use client'
 import { notify } from '@/lib/notify'
 
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
 import { Check, Loader2, X } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
@@ -16,6 +16,9 @@ const STUCK_TIMEOUT_MS = 8_000
 // No-progress bound for the whole boot path: any stage transition or model-%
 // advance restarts the clock (see progressKey below).
 const STALL_TIMEOUT_MS = 20_000
+
+/** Fade-out duration before a dismissed overlay unmounts (single exit path). */
+const OVERLAY_FADE_MS = 600
 
 type ComponentStatus = 'pending' | 'running' | 'ok' | 'error' | 'timeout'
 
@@ -97,6 +100,41 @@ function StatusIcon({ status }: { status: ComponentStatus }) {
   return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
 }
 
+/**
+ * App-shaped skeleton ghosted underneath the status card — startup reads as
+ * the app arriving, not a void. Geometry comes from the SAME CSS custom
+ * properties AppLayout uses (`--sidebar-width` at lg+, `--app-mobile-header-h`
+ * below lg, see globals.css), so the ghost matches the real shell and cannot
+ * drift from it. Memoized: pure decoration must not re-render on every
+ * live-status tick the parent receives.
+ */
+const StartupSkeleton = memo(function StartupSkeleton() {
+  return (
+    <div aria-hidden className="absolute inset-0 flex bg-term-surface">
+      <div className="hidden w-[var(--sidebar-width)] shrink-0 flex-col gap-2 border-r border-term-chip/50 p-4 lg:flex">
+        <div className="mb-3 h-9 w-9 rounded-xl bg-term-chip" />
+        {[100, 80, 90, 70, 85].map((w, i) => (
+          <div key={i} className="h-8 rounded-lg bg-term-chip/60" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-[var(--app-mobile-header-h)] items-center gap-3 border-b border-term-chip/50 px-4 lg:hidden">
+          <div className="h-4 w-32 rounded bg-term-chip/70" />
+          <div className="ml-auto h-7 w-20 rounded-full bg-term-chip/60" />
+        </div>
+        <div className="flex-1 space-y-3 p-4">
+          <div className="h-5 w-1/3 rounded bg-term-chip/70" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-28 rounded-xl border border-term-chip/50 bg-term-chip/30" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+})
+
 export function StartupOverlay() {
   const {
     startupStage,
@@ -110,6 +148,37 @@ export function StartupOverlay() {
   const [fadeOut, setFadeOut] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
   const [stuck, setStuck] = useState(false)
+
+  // ONE exit path: every dismissal (ready, stall watchdog, Continue anyway)
+  // goes through dismissOverlay — fade now, unmount after OVERLAY_FADE_MS,
+  // rescheduling cancels the pending hide instead of stacking timers. The
+  // timer lives in a ref, deliberately NOT tied to any effect cleanup: once
+  // dismissal begins it completes even if boot state changes during the fade.
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dismissOverlay = useCallback(() => {
+    setFadeOut(true)
+    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current)
+    dismissTimerRef.current = setTimeout(() => setVisible(false), OVERLAY_FADE_MS)
+  }, [])
+  useEffect(
+    () => () => {
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current)
+    },
+    [],
+  )
+
+  // ONE recovery path: probe first, never reload — a reload under a down
+  // backend looped (reload → fail → overlay → Retry → reload) and threw away
+  // client state when it succeeded. Used by the stuck Retry button and the
+  // stall banner action alike.
+  const retryProbe = useCallback(() => {
+    logStateEvent('overlay_retry', {
+      kind: 'overlay',
+      message: 'overlay_retry probe requested',
+      data: { stage: startupStage },
+    })
+    void probeBackendAndRevalidate()
+  }, [startupStage])
 
   const stageIndex = STAGE_ORDER.indexOf(startupStage)
   const isReady = startupStage === 'background' || startupStage === 'ready'
@@ -160,7 +229,6 @@ export function StartupOverlay() {
   useEffect(() => {
     if (!visible || isReady) return
     const timer = setTimeout(() => {
-      setFadeOut(true)
       logStateEvent('overlay_timeout', {
         kind: 'overlay',
         message: `overlay_timeout no progress for ${STALL_TIMEOUT_MS}ms key=${progressKey}`,
@@ -173,30 +241,26 @@ export function StartupOverlay() {
         message: 'The server did not respond in time — the app is running in degraded mode.',
         action: {
           label: 'Retry',
-          onAction: () => {
-            void probeBackendAndRevalidate()
-          },
+          onAction: retryProbe,
         },
       })
-      // Deliberately not tied to effect cleanup: once we give up, the
-      // dismissal completes even if progress arrives during the fade.
-      setTimeout(() => setVisible(false), 600)
+      // Via the one exit path; its timer is ref-owned, not effect-owned, so
+      // the dismissal completes even if progress arrives during the fade.
+      dismissOverlay()
     }, STALL_TIMEOUT_MS)
     return () => clearTimeout(timer)
-  }, [visible, isReady, progressKey])
+  }, [visible, isReady, progressKey, dismissOverlay, retryProbe])
 
   useEffect(() => {
     if (isReady && connected) {
-      setFadeOut(true)
       logStateEvent('overlay_hidden', {
         kind: 'overlay',
         message: `overlay_hidden stage=${startupStage}`,
         data: { stage: startupStage },
       })
-      const timer = setTimeout(() => setVisible(false), 600)
-      return () => clearTimeout(timer)
+      dismissOverlay()
     }
-  }, [isReady, connected, startupStage])
+  }, [isReady, connected, startupStage, dismissOverlay])
 
   // Feature components: preload each feature's route module once at boot and
   // track its real load state — the app's features checked the same way the
@@ -287,17 +351,7 @@ export function StartupOverlay() {
             </p>
             <button
               type="button"
-              onClick={() => {
-                logStateEvent('overlay_retry', {
-                  kind: 'overlay',
-                  message: 'overlay_retry probe requested',
-                  data: { stage: startupStage },
-                })
-                // Probe first, never reload: a reload under a down backend
-                // looped (reload → fail → overlay → Retry → reload) and threw
-                // away client state when it succeeded.
-                void probeBackendAndRevalidate()
-              }}
+              onClick={retryProbe}
               className="pointer-events-auto px-4 py-1.5 rounded-full bg-term-blue text-white text-[12px] font-medium transition-all duration-200 hover:bg-term-blue/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue focus-visible:ring-offset-2 focus-visible:ring-offset-term-surface"
             >
               Retry
@@ -316,31 +370,7 @@ export function StartupOverlay() {
     <div className={overlayClassName}>
       {/* App-shaped skeleton: the shell being booted, ghosted underneath the
           status card — startup reads as the app arriving, not a void. */}
-      <div aria-hidden className="absolute inset-0 flex bg-term-surface">
-        <div className="hidden w-56 shrink-0 flex-col gap-2 border-r border-term-chip/50 p-4 sm:flex">
-          <div className="mb-3 h-9 w-9 rounded-xl bg-term-chip" />
-          {[100, 80, 90, 70, 85].map((w, i) => (
-            <div key={i} className="h-8 rounded-lg bg-term-chip/60" style={{ width: `${w}%` }} />
-          ))}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-12 items-center gap-3 border-b border-term-chip/50 px-4">
-            <div className="h-4 w-32 rounded bg-term-chip/70" />
-            <div className="ml-auto h-7 w-20 rounded-full bg-term-chip/60" />
-          </div>
-          <div className="flex-1 space-y-3 p-4">
-            <div className="h-5 w-1/3 rounded bg-term-chip/70" />
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="h-28 rounded-xl border border-term-chip/50 bg-term-chip/30"
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      <StartupSkeleton />
       <div className={panelClassName}>
         {/* Logo + wordmark */}
         <div className="mb-6 flex flex-col items-center">
@@ -533,8 +563,7 @@ export function StartupOverlay() {
                 message: `overlay_dismissed stage=${startupStage} user continue`,
                 data: { stage: startupStage },
               })
-              setFadeOut(true)
-              setTimeout(() => setVisible(false), 600)
+              dismissOverlay()
             }}
             className="pointer-events-auto rounded-sm text-[11px] text-term-text-dim transition-colors hover:text-term-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue"
           >
