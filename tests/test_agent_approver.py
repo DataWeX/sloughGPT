@@ -176,6 +176,74 @@ async def test_multi_async_without_approver_refuses(fake_registry):
     assert fake_registry.executed == []
 
 
+async def test_multi_async_pending_approver_grants_after_event(fake_registry):
+    # Core interactive path: approval_requested is emitted BEFORE the parked
+    # decision resolves; a grant then executes exactly once.
+    pending = PendingApprovals()
+    events: list[dict] = []
+    orch = MultiAgentOrchestrator(
+        approve=make_pending_approver(pending, "orch-1", timeout_s=5, serialize=True),
+        on_event=events.append,
+    )
+    # run_code (not the auto-granted read-only set) so the decision parks.
+    fake_registry.detect_tool_intent = lambda text: ("run_code", {"code": text})
+    drive = asyncio.create_task(orch._async_try_execute_tool("transformers", ["run_code"]))
+    await _await_pending(pending, "orch-1")
+    assert events == [
+        {"phase": "approval_requested", "name": "run_code", "args": {"code": "transformers"}}
+    ]
+    assert pending.resolve("orch-1", True) is True
+    assert await asyncio.wait_for(drive, 5) == "tool output"
+    [(name, approve)] = fake_registry.executed
+    assert name == "run_code" and approve is not None
+
+
+async def test_multi_async_pending_approver_deny_refuses(fake_registry):
+    pending = PendingApprovals()
+    orch = MultiAgentOrchestrator(
+        approve=make_pending_approver(pending, "orch-1", timeout_s=5, serialize=True),
+    )
+    fake_registry.detect_tool_intent = lambda text: ("run_code", {"code": text})
+    drive = asyncio.create_task(orch._async_try_execute_tool("transformers", ["run_code"]))
+    await _await_pending(pending, "orch-1")
+    assert pending.resolve("orch-1", False) is True
+    assert await asyncio.wait_for(drive, 5) is None
+    assert fake_registry.executed == []
+
+
+async def test_multi_async_pending_decisions_serialize(fake_registry):
+    # Level tasks run concurrently (asyncio.gather): two approval calls must
+    # queue for the human's decision (serialize lock) instead of cancelling
+    # each other's run_id future.
+    pending = PendingApprovals()
+    events: list[dict] = []
+    orch = MultiAgentOrchestrator(
+        approve=make_pending_approver(pending, "orch-1", timeout_s=5, serialize=True),
+        on_event=events.append,
+    )
+    fake_registry.detect_tool_intent = lambda text: ("run_code", {"code": text})
+    first = asyncio.create_task(orch._async_try_execute_tool("one", ["run_code"]))
+    second = asyncio.create_task(orch._async_try_execute_tool("two", ["run_code"]))
+    await _await_pending(pending, "orch-1")
+    assert pending.resolve("orch-1", True) is True
+    assert await asyncio.wait_for(first, 5) == "tool output"
+
+    await _await_pending(pending, "orch-1")
+    assert pending.resolve("orch-1", False) is True
+    assert await asyncio.wait_for(second, 5) is None
+    assert len(fake_registry.executed) == 1
+    assert len([e for e in events if e["phase"] == "approval_requested"]) == 2
+
+
+def test_multi_sync_gate_fails_closed_on_async_approver(fake_registry):
+    # A coroutine decision must never be truthily waved through on the sync
+    # path (the pre-existing bug shape): refuse, execute nothing.
+    pending = PendingApprovals()
+    orch = MultiAgentOrchestrator(approve=make_pending_approver(pending, "orch-1", timeout_s=5))
+    assert orch._try_execute_tool("transformers", ["web_search"]) is None
+    assert fake_registry.executed == []
+
+
 # ── Pending approvals (one-way stream bridge) ───────────────────────────
 
 

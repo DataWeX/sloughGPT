@@ -126,15 +126,27 @@ def make_pending_approver(
     *,
     timeout_s: float = 120.0,
     auto_tools: Iterable[str] | None = None,
+    serialize: bool = False,
 ) -> ApproveFn:
     """Async approver for one-way streams: read-only set grants instantly,
     everything else parks in ``pending`` until the transport resolves it
-    (``pending.resolve(run_id, ...)``) or ``timeout_s`` denies it."""
+    (``pending.resolve(run_id, ...)``) or ``timeout_s`` denies it.
+
+    ``serialize=True`` (the multi-agent orchestrator, whose level tasks call
+    tools concurrently): an ``asyncio.Lock`` admits one parked decision at a
+    time, so concurrent calls queue for the human's decision instead of
+    cancelling each other's ``run_id`` future — one Approval at a time is
+    also the only thing a resolve-by-run transport can decide unambiguously.
+    """
     allowed = READ_ONLY_AUTO_TOOLS if auto_tools is None else frozenset(auto_tools)
+    lock = asyncio.Lock() if serialize else None
 
     async def _decide(call: ToolCall) -> bool:
         if call.name in allowed:
             granted = True
+        elif lock is not None:
+            async with lock:
+                granted = await pending.wait(run_id, timeout_s)
         else:
             granted = await pending.wait(run_id, timeout_s)
         logger.info(
