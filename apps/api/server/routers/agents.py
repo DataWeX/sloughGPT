@@ -4,6 +4,7 @@ Agents Router - Full CRUD for AI agent definitions with execution and orchestrat
 
 import asyncio
 import logging
+import uuid
 from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Depends, Request
@@ -81,6 +82,32 @@ class LoopRunRequest(BaseModel):
             "(run_code is never in the default set)."
         ),
     )
+    interactive_approval: bool = Field(
+        default=False,
+        description=(
+            "Park non-auto approval decisions as pending (approval_requested "
+            "frame) for the client to settle via POST /agents/loop/approve "
+            "while the stream stays open. Omitted = server-side auto policy."
+        ),
+    )
+    approval_timeout_s: float = Field(
+        default=120.0,
+        ge=5,
+        le=300,
+        description="Fail-closed deny when no interactive decision arrives in time.",
+    )
+    run_id: str | None = Field(
+        default=None,
+        description=(
+            "Correlation id for approval resolution; server-generated when "
+            "omitted and echoed in the plan frame either way."
+        ),
+    )
+
+
+class LoopApproveRequest(BaseModel):
+    run_id: str = Field(..., min_length=1, description="Run whose pending approval to settle")
+    approved: bool = Field(..., description="True grants the parked tool call; False denies it")
 
 
 class AgentsRouter:
@@ -88,6 +115,11 @@ class AgentsRouter:
 
     def __init__(self):
         self.router = APIRouter(prefix="/agents", tags=["agents"])
+        from domain.agents._internal.approver import PendingApprovals
+
+        # Parked interactive-approval decisions for in-flight /loop runs,
+        # settled by POST /loop/approve (see resolve_loop_approval).
+        self._pending_approvals = PendingApprovals()
         self._register_routes()
 
     def _register_routes(self):
@@ -109,6 +141,7 @@ class AgentsRouter:
             "/orchestrate", self.orchestrate_agents, methods=["POST"], response_model=None
         )
         self.router.add_api_route("/loop", self.run_loop, methods=["POST"], response_model=None)
+        self.router.add_api_route("/loop/approve", self.resolve_loop_approval, methods=["POST"])
 
     def _get_system(self):
         """Get the agent system singleton."""
@@ -521,6 +554,7 @@ class AgentsRouter:
             AgentLoop,
             get_tool_registry,
             make_approver,
+            make_pending_approver,
             make_provider_infer,
             resolve_provider,
         )
@@ -556,11 +590,22 @@ class AgentsRouter:
                 loop = AgentLoop(max_iters=req.max_iters)
                 safe_audit_log("agent.loop", detail=req.task[:200])
 
-                # Server-side approval policy at the canonical seam: the
-                # stream is one-way, so no interactive prompt is possible —
-                # auto mode with a request-scoped allowlist (default:
-                # read-only tools only; decisions audit-logged downstream).
-                approve = make_approver(mode="auto", auto_tools=req.auto_approve_tools)
+                # Approval policy at the canonical seam. Default: server-side
+                # auto mode, request-scoped allowlist (read-only default;
+                # decisions audit-logged downstream). Interactive: non-auto
+                # tools park as pending decisions — the loop emits
+                # approval_requested and awaits while this stream stays
+                # open; the client settles via POST /loop/approve.
+                run_id = req.run_id or uuid.uuid4().hex
+                if req.interactive_approval:
+                    approve = make_pending_approver(
+                        self._pending_approvals,
+                        run_id,
+                        timeout_s=req.approval_timeout_s,
+                        auto_tools=req.auto_approve_tools,
+                    )
+                else:
+                    approve = make_approver(mode="auto", auto_tools=req.auto_approve_tools)
                 async for ev in loop.run(
                     req.task,
                     infer=infer,
@@ -587,11 +632,16 @@ class AgentsRouter:
                         )
                     else:
                         name = ev.payload.get("name")
+                        data = ev.payload
+                        if ev.kind == "plan":
+                            # Surface the run id up front so the client can
+                            # settle parked approvals against this run.
+                            data = {**data, "run_id": run_id}
                         yield sse_event(
                             stream="agent-loop",
                             phase=ev.kind.upper(),
                             status="working",
-                            data=ev.payload,
+                            data=data,
                             message=f"{ev.kind}: {name}" if name else ev.kind,
                         )
             except Exception as e:
@@ -605,6 +655,21 @@ class AgentsRouter:
                 )
 
         return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+    @endpoint("agents.resolve_loop_approval")
+    async def resolve_loop_approval(
+        self,
+        req: LoopApproveRequest,
+        auth_user: dict = Depends(require_auth_if_enabled),
+    ) -> dict:
+        """Settle one parked interactive-approval decision for a loop run.
+
+        ``resolved`` is False when no decision is pending for the run (it
+        already timed out, was settled, or never existed) — the stream's
+        fail-closed timeout remains the authority on the outcome then.
+        """
+        resolved = self._pending_approvals.resolve(req.run_id, req.approved)
+        return {"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
 
     @endpoint("agents.list_runs")
     async def list_runs(self, limit: int = 20) -> dict:
