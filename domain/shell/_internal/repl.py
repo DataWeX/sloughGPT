@@ -3858,7 +3858,7 @@ Examples:
         return answer in ("y", "yes", "ok", "approve")
 
     def _cmd_agents(self, args: str = "") -> None:
-        """Multi-agent orchestration: agents <goal> or agents list."""
+        """Multi-agent orchestration: agents <goal>, agents --auto <goal>, or agents list."""
         from domain.agents._internal.multi import SpecializedAgent, get_orchestrator
 
         orch = get_orchestrator()
