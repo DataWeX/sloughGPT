@@ -3,6 +3,7 @@ import { notify } from '@/lib/notify'
 
 import { useEffect, useState } from 'react'
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
+import { Check } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { HOOK_LABELS, STAGE_LABELS, STAGE_ORDER } from './startup-labels'
 import { probeBackendAndRevalidate } from '@/lib/backend-retry'
@@ -354,9 +355,7 @@ export function StartupOverlay() {
                   {STAGE_LABELS[stage]}
                 </span>
                 {state === 'done' && (
-                  <span aria-hidden className="ml-auto text-[11px] text-term-zoom">
-                    ✓
-                  </span>
+                  <Check aria-hidden className="ml-auto h-3 w-3 text-term-zoom" />
                 )}
               </div>
             )
