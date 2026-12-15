@@ -385,7 +385,9 @@ growth.
   stations, final states) — one view of past and present
 - One agent at a time from the Agent Loop panel: type a task, run it, and
   watch its steps land live (planning, each tool call and result, then the
-  final answer or a plain-language reason it could not run)
+  final answer or a plain-language reason it could not run). When a tool
+  needs permission the run pauses and shows **Approve** / **Deny** — nothing
+  runs until you decide, and silence means no
 - Goal text and task descriptions only — never model names, token counts,
   raw event names, or JSON payloads in the default view
 
@@ -399,8 +401,9 @@ growth.
    into done or failed with a visible outcome
 4. **Run one agent** (click 4) — in the Agent Loop panel, type a task and
    run it: steps appear as the agent works, settling into the Result or a
-   plain-language "no model is running" message. Each step can be expanded
-   to its raw frame — deliberately, per step, never by default
+   plain-language "no model is running" message. If a step needs permission
+   the run pauses — choose **Approve** or **Deny** to continue. Each step can
+   be expanded to its raw frame — deliberately, per step, never by default
 
 **What they should NOT see:**
 

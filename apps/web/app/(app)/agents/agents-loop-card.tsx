@@ -51,6 +51,9 @@ export function AgentLoopCard() {
     finalText,
     truncated,
     error,
+    pendingApproval,
+    resolvingApproval,
+    resolveApproval,
     run,
     stop,
     clear,
@@ -65,8 +68,8 @@ export function AgentLoopCard() {
         </CardHeader>
         <CardContent className="px-2.5 pb-2.5 space-y-3">
           <p className="text-xs text-muted-foreground">
-            Give one agent a task and watch its steps. Search tools run automatically; code
-            execution stays off unless you allow it below.
+            Give one agent a task and watch its steps. Searches run automatically; before anything
+            else runs, the agent pauses and asks — Approve or Deny below.
           </p>
           <Input
             id="agent-loop-task"
@@ -113,6 +116,39 @@ export function AgentLoopCard() {
             <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-warning" />
               Running agent...
+            </div>
+          )}
+
+          {pendingApproval && (
+            <div
+              className="rounded-lg border border-warning/50 bg-warning/10 px-2.5 py-2"
+              role="alert"
+            >
+              <p className="text-xs font-medium">Waiting for your approval</p>
+              <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
+                The agent wants to run <span className="font-medium">{pendingApproval.name}</span>
+                {pendingApproval.detail ? ` — ${pendingApproval.detail}` : ''}. It stays paused
+                until you decide.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button
+                  size="sm"
+                  className="h-7 text-[11px]"
+                  disabled={resolvingApproval}
+                  onClick={() => void resolveApproval(true)}
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px]"
+                  disabled={resolvingApproval}
+                  onClick={() => void resolveApproval(false)}
+                >
+                  Deny
+                </Button>
+              </div>
             </div>
           )}
 

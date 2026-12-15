@@ -10,7 +10,8 @@
  */
 import type { SSEEvent } from '@/lib/http-client'
 
-export type LoopStepKind = 'plan' | 'tool_call' | 'tool_result' | 'final' | 'error'
+export type LoopStepKind =
+  'plan' | 'tool_call' | 'approval_requested' | 'tool_result' | 'final' | 'error'
 
 export interface LoopStep {
   id: number
@@ -23,12 +24,22 @@ export interface LoopStep {
   raw: SSEEvent
 }
 
+/** A parked tool call awaiting the operator's Approve/Deny decision. */
+export interface PendingApproval {
+  name: string
+  detail: string
+}
+
 export interface LoopFrameState {
   steps: LoopStep[]
   finalText: string | null
   truncated: boolean
   error: string | null
   done: boolean
+  /** Server-issued run id (plan frame) — the approval-resolution handle. */
+  runId: string | null
+  /** Set between approval_requested and its tool_result; null otherwise. */
+  pendingApproval: PendingApproval | null
 }
 
 export const initialLoopFrameState: LoopFrameState = {
@@ -37,6 +48,8 @@ export const initialLoopFrameState: LoopFrameState = {
   truncated: false,
   error: null,
   done: false,
+  runId: null,
+  pendingApproval: null,
 }
 
 function abbrev(text: string, max: number): string {
@@ -91,9 +104,23 @@ export function applyLoopFrame(state: LoopFrameState, ev: SSEEvent): LoopFrameSt
       const tools = Array.isArray(data.tools) ? data.tools : []
       return {
         ...state,
+        runId: typeof data.run_id === 'string' && data.run_id ? data.run_id : state.runId,
         steps: [
           ...state.steps,
           step('plan', 'Planning started', tools.length ? `${tools.length} tools available` : ''),
+        ],
+      }
+    }
+    case 'APPROVAL_REQUESTED': {
+      const name = typeof data.name === 'string' && data.name ? data.name : 'a tool'
+      const args = (data.args ?? {}) as Record<string, unknown>
+      const detail = summarizeArgs(args)
+      return {
+        ...state,
+        pendingApproval: { name, detail },
+        steps: [
+          ...state.steps,
+          step('approval_requested', `Waiting for approval: ${name}`, detail),
         ],
       }
     }
@@ -112,6 +139,7 @@ export function applyLoopFrame(state: LoopFrameState, ev: SSEEvent): LoopFrameSt
       const detail = abbrev(body == null ? '' : String(body), 200)
       return {
         ...state,
+        pendingApproval: null,
         steps: [
           ...state.steps,
           step('tool_result', success ? `${name} finished` : `${name} failed`, detail, success),
@@ -121,6 +149,7 @@ export function applyLoopFrame(state: LoopFrameState, ev: SSEEvent): LoopFrameSt
     case 'FINAL':
       return {
         ...state,
+        pendingApproval: null,
         steps: [...state.steps, step('final', 'Run complete')],
         finalText: typeof data.text === 'string' ? data.text : '',
         truncated: data.truncated === true,
@@ -130,6 +159,7 @@ export function applyLoopFrame(state: LoopFrameState, ev: SSEEvent): LoopFrameSt
       const error = plainLoopError(ev)
       return {
         ...state,
+        pendingApproval: null,
         steps: [...state.steps, step('error', 'Something went wrong', error)],
         error,
         done: true,

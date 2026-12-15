@@ -8,11 +8,12 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { streamSSE, type SSEEvent } from '@/lib/http-client'
+import { apiPost, streamSSE, type SSEEvent } from '@/lib/http-client'
 import { useAgentLoopRun } from './useAgentLoopRun'
 
 vi.mock('@/lib/http-client', () => ({
   streamSSE: vi.fn(),
+  apiPost: vi.fn(),
 }))
 
 function frames(list: SSEEvent[]) {
@@ -50,7 +51,7 @@ describe('useAgentLoopRun', () => {
     })
 
     expect(streamSSE).toHaveBeenCalledWith('/agents/loop', {
-      body: { task: 'search for cats' },
+      body: { task: 'search for cats', interactive_approval: true },
       signal: expect.any(AbortSignal),
       maxRetries: 0,
     })
@@ -75,7 +76,11 @@ describe('useAgentLoopRun', () => {
     expect(streamSSE).toHaveBeenCalledWith(
       '/agents/loop',
       expect.objectContaining({
-        body: { task: 'run the thing', auto_approve_tools: ['web_search', 'run_code'] },
+        body: {
+          task: 'run the thing',
+          interactive_approval: true,
+          auto_approve_tools: ['web_search', 'run_code'],
+        },
       }),
     )
     await waitFor(() => expect(result.current.finalText).toBe('ok'))
@@ -104,5 +109,60 @@ describe('useAgentLoopRun', () => {
     })
     expect(streamSSE).not.toHaveBeenCalled()
     expect(result.current.isRunning).toBe(false)
+  })
+
+  it('resolveApproval posts the parked decision for the streamed run_id', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const planWithRun: SSEEvent = {
+      stream: 'agent-loop',
+      phase: 'PLAN',
+      status: 'working',
+      data: { task: 't', tools: ['run_code'], max_iters: 10, run_id: 'run-42' },
+    }
+    const approval: SSEEvent = {
+      stream: 'agent-loop',
+      phase: 'APPROVAL_REQUESTED',
+      status: 'working',
+      data: { name: 'run_code', args: { code: 'print(1)' }, iteration: 1 },
+    }
+    vi.mocked(streamSSE).mockImplementation(async function* () {
+      yield planWithRun
+      yield approval
+      await gate
+      yield fin('done after approval')
+    })
+    vi.mocked(apiPost).mockResolvedValue({ resolved: true })
+
+    const { result } = renderHook(() => useAgentLoopRun())
+    act(() => result.current.setTask('run it'))
+    act(() => {
+      void result.current.run()
+    })
+
+    await waitFor(() => expect(result.current.pendingApproval?.name).toBe('run_code'))
+    expect(result.current.runId).toBe('run-42')
+
+    await act(async () => {
+      await result.current.resolveApproval(true)
+    })
+    expect(apiPost).toHaveBeenCalledWith('/agents/loop/approve', {
+      run_id: 'run-42',
+      approved: true,
+    })
+
+    act(() => release())
+    await waitFor(() => expect(result.current.finalText).toBe('done after approval'))
+    expect(result.current.pendingApproval).toBeNull()
+  })
+
+  it('resolveApproval is a no-op before any run_id is known', async () => {
+    const { result } = renderHook(() => useAgentLoopRun())
+    await act(async () => {
+      await result.current.resolveApproval(true)
+    })
+    expect(apiPost).not.toHaveBeenCalled()
   })
 })

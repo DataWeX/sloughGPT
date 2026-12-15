@@ -103,6 +103,50 @@ describe('applyLoopFrame', () => {
     const s = applyLoopFrame(initialLoopFrameState, frame)
     expect(s.steps[0].raw).toBe(frame)
   })
+
+  it('captures run_id from plan and parks approval until its tool_result', () => {
+    let s = applyLoopFrame(
+      initialLoopFrameState,
+      ev('PLAN', { task: 't', tools: [], max_iters: 10, run_id: 'run-9' }),
+    )
+    expect(s.runId).toBe('run-9')
+
+    s = applyLoopFrame(
+      s,
+      ev('APPROVAL_REQUESTED', { name: 'run_code', args: { code: 'print(1)' }, iteration: 1 }),
+    )
+    expect(s.pendingApproval).toEqual({ name: 'run_code', detail: 'code: print(1)' })
+    expect(s.steps[s.steps.length - 1].kind).toBe('approval_requested')
+    expect(s.steps[s.steps.length - 1].title).toBe('Waiting for approval: run_code')
+
+    s = applyLoopFrame(
+      s,
+      ev('TOOL_RESULT', {
+        name: 'run_code',
+        output: 'ok',
+        error: null,
+        success: true,
+        iteration: 1,
+      }),
+    )
+    expect(s.pendingApproval).toBeNull()
+  })
+
+  it('clears a parked approval on final and error frames', () => {
+    let s = applyLoopFrame(
+      initialLoopFrameState,
+      ev('APPROVAL_REQUESTED', { name: 'run_code', args: {}, iteration: 1 }),
+    )
+    s = applyLoopFrame(s, ev('FINAL', { text: 'x', iteration: 2, truncated: false }))
+    expect(s.pendingApproval).toBeNull()
+
+    let e = applyLoopFrame(
+      initialLoopFrameState,
+      ev('APPROVAL_REQUESTED', { name: 'run_code', args: {}, iteration: 1 }),
+    )
+    e = applyLoopFrame(e, ev('ERROR', { error: 'boom' }))
+    expect(e.pendingApproval).toBeNull()
+  })
 })
 
 describe('plainLoopError', () => {
