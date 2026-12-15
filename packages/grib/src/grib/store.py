@@ -1095,6 +1095,35 @@ class PlannerStore:
 
         return self._occ(attempt)
 
+    def sync_card_note_status(self, card_id: str, status: str) -> int:
+        """Set ``status`` on every note linked to a card, in ONE journal rewrite.
+
+        The planner-transition bookkeeping sync (``touch=False`` semantics:
+        never bump ``updated_at``, or linking would look like the latest
+        human edit and flip the card on the next sync — see ``update_note``).
+        ``card_id`` accepts any form ``get_card`` resolves (exact/prefix/
+        substring); notes link by canonical card id. Returns how many notes
+        changed; no write at all when nothing is linked or already in sync.
+        Replaces the per-note ``list_notes`` + ``update_note`` loop, which
+        paid a full read-all + write-all of the notes journal per note.
+        """
+        card = self.get_card(card_id)
+        if card is None:
+            return 0
+
+        def attempt() -> int:
+            notes, token = self._read_notes_with_token()
+            changed = 0
+            for note in notes:
+                if note.card_id == card.id and note.status != status:
+                    note.status = status
+                    changed += 1
+            if changed:
+                self._write_notes(notes, expect=token)
+            return changed
+
+        return self._occ(attempt)
+
     def delete_note(self, note_id: str) -> bool:
 
         def attempt() -> bool:

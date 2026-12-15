@@ -233,3 +233,48 @@ class TestStoreOwnsItsSchema:
         store.update_note(note.id, card_id="", touch=False)
 
         assert "schema" not in store._notes_file.read_text()
+
+
+class TestSyncCardNoteStatus:
+    """Planner-transition bookkeeping: one rewrite for all of a card's notes."""
+
+    def test_batch_sync_is_one_write_and_never_touches_updated_at(
+        self, store: PlannerStore, monkeypatch: pytest.MonkeyPatch
+    ):
+        card = store.add_card(title="Card A")
+        other = store.add_card(title="Card B")
+        linked = []
+        for i in range(3):
+            note = store.create_note(title=f"linked {i}", status="wip")
+            store.update_note(note.id, card_id=card.id, touch=False)
+            linked.append(note)
+        already = store.create_note(title="already", status="review")
+        store.update_note(already.id, card_id=card.id, touch=False)
+        foreign = store.create_note(title="foreign", status="wip")
+        store.update_note(foreign.id, card_id=other.id, touch=False)
+        stamps = {n.id: store.get_note(n.id).updated_at for n in linked}
+
+        writes = 0
+        original = store._write_notes
+
+        def counting_write(notes, expect=None):
+            nonlocal writes
+            writes += 1
+            return original(notes, expect=expect)
+
+        monkeypatch.setattr(store, "_write_notes", counting_write)
+
+        assert store.sync_card_note_status(card.id, "review") == 3
+        assert writes == 1, "batch sync must rewrite the journal once, not per note"
+        for note in linked:
+            synced = store.get_note(note.id)
+            assert synced.status == "review"
+            assert synced.updated_at == stamps[note.id], "bookkeeping must not bump updated_at"
+        assert store.get_note(foreign.id).status == "wip"
+
+        # Idempotent: a second sync changes nothing and writes nothing.
+        assert store.sync_card_note_status(card.id, "review") == 0
+        assert writes == 1
+
+    def test_unknown_card_is_a_noop(self, store: PlannerStore):
+        assert store.sync_card_note_status("no-such-card", "review") == 0
