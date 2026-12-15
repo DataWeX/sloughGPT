@@ -166,9 +166,14 @@ export function StartupOverlay() {
   // pointer-events-auto (Retry / Show timing); the ready path still fades it
   // away so it never lingers over a booted app.
   const overlayClassName = cn(
-    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-term-surface/80 backdrop-blur-sm transition-opacity duration-500 pointer-events-none',
+    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-term-surface/60 backdrop-blur-sm transition-opacity duration-500 pointer-events-none',
     fadeOut ? 'opacity-0' : 'opacity-100',
   )
+
+  // Contained panel: startup reads as a card over the (visible) shell, not a
+  // full-screen takeover — the app underneath stays legible while booting.
+  const panelClassName =
+    'flex w-72 max-w-[calc(100vw-2rem)] flex-col items-center rounded-2xl border border-term-chip/60 bg-term-surface/90 px-6 py-7 shadow-2xl shadow-black/30 backdrop-blur-md'
 
   // "Stuck" is its own variant, not an extra row bolted onto the startup UI.
   // A no-response screen must not also claim progress, so the bar, the detail
@@ -176,170 +181,175 @@ export function StartupOverlay() {
   if (stuck) {
     return (
       <div className={overlayClassName}>
-        <div className="mb-6">
-          <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
-        </div>
+        <div className={panelClassName}>
+          <div className="mb-6">
+            <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
+          </div>
 
-        <h2 className="text-[14px] font-medium text-term-text mb-3">Still connecting</h2>
+          <h2 className="text-[14px] font-medium text-term-text mb-3">Still connecting</h2>
 
-        {/* Centred column with a readable measure: the warning wraps to two
+          {/* Centred column with a readable measure: the warning wraps to two
             lines under the status instead of stretching edge-to-edge with the
             action pinned to the far side of the screen. */}
-        <div role="alert" className="flex flex-col items-center gap-4">
-          <p className="max-w-[20rem] text-[11px] leading-relaxed text-term-minimize/70 text-center">
-            No response from the server yet — check that the backend is running
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              logStateEvent('overlay_retry', {
-                kind: 'overlay',
-                message: 'overlay_retry probe requested',
-                data: { stage: startupStage },
-              })
-              // Probe first, never reload: a reload under a down backend
-              // looped (reload → fail → overlay → Retry → reload) and threw
-              // away client state when it succeeded.
-              void probeBackendAndRevalidate()
-            }}
-            className="pointer-events-auto px-4 py-1.5 rounded-full bg-term-blue text-white text-[12px] font-medium transition-all duration-200 hover:bg-term-blue/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue focus-visible:ring-offset-2 focus-visible:ring-offset-term-surface"
-          >
-            Retry
-          </button>
-        </div>
+          <div role="alert" className="flex flex-col items-center gap-4">
+            <p className="max-w-[20rem] text-[11px] leading-relaxed text-term-minimize/70 text-center">
+              No response from the server yet — check that the backend is running
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                logStateEvent('overlay_retry', {
+                  kind: 'overlay',
+                  message: 'overlay_retry probe requested',
+                  data: { stage: startupStage },
+                })
+                // Probe first, never reload: a reload under a down backend
+                // looped (reload → fail → overlay → Retry → reload) and threw
+                // away client state when it succeeded.
+                void probeBackendAndRevalidate()
+              }}
+              className="pointer-events-auto px-4 py-1.5 rounded-full bg-term-blue text-white text-[12px] font-medium transition-all duration-200 hover:bg-term-blue/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue focus-visible:ring-offset-2 focus-visible:ring-offset-term-surface"
+            >
+              Retry
+            </button>
+          </div>
 
-        <span className="sr-only" role="status">
-          Still connecting — no response from the server
-        </span>
+          <span className="sr-only" role="status">
+            Still connecting — no response from the server
+          </span>
+        </div>
       </div>
     )
   }
 
   return (
     <div className={overlayClassName}>
-      {/* Logo */}
-      <div className="mb-8">
-        <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
-      </div>
+      <div className={panelClassName}>
+        {/* Logo + wordmark */}
+        <div className="mb-6 flex flex-col items-center">
+          <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
+          <p className="mt-3 text-sm font-semibold tracking-wide text-term-text">SloughGPT</p>
+        </div>
 
-      {/* Stage label */}
-      <h2 className="text-[14px] font-medium text-term-text mb-6">{stageLabel}</h2>
+        {/* Stage label */}
+        <h2 className="text-[14px] font-medium text-term-text mb-6">{stageLabel}</h2>
 
-      {/* Progress bar */}
-      <div
-        role="progressbar"
-        aria-label="Startup progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        {...(isIndeterminate ? {} : { 'aria-valuenow': progressPct })}
-        className="w-48 h-1 rounded-full bg-term-blue/20 overflow-hidden mb-3"
-      >
-        {isIndeterminate ? (
-          <div className="sl-bar-shimmer h-full w-1/3 rounded-full bg-term-blue" />
-        ) : (
-          <div
-            className="h-full rounded-full bg-term-blue transition-all duration-300 ease-out"
-            style={{ width: `${progressPct}%` }}
-          />
-        )}
-      </div>
+        {/* Progress bar */}
+        <div
+          role="progressbar"
+          aria-label="Startup progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          {...(isIndeterminate ? {} : { 'aria-valuenow': progressPct })}
+          className="w-48 h-1 rounded-full bg-term-blue/20 overflow-hidden mb-3"
+        >
+          {isIndeterminate ? (
+            <div className="sl-bar-shimmer h-full w-1/3 rounded-full bg-term-blue" />
+          ) : (
+            <div
+              className="h-full rounded-full bg-term-blue transition-all duration-300 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          )}
+        </div>
 
-      {/* Progress details */}
-      <div
-        className="flex items-center gap-2 text-[11px] text-term-text-dim mb-4"
-        aria-live="polite"
-      >
-        {!isIndeterminate && startupModelProgress > 0 && (
-          <span className="font-mono">{Math.round(startupModelProgress * 100)}%</span>
-        )}
-        {startupModelProgressMessage && (
-          <span className="max-w-48 truncate">{startupModelProgressMessage}</span>
-        )}
-        {startupElapsed > 0 && <span className="font-mono">{startupElapsed.toFixed(1)}s</span>}
-      </div>
+        {/* Progress details */}
+        <div
+          className="flex items-center gap-2 text-[11px] text-term-text-dim mb-4"
+          aria-live="polite"
+        >
+          {!isIndeterminate && startupModelProgress > 0 && (
+            <span className="font-mono">{Math.round(startupModelProgress * 100)}%</span>
+          )}
+          {startupModelProgressMessage && (
+            <span className="max-w-48 truncate">{startupModelProgressMessage}</span>
+          )}
+          {startupElapsed > 0 && <span className="font-mono">{startupElapsed.toFixed(1)}s</span>}
+        </div>
 
-      {/* Stuck-connecting recovery lives in its own variant above — a
+        {/* Stuck-connecting recovery lives in its own variant above — a
           "no response" screen renders status + action only. */}
 
-      {/* Active hooks */}
-      {activeHooks.length > 0 && (
-        <div className="flex flex-col items-center gap-1.5 mb-4">
-          {activeHooks.map((hook: HookStatus) => (
-            <div key={hook.name} className="flex items-center gap-2 text-xs">
-              <span className="w-1 h-1 rounded-full bg-term-minimize animate-pulse" />
-              <span className="text-term-text-muted">{HOOK_LABELS[hook.name] ?? hook.name}</span>
-            </div>
-          ))}
-        </div>
-      )}
+        {/* Active hooks */}
+        {activeHooks.length > 0 && (
+          <div className="flex flex-col items-center gap-1.5 mb-4">
+            {activeHooks.map((hook: HookStatus) => (
+              <div key={hook.name} className="flex items-center gap-2 text-xs">
+                <span className="w-1 h-1 rounded-full bg-term-minimize animate-pulse" />
+                <span className="text-term-text-muted">{HOOK_LABELS[hook.name] ?? hook.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
-      {/* Timing breakdown (click to toggle) */}
-      {completedHooks.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowDetails(!showDetails)}
-          className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors mb-4"
-        >
-          {showDetails ? 'Hide details' : 'Show timing'}
-        </button>
-      )}
+        {/* Timing breakdown (click to toggle) */}
+        {completedHooks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowDetails(!showDetails)}
+            className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors mb-4"
+          >
+            {showDetails ? 'Hide details' : 'Show timing'}
+          </button>
+        )}
 
-      {showDetails && completedHooks.length > 0 && (
-        <div className="w-48 space-y-1 mb-4">
-          {completedHooks.map((hook: HookStatus) => (
-            <div key={hook.name} className="flex items-center justify-between text-[11px]">
-              <span className="text-term-text-muted truncate">
-                {HOOK_LABELS[hook.name] ?? hook.name}
-              </span>
-              <span className="text-term-text-dim font-mono ml-2">{hook.duration_seconds}s</span>
-            </div>
-          ))}
-        </div>
-      )}
+        {showDetails && completedHooks.length > 0 && (
+          <div className="w-48 space-y-1 mb-4">
+            {completedHooks.map((hook: HookStatus) => (
+              <div key={hook.name} className="flex items-center justify-between text-[11px]">
+                <span className="text-term-text-muted truncate">
+                  {HOOK_LABELS[hook.name] ?? hook.name}
+                </span>
+                <span className="text-term-text-dim font-mono ml-2">{hook.duration_seconds}s</span>
+              </div>
+            ))}
+          </div>
+        )}
 
-      {/* Stage indicators */}
-      <div role="group" aria-label="Startup stages" className="flex items-center gap-1.5">
-        {STAGE_ORDER.map((stage, i) => {
-          const state =
-            stageIndex < 0
-              ? 'unknown'
-              : i < stageIndex
+        {/* Stage indicators */}
+        <div role="group" aria-label="Startup stages" className="flex items-center gap-1.5">
+          {STAGE_ORDER.map((stage, i) => {
+            const state =
+              stageIndex < 0
+                ? 'unknown'
+                : i < stageIndex
+                  ? 'done'
+                  : i === stageIndex
+                    ? 'active'
+                    : 'pending'
+            const stateLabel =
+              state === 'done'
                 ? 'done'
-                : i === stageIndex
+                : state === 'active'
                   ? 'active'
-                  : 'pending'
-          const stateLabel =
-            state === 'done'
-              ? 'done'
-              : state === 'active'
-                ? 'active'
-                : state === 'unknown'
-                  ? 'connecting'
-                  : 'pending'
-          return (
-            <div
-              key={stage}
-              role="img"
-              aria-label={`Stage ${i + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[stage]} (${stateLabel})`}
-              className={cn(
-                'w-1.5 h-1.5 rounded-full transition-all duration-300',
-                state === 'done' && 'bg-term-zoom',
-                state === 'active' && 'bg-term-blue scale-125 sl-dot-pulse',
-                state === 'pending' && 'bg-term-chip',
-                state === 'unknown' && 'bg-term-blue/60 sl-dot-wave',
-              )}
-              style={state === 'unknown' ? { animationDelay: `${i * 0.15}s` } : undefined}
-            />
-          )
-        })}
+                  : state === 'unknown'
+                    ? 'connecting'
+                    : 'pending'
+            return (
+              <div
+                key={stage}
+                role="img"
+                aria-label={`Stage ${i + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[stage]} (${stateLabel})`}
+                className={cn(
+                  'w-1.5 h-1.5 rounded-full transition-all duration-300',
+                  state === 'done' && 'bg-term-zoom',
+                  state === 'active' && 'bg-term-blue scale-125 sl-dot-pulse',
+                  state === 'pending' && 'bg-term-chip',
+                  state === 'unknown' && 'bg-term-blue/60 sl-dot-wave',
+                )}
+                style={state === 'unknown' ? { animationDelay: `${i * 0.15}s` } : undefined}
+              />
+            )
+          })}
+        </div>
+        <span className="sr-only" role="status">
+          {modelLoaded
+            ? 'Ready'
+            : stageIndex < 0
+              ? 'Connecting'
+              : `Stage ${stageIndex + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[startupStage]}`}
+        </span>
       </div>
-      <span className="sr-only" role="status">
-        {modelLoaded
-          ? 'Ready'
-          : stageIndex < 0
-            ? 'Connecting'
-            : `Stage ${stageIndex + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[startupStage]}`}
-      </span>
     </div>
   )
 }
