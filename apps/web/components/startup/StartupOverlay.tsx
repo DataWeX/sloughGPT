@@ -231,8 +231,18 @@ export function StartupOverlay() {
           <p className="mt-3 text-sm font-semibold tracking-wide text-term-text">SloughGPT</p>
         </div>
 
-        {/* Stage label */}
-        <h2 className="text-[14px] font-medium text-term-text mb-6">{stageLabel}</h2>
+        {/* Stage label — with the real model-load % in the headline when known */}
+        <h2 className="text-[14px] font-medium text-term-text mb-6">
+          {stageLabel}
+          {!isIndeterminate && startupModelProgress > 0 && (
+            <span className="text-term-text-dim"> · {Math.round(startupModelProgress * 100)}%</span>
+          )}
+        </h2>
+        {startupElapsed >= 10 && (
+          <p className="-mt-4 mb-4 max-w-48 text-center text-[11px] leading-relaxed text-term-text-dim">
+            Still starting — you can continue anyway; features enable as services come up.
+          </p>
+        )}
 
         {/* Progress bar */}
         <div
@@ -258,9 +268,6 @@ export function StartupOverlay() {
           className="flex items-center gap-2 text-[11px] text-term-text-dim mb-4"
           aria-live="polite"
         >
-          {!isIndeterminate && startupModelProgress > 0 && (
-            <span className="font-mono">{Math.round(startupModelProgress * 100)}%</span>
-          )}
           {startupModelProgressMessage && (
             <span className="max-w-48 truncate">{startupModelProgressMessage}</span>
           )}
@@ -282,16 +289,34 @@ export function StartupOverlay() {
           </div>
         )}
 
-        {/* Timing breakdown (click to toggle) */}
-        {completedHooks.length > 0 && (
+        {/* Own controls: timing details + the always-available exit — the
+            overlay informs, it never traps the operator on a slow boot. */}
+        <div className="mb-4 flex items-center gap-4">
+          {completedHooks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowDetails(!showDetails)}
+              className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors"
+            >
+              {showDetails ? 'Hide details' : 'Show timing'}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setShowDetails(!showDetails)}
-            className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors mb-4"
+            onClick={() => {
+              logStateEvent('overlay_dismissed', {
+                kind: 'overlay',
+                message: `overlay_dismissed stage=${startupStage} user continue`,
+                data: { stage: startupStage },
+              })
+              setFadeOut(true)
+              setTimeout(() => setVisible(false), 600)
+            }}
+            className="pointer-events-auto rounded-sm text-[11px] text-term-text-dim transition-colors hover:text-term-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue"
           >
-            {showDetails ? 'Hide details' : 'Show timing'}
+            Continue anyway
           </button>
-        )}
+        </div>
 
         {showDetails && completedHooks.length > 0 && (
           <div className="w-48 space-y-1 mb-4">
@@ -306,8 +331,9 @@ export function StartupOverlay() {
           </div>
         )}
 
-        {/* Stage indicators */}
-        <div role="group" aria-label="Startup stages" className="flex items-center gap-1.5">
+        {/* Stage checklist — named rows, not bare dots: what is done, what
+            is running, what is next, readable at a glance. */}
+        <div role="group" aria-label="Startup stages" className="flex w-48 flex-col gap-1.5">
           {STAGE_ORDER.map((stage, i) => {
             const state =
               stageIndex < 0
@@ -326,19 +352,35 @@ export function StartupOverlay() {
                     ? 'connecting'
                     : 'pending'
             return (
-              <div
-                key={stage}
-                role="img"
-                aria-label={`Stage ${i + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[stage]} (${stateLabel})`}
-                className={cn(
-                  'w-1.5 h-1.5 rounded-full transition-all duration-300',
-                  state === 'done' && 'bg-term-zoom',
-                  state === 'active' && 'bg-term-blue scale-125 sl-dot-pulse',
-                  state === 'pending' && 'bg-term-chip',
-                  state === 'unknown' && 'bg-term-blue/60 sl-dot-wave',
+              <div key={stage} className="flex items-center gap-2">
+                <div
+                  role="img"
+                  aria-label={`Stage ${i + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[stage]} (${stateLabel})`}
+                  className={cn(
+                    'w-1.5 h-1.5 shrink-0 rounded-full transition-all duration-300',
+                    state === 'done' && 'bg-term-zoom',
+                    state === 'active' && 'bg-term-blue scale-125 sl-dot-pulse',
+                    state === 'pending' && 'bg-term-chip',
+                    state === 'unknown' && 'bg-term-blue/60 sl-dot-wave',
+                  )}
+                  style={state === 'unknown' ? { animationDelay: `${i * 0.15}s` } : undefined}
+                />
+                <span
+                  className={cn(
+                    'text-[11px]',
+                    state === 'done' && 'text-term-text-muted',
+                    state === 'active' && 'text-term-text',
+                    (state === 'pending' || state === 'unknown') && 'text-term-text-dim',
+                  )}
+                >
+                  {STAGE_LABELS[stage]}
+                </span>
+                {state === 'done' && (
+                  <span aria-hidden className="ml-auto text-[11px] text-term-zoom">
+                    ✓
+                  </span>
                 )}
-                style={state === 'unknown' ? { animationDelay: `${i * 0.15}s` } : undefined}
-              />
+              </div>
             )
           })}
         </div>

@@ -242,7 +242,7 @@ describe('StartupOverlay', () => {
     // The layer informs but does not gate: translucent, pass-through, up.
     const layer = container.firstChild as HTMLElement
     expect(layer.className).toContain('pointer-events-none')
-    expect(layer.className).toContain('bg-term-surface/80')
+    expect(layer.className).toContain('bg-term-surface/60')
     expect(layer.className).not.toContain('opacity-0')
 
     // The overlay's own controls opt back in — pass-through never eats them.
@@ -272,5 +272,16 @@ describe('StartupOverlay', () => {
     )
     expect(screen.getByRole('status')).toHaveTextContent('Ready')
     expect(screen.getByText('Model loaded successfully')).toBeTruthy()
+  })
+
+  it('Continue anyway dismisses the overlay and logs the exit', () => {
+    useLiveStatusMock.mockReturnValue(status({ startupStage: 'init', connected: true }))
+    render(<StartupOverlay />)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue anyway' }))
+    expect(logStateEvent).toHaveBeenCalledWith('overlay_dismissed', expect.anything())
+    act(() => {
+      vi.advanceTimersByTime(600)
+    })
+    expect(screen.queryByRole('progressbar', { name: 'Startup progress' })).toBeNull()
   })
 })
