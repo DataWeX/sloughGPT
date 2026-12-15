@@ -227,11 +227,12 @@ export function StartupOverlay() {
         : 0.1
   const progressPct = Math.min(100, Math.round(progress * 100))
 
-  // Get completed hooks for timing breakdown
+  // Completed hooks for the timing breakdown — ALL of them, slowest first.
+  // (Was top-5 only, which hid the rest of boot; the breakdown stays
+  // collapsed by default, so completeness costs the glance nothing.)
   const completedHooks = Object.values(startupHooks)
     .filter((h: HookStatus) => h.status === 'ok' && h.duration_seconds > 0)
     .sort((a: HookStatus, b: HookStatus) => b.duration_seconds - a.duration_seconds)
-    .slice(0, 5)
 
   // Every component the boot checks, in registration (boot) order — the
   // checklist the card renders: pending / running / ok / error per component.
@@ -521,7 +522,7 @@ export function StartupOverlay() {
               onClick={() => setShowDetails(!showDetails)}
               className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors"
             >
-              {showDetails ? 'Hide details' : 'Show timing'}
+              {showDetails ? 'Hide details' : `Show timing (${completedHooks.length})`}
             </button>
           )}
           <button

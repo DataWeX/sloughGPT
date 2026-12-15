@@ -260,7 +260,7 @@ describe('StartupOverlay', () => {
     )
 
     // The overlay's own controls opt back in — pass-through never eats them.
-    expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(
+    expect(screen.getByRole('button', { name: /Show timing/ }).className).toContain(
       'pointer-events-auto',
     )
     act(() => {
