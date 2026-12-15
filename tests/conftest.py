@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import importlib
+import importlib.abc
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -44,6 +47,52 @@ for _p in (
 _s_root = str(_REPO_ROOT)
 if _s_root not in sys.path:
     sys.path.append(_s_root)
+
+
+# ── One module object per server file (card 20261206_064934) ────────────────
+# ``apps/api/server`` is on sys.path above because production imports the server
+# as ``routers.*`` / ``infrastructure.*``. Some tests import the same file as
+# ``apps.api.server.*`` instead, and Python then loads it TWICE: two module
+# objects, two ``_instance`` singletons, two ``register_chat_engine`` calls.
+# Whichever copy executes last owns the global chat engine, while a
+# ``patch("apps.api.server.routers.inference.get_provider")`` patches the other
+# copy — the turn reaches the real (empty) provider registry and dies at
+# ``provider is None`` / "Model not loaded". That is how 11
+# ``test_inference_router`` tests went red only in the full run: every one of
+# them passes when the file runs alone because then only the patched copy
+# exists. The short name is canonical — it is what the app itself imports —
+# so the long name must alias it, never load a second copy.
+_CANONICAL_PREFIX = "apps.api.server."
+
+
+class _AliasLoader(importlib.abc.Loader):
+    """Hand back an already-imported module instead of re-executing the file."""
+
+    def __init__(self, module):
+        self._module = module
+
+    def create_module(self, spec):
+        return self._module
+
+    def exec_module(self, module):
+        return None
+
+
+class _CanonicalAliasFinder(importlib.abc.MetaPathFinder):
+    """Resolve ``apps.api.server.X`` to the one canonical module ``X``."""
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith(_CANONICAL_PREFIX):
+            return None
+        short = fullname[len(_CANONICAL_PREFIX) :]
+        if not short:
+            return None
+        module = sys.modules.get(short) or importlib.import_module(short)
+        return importlib.util.spec_from_loader(fullname, _AliasLoader(module))
+
+
+if not any(isinstance(_f, _CanonicalAliasFinder) for _f in sys.meta_path):
+    sys.meta_path.insert(0, _CanonicalAliasFinder())
 
 
 def build_test_app(*routers):
