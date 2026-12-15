@@ -57,9 +57,16 @@ _UNMAPPED_WEB_BASELINE = 3
 
 
 def test_web_flows_registry():
-    assert len(FLOWS) == 5
-    assert len({f.id for f in FLOWS}) == 5, "flow ids must be unique"
-    assert {f.id for f in FLOWS} == {"0-home", "1-chat", "7-talk", "12-training", "13-agents-loop"}
+    assert len(FLOWS) == 6
+    assert len({f.id for f in FLOWS}) == 6, "flow ids must be unique"
+    assert {f.id for f in FLOWS} == {
+        "0-home",
+        "1-chat",
+        "7-talk",
+        "12-training",
+        "13-agents-loop",
+        "15-embeddings",
+    }
 
 
 def test_get_flow_lookup():

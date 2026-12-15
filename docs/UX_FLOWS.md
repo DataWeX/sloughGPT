@@ -450,6 +450,35 @@ builder: the training journeys belong to Alex/Maya/Jon.
 - An admin action that exists only in the CLI — if it is in the journey, it is
   on the page
 
+### Knowledge Embedder — ux/embeddings
+
+**Persona:** Alex (everyday user) — brings their files to Knowledge so the AI can
+answer questions about them. Not an ML engineer: training happens behind one
+button and the result is invisible except for a status light.
+
+**What the user sees:**
+
+- A Knowledge page titled "Knowledge" with the subtitle "Manage facts the AI remembers"
+- Inside the "More — settings & intelligence" section, a "Knowledge Intelligence" card
+- An "Embedder" section inside that card, with a "Train" button
+- A status light showing "Trained" or "Not trained"
+- After clicking Train, the status flips to "Trained"
+
+**User flow:**
+
+1. Open Knowledge → "Manage facts the AI remembers"
+2. Open "More — settings & intelligence" → Knowledge Intelligence card
+3. Find the Embedder section → click "Train"
+4. Watch the status flip to "Trained"
+
+**What they should NOT see:**
+
+- "embed_dim", "vocab_size", "loss", "vectors", "dimensions" — the embedder's
+  internals are hidden; only a trained/not-trained light shows
+- Epochs, learning rate, batch size, or any training parameters — one button,
+  no configuration
+- Model names or technical identifiers — the AI just gets better at your files
+
 ---
 
 ## Mobile Journeys

@@ -150,12 +150,42 @@ def flow_agents_loop() -> Flow:
     )
 
 
+def flow_embeddings() -> Flow:
+    def build():
+        return [
+            s_goto("/knowledge", verify="Knowledge"),
+            s_wait("Embedder"),
+            s_click("Train"),
+            s_any_text(("Trained", "Not trained")),
+        ]
+
+    return Flow(
+        "15-embeddings",
+        "Knowledge Embedder",
+        "/knowledge",
+        "### Knowledge Embedder — ux/embeddings",
+        build,
+        features=("### Knowledge Embedder — ux/embeddings",),
+        impl=(
+            "apps/web/components/knowledge/KnowledgeIntelligenceCard.tsx",
+            "apps/web/lib/knowledge-controller.ts",
+            "apps/api/server/routers/kb.py",
+        ),
+        tests=(
+            "apps/web/components/knowledge/KnowledgeIntelligenceCard.test.tsx",
+            "apps/web/app/(app)/knowledge/page.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
     flow_talk(),
     flow_training(),
     flow_agents_loop(),
+    flow_embeddings(),
 ]
 
 _BY_ID = {f.id: f for f in FLOWS}
