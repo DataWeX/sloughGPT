@@ -12,13 +12,16 @@ Usage:
     async for event in AgentLoop().run(task, infer=my_infer, tools=registry):
         ...
 
-Events: ``plan`` (once, start of run), ``tool_call``, ``tool_result``,
-``final`` (terminal — includes the truncated-on-max-iters case), ``error``
+Events: ``plan`` (once, start of run), ``tool_call``, ``approval_requested``
+(before an approval-requiring call executes — the decision may still be
+pending when a consumer sees it), ``tool_result``, ``final`` (terminal —
+includes the truncated-on-max-iters case), ``error``
 (decode/validation failures; the run still terminates with ``final``).
 """
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -27,7 +30,10 @@ from domain.agents._internal.protocol import ProtocolError, ToolCall, decode
 from domain.agents._internal.tools import ToolRegistry, ToolSpec, normalize_args
 
 InferFn = Callable[[list[dict[str, Any]], list[ToolSpec]], Awaitable[str]]
-ApproveFn = Callable[[ToolCall], bool]
+#: Approval decision — synchronous for terminal/CLI approvers, awaitable for
+#: the pending-approval bridge (``approver.make_pending_approver``) whose
+#: decision arrives from another request while the stream stays open.
+ApproveFn = Callable[[ToolCall], bool | Awaitable[bool]]
 #: Optional planner — given the task, returns an initial list of tool calls to
 #: attempt before the model round (sub-goal decomposition / explicit planning,
 #: the G1 seam). ``None`` = no plan, loop behaves exactly as today.
@@ -46,7 +52,7 @@ _TYPE_MAP: dict[str, tuple[type, ...]] = {
 
 @dataclass(frozen=True)
 class Event:
-    kind: str  # plan | tool_call | tool_result | final | error
+    kind: str  # plan | tool_call | approval_requested | tool_result | final | error
     payload: dict[str, Any] = field(default_factory=dict)
 
 
@@ -127,7 +133,10 @@ class AgentLoop:
                     )
                     continue
                 yield Event("tool_call", {"name": call.name, "args": call.args, "iteration": 0})
-                result_text = await self._run_call(call, tools, approve)
+                holder: dict[str, Any] = {}
+                async for ev in self._forward_call(call, tools, approve, 0, holder):
+                    yield ev
+                result_text = holder["result"]
                 yield Event(
                     "tool_result",
                     {
@@ -168,7 +177,10 @@ class AgentLoop:
                 yield Event(
                     "tool_call", {"name": call.name, "args": call.args, "iteration": iteration}
                 )
-                result_text = await self._run_call(call, tools, approve)
+                holder = {}
+                async for ev in self._forward_call(call, tools, approve, iteration, holder):
+                    yield ev
+                result_text = holder["result"]
                 yield Event(
                     "tool_result",
                     {
@@ -189,29 +201,69 @@ class AgentLoop:
 
         yield Event("final", {"text": last_text, "iteration": self.max_iters, "truncated": True})
 
+    async def _forward_call(
+        self,
+        call: ToolCall,
+        tools: ToolRegistry,
+        approve: ApproveFn | None,
+        iteration: int,
+        holder: dict[str, Any],
+    ) -> AsyncIterator[Event]:
+        """Stream ``_run_call``'s events live — an approval frame must reach
+        the consumer while the decision is still pending, so the result
+        rides back in ``holder`` (an async generator cannot return it)."""
+        async for ev in self._run_call(call, tools, approve, iteration, holder):
+            yield ev
+
     async def _run_call(
-        self, call: ToolCall, tools: ToolRegistry, approve: ApproveFn | None
-    ) -> dict[str, Any]:
+        self,
+        call: ToolCall,
+        tools: ToolRegistry,
+        approve: ApproveFn | None,
+        iteration: int,
+        holder: dict[str, Any],
+    ) -> AsyncIterator[None]:
         spec = tools.get(call.name)
         if spec is None:
-            return {"output": "", "error": f"Unknown tool: {call.name}"}
+            holder["result"] = {"output": "", "error": f"Unknown tool: {call.name}"}
+            return
         # normalize BEFORE validate — the same repaired args reach both
         # validate_args and the execute seam (never validated against one
         # shape and executed with another).
         args = normalize_args(spec, call.args)
         problems = validate_args(spec, args)
         if problems:
-            return {"output": "", "error": f"invalid args for '{call.name}': {'; '.join(problems)}"}
+            holder["result"] = {
+                "output": "",
+                "error": f"invalid args for '{call.name}': {'; '.join(problems)}",
+            }
+            return
         if spec.requires_approval:
             if approve is None:
-                return {
+                holder["result"] = {
                     "output": "",
                     "error": f"tool '{call.name}' requires approval (no approver supplied)",
                 }
-            if not approve(call):
-                return {"output": "", "error": f"approval denied for tool '{call.name}'"}
-        # approver passed through: loop already prompted (L151-158) — the
+                return
+            # Frame first, decision second: a pending (async) approver is
+            # still awaiting the human when the consumer sees this event.
+            # Auto-granting approvers decide immediately after — same frame,
+            # no waiting state for the consumer to clear up.
+            yield Event(
+                "approval_requested",
+                {"name": call.name, "args": args, "iteration": iteration},
+            )
+            decision = approve(call)
+            if inspect.isawaitable(decision):
+                decision = await decision
+            if not decision:
+                holder["result"] = {
+                    "output": "",
+                    "error": f"approval denied for tool '{call.name}'",
+                }
+                return
+        # approver passed through: loop already gated on it above — the
         # seam gate in ToolRegistry.execute sees a declared approver and
         # lets the run through; callers without one are refused there.
         result = await tools.execute(call.name, args, approve=approve)
-        return {"output": result.output, "error": result.error}
+        holder["result"] = {"output": result.output, "error": result.error}

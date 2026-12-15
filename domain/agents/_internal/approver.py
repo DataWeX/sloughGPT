@@ -14,6 +14,10 @@ every caller (REPL interactive, headless routines auto, API server-side):
   the rest. ``auto_all=True`` approves every approval-requiring tool (the
   shell's ``agent --auto`` semantics, named explicitly at the call site).
 - ``deny`` — refuse everything (the fail-closed default).
+- ``make_pending_approver`` — the async bridge for one-way streams (SSE):
+  auto-allow the read-only set instantly, park every other decision in a
+  :class:`PendingApprovals` future the transport resolves from a separate
+  request (web Approve/Deny buttons). Timeout denies — fail-closed.
 
 Every decision is audit-logged at INFO (tool name + arg keys only — never arg
 values, which may carry code or queries).
@@ -21,6 +25,7 @@ values, which may carry code or queries).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Iterable
 from typing import Literal
@@ -67,6 +72,76 @@ def make_approver(
             "granted" if granted else "denied",
             call.name,
             mode,
+            sorted(call.args),
+        )
+        return granted
+
+    return _decide
+
+
+class PendingApprovals:
+    """One in-flight approval decision per run, resolved from elsewhere.
+
+    The agent loop executes calls sequentially within a run, so at most one
+    decision is ever parked per ``run_id`` — resolution needs no frame id,
+    just the run. A second :meth:`wait` for the same run cancels the first
+    (defensive; sequential execution makes it unreachable in the loop).
+    :meth:`wait` fails closed: timeout or cancellation → ``False``.
+    """
+
+    def __init__(self) -> None:
+        self._pending: dict[str, asyncio.Future[bool]] = {}
+
+    async def wait(self, run_id: str, timeout_s: float) -> bool:
+        fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        prior = self._pending.get(run_id)
+        if prior is not None and not prior.done():
+            prior.cancel()
+        self._pending[run_id] = fut
+        try:
+            return bool(await asyncio.wait_for(asyncio.shield(fut), timeout_s))
+        except TimeoutError:
+            logger.info("approval timed out for run %s (fail-closed deny)", run_id)
+            return False
+        finally:
+            if self._pending.get(run_id) is fut:
+                del self._pending[run_id]
+
+    def resolve(self, run_id: str, approved: bool) -> bool:
+        """Settle the pending decision for ``run_id``; False if none pending."""
+        fut = self._pending.get(run_id)
+        if fut is None or fut.done():
+            return False
+        fut.set_result(bool(approved))
+        return True
+
+    def is_pending(self, run_id: str) -> bool:
+        fut = self._pending.get(run_id)
+        return fut is not None and not fut.done()
+
+
+def make_pending_approver(
+    pending: PendingApprovals,
+    run_id: str,
+    *,
+    timeout_s: float = 120.0,
+    auto_tools: Iterable[str] | None = None,
+) -> ApproveFn:
+    """Async approver for one-way streams: read-only set grants instantly,
+    everything else parks in ``pending`` until the transport resolves it
+    (``pending.resolve(run_id, ...)``) or ``timeout_s`` denies it."""
+    allowed = READ_ONLY_AUTO_TOOLS if auto_tools is None else frozenset(auto_tools)
+
+    async def _decide(call: ToolCall) -> bool:
+        if call.name in allowed:
+            granted = True
+        else:
+            granted = await pending.wait(run_id, timeout_s)
+        logger.info(
+            "approval %s for tool %s (mode=%s, args=%s)",
+            "granted" if granted else "denied",
+            call.name,
+            "pending",
             sorted(call.args),
         )
         return granted

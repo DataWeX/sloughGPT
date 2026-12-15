@@ -10,13 +10,15 @@ reproduces the old silent refusal.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import pytest
 
-from domain.agents import make_approver
+from domain.agents import AgentLoop, PendingApprovals, make_approver, make_pending_approver
 from domain.agents._internal.multi import MultiAgentOrchestrator
 from domain.agents._internal.protocol import ToolCall
+from domain.agents._internal.tools import ToolParam, ToolSpec
 
 
 def _call(name: str, **args) -> ToolCall:
@@ -172,3 +174,155 @@ async def test_multi_async_without_approver_refuses(fake_registry):
     orch = MultiAgentOrchestrator()
     assert await orch._async_try_execute_tool("transformers", ["web_search"]) is None
     assert fake_registry.executed == []
+
+
+# ── Pending approvals (one-way stream bridge) ───────────────────────────
+
+
+async def _unused_execute(**kwargs):
+    return {}
+
+
+def _approval_spec(name: str, param: str) -> ToolSpec:
+    return ToolSpec(
+        name=name,
+        description=f"fake {name}",
+        parameters=[ToolParam(param, "string", param, required=True)],
+        execute=_unused_execute,
+        requires_approval=True,
+    )
+
+
+class _LoopResult:
+    def __init__(self, output: str = "tool output", error: str | None = None):
+        self.output = output
+        self.error = error
+
+
+class _LoopRegistry:
+    """Minimal ToolRegistry double for AgentLoop.run (list/get/execute)."""
+
+    def __init__(self, specs):
+        self._specs = {s.name: s for s in specs}
+        self.executed: list[tuple[str, dict, object]] = []
+
+    def list_tools(self):
+        return [{"name": name} for name in self._specs]
+
+    def get(self, name: str):
+        return self._specs.get(name)
+
+    async def execute(self, name: str, args: dict, approve=None):
+        self.executed.append((name, args, approve))
+        return _LoopResult()
+
+
+async def _drive(registry, approve, planner):
+    async def _infer(messages, specs):
+        return "All done."
+
+    return [
+        ev
+        async for ev in AgentLoop().run(
+            "do the thing", infer=_infer, tools=registry, approve=approve, planner=planner
+        )
+    ]
+
+
+async def _await_pending(pending: PendingApprovals, run_id: str) -> None:
+    for _ in range(200):
+        if pending.is_pending(run_id):
+            return
+        await asyncio.sleep(0.005)
+    raise AssertionError(f"approval for {run_id} never became pending")
+
+
+def _planner_for(call: ToolCall):
+    async def planner(task: str):
+        return [call]
+
+    return planner
+
+
+async def test_pending_grant_lets_tool_execute_after_request_frame():
+    pending = PendingApprovals()
+    registry = _LoopRegistry([_approval_spec("run_code", "code")])
+    approve = make_pending_approver(pending, "run-1", timeout_s=5)
+    planner = _planner_for(_call("run_code", code="print(1)"))
+
+    drive = asyncio.create_task(_drive(registry, approve, planner))
+    await _await_pending(pending, "run-1")
+    assert pending.resolve("run-1", True) is True
+    events = await asyncio.wait_for(drive, 5)
+
+    kinds = [e.kind for e in events]
+    assert kinds.index("approval_requested") < kinds.index("tool_result")
+    requested = events[kinds.index("approval_requested")]
+    assert requested.payload["name"] == "run_code"
+    assert requested.payload["args"] == {"code": "print(1)"}
+    assert [name for name, _args, _approve in registry.executed] == ["run_code"]
+    assert events[-1].kind == "final"
+
+
+async def test_pending_deny_refuses_tool_with_approval_denied_error():
+    pending = PendingApprovals()
+    registry = _LoopRegistry([_approval_spec("run_code", "code")])
+    approve = make_pending_approver(pending, "run-1", timeout_s=5)
+    planner = _planner_for(_call("run_code", code="print(1)"))
+
+    drive = asyncio.create_task(_drive(registry, approve, planner))
+    await _await_pending(pending, "run-1")
+    assert pending.resolve("run-1", False) is True
+    events = await asyncio.wait_for(drive, 5)
+
+    result = next(e for e in events if e.kind == "tool_result")
+    assert result.payload["error"].startswith("approval denied")
+    assert registry.executed == []
+
+
+async def test_pending_timeout_denies_fail_closed():
+    pending = PendingApprovals()
+    registry = _LoopRegistry([_approval_spec("run_code", "code")])
+    approve = make_pending_approver(pending, "run-1", timeout_s=0.05)
+    planner = _planner_for(_call("run_code", code="print(1)"))
+
+    events = await _drive(registry, approve, planner)
+
+    result = next(e for e in events if e.kind == "tool_result")
+    assert result.payload["error"].startswith("approval denied")
+    assert registry.executed == []
+    assert pending.is_pending("run-1") is False
+
+
+async def test_pending_auto_allows_read_only_set_without_waiting():
+    pending = PendingApprovals()
+    registry = _LoopRegistry([_approval_spec("web_search", "query")])
+    approve = make_pending_approver(pending, "run-1", timeout_s=5)
+    planner = _planner_for(_call("web_search", query="cats"))
+
+    events = await _drive(registry, approve, planner)
+
+    kinds = [e.kind for e in events]
+    # Frame-first semantics: the request frame precedes the (instant) grant.
+    assert kinds.index("approval_requested") < kinds.index("tool_result")
+    assert [name for name, _args, _approve in registry.executed] == ["web_search"]
+    assert pending.is_pending("run-1") is False
+
+
+async def test_sync_approver_still_gates_through_loop():
+    registry = _LoopRegistry([_approval_spec("run_code", "code")])
+    planner = _planner_for(_call("run_code", code="print(1)"))
+
+    events = await _drive(registry, make_approver(mode="deny"), planner)
+
+    kinds = [e.kind for e in events]
+    assert "approval_requested" in kinds
+    result = next(e for e in events if e.kind == "tool_result")
+    assert result.payload["error"].startswith("approval denied")
+    assert registry.executed == []
+
+
+async def test_pending_resolve_without_waiter_is_false():
+    pending = PendingApprovals()
+    assert pending.resolve("no-such-run", True) is False
+    assert pending.is_pending("no-such-run") is False
