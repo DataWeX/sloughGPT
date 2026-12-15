@@ -2,40 +2,18 @@
 import { notify } from '@/lib/notify'
 
 import { useEffect, useState } from 'react'
-import { useLiveStatus, type StartupStage, type HookStatus } from '@/hooks/useLiveStatus'
+import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
 import { BrandMark } from '@/components/brand/BrandMark'
+import { HOOK_LABELS, STAGE_LABELS, STAGE_ORDER } from './startup-labels'
 import { probeBackendAndRevalidate } from '@/lib/backend-retry'
 import { logStateEvent } from '@/lib/state-events'
 import { cn } from '@/lib/utils'
-
-const STAGE_LABELS: Record<StartupStage, string> = {
-  init: 'Initializing',
-  critical: 'Starting core services',
-  ready: 'Loading AI model',
-  background: 'Almost ready',
-  unknown: 'Connecting',
-}
-
-const STAGE_ORDER: StartupStage[] = ['init', 'critical', 'ready', 'background']
 
 const STUCK_TIMEOUT_MS = 8_000
 
 // No-progress bound for the whole boot path: any stage transition or model-%
 // advance restarts the clock (see progressKey below).
 const STALL_TIMEOUT_MS = 20_000
-
-const HOOK_LABELS: Record<string, string> = {
-  db_pool: 'Database',
-  model_load: 'AI Model',
-  core_routers: 'API Routes',
-  model_ready: 'Model Warmup',
-  training_restore: 'Training',
-  wandb: 'Experiment Tracking',
-  multimodal: 'Multimodal',
-  metrics: 'Metrics',
-  autotrainer: 'Auto Trainer',
-  rag_ingest: 'RAG Ingestion',
-}
 
 export function StartupOverlay() {
   const {
