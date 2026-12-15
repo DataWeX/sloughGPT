@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "a50a062017473f88590285cd4d3c37b9d5f30be7",
+    "recorded_commit": "adce4662f5079056bcf63d547d07986eab6b8e15",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -38,7 +38,7 @@
       ],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
-      "tree_hash": "b45912f673787f27f05efb43a625ed0c136803e9"
+      "tree_hash": "73f8179d427af68ae5e77c2d8657f11c48032323"
     },
     "ai_personality": {
       "class": "feature",
@@ -451,7 +451,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "3b22c3ffe8004e58c99ec546ec7a07e91317ac71"
+      "tree_hash": "e27f849ef34f499a66c18518b60da8e00930dcbf"
     },
     "slolib": {
       "class": "core-capability",
