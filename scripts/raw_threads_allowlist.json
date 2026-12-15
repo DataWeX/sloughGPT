@@ -949,6 +949,51 @@
       "reason": "stage-4 grandfathered async escape: micro-I/O / short compute stays per the duration rule (charter stage 4)",
       "kind": "grandfathered",
       "count": 2
+    },
+    "apps/api/server/routers/planner.py::get_board": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: board read",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::move_card": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: card move (incl. batch note-status sync)",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::transition_card": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: card column transition (incl. batch note-status sync)",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::list_notes": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: notes list",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::get_note": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: note read",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::create_note": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: note create",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::update_note": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: note update",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::delete_note": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: note delete",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "apps/api/server/routers/planner.py::sync_notes": {
+      "reason": "stage-4 async escape: sync PlannerStore call rides asyncio.to_thread at the explicit async seam (AGENTS.md execution philosophy — one-off blocking call off the event loop; planner journal I/O is micro, stays per the duration rule); site added by the planner batch-sync slice on kilo/lucky-river-c9t without an entry, recorded here as a reviewed drive-by; handler: notes-to-board sync",
+      "kind": "grandfathered",
+      "count": 1
     }
   }
 }

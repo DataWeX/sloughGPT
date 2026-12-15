@@ -539,10 +539,10 @@ export function StartupOverlay() {
         {allHooks.length > 0 && (
           <div className="mb-4 w-48">
             <div className="mb-1.5 flex items-baseline justify-between">
-              <span className="text-[10px] font-semibold tracking-wider text-term-text-dim uppercase">
+              <span className="text-[11px] font-semibold tracking-wider text-term-text-dim uppercase">
                 Backend components
               </span>
-              <span className="font-mono text-[10px] text-term-text-dim">
+              <span className="font-mono text-[11px] text-term-text-dim">
                 {hooksReady}/{allHooks.length} ready
               </span>
             </div>
@@ -564,10 +564,10 @@ export function StartupOverlay() {
             glance without scanning every row. */}
         <div className="mb-4 w-48">
           <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-[10px] font-semibold tracking-wider text-term-text-dim uppercase">
+            <span className="text-[11px] font-semibold tracking-wider text-term-text-dim uppercase">
               App modules
             </span>
-            <span className="font-mono text-[10px] text-term-text-dim" aria-live="polite">
+            <span className="font-mono text-[11px] text-term-text-dim" aria-live="polite">
               {featuresSettled} of {FEATURE_COMPONENTS.length} loaded
             </span>
           </div>

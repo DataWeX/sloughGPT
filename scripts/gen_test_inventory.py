@@ -133,8 +133,14 @@ ENVIRONMENTS: list[dict[str, str]] = [
 
 WEB_ROOTS = ["apps/web", "packages/strui", "packages/sdk-ts", "apps/mobile"]
 WEB_PATTERNS = [
-    "*.test.ts", "*.test.tsx", "*.test.js", "*.test.jsx",
-    "*.spec.ts", "*.spec.tsx", "*.spec.js", "*.spec.jsx",
+    "*.test.ts",
+    "*.test.tsx",
+    "*.test.js",
+    "*.test.jsx",
+    "*.spec.ts",
+    "*.spec.tsx",
+    "*.spec.js",
+    "*.spec.jsx",
 ]
 CASE_RE = re.compile(r"(?<![\w.])(?:test|it)\s*(?:\.\s*(?:skip|only|todo|each))?\s*\(")
 FEATURE_RE = re.compile(r"FEATURE:")
@@ -142,9 +148,7 @@ FEATURE_RE = re.compile(r"FEATURE:")
 
 def _scope_dups(body, scope: str, rel: str, out: list[str]) -> None:
     seen = Counter(
-        n.name
-        for n in body
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        n.name for n in body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
     )
     for name, count in seen.items():
         if count > 1:
@@ -277,9 +281,7 @@ def collect_flows(root: Path) -> list[str]:
         return []
     tree = ast.parse(flows_py.read_text(encoding="utf-8", errors="replace"))
     return sorted(
-        n.name
-        for n in tree.body
-        if isinstance(n, ast.FunctionDef) and n.name.startswith("flow_")
+        n.name for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("flow_")
     )
 
 
@@ -333,7 +335,9 @@ def render(stats: dict) -> str:
     lines.append("| Area | Files | Definitions |")
     lines.append("| --- | ---: | ---: |")
     for area, v in sorted(py["areas"].items(), key=lambda kv: (-kv[1]["defs"], kv[0])):
-        lines.append(f"| `tests/{'' if area == '(root)' else area + '/'}` | {v['files']} | {v['defs']} |")
+        lines.append(
+            f"| `tests/{'' if area == '(root)' else area + '/'}` | {v['files']} | {v['defs']} |"
+        )
     lines.append("")
     lines.append("Largest files:")
     lines.append("")
@@ -360,10 +364,14 @@ def render(stats: dict) -> str:
     lines.append("")
     lines.append("## Known gaps (baseline-shrink list)")
     lines.append("")
-    lines.append(f"- Shadowed definitions (defined >1× in one scope, earlier never collected): {len(py['shadowed'])}")
+    lines.append(
+        f"- Shadowed definitions (defined >1× in one scope, earlier never collected): {len(py['shadowed'])}"
+    )
     for s in py["shadowed"]:
         lines.append(f"  - `{s}`")
-    lines.append(f"- Zero-test files (`test_*.py` with no test functions): {len(py['zero_def_files'])}")
+    lines.append(
+        f"- Zero-test files (`test_*.py` with no test functions): {len(py['zero_def_files'])}"
+    )
     for z in py["zero_def_files"]:
         lines.append(f"  - `{z}`")
     lines.append(f"- Root/core-py twin pairs: {len(py['twins'])}")

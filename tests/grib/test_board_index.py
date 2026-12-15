@@ -35,7 +35,9 @@ def store(tmp_path):
 
 def _seed(store: PlannerStore) -> None:
     store.add_card("Port readers to MogDB", column="done", priority="high", tags=["mogdb"])
-    store.add_card("Write index tests", column="doing", priority="medium", tags=["testing", "mogdb"])
+    store.add_card(
+        "Write index tests", column="doing", priority="medium", tags=["testing", "mogdb"]
+    )
     store.add_card("Design doc", column="inbox", priority="low", tags=["docs"])
 
 

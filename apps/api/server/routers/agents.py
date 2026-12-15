@@ -145,7 +145,7 @@ class AgentsRouter:
 
     def __init__(self):
         self.router = APIRouter(prefix="/agents", tags=["agents"])
-        from domain.agents._internal.approver import PendingApprovals
+        from domain.agents import PendingApprovals
 
         # Parked interactive-approval decisions for in-flight /loop and
         # /orchestrate runs, settled by POST /loop/approve and
@@ -409,9 +409,7 @@ class AgentsRouter:
                             serialize=True,
                         )
                     else:
-                        approve = make_approver(
-                            mode="auto", auto_tools=req.auto_approve_tools
-                        )
+                        approve = make_approver(mode="auto", auto_tools=req.auto_approve_tools)
                     # Sync sink (the async gate calls it in-loop): approval
                     # events queue here and are yielded as APPROVAL_REQUESTED
                     # frames while the level's tasks keep running.
@@ -452,7 +450,11 @@ class AgentsRouter:
                         stream="agent-orchestrate",
                         phase="PLAN",
                         status="working",
-                        data={"goal": req.goal, "run_id": run_id, "approval_run_id": approval_run_id},
+                        data={
+                            "goal": req.goal,
+                            "run_id": run_id,
+                            "approval_run_id": approval_run_id,
+                        },
                         message="Planning orchestration...",
                     )
 
@@ -774,7 +776,9 @@ class AgentsRouter:
         fail-closed timeout remains the authority on the outcome then.
         """
         resolved = self._pending_approvals.resolve(req.run_id, req.approved)
-        return {"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
+        return success_response(
+            data={"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
+        )
 
     @endpoint("agents.resolve_orchestrate_approval")
     async def resolve_orchestrate_approval(
@@ -791,7 +795,9 @@ class AgentsRouter:
         timeout remains the authority on the outcome then.
         """
         resolved = self._pending_approvals.resolve(req.run_id, req.approved)
-        return {"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
+        return success_response(
+            data={"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
+        )
 
     @endpoint("agents.list_runs")
     async def list_runs(self, limit: int = 20) -> dict:

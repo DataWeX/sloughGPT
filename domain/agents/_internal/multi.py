@@ -546,12 +546,20 @@ class MultiAgentOrchestrator:
         import asyncio
 
         try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                return None
+            asyncio.get_running_loop()
+            return None  # already on a running loop — the sync path cannot block it
+        except RuntimeError:
+            pass
+        # Fresh loop per call: the ambient current loop may be closed by an
+        # earlier async test/run (get_event_loop would hand back the dead
+        # loop and every execute would silently fail closed to None).
+        loop = asyncio.new_event_loop()
+        try:
             result = loop.run_until_complete(registry.execute(tool_name, args, approve=approve_arg))
         except Exception:
             return None
+        finally:
+            loop.close()
         if result.success:
             return result.output
         return None

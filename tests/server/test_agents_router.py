@@ -634,9 +634,7 @@ class TestOrchestrate:
                         "args": {"code": "print(1)"},
                     }
                 )
-                decision = await self._approve(
-                    ToolCall(name="run_code", args={"code": "print(1)"})
-                )
+                decision = await self._approve(ToolCall(name="run_code", args={"code": "print(1)"}))
                 return "ran-ok" if decision else "refused-no"
 
             async def _async_compose(self, goal, tasks):
@@ -690,17 +688,13 @@ class TestOrchestrate:
             assert resolved is True, "approval never became pending/resolved"
             return text
 
-    async def test_orchestrate_interactive_approval_grant_via_endpoint(
-        self, app, interactive_orch
-    ):
+    async def test_orchestrate_interactive_approval_grant_via_endpoint(self, app, interactive_orch):
         text = await self._drive_orchestrate_interactive(app, "orch-grant-1", True)
         assert "orch-grant-1" in text  # approval_run_id echoed in plan frames
         assert "APPROVAL_REQUESTED" in text
         assert "ran-ok" in text
 
-    async def test_orchestrate_interactive_approval_deny_via_endpoint(
-        self, app, interactive_orch
-    ):
+    async def test_orchestrate_interactive_approval_deny_via_endpoint(self, app, interactive_orch):
         text = await self._drive_orchestrate_interactive(app, "orch-deny-1", False)
         assert "APPROVAL_REQUESTED" in text
         assert "refused-no" in text
