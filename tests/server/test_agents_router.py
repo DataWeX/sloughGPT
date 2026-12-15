@@ -580,6 +580,142 @@ class TestOrchestrate:
         assert approve(ToolCall(name="web_search", args={"query": "x"})) is True
         assert approve(ToolCall(name="run_code", args={"code": "x"})) is False
 
+    @pytest.fixture
+    def interactive_orch(self, monkeypatch):
+        """Fake orchestrator that emits approval_requested then parks on the
+        injected (async) approver, like the real async gate."""
+        from types import SimpleNamespace
+
+        from domain.agents._internal.protocol import ToolCall
+
+        class _FakeStore:
+            def start(self, goal, context=""):
+                return "run-store-1"
+
+            def set_tasks(self, *args, **kwargs):
+                pass
+
+            def complete(self, *args, **kwargs):
+                pass
+
+            def fail(self, *args, **kwargs):
+                pass
+
+        class _InteractiveOrch:
+            def __init__(self, agents=None, approve=None, on_event=None):
+                self.agents = agents or {"researcher": SimpleNamespace(name="researcher")}
+                self._approve = approve
+                self._on_event = on_event
+
+            async def _async_plan(self, goal, context=""):
+                return [
+                    SimpleNamespace(
+                        id="t1",
+                        description="run code",
+                        assigned_agent="coder",
+                        status="pending",
+                        result=None,
+                        error=None,
+                        to_dict=lambda: {"id": "t1", "status": "pending"},
+                    )
+                ]
+
+            def _compute_levels(self, tasks):
+                return [[t.id for t in tasks]]
+
+            def _build_dep_context(self, task, task_map, results_ctx):
+                return ""
+
+            async def _async_run_agent(self, task, goal, dep_context=""):
+                self._on_event(
+                    {
+                        "phase": "approval_requested",
+                        "name": "run_code",
+                        "args": {"code": "print(1)"},
+                    }
+                )
+                decision = await self._approve(
+                    ToolCall(name="run_code", args={"code": "print(1)"})
+                )
+                return "ran-ok" if decision else "refused-no"
+
+            async def _async_compose(self, goal, tasks):
+                return "composed"
+
+        monkeypatch.setattr("domain.agents.MultiAgentOrchestrator", _InteractiveOrch)
+        monkeypatch.setattr("domain.agents.get_agent_run_store", lambda: _FakeStore())
+
+    async def _drive_orchestrate_interactive(self, app, run_id, approved) -> str:
+        """Stream /orchestrate while polling /orchestrate/approve (ASGI
+        transport gives the true concurrency the sync TestClient cannot)."""
+        import asyncio
+
+        import httpx
+
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+
+            async def _collect() -> str:
+                async with ac.stream(
+                    "POST",
+                    "/agents/orchestrate",
+                    json={
+                        "goal": "run the code",
+                        "run_id": run_id,
+                        "interactive_approval": True,
+                        "approval_timeout_s": 30,
+                    },
+                ) as resp:
+                    assert resp.status_code == 200
+                    return "".join([chunk async for chunk in resp.aiter_text()])
+
+            async def _resolve_when_pending() -> bool:
+                loop = asyncio.get_running_loop()
+                deadline = loop.time() + 10
+                while loop.time() < deadline:
+                    r = await ac.post(
+                        "/agents/orchestrate/approve",
+                        json={"run_id": run_id, "approved": approved},
+                    )
+                    body = r.json()
+                    payload = body.get("data", body) if isinstance(body, dict) else body
+                    if payload.get("resolved"):
+                        return True
+                    await asyncio.sleep(0.05)
+                return False
+
+            text, resolved = await asyncio.wait_for(
+                asyncio.gather(_collect(), _resolve_when_pending()), timeout=20
+            )
+            assert resolved is True, "approval never became pending/resolved"
+            return text
+
+    async def test_orchestrate_interactive_approval_grant_via_endpoint(
+        self, app, interactive_orch
+    ):
+        text = await self._drive_orchestrate_interactive(app, "orch-grant-1", True)
+        assert "orch-grant-1" in text  # approval_run_id echoed in plan frames
+        assert "APPROVAL_REQUESTED" in text
+        assert "ran-ok" in text
+
+    async def test_orchestrate_interactive_approval_deny_via_endpoint(
+        self, app, interactive_orch
+    ):
+        text = await self._drive_orchestrate_interactive(app, "orch-deny-1", False)
+        assert "APPROVAL_REQUESTED" in text
+        assert "refused-no" in text
+        assert "ran-ok" not in text
+
+    def test_resolve_orchestrate_approval_unknown_run_reports_unresolved(self, client):
+        resp = client.post(
+            "/agents/orchestrate/approve", json={"run_id": "no-such-run", "approved": True}
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        payload = body.get("data", body) if isinstance(body, dict) else body
+        assert payload["resolved"] is False
+        assert payload["run_id"] == "no-such-run"
+
 
 class TestLoopRun:
     """POST /agents/loop — canonical AgentLoop streamed as SSE.

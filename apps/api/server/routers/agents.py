@@ -65,6 +65,36 @@ class OrchestrateRequest(BaseModel):
     agent_ids: list[str] = Field(
         default_factory=list, description="Specific agent IDs to use (empty = all agents)"
     )
+    auto_approve_tools: list[str] | None = Field(
+        default=None,
+        description=(
+            "Approval-requiring tools to auto-approve server-side. "
+            "Omitted = read-only set (web_search); [] = approve none "
+            "(run_code is never in the default set)."
+        ),
+    )
+    interactive_approval: bool = Field(
+        default=False,
+        description=(
+            "Park non-auto approval decisions as pending (APPROVAL_REQUESTED "
+            "frame) for the client to settle via POST /agents/orchestrate/approve "
+            "while the stream stays open. Decisions serialize: concurrent level "
+            "tasks queue for one decision at a time. Omitted = server-side auto policy."
+        ),
+    )
+    approval_timeout_s: float = Field(
+        default=120.0,
+        ge=5,
+        le=300,
+        description="Fail-closed deny when no interactive decision arrives in time.",
+    )
+    run_id: str | None = Field(
+        default=None,
+        description=(
+            "Correlation id for approval resolution; server-generated when "
+            "omitted and echoed as approval_run_id in the plan frames."
+        ),
+    )
 
 
 class LoopRunRequest(BaseModel):
@@ -117,8 +147,9 @@ class AgentsRouter:
         self.router = APIRouter(prefix="/agents", tags=["agents"])
         from domain.agents._internal.approver import PendingApprovals
 
-        # Parked interactive-approval decisions for in-flight /loop runs,
-        # settled by POST /loop/approve (see resolve_loop_approval).
+        # Parked interactive-approval decisions for in-flight /loop and
+        # /orchestrate runs, settled by POST /loop/approve and
+        # POST /orchestrate/approve (see the resolve handlers below).
         self._pending_approvals = PendingApprovals()
         self._register_routes()
 
@@ -142,6 +173,9 @@ class AgentsRouter:
         )
         self.router.add_api_route("/loop", self.run_loop, methods=["POST"], response_model=None)
         self.router.add_api_route("/loop/approve", self.resolve_loop_approval, methods=["POST"])
+        self.router.add_api_route(
+            "/orchestrate/approve", self.resolve_orchestrate_approval, methods=["POST"]
+        )
 
     def _get_system(self):
         """Get the agent system singleton."""
@@ -347,6 +381,7 @@ class AgentsRouter:
                 MultiAgentOrchestrator,
                 get_agent_run_store,
                 make_approver,
+                make_pending_approver,
             )
 
             store = get_agent_run_store()
@@ -355,10 +390,49 @@ class AgentsRouter:
                 """event_stream."""
                 run_id = None
                 try:
-                    # Headless like routines: no human to prompt over SSE —
-                    # auto policy (read-only approval tools only, audited).
-                    approve = make_approver(mode="auto")
-                    orch = MultiAgentOrchestrator(approve=approve)
+                    # Approval policy at the same canonical seam as /loop.
+                    # Default: server-side auto mode, request-scoped allowlist
+                    # (read-only default; decisions audit-logged downstream).
+                    # Interactive: non-auto tools park as pending decisions —
+                    # the orchestrator emits approval_requested (drained onto
+                    # this stream below) and awaits, serialized one decision
+                    # at a time, while the stream stays open; the client
+                    # settles via POST /orchestrate/approve. A FRESH
+                    # orchestrator per run carries the sink/approver state.
+                    approval_run_id = req.run_id or uuid.uuid4().hex
+                    if req.interactive_approval:
+                        approve = make_pending_approver(
+                            self._pending_approvals,
+                            approval_run_id,
+                            timeout_s=req.approval_timeout_s,
+                            auto_tools=req.auto_approve_tools,
+                            serialize=True,
+                        )
+                    else:
+                        approve = make_approver(
+                            mode="auto", auto_tools=req.auto_approve_tools
+                        )
+                    # Sync sink (the async gate calls it in-loop): approval
+                    # events queue here and are yielded as APPROVAL_REQUESTED
+                    # frames while the level's tasks keep running.
+                    approval_events: asyncio.Queue = asyncio.Queue()
+
+                    def _approval_frame(approval_ev: dict) -> str:
+                        return sse_event(
+                            stream="agent-orchestrate",
+                            phase="APPROVAL_REQUESTED",
+                            status="working",
+                            data={
+                                "name": approval_ev.get("name"),
+                                "args": approval_ev.get("args"),
+                                "run_id": approval_run_id,
+                            },
+                            message=f"Approval requested: {approval_ev.get('name')}",
+                        )
+
+                    orch = MultiAgentOrchestrator(
+                        approve=approve, on_event=approval_events.put_nowait
+                    )
                     # Filter agents if specific IDs provided
                     if req.agent_ids:
                         filtered = {
@@ -367,14 +441,18 @@ class AgentsRouter:
                             if k in req.agent_ids or v.name in req.agent_ids
                         }
                         if filtered:
-                            orch = MultiAgentOrchestrator(agents=filtered, approve=approve)
+                            orch = MultiAgentOrchestrator(
+                                agents=filtered,
+                                approve=approve,
+                                on_event=approval_events.put_nowait,
+                            )
                     run_id = store.start(req.goal, req.context or "")
                     safe_audit_log("agent.orchestrate", resource=run_id, detail=req.goal[:200])
                     yield sse_event(
                         stream="agent-orchestrate",
                         phase="PLAN",
                         status="working",
-                        data={"goal": req.goal, "run_id": run_id},
+                        data={"goal": req.goal, "run_id": run_id, "approval_run_id": approval_run_id},
                         message="Planning orchestration...",
                     )
 
@@ -400,7 +478,12 @@ class AgentsRouter:
                         stream="agent-orchestrate",
                         phase="PLAN",
                         status="success",
-                        data={"tasks": task_dicts, "task_count": len(tasks), "run_id": run_id},
+                        data={
+                            "tasks": task_dicts,
+                            "task_count": len(tasks),
+                            "run_id": run_id,
+                            "approval_run_id": approval_run_id,
+                        },
                         message=f"Planned {len(tasks)} subtasks",
                     )
 
@@ -474,9 +557,31 @@ class AgentsRouter:
                                     message=f"Failed: {task.description}",
                                 )
 
-                        events = await asyncio.gather(
-                            *[run_and_yield(tid) for tid in task_ids], return_exceptions=True
-                        )
+                        # Run the level concurrently while draining approval
+                        # events onto the stream: an interactive decision
+                        # parks its task, and the APPROVAL_REQUESTED frame
+                        # must reach the client NOW for it to settle.
+                        async def _run_level() -> list:
+                            return await asyncio.gather(
+                                *[run_and_yield(tid) for tid in task_ids],
+                                return_exceptions=True,
+                            )
+
+                        gather_task = asyncio.create_task(_run_level())
+                        while not gather_task.done():
+                            try:
+                                approval_ev = await asyncio.wait_for(
+                                    approval_events.get(), timeout=0.1
+                                )
+                            except TimeoutError:
+                                if await request.is_disconnected():
+                                    gather_task.cancel()
+                                    return
+                                continue
+                            yield _approval_frame(approval_ev)
+                        events = gather_task.result()
+                        while not approval_events.empty():
+                            yield _approval_frame(approval_events.get_nowait())
                         for ev in events:
                             if isinstance(ev, str):
                                 yield ev
@@ -667,6 +772,23 @@ class AgentsRouter:
         ``resolved`` is False when no decision is pending for the run (it
         already timed out, was settled, or never existed) — the stream's
         fail-closed timeout remains the authority on the outcome then.
+        """
+        resolved = self._pending_approvals.resolve(req.run_id, req.approved)
+        return {"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
+
+    @endpoint("agents.resolve_orchestrate_approval")
+    async def resolve_orchestrate_approval(
+        self,
+        req: LoopApproveRequest,
+        auth_user: dict = Depends(require_auth_if_enabled),
+    ) -> dict:
+        """Settle one parked interactive-approval decision for an orchestrate run.
+
+        Same store and contract as ``/loop/approve`` (one pending decision
+        at a time per run — the orchestrator serializes). ``resolved`` is
+        False when no decision is pending for the run (it already timed
+        out, was settled, or never existed) — the stream's fail-closed
+        timeout remains the authority on the outcome then.
         """
         resolved = self._pending_approvals.resolve(req.run_id, req.approved)
         return {"run_id": req.run_id, "approved": req.approved, "resolved": resolved}
