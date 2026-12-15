@@ -200,6 +200,15 @@ _CHAIN_FIELDS = ("chain_index", "chain_prev", "chain_hash")
 _UNHASHED_FIELDS = _CHAIN_FIELDS + ("rev",)
 
 
+def _chain_payload(card: Card) -> dict[str, Any]:
+    return {k: v for k, v in card.to_dict().items() if k not in _UNHASHED_FIELDS}
+
+
+def _hash_payload(payload: dict[str, Any], prev_hash: str) -> str:
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256((prev_hash + "\x00" + blob).encode()).hexdigest()
+
+
 def chain_hash_for(card: Card, prev_hash: str) -> str:
     """Canonical chain hash: sha256(prev ‖ chain-fields-stripped payload).
 
@@ -208,10 +217,30 @@ def chain_hash_for(card: Card, prev_hash: str) -> str:
     The ``rev`` counter is excluded for forward compatibility (see
     ``_UNHASHED_FIELDS``); the content it counts *is* hashed, so tampering
     with a card's text is still caught.
+
+    This hashes the card's CURRENT (in-memory) content — the form a write
+    seals. Verification of a not-yet-migrated board must use
+    :func:`stored_hash_for` instead.
     """
-    payload = {k: v for k, v in card.to_dict().items() if k not in _UNHASHED_FIELDS}
-    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256((prev_hash + "\x00" + blob).encode()).hexdigest()
+    return _hash_payload(_chain_payload(card), prev_hash)
+
+
+def stored_hash_for(card: Card, prev_hash: str) -> str:
+    """Chain hash recomputed over the card AS STORED on disk.
+
+    ``load_board`` canonicalizes legacy column names in memory (``todo`` →
+    ``ready``); the stored hashes still seal the legacy spelling until the
+    board migrates persistently on its next save. Verifying the canonical
+    form against those seals would flag every legacy card as mutated —
+    the read-view normalization must not enter the tamper-evidence check.
+    ``load_board`` records the stored spelling on ``card._stored_column``;
+    cards built any other way verify against their current content.
+    """
+    payload = _chain_payload(card)
+    stored_column = getattr(card, "_stored_column", None)
+    if stored_column is not None and "column" in payload:
+        payload["column"] = stored_column
+    return _hash_payload(payload, prev_hash)
 
 
 # ── Store ────────────────────────────────────────────────────────────────
@@ -672,6 +701,9 @@ class PlannerStore:
         fallback = "ready" if "ready" in declared_set else (declared[0] if declared else "ready")
         renamed: dict[str, int] = {}
         for card in board.cards:
+            # Remember the on-disk spelling: chain verification seals the
+            # stored form (see stored_hash_for), writes seal this one.
+            card._stored_column = card.column  # type: ignore[attr-defined]
             canonical = config.normalize_column_name(card.column)
             if canonical != card.column:
                 renamed[card.column] = renamed.get(card.column, 0) + 1
@@ -1287,6 +1319,13 @@ class PlannerStore:
         matches its predecessor's stored hash, and every card is chained.
         A mutated card is flagged at its own index — untouched successors
         keep verifying against their stored (stale) predecessor hash.
+
+        Column spelling is equivalence-classed (see ``stored_hash_for``):
+        the stored seal matches if it hashes either the as-stored legacy
+        spelling (pre-migration board) or the canonical spelling the
+        current vocabulary reads (post-migration board, or a spelling-only
+        hand edit). Writes always seal the canonical form, so the two
+        acceptance forms converge on the next save.
         """
         cards = self.load_board().cards
         broken: set[int] = set()
@@ -1298,7 +1337,10 @@ class PlannerStore:
             if card.chain_index < 0:
                 broken.add(-1)
                 continue
-            if card.chain_prev != prev or card.chain_hash != chain_hash_for(card, prev):
+            if card.chain_prev != prev or card.chain_hash not in (
+                stored_hash_for(card, prev),
+                chain_hash_for(card, prev),
+            ):
                 broken.add(card.chain_index)
             prev = card.chain_hash
         return sorted(broken)
