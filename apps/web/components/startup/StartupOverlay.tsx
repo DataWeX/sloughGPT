@@ -1,7 +1,7 @@
 'use client'
 import { notify } from '@/lib/notify'
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
 import { Check, Loader2, X } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
@@ -28,20 +28,28 @@ type FeatureState = 'queued' | 'loading' | 'ok' | 'error' | 'skipped'
 
 const FEATURE_LOAD_TIMEOUT_MS = 3_000
 const FEATURE_CONCURRENCY = 2
+/** Preloads start at browser idle (bounded), never competing with first paint. */
+const FEATURE_IDLE_TIMEOUT_MS = 1_500
 
 /**
  * Preload every feature's route module like boot work, not a firehose:
  * at most FEATURE_CONCURRENCY loads in flight, one underlying load per
  * path (Chat/Talk share a module), each bounded by a timeout, and skipped
- * entirely on Save-Data connections. States land via `onState`.
+ * entirely on constrained connections (Save-Data / slow-2g / 2g).
+ * States land via `onState`.
  */
 async function preloadFeatureModules(
   isCancelled: () => boolean,
   onState: (id: string, state: Exclude<FeatureState, 'queued'>) => void,
 ): Promise<void> {
-  const saveData =
-    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-  if (saveData) {
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection
+  const constrained =
+    connection?.saveData === true ||
+    connection?.effectiveType === 'slow-2g' ||
+    connection?.effectiveType === '2g'
+  if (constrained) {
     for (const feature of FEATURE_COMPONENTS) onState(feature.id, 'skipped')
     return
   }
@@ -99,6 +107,80 @@ function StatusIcon({ status }: { status: ComponentStatus }) {
     return <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
   return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
 }
+
+// Rows are memoized on PRIMITIVE props (status string, duration number), so
+// one hook/feature transitioning re-renders only its own row — not the list.
+const HookRow = memo(function HookRow({
+  name,
+  status,
+  durationSeconds,
+}: {
+  name: string
+  status: HookStatus['status']
+  durationSeconds: number
+}) {
+  return (
+    <li className="flex items-center gap-2 text-[11px]">
+      <StatusIcon status={status} />
+      <span
+        className={
+          status === 'ok'
+            ? 'text-term-text-muted'
+            : status === 'running'
+              ? 'text-term-text'
+              : 'text-term-text-dim'
+        }
+      >
+        {HOOK_LABELS[name] ?? name}
+      </span>
+      {status === 'ok' && durationSeconds > 0 && (
+        <span className="ml-auto font-mono text-term-text-dim">{durationSeconds}s</span>
+      )}
+      {status === 'running' && <span className="ml-auto text-term-text-dim">loading…</span>}
+    </li>
+  )
+})
+
+const FeatureRow = memo(function FeatureRow({
+  label,
+  state,
+}: {
+  label: string
+  state: FeatureState
+}) {
+  return (
+    <li className="flex items-center gap-2 text-[11px]">
+      <StatusIcon
+        status={
+          state === 'ok'
+            ? 'ok'
+            : state === 'error'
+              ? 'error'
+              : state === 'loading'
+                ? 'running'
+                : 'pending'
+        }
+      />
+      <span
+        className={
+          state === 'ok'
+            ? 'text-term-text-muted'
+            : state === 'error'
+              ? 'text-destructive'
+              : state === 'loading'
+                ? 'text-term-text'
+                : 'text-term-text-dim'
+        }
+      >
+        {label}
+      </span>
+      {state === 'loading' && <span className="ml-auto text-term-text-dim">loading…</span>}
+      {state === 'queued' && <span className="ml-auto text-term-text-dim">queued</span>}
+      {state === 'skipped' && <span className="ml-auto text-term-text-dim">skipped</span>}
+      {state === 'error' && <span className="ml-auto text-destructive">failed</span>}
+    </li>
+  )
+})
 
 /**
  * App-shaped skeleton ghosted underneath the status card — startup reads as
@@ -269,16 +351,60 @@ export function StartupOverlay() {
   const [featureStates, setFeatureStates] = useState<Record<string, FeatureState>>({})
   useEffect(() => {
     let cancelled = false
-    void preloadFeatureModules(
-      () => cancelled,
-      (id, state) => {
-        if (!cancelled) setFeatureStates((prev) => ({ ...prev, [id]: state }))
-      },
-    )
+    // Start at browser idle (bounded by FEATURE_IDLE_TIMEOUT_MS): chunk
+    // fetch+parse must not compete with first paint / the health stream.
+    // Fallback where requestIdleCallback is unavailable: next macrotask.
+    let idleId: number | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const start = () => {
+      if (cancelled) return
+      void preloadFeatureModules(
+        () => cancelled,
+        (id, state) => {
+          if (!cancelled) setFeatureStates((prev) => ({ ...prev, [id]: state }))
+        },
+      )
+    }
+    const ric = (
+      window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+        cancelIdleCallback?: (id: number) => void
+      }
+    ).requestIdleCallback
+    if (ric) {
+      idleId = ric.call(window, start, { timeout: FEATURE_IDLE_TIMEOUT_MS })
+    } else {
+      timer = setTimeout(start, 0)
+    }
     return () => {
       cancelled = true
+      if (idleId !== undefined) window.cancelIdleCallback?.(idleId)
+      if (timer) clearTimeout(timer)
     }
   }, [])
+
+  // Memoized derivations: health pushes re-render this overlay every few
+  // seconds, but hook/feature lists only change when their source does.
+  const { allHooks, hooksReady, completedHooks } = useMemo(() => {
+    const all = Object.values(startupHooks)
+    return {
+      allHooks: all,
+      hooksReady: all.filter((h) => h.status === 'ok').length,
+      // Timing breakdown — ALL completed hooks, slowest first (collapsed by
+      // default, so completeness costs the glance nothing).
+      completedHooks: all
+        .filter((h: HookStatus) => h.status === 'ok' && h.duration_seconds > 0)
+        .sort((a: HookStatus, b: HookStatus) => b.duration_seconds - a.duration_seconds),
+    }
+  }, [startupHooks])
+  const featuresSettled = useMemo(
+    () =>
+      FEATURE_COMPONENTS.filter((f) => {
+        const s = featureStates[f.id] ?? 'queued'
+        return s === 'ok' || s === 'error' || s === 'skipped'
+      }).length,
+    [featureStates],
+  )
 
   if (!visible) return null
 
@@ -291,24 +417,9 @@ export function StartupOverlay() {
         : 0.1
   const progressPct = Math.min(100, Math.round(progress * 100))
 
-  // Completed hooks for the timing breakdown — ALL of them, slowest first.
-  // (Was top-5 only, which hid the rest of boot; the breakdown stays
-  // collapsed by default, so completeness costs the glance nothing.)
-  const completedHooks = Object.values(startupHooks)
-    .filter((h: HookStatus) => h.status === 'ok' && h.duration_seconds > 0)
-    .sort((a: HookStatus, b: HookStatus) => b.duration_seconds - a.duration_seconds)
-
-  // Every component the boot checks, in registration (boot) order — the
-  // checklist the card renders: pending / running / ok / error per component.
-  const allHooks = Object.values(startupHooks)
-  const hooksReady = allHooks.filter((h) => h.status === 'ok').length
-
-  // App-module summary for the section header: settled = ok/error/skipped.
+  // App-module summary for the section header: settled = ok/error/skipped
+  // (count memoized above; the % is a single division, computed here).
   const featureStateOf = (id: string): FeatureState => featureStates[id] ?? 'queued'
-  const featuresSettled = FEATURE_COMPONENTS.filter((f) => {
-    const s = featureStateOf(f.id)
-    return s === 'ok' || s === 'error' || s === 'skipped'
-  }).length
   const featuresPct =
     FEATURE_COMPONENTS.length > 0
       ? Math.round((featuresSettled / FEATURE_COMPONENTS.length) * 100)
@@ -437,39 +548,12 @@ export function StartupOverlay() {
             </div>
             <ul aria-label="Components" className="space-y-1">
               {allHooks.map((hook: HookStatus) => (
-                <li key={hook.name} className="flex items-center gap-2 text-[11px]">
-                  {hook.status === 'ok' ? (
-                    <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
-                  ) : hook.status === 'running' ? (
-                    <Loader2
-                      aria-hidden
-                      className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
-                    />
-                  ) : hook.status === 'error' || hook.status === 'timeout' ? (
-                    <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
-                  ) : (
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
-                  )}
-                  <span
-                    className={
-                      hook.status === 'ok'
-                        ? 'text-term-text-muted'
-                        : hook.status === 'running'
-                          ? 'text-term-text'
-                          : 'text-term-text-dim'
-                    }
-                  >
-                    {HOOK_LABELS[hook.name] ?? hook.name}
-                  </span>
-                  {hook.status === 'ok' && hook.duration_seconds > 0 && (
-                    <span className="ml-auto font-mono text-term-text-dim">
-                      {hook.duration_seconds}s
-                    </span>
-                  )}
-                  {hook.status === 'running' && (
-                    <span className="ml-auto text-term-text-dim">loading…</span>
-                  )}
-                </li>
+                <HookRow
+                  key={hook.name}
+                  name={hook.name}
+                  status={hook.status}
+                  durationSeconds={hook.duration_seconds}
+                />
               ))}
             </ul>
           </div>
@@ -501,45 +585,13 @@ export function StartupOverlay() {
             />
           </div>
           <ul aria-label="Features" className="space-y-1">
-            {FEATURE_COMPONENTS.map((feature) => {
-              const state = featureStateOf(feature.id)
-              return (
-                <li key={feature.id} className="flex items-center gap-2 text-[11px]">
-                  <StatusIcon
-                    status={
-                      state === 'ok'
-                        ? 'ok'
-                        : state === 'error'
-                          ? 'error'
-                          : state === 'loading'
-                            ? 'running'
-                            : 'pending'
-                    }
-                  />
-                  <span
-                    className={
-                      state === 'ok'
-                        ? 'text-term-text-muted'
-                        : state === 'error'
-                          ? 'text-destructive'
-                          : state === 'loading'
-                            ? 'text-term-text'
-                            : 'text-term-text-dim'
-                    }
-                  >
-                    {feature.label}
-                  </span>
-                  {state === 'loading' && (
-                    <span className="ml-auto text-term-text-dim">loading…</span>
-                  )}
-                  {state === 'queued' && <span className="ml-auto text-term-text-dim">queued</span>}
-                  {state === 'skipped' && (
-                    <span className="ml-auto text-term-text-dim">skipped</span>
-                  )}
-                  {state === 'error' && <span className="ml-auto text-destructive">failed</span>}
-                </li>
-              )
-            })}
+            {FEATURE_COMPONENTS.map((feature) => (
+              <FeatureRow
+                key={feature.id}
+                label={feature.label}
+                state={featureStateOf(feature.id)}
+              />
+            ))}
           </ul>
         </div>
 
