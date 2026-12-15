@@ -248,6 +248,9 @@ describe('StartupOverlay', () => {
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy()
     // Component checklist shows the checked component by its shared label.
     expect(screen.getByText('Database')).toBeTruthy()
+    // Feature components are listed as loading at startup.
+    expect(screen.getByRole('list', { name: 'Features' })).toBeTruthy()
+    expect(screen.getByText('Kanban')).toBeTruthy()
 
     // The overlay's own controls opt back in — pass-through never eats them.
     expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(

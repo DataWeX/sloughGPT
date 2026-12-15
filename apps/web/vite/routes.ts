@@ -38,6 +38,8 @@ export function globToRoutePath(globPath: string): string {
 export type DiscoveredRoute = {
   path: string
   Component: LazyExoticComponent<ComponentType<Record<string, unknown>>>
+  /** Preload the page chunk without rendering (startup feature checks). */
+  load: () => Promise<unknown>
   /** Nearest loading.tsx at or above the page's directory (Next segment rule). */
   Loading?: ComponentType<Record<string, unknown>>
   /** Nearest error.tsx at or above the page's directory — speaks {error, reset}. */
@@ -92,6 +94,7 @@ function buildRoutes(): DiscoveredRoute[] {
     seen.set(path, {
       path,
       Component: lazy(load),
+      load,
       Loading: resolveCompanion(globPath, loadingIndex),
       ErrorComponent: resolveCompanion(globPath, errorIndex),
     })

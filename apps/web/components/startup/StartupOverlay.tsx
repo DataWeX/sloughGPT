@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
 import { Check, Loader2, X } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
-import { HOOK_LABELS, STAGE_LABELS, STAGE_ORDER } from './startup-labels'
+import { discoveredRoutes } from '@/vite/routes'
+import { FEATURE_COMPONENTS, HOOK_LABELS, STAGE_LABELS, STAGE_ORDER } from './startup-labels'
 import { probeBackendAndRevalidate } from '@/lib/backend-retry'
 import { logStateEvent } from '@/lib/state-events'
 import { cn } from '@/lib/utils'
@@ -15,6 +16,22 @@ const STUCK_TIMEOUT_MS = 8_000
 // No-progress bound for the whole boot path: any stage transition or model-%
 // advance restarts the clock (see progressKey below).
 const STALL_TIMEOUT_MS = 20_000
+
+type ComponentStatus = 'pending' | 'running' | 'ok' | 'error' | 'timeout'
+
+function StatusIcon({ status }: { status: ComponentStatus }) {
+  if (status === 'ok') return <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
+  if (status === 'running')
+    return (
+      <Loader2
+        aria-hidden
+        className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
+      />
+    )
+  if (status === 'error' || status === 'timeout')
+    return <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
+  return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
+}
 
 export function StartupOverlay() {
   const {
@@ -117,6 +134,33 @@ export function StartupOverlay() {
     }
   }, [isReady, connected, startupStage])
 
+  // Feature components: preload each feature's route module once at boot and
+  // track its real load state — the app's features checked the same way the
+  // backend hooks are, and shown loading in the card. (Hooks before the
+  // early return below — order must be stable across renders.)
+  const [featureStates, setFeatureStates] = useState<Record<string, 'pending' | 'ok' | 'error'>>({})
+  useEffect(() => {
+    let cancelled = false
+    for (const feature of FEATURE_COMPONENTS) {
+      const route = discoveredRoutes.find((r) => r.path === feature.path)
+      if (!route) {
+        setFeatureStates((prev) => ({ ...prev, [feature.id]: 'error' }))
+        continue
+      }
+      void route
+        .load()
+        .then(() => {
+          if (!cancelled) setFeatureStates((prev) => ({ ...prev, [feature.id]: 'ok' }))
+        })
+        .catch(() => {
+          if (!cancelled) setFeatureStates((prev) => ({ ...prev, [feature.id]: 'error' }))
+        })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   if (!visible) return null
 
   const isIndeterminate = stageIndex < 0 && startupModelProgress <= 0
@@ -151,7 +195,7 @@ export function StartupOverlay() {
   // Contained panel: startup reads as a card over the (visible) shell, not a
   // full-screen takeover — the app underneath stays legible while booting.
   const panelClassName =
-    'flex w-72 max-w-[calc(100vw-2rem)] flex-col items-center rounded-2xl border border-term-chip/60 bg-term-surface/90 px-6 py-7 shadow-2xl shadow-black/30 backdrop-blur-md'
+    'flex w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] overflow-y-auto flex-col items-center rounded-2xl border border-term-chip/60 bg-term-surface/90 px-6 py-7 shadow-2xl shadow-black/30 backdrop-blur-md'
 
   // "Stuck" is its own variant, not an extra row bolted onto the startup UI.
   // A no-response screen must not also claim progress, so the bar, the detail
@@ -322,6 +366,35 @@ export function StartupOverlay() {
             ))}
           </ul>
         )}
+
+        {/* Feature components — route modules preload-checked at boot */}
+        <ul aria-label="Features" className="mb-4 w-48 space-y-1">
+          {FEATURE_COMPONENTS.map((feature) => {
+            const state = featureStates[feature.id] ?? 'pending'
+            return (
+              <li key={feature.id} className="flex items-center gap-2 text-[11px]">
+                <StatusIcon
+                  status={state === 'ok' ? 'ok' : state === 'error' ? 'error' : 'running'}
+                />
+                <span
+                  className={
+                    state === 'ok'
+                      ? 'text-term-text-muted'
+                      : state === 'error'
+                        ? 'text-destructive'
+                        : 'text-term-text'
+                  }
+                >
+                  {feature.label}
+                </span>
+                {state === 'pending' && (
+                  <span className="ml-auto text-term-text-dim">loading…</span>
+                )}
+                {state === 'error' && <span className="ml-auto text-term-text-dim">failed</span>}
+              </li>
+            )
+          })}
+        </ul>
 
         {/* Own controls: timing details + the always-available exit — the
             overlay informs, it never traps the operator on a slow boot. */}
