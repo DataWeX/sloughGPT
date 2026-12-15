@@ -8,6 +8,7 @@
  * get full fidelity without the floor turning into a log dump. Composed
  * onto the existing /agents workbench (ux/agents), no new route.
  */
+import { memo, useState } from 'react'
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, cn } from '@sloughgpt/strui'
 import { SectionErrorBoundary } from '@/components/SectionErrorBoundary'
 import { StatusBanner } from '@/components/composed/StatusBanner'
@@ -21,7 +22,13 @@ function stepDot(step: LoopStep): string {
   return 'bg-warning animate-pulse'
 }
 
-function StepRow({ step }: { step: LoopStep }) {
+// Memoized: the reducer preserves step object identity ([...steps, next]),
+// so an arriving frame re-renders only the new row — not every prior row.
+// The raw frame is stringified ONLY when expanded (and unmounted on close):
+// previously every row paid JSON.stringify(step.raw) on every render even
+// while collapsed, which is O(n²) bytes over a run.
+const StepRow = memo(function StepRow({ step }: { step: LoopStep }) {
+  const [rawOpen, setRawOpen] = useState(false)
   return (
     <div className="rounded-lg border border-border/40 px-2.5 py-2 text-[11px]">
       <div className="flex items-center gap-2">
@@ -29,15 +36,17 @@ function StepRow({ step }: { step: LoopStep }) {
         <span className="font-medium text-xs">{step.title}</span>
       </div>
       {step.detail && <p className="mt-1 break-words text-muted-foreground">{step.detail}</p>}
-      <details className="mt-1">
+      <details className="mt-1" onToggle={(e) => setRawOpen(e.currentTarget.open)}>
         <summary className="cursor-pointer text-[10px] text-muted-foreground">Raw frame</summary>
-        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 text-[10px] leading-snug">
-          {JSON.stringify(step.raw, null, 2)}
-        </pre>
+        {rawOpen && (
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 text-[10px] leading-snug">
+            {JSON.stringify(step.raw, null, 2)}
+          </pre>
+        )}
       </details>
     </div>
   )
-}
+})
 
 export function AgentLoopCard() {
   const loop = useAgentLoopRun()
