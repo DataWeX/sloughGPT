@@ -251,6 +251,13 @@ describe('StartupOverlay', () => {
     // Feature components are listed as loading at startup.
     expect(screen.getByRole('list', { name: 'Features' })).toBeTruthy()
     expect(screen.getByText('Kanban')).toBeTruthy()
+    // App-modules header: explicit progress for the preload queue.
+    expect(screen.getByText('App modules')).toBeTruthy()
+    expect(screen.getByText(/of 8 loaded/)).toBeTruthy()
+    expect(screen.getByRole('progressbar', { name: 'App modules loading' })).toHaveAttribute(
+      'aria-valuemax',
+      '8',
+    )
 
     // The overlay's own controls opt back in — pass-through never eats them.
     expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(

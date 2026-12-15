@@ -19,6 +19,70 @@ const STALL_TIMEOUT_MS = 20_000
 
 type ComponentStatus = 'pending' | 'running' | 'ok' | 'error' | 'timeout'
 
+// Explicit module-load state — a queued module is NOT loading (only
+// FEATURE_CONCURRENCY run at once), so the UI must not spin for all of them.
+type FeatureState = 'queued' | 'loading' | 'ok' | 'error' | 'skipped'
+
+const FEATURE_LOAD_TIMEOUT_MS = 8_000
+const FEATURE_CONCURRENCY = 2
+
+/**
+ * Preload every feature's route module like boot work, not a firehose:
+ * at most FEATURE_CONCURRENCY loads in flight, one underlying load per
+ * path (Chat/Talk share a module), each bounded by a timeout, and skipped
+ * entirely on Save-Data connections. States land via `onState`.
+ */
+async function preloadFeatureModules(
+  isCancelled: () => boolean,
+  onState: (id: string, state: Exclude<FeatureState, 'queued'>) => void,
+): Promise<void> {
+  const saveData =
+    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+  if (saveData) {
+    for (const feature of FEATURE_COMPONENTS) onState(feature.id, 'skipped')
+    return
+  }
+
+  const byPath = new Map<string, Promise<unknown>>()
+  const loadPath = (path: string): Promise<unknown> => {
+    let pending = byPath.get(path)
+    if (!pending) {
+      const route = discoveredRoutes.find((r) => r.path === path)
+      pending = route ? route.load() : Promise.reject(new Error(`No discovered route for ${path}`))
+      byPath.set(path, pending)
+    }
+    return pending
+  }
+
+  let cursor = 0
+  const worker = async (): Promise<void> => {
+    while (!isCancelled() && cursor < FEATURE_COMPONENTS.length) {
+      const feature = FEATURE_COMPONENTS[cursor++]
+      // Explicit transition queued → loading, so the row spins only while
+      // its module is actually in flight.
+      if (!isCancelled()) onState(feature.id, 'loading')
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([
+          loadPath(feature.path),
+          new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(`Feature load timed out: ${feature.path}`)),
+              FEATURE_LOAD_TIMEOUT_MS,
+            )
+          }),
+        ])
+        if (!isCancelled()) onState(feature.id, 'ok')
+      } catch {
+        if (!isCancelled()) onState(feature.id, 'error')
+      } finally {
+        if (timer) clearTimeout(timer)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: FEATURE_CONCURRENCY }, () => worker()))
+}
+
 function StatusIcon({ status }: { status: ComponentStatus }) {
   if (status === 'ok') return <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
   if (status === 'running')
@@ -138,24 +202,15 @@ export function StartupOverlay() {
   // track its real load state — the app's features checked the same way the
   // backend hooks are, and shown loading in the card. (Hooks before the
   // early return below — order must be stable across renders.)
-  const [featureStates, setFeatureStates] = useState<Record<string, 'pending' | 'ok' | 'error'>>({})
+  const [featureStates, setFeatureStates] = useState<Record<string, FeatureState>>({})
   useEffect(() => {
     let cancelled = false
-    for (const feature of FEATURE_COMPONENTS) {
-      const route = discoveredRoutes.find((r) => r.path === feature.path)
-      if (!route) {
-        setFeatureStates((prev) => ({ ...prev, [feature.id]: 'error' }))
-        continue
-      }
-      void route
-        .load()
-        .then(() => {
-          if (!cancelled) setFeatureStates((prev) => ({ ...prev, [feature.id]: 'ok' }))
-        })
-        .catch(() => {
-          if (!cancelled) setFeatureStates((prev) => ({ ...prev, [feature.id]: 'error' }))
-        })
-    }
+    void preloadFeatureModules(
+      () => cancelled,
+      (id, state) => {
+        if (!cancelled) setFeatureStates((prev) => ({ ...prev, [id]: state }))
+      },
+    )
     return () => {
       cancelled = true
     }
@@ -181,6 +236,18 @@ export function StartupOverlay() {
   // Every component the boot checks, in registration (boot) order — the
   // checklist the card renders: pending / running / ok / error per component.
   const allHooks = Object.values(startupHooks)
+  const hooksReady = allHooks.filter((h) => h.status === 'ok').length
+
+  // App-module summary for the section header: settled = ok/error/skipped.
+  const featureStateOf = (id: string): FeatureState => featureStates[id] ?? 'queued'
+  const featuresSettled = FEATURE_COMPONENTS.filter((f) => {
+    const s = featureStateOf(f.id)
+    return s === 'ok' || s === 'error' || s === 'skipped'
+  }).length
+  const featuresPct =
+    FEATURE_COMPONENTS.length > 0
+      ? Math.round((featuresSettled / FEATURE_COMPONENTS.length) * 100)
+      : 100
 
   // Ambient, not modal: the layer is translucent and click-through, so the
   // shell underneath stays visible AND interactive for the whole boot — the
@@ -328,73 +395,122 @@ export function StartupOverlay() {
 
         {/* Component checklist — every checked component and its live state */}
         {allHooks.length > 0 && (
-          <ul aria-label="Components" className="mb-4 w-48 space-y-1">
-            {allHooks.map((hook: HookStatus) => (
-              <li key={hook.name} className="flex items-center gap-2 text-[11px]">
-                {hook.status === 'ok' ? (
-                  <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
-                ) : hook.status === 'running' ? (
-                  <Loader2
-                    aria-hidden
-                    className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
-                  />
-                ) : hook.status === 'error' || hook.status === 'timeout' ? (
-                  <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
-                ) : (
-                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
-                )}
-                <span
-                  className={
-                    hook.status === 'ok'
-                      ? 'text-term-text-muted'
-                      : hook.status === 'running'
-                        ? 'text-term-text'
-                        : 'text-term-text-dim'
-                  }
-                >
-                  {HOOK_LABELS[hook.name] ?? hook.name}
-                </span>
-                {hook.status === 'ok' && hook.duration_seconds > 0 && (
-                  <span className="ml-auto font-mono text-term-text-dim">
-                    {hook.duration_seconds}s
+          <div className="mb-4 w-48">
+            <div className="mb-1.5 flex items-baseline justify-between">
+              <span className="text-[10px] font-semibold tracking-wider text-term-text-dim uppercase">
+                Backend components
+              </span>
+              <span className="font-mono text-[10px] text-term-text-dim">
+                {hooksReady}/{allHooks.length} ready
+              </span>
+            </div>
+            <ul aria-label="Components" className="space-y-1">
+              {allHooks.map((hook: HookStatus) => (
+                <li key={hook.name} className="flex items-center gap-2 text-[11px]">
+                  {hook.status === 'ok' ? (
+                    <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
+                  ) : hook.status === 'running' ? (
+                    <Loader2
+                      aria-hidden
+                      className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
+                    />
+                  ) : hook.status === 'error' || hook.status === 'timeout' ? (
+                    <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
+                  ) : (
+                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
+                  )}
+                  <span
+                    className={
+                      hook.status === 'ok'
+                        ? 'text-term-text-muted'
+                        : hook.status === 'running'
+                          ? 'text-term-text'
+                          : 'text-term-text-dim'
+                    }
+                  >
+                    {HOOK_LABELS[hook.name] ?? hook.name}
                   </span>
-                )}
-                {hook.status === 'running' && (
-                  <span className="ml-auto text-term-text-dim">loading…</span>
-                )}
-              </li>
-            ))}
-          </ul>
+                  {hook.status === 'ok' && hook.duration_seconds > 0 && (
+                    <span className="ml-auto font-mono text-term-text-dim">
+                      {hook.duration_seconds}s
+                    </span>
+                  )}
+                  {hook.status === 'running' && (
+                    <span className="ml-auto text-term-text-dim">loading…</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
-        {/* Feature components — route modules preload-checked at boot */}
-        <ul aria-label="Features" className="mb-4 w-48 space-y-1">
-          {FEATURE_COMPONENTS.map((feature) => {
-            const state = featureStates[feature.id] ?? 'pending'
-            return (
-              <li key={feature.id} className="flex items-center gap-2 text-[11px]">
-                <StatusIcon
-                  status={state === 'ok' ? 'ok' : state === 'error' ? 'error' : 'running'}
-                />
-                <span
-                  className={
-                    state === 'ok'
-                      ? 'text-term-text-muted'
-                      : state === 'error'
-                        ? 'text-destructive'
-                        : 'text-term-text'
-                  }
-                >
-                  {feature.label}
-                </span>
-                {state === 'pending' && (
-                  <span className="ml-auto text-term-text-dim">loading…</span>
-                )}
-                {state === 'error' && <span className="ml-auto text-term-text-dim">failed</span>}
-              </li>
-            )
-          })}
-        </ul>
+        {/* App modules — feature route modules preload-checked at boot.
+            Header carries the settled count + bar, so progress reads at a
+            glance without scanning every row. */}
+        <div className="mb-4 w-48">
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="text-[10px] font-semibold tracking-wider text-term-text-dim uppercase">
+              App modules
+            </span>
+            <span className="font-mono text-[10px] text-term-text-dim" aria-live="polite">
+              {featuresSettled} of {FEATURE_COMPONENTS.length} loaded
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="App modules loading"
+            aria-valuemin={0}
+            aria-valuemax={FEATURE_COMPONENTS.length}
+            aria-valuenow={featuresSettled}
+            className="mb-2 h-1 overflow-hidden rounded-full bg-term-blue/20"
+          >
+            <div
+              className="h-full rounded-full bg-term-blue transition-all duration-300 ease-out motion-reduce:transition-none"
+              style={{ width: `${featuresPct}%` }}
+            />
+          </div>
+          <ul aria-label="Features" className="space-y-1">
+            {FEATURE_COMPONENTS.map((feature) => {
+              const state = featureStateOf(feature.id)
+              return (
+                <li key={feature.id} className="flex items-center gap-2 text-[11px]">
+                  <StatusIcon
+                    status={
+                      state === 'ok'
+                        ? 'ok'
+                        : state === 'error'
+                          ? 'error'
+                          : state === 'loading'
+                            ? 'running'
+                            : 'pending'
+                    }
+                  />
+                  <span
+                    className={
+                      state === 'ok'
+                        ? 'text-term-text-muted'
+                        : state === 'error'
+                          ? 'text-destructive'
+                          : state === 'loading'
+                            ? 'text-term-text'
+                            : 'text-term-text-dim'
+                    }
+                  >
+                    {feature.label}
+                  </span>
+                  {state === 'loading' && (
+                    <span className="ml-auto text-term-text-dim">loading…</span>
+                  )}
+                  {state === 'queued' && <span className="ml-auto text-term-text-dim">queued</span>}
+                  {state === 'skipped' && (
+                    <span className="ml-auto text-term-text-dim">skipped</span>
+                  )}
+                  {state === 'error' && <span className="ml-auto text-destructive">failed</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
 
         {/* Own controls: timing details + the always-available exit — the
             overlay informs, it never traps the operator on a slow boot. */}
