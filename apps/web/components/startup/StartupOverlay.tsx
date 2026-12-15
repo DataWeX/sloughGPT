@@ -203,6 +203,33 @@ export function StartupOverlay() {
 
   return (
     <div className={overlayClassName}>
+      {/* App-shaped skeleton: the shell being booted, ghosted underneath the
+          status card — startup reads as the app arriving, not a void. */}
+      <div aria-hidden className="absolute inset-0 flex bg-term-surface">
+        <div className="hidden w-56 shrink-0 flex-col gap-2 border-r border-term-chip/50 p-4 sm:flex">
+          <div className="mb-3 h-9 w-9 rounded-xl bg-term-chip" />
+          {[100, 80, 90, 70, 85].map((w, i) => (
+            <div key={i} className="h-8 rounded-lg bg-term-chip/60" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex h-12 items-center gap-3 border-b border-term-chip/50 px-4">
+            <div className="h-4 w-32 rounded bg-term-chip/70" />
+            <div className="ml-auto h-7 w-20 rounded-full bg-term-chip/60" />
+          </div>
+          <div className="flex-1 space-y-3 p-4">
+            <div className="h-5 w-1/3 rounded bg-term-chip/70" />
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-28 rounded-xl border border-term-chip/50 bg-term-chip/30"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
       <div className={panelClassName}>
         {/* Logo + wordmark */}
         <div className="mb-6 flex flex-col items-center">
@@ -217,11 +244,11 @@ export function StartupOverlay() {
             <span className="text-term-text-dim"> · {Math.round(startupModelProgress * 100)}%</span>
           )}
         </h2>
-        {startupElapsed >= 10 && (
-          <p className="-mt-4 mb-4 max-w-48 text-center text-[11px] leading-relaxed text-term-text-dim">
-            Still starting — you can continue anyway; features enable as services come up.
-          </p>
-        )}
+        <p className="-mt-4 mb-4 max-w-48 text-center text-[11px] leading-relaxed text-term-text-dim">
+          {startupElapsed >= 10
+            ? 'Still starting — you can continue anyway; features enable as services come up.'
+            : 'Usually a few seconds — the app opens as core services come up.'}
+        </p>
 
         {/* Progress bar */}
         <div

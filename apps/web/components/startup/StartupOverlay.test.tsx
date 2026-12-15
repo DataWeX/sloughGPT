@@ -244,6 +244,8 @@ describe('StartupOverlay', () => {
     expect(layer.className).toContain('pointer-events-none')
     expect(layer.className).toContain('bg-term-surface/60')
     expect(layer.className).not.toContain('opacity-0')
+    // App-shaped skeleton ghosted underneath (decorative, never announced).
+    expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy()
 
     // The overlay's own controls opt back in — pass-through never eats them.
     expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(
