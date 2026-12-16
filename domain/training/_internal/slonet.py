@@ -107,6 +107,26 @@ class GenerateResult:
         return NotImplemented
 
 
+@dataclass
+class AutoState:
+    """State of an autoregressive run: the id bitstream plus KV cache.
+
+    This is the step core's only state — token ids are plain Python ints
+    (the bitstream crossing the boundary is ``list[int]`` in and out; the
+    KV cache object stays an internal serving detail). ``token_ids``
+    holds prompt + generated so far; ``generated_ids`` is the new part.
+    """
+
+    token_ids: list[int]
+    prompt_len: int = 0
+    kv_state: NumpyKVCache | None = None
+    done: bool = False
+
+    @property
+    def generated_ids(self) -> list[int]:
+        return self.token_ids[self.prompt_len :]
+
+
 # Lazy GPU acceleration — import on demand, never at module load
 _ACCELERATOR = None
 
@@ -7358,6 +7378,110 @@ class SloTransformer(SloNet):
         )
         return GenerateResult(out_buf, _gen_metrics)
 
+    def auto_state(self, prompt_ids) -> AutoState:
+        """Start an autoregressive run from prompt token ids.
+
+        Accepts a ``Sequence[int]`` or a ``(1, n)``/``(n,)`` int array and
+        normalizes to the bitstream form ``list[int]``. Text belongs to
+        the tokenizer seam outside the model — ids in, ids out.
+        """
+        if isinstance(prompt_ids, np.ndarray):
+            ids = [int(t) for t in prompt_ids.reshape(-1)]
+        else:
+            ids = [int(t) for t in prompt_ids]
+        if not ids:
+            raise ValueError("auto_state needs at least one prompt token")
+        return AutoState(
+            token_ids=ids,
+            prompt_len=len(ids),
+            kv_state=self.new_kv_cache(),
+        )
+
+    def auto_step(
+        self,
+        state: AutoState,
+        *,
+        temperature: float = 0.0,
+        top_k: int | None = None,
+        top_p: float | None = None,
+        repetition_penalty: float = 1.0,
+        eos_token: int | None = None,
+        extra_stop_ids: Sequence[int] | None = None,
+    ) -> int | None:
+        """One autoregressive step: sample the next id, append it, return it.
+
+        Delegates arithmetic to ``generate_numpy`` with the state's
+        persistent KV cache — step N reuses the cached prefix and
+        recomputes exactly one token, so there is one implementation of
+        the model function, exposed step-wise. Returns ``None`` when the
+        run is done (stop token sampled, or context exhausted); the stop
+        token itself is appended before ``done`` is set, matching
+        ``generate_numpy`` semantics.
+        """
+        if state.done:
+            return None
+        ids = np.array([state.token_ids], dtype=np.int64)
+        result = self.generate_numpy(
+            ids,
+            max_new_tokens=1,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
+            eos_token=eos_token,
+            extra_stop_ids=extra_stop_ids,
+            kv_state=state.kv_state,
+        )
+        out = result.token_ids
+        if out.shape[1] <= len(state.token_ids):
+            state.done = True
+            return None
+        new_id = int(out[0, -1])
+        state.token_ids.append(new_id)
+        stop_ids: set[int] = set()
+        if eos_token is not None:
+            stop_ids.add(int(eos_token))
+        if extra_stop_ids:
+            stop_ids.update(int(t) for t in extra_stop_ids)
+        if new_id in stop_ids:
+            state.done = True
+        return new_id
+
+    def auto_generate(
+        self,
+        prompt_ids,
+        max_new_tokens: int = 50,
+        *,
+        temperature: float = 0.0,
+        top_k: int | None = None,
+        top_p: float | None = None,
+        repetition_penalty: float = 1.0,
+        eos_token: int | None = None,
+        extra_stop_ids: Sequence[int] | None = None,
+    ) -> list[int]:
+        """Autoregressive generation loop over :meth:`auto_step`.
+
+        Returns the full id bitstream (prompt + generated) as plain
+        ``list[int]`` — no wrapper result type, no array types crossing
+        the boundary. Greedy by default (``temperature=0.0``).
+        """
+        state = self.auto_state(prompt_ids)
+        for _ in range(max_new_tokens):
+            if (
+                self.auto_step(
+                    state,
+                    temperature=temperature,
+                    top_k=top_k,
+                    top_p=top_p,
+                    repetition_penalty=repetition_penalty,
+                    eos_token=eos_token,
+                    extra_stop_ids=extra_stop_ids,
+                )
+                is None
+            ):
+                break
+        return list(state.token_ids)
+
     def generate_numpy_stream(
         self,
         input_ids,
@@ -8867,6 +8991,7 @@ __all__ = [
     "SloDropout",
     "SloRotaryEmbedding",
     "SloTransformer",
+    "AutoState",
     "SloNet",
     "SloSGD",
     "SloAdam",
