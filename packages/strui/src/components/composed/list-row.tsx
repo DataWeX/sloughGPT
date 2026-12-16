@@ -9,6 +9,11 @@ export interface ListRowProps {
   className?: string
 }
 
+/**
+ * @deprecated Use the root `ListRow` export (`components/ui/list-row`) instead —
+ * superset API (icon, onClick, ReactNode value). This composed variant is
+ * retained for existing imports only; migrate when next touched.
+ */
 export function ListRow({ label, value, action, className }: ListRowProps) {
   return (
     <div className={cn(

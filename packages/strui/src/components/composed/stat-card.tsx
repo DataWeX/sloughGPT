@@ -11,6 +11,13 @@ export interface StatCardProps {
   numeric?: boolean
 }
 
+/**
+ * @deprecated Use the root `StatCard` export (`components/ui/stat-card`) instead —
+ * same label/value/icon/trend/numeric props plus `description`/`loading` skeleton.
+ * This composed variant is retained for existing dense-layout imports only;
+ * migrate when next touched. (Two same-named StatCards was the duplication
+ * this note exists to retire.)
+ */
 export function StatCard({ label, value, icon, trend, className, numeric }: StatCardProps) {
   return (
     <div
