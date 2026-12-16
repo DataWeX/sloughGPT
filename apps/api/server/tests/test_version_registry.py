@@ -105,7 +105,7 @@ def test_initial_registration_entry_and_duplicate_guard(ledger):
 def test_read_history_skips_malformed_lines_and_limits(ledger):
     version.record_version_transition("core", to_api="1.1.0", path=ledger)
     with ledger.open("a", encoding="utf-8") as fh:
-        fh.write("not json\n\n{\"no_feature\": true}\n")
+        fh.write('not json\n\n{"no_feature": true}\n')
     version.record_version_transition("chat", to_state="beta", path=ledger)
     assert len(version.read_version_history(ledger)) == 2
     limited = version.read_version_history(ledger, limit=1)

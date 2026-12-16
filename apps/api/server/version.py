@@ -208,9 +208,7 @@ def record_version_transition(
     return _append_entry(entry, path)
 
 
-def read_version_history(
-    path: str | Path | None = None, *, limit: int | None = None
-) -> list[dict]:
+def read_version_history(path: str | Path | None = None, *, limit: int | None = None) -> list[dict]:
     """Read the ledger back (malformed lines are skipped, never raises).
 
     With ``limit``, returns only the most recent ``limit`` entries.
