@@ -46,7 +46,7 @@ export function Timeline({ items, className }: TimelineProps) {
               />
             </div>
             <div className="min-w-0 pt-0.5">
-              <p className="text-sm font-medium text-foreground">{item.title}</p>
+              <p className="text-sm font-semibold text-foreground">{item.title}</p>
               {item.meta ? (
                 <div className="mt-0.5 text-xs text-muted-foreground">{item.meta}</div>
               ) : null}

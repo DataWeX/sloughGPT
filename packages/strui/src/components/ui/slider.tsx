@@ -111,7 +111,7 @@ const Slider = forwardRef<HTMLInputElement, SliderProps>(
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             {label && (
-              <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+              <label htmlFor={id} className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 {label}
               </label>
             )}
@@ -172,7 +172,7 @@ function RangeSlider({
     <div className={cn('space-y-1.5', className)}>
       {(label || showValue) && (
         <div className={cn('flex justify-between', !label && 'justify-end')}>
-          {label && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
+          {label && <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>}
           {(label || showValue) && (
             <span className="text-xs font-semibold text-foreground tabular-nums">
               {fmt(lo)} – {fmt(hi)}

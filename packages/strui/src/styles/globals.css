@@ -194,7 +194,7 @@ body {
   }
 
   .sl-h2 {
-    @apply text-lg font-semibold text-foreground;
+    @apply text-lg font-semibold tracking-tight text-foreground;
   }
 
   .sl-muted {

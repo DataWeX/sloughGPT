@@ -140,7 +140,7 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         <span className="mt-0.5">{input}</span>
         <span className="flex flex-col gap-0.5">
           {label && (
-            <span className="text-sm font-medium leading-snug text-foreground select-none">
+            <span className="text-sm font-normal leading-snug text-foreground select-none">
               {label}
             </span>
           )}

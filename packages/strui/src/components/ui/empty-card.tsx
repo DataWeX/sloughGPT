@@ -19,7 +19,7 @@ export function EmptyCard({ message = 'No items', description, action, icon, cla
           {icon}
         </div>
       )}
-      <p className="text-sm font-medium text-foreground">{message}</p>
+      <p className="text-sm font-semibold text-foreground">{message}</p>
       {description && <p className="text-xs text-muted-foreground mt-1 max-w-xs">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>

@@ -41,7 +41,7 @@ export function InlineBanner({
   return (
     <div className={cn(bannerVariants({ variant }), className)} role="status" {...props}>
       <div className="min-w-0">
-        <p className="font-medium">{title}</p>
+        <p className="font-semibold">{title}</p>
         {description ? <p className="mt-0.5 text-muted-foreground">{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div> : null}

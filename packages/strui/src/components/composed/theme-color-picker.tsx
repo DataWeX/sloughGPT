@@ -50,7 +50,7 @@ export function ThemeSwatch({ swatch, selected, onClick, showLabel = false }: Th
           ...(selected ? { '--tw-ring-color': swatch.color } as React.CSSProperties : {}),
         }}
       />
-      {showLabel && <span className="text-sm font-medium">{swatch.name}</span>}
+      {showLabel && <span className="text-sm font-semibold">{swatch.name}</span>}
     </button>
   )
 }

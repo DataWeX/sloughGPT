@@ -23,7 +23,7 @@ export function FoldSection({ heading, children, className, ...props }: FoldSect
     >
       <summary
         className={cn(
-          'flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-foreground',
+          'flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-foreground',
           'marker:content-none [&::-webkit-details-marker]:hidden',
         )}
       >

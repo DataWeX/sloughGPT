@@ -15,7 +15,7 @@ export function ListRow({ label, value, action, className }: ListRowProps) {
       "flex items-center justify-between py-2 px-3 rounded-md hover:bg-muted/30 transition-colors",
       className
     )}>
-      <span className="text-sm">{label}</span>
+      <span className="text-sm font-semibold">{label}</span>
       {value && <span className="text-sm text-muted-foreground">{value}</span>}
       {action}
     </div>

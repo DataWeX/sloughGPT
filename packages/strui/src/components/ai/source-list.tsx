@@ -31,7 +31,7 @@ export function SourceList({ sources, className }: SourceListProps) {
                 {s.title}
               </a>
             ) : (
-              <span className="font-medium text-foreground">{s.title}</span>
+              <span className="font-semibold text-foreground">{s.title}</span>
             )}
             {s.snippet ? <span className="mt-1 block text-xs opacity-90">{s.snippet}</span> : null}
           </li>

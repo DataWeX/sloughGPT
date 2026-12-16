@@ -53,7 +53,7 @@ export function ProgressBar({
         <div className="flex justify-between text-xs text-muted-foreground">
           {label && <span>{label}</span>}
           {showValue && (
-            <span className="font-medium text-foreground">
+            <span className="font-mono tabular-nums text-foreground">
               {known ? `${Math.round(pct)}%` : '--'}
             </span>
           )}
