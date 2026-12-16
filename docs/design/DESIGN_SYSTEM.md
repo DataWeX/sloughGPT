@@ -127,14 +127,16 @@ Two families ship: **Outfit** (body, headings, numerals) and **JetBrains Mono** 
 
 ### Type Scale
 
-| Role          | Class                                          | Weight | Usage                        |
-| ------------- | ---------------------------------------------- | ------ | ---------------------------- |
-| Page title    | `text-2xl md:text-3xl font-semibold`           | 600    | Only in `AppRouteHeaderLead` |
-| Section title | `text-base font-medium`                        | 500    | Card headers                 |
-| Body          | `text-sm`                                      | 400    | Primary content              |
-| Caption       | `text-xs text-muted-foreground`                | 400    | Timestamps, secondary info   |
-| Label         | `text-xs font-medium uppercase tracking-wider` | 500    | Form labels                  |
-| Badge         | `text-[10px] font-medium`                      | 500    | Status badges, tags          |
+| Role          | Class                                                       | Weight | Usage                            |
+| ------------- | ----------------------------------------------------------- | ------ | -------------------------------- |
+| Page title    | `text-2xl md:text-3xl font-semibold`                        | 600    | Only in `AppRouteHeaderLead`     |
+| Panel heading | `text-lg font-semibold`                                     | 600    | Panel/dialog headers only        |
+| Section title | `text-base font-semibold`                                   | 600    | Card headers                     |
+| Body          | `text-sm font-normal`                                       | 400    | Primary content                  |
+| Caption       | `text-xs text-muted-foreground`                             | 400    | Timestamps, secondary info       |
+| Label         | `text-xs font-medium uppercase tracking-wider text-muted-foreground` | 500 | Form labels, summary lines |
+| Data / numeric | `text-sm font-mono tabular-nums`                           | 400    | Data columns, version strings    |
+| Badge         | `text-[10px] font-medium`                                   | 500    | Status badges, tags              |
 
 ### Minimum Size Floor (2026-11-15)
 
@@ -152,10 +154,10 @@ be corrected from the root — they must obey the floor directly.
 
 ### Rules
 
-- Never use `text-lg` in page body content
+- `text-lg` is the panel-heading role only — never body emphasis
 - Never use `text-2xl` outside `AppRouteHeaderLead`
 - Never use `text-3xl` or larger in component content
-- Body text is always `text-sm`
+- Body text is always `text-sm font-normal` — medium weight is for labels and titles, not body copy (medium-everywhere flattened the hierarchy; revised 2026-12-16)
 - Code blocks use `font-mono text-xs`
 - Never pin content text below 11px (see Minimum Size Floor above)
 

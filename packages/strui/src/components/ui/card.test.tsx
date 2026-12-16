@@ -69,10 +69,10 @@ describe('CardTitle', () => {
     expect(html).toContain('My Title')
   })
 
-  it('uses font-medium not font-semibold', () => {
+  it('uses font-semibold (Section title role, DESIGN_SYSTEM.md Type Scale)', () => {
     const html = renderToStaticMarkup(<CardTitle>Title</CardTitle>)
-    expect(html).toContain('font-medium')
-    expect(html).not.toContain('font-semibold')
+    expect(html).toContain('font-semibold')
+    expect(html).not.toContain('font-medium')
   })
 
   it('uses text-base', () => {

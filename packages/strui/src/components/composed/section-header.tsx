@@ -20,7 +20,7 @@ export function SectionHeader({ title, description, action, className }: Section
     >
       <div className="min-w-0">
         <h2 className="sl-h2">{title}</h2>
-        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+        {description ? <p className="mt-1 text-sm font-normal text-muted-foreground">{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div> : null}
     </div>

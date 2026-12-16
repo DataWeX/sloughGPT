@@ -64,7 +64,7 @@ const VersionRow = memo(function VersionRow({
   const status = compareFeatureVersions(struiVersion, backendVersion)
   return (
     <div
-      className="flex items-center justify-between py-1.5 text-sm"
+      className="flex items-center justify-between py-1.5 text-sm font-normal"
       title={`updated ${updatedAt}`}
     >
       <div className="flex items-center gap-2 min-w-0">
@@ -76,7 +76,7 @@ const VersionRow = memo(function VersionRow({
           )}
         />
         <span className="sr-only">version {status}</span>
-        <span className="font-medium truncate">{name}</span>
+        <span className="font-semibold truncate">{name}</span>
         <span className="text-muted-foreground text-xs truncate">{backend}</span>
         <span
           className={cn(
@@ -87,7 +87,7 @@ const VersionRow = memo(function VersionRow({
           {state}
         </span>
       </div>
-      <div className="flex items-center gap-3 shrink-0 text-xs font-mono">
+      <div className="flex items-center gap-3 shrink-0 text-sm font-mono tabular-nums">
         <span className="text-muted-foreground">ui:{struiVersion}</span>
         <span className="text-muted-foreground">be:{backendVersion ?? '—'}</span>
         <span className="text-muted-foreground">{componentCount}c</span>
@@ -115,8 +115,8 @@ const TransitionRow = memo(function TransitionRow({
 }: TransitionRowProps) {
   return (
     <li className="flex items-baseline gap-1.5 text-xs min-w-0">
-      <span className="font-medium shrink-0">{feature}</span>
-      <span className="text-muted-foreground truncate">
+      <span className="font-semibold shrink-0">{feature}</span>
+      <span className="font-mono tabular-nums text-muted-foreground truncate">
         {fromLabel} → {toLabel}
       </span>
       <span className="text-muted-foreground shrink-0">
@@ -168,7 +168,10 @@ export function VersionInspector({
 
   return (
     <div className={cn('divide-y divide-border/50', className)}>
-      <p className="pb-2 text-xs text-muted-foreground" role="status">
+      <p
+        className="pb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground"
+        role="status"
+      >
         {summary.total} features · {stateParts.join(' · ')}
         {backendFeatures && (
           <>
