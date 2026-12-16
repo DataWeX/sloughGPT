@@ -238,7 +238,7 @@ export default function AgentDetailPage() {
                   <div className="space-y-1">
                     <label
                       htmlFor="edit-agent-voice"
-                      className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                      className="sl-label"
                     >
                       Voice
                     </label>

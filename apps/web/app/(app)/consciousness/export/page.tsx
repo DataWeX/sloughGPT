@@ -349,7 +349,7 @@ export default function ConsciousnessExportPage() {
             />
             {importPreview.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_export.preview_label')} ({importPreview.length})
                 </p>
                 <div className="max-h-48 overflow-auto rounded-md border border-border/30 bg-muted/30 p-2 text-xs font-mono">

@@ -61,7 +61,7 @@ export const KeyboardShortcutsOverlay = memo(function KeyboardShortcutsOverlay({
         <div className="overflow-y-auto p-4 space-y-4">
           {categories.map((cat) => (
             <div key={cat}>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+              <h3 className="sl-label font-semibold mb-2">
                 {cat}
               </h3>
               <div className="space-y-1">

@@ -552,13 +552,13 @@ export default function ConsciousnessSettingsPage() {
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.version')}
                 </p>
                 <p className="text-sm font-semibold mt-0.5 font-mono">3.0.0</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.status')}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
@@ -571,13 +571,13 @@ export default function ConsciousnessSettingsPage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.episodes')}
                 </p>
                 <p className="text-sm font-semibold mt-0.5 font-mono">{status?.episodes ?? 0}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.beliefs_count')}
                 </p>
                 <p className="text-sm font-normal mt-0.5 font-mono">

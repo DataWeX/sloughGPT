@@ -16,7 +16,7 @@ export const LatencyCard = memo(function LatencyCard({ liveHealth }: LatencyCard
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Latency</span>
+      <span className="sl-label mb-2">Latency</span>
       <CardContent className="p-0">
         <KpiGrid columns={2}>
           <StatCard label="Avg" value={avg > 0 ? avg.toFixed(0) + "ms" : <Skeleton className="h-5 w-12" />} numeric />

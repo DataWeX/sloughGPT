@@ -16,7 +16,7 @@ export const MemoryStatsGrid = memo(function MemoryStatsGrid({
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
       <div className="rounded-lg border border-border/60 p-3">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Facts</p>
+        <p className="sl-label">Facts</p>
         {loading ? (
           <Skeleton className="h-6 w-12 mt-1" />
         ) : (
@@ -24,7 +24,7 @@ export const MemoryStatsGrid = memo(function MemoryStatsGrid({
         )}
       </div>
       <div className="rounded-lg border border-border/60 p-3">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Topics</p>
+        <p className="sl-label">Topics</p>
         {loading ? (
           <Skeleton className="h-6 w-12 mt-1" />
         ) : (
@@ -32,7 +32,7 @@ export const MemoryStatsGrid = memo(function MemoryStatsGrid({
         )}
       </div>
       <div className="rounded-lg border border-border/60 p-3">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+        <p className="sl-label">
           Visited URLs
         </p>
         {loading ? (
@@ -42,7 +42,7 @@ export const MemoryStatsGrid = memo(function MemoryStatsGrid({
         )}
       </div>
       <div className="rounded-lg border border-border/60 p-3">
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+        <p className="sl-label">
           Searchable
         </p>
         {loading ? (

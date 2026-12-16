@@ -45,7 +45,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
               (detailSoul.epochs_trained != null && detailSoul.epochs_trained > 0) ||
               (detailSoul.size_mb != null && detailSoul.size_mb > 0)) && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Training Info
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
@@ -106,7 +106,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {/* Personality */}
             {detailSoul.personality && Object.keys(detailSoul.personality).length > 0 && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Personality
                 </div>
                 <div className="space-y-2">
@@ -122,7 +122,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {/* Traits */}
             {detailSoul.traits && detailSoul.traits.length > 0 && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Traits
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -141,7 +141,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {/* Behavior */}
             {detailSoul.behavior && Object.keys(detailSoul.behavior).length > 0 && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Behavior
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
@@ -160,7 +160,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {/* Cognition */}
             {detailSoul.cognition && Object.keys(detailSoul.cognition).length > 0 && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Cognition
                 </div>
                 <div className="space-y-2">
@@ -181,7 +181,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {/* Emotion */}
             {detailSoul.emotion && Object.keys(detailSoul.emotion).length > 0 && (
               <div>
-                <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                <div className="sl-label mb-2">
                   Emotion
                 </div>
                 <div className="space-y-2">
@@ -203,7 +203,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
             {detailSoul.generation_params &&
               Object.keys(detailSoul.generation_params).length > 0 && (
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                  <div className="sl-label mb-2">
                     Generation
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs">

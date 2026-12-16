@@ -77,7 +77,7 @@ export function CompanionTraitsCard({ traits, onSave, onReset }: CompanionTraits
         {current && (
           <>
             <div className="flex items-center gap-3 mb-4">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Overall
               </div>
               <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">

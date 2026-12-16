@@ -138,7 +138,7 @@ export function DataStep({ datasets, onNext, addToast }: StepProps) {
           aria-label="Active dataset"
           className="space-y-2 rounded-lg border border-border bg-muted p-3"
         >
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="sl-label font-semibold">
             Active dataset
           </h3>
           <DatasetSelector

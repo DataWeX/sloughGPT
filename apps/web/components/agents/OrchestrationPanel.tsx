@@ -96,7 +96,7 @@ export function OrchestrationPanel({
         />
         {agents.length > 0 && (
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1.5">
+            <p className="sl-label">
               Agents (optional — leave empty for all)
             </p>
             <div className="flex flex-wrap gap-1.5" data-testid="orch-agent-list">
@@ -198,7 +198,7 @@ export function OrchestrationPanel({
             className="rounded-lg border border-border/40 bg-muted/30 p-3"
             data-testid="orch-response"
           >
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Result</p>
+            <p className="sl-label mb-1">Result</p>
             <p className="text-[11px] whitespace-pre-wrap">{response}</p>
           </div>
         )}

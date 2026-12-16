@@ -45,7 +45,7 @@ export const FeedbackCard = memo(function FeedbackCard({
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+      <span className="sl-label mb-2">
         Feedback + Vision
       </span>
       <CardContent className="p-0">

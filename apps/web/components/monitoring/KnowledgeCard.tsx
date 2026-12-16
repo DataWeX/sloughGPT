@@ -13,7 +13,7 @@ interface KnowledgeCardProps {
 export const KnowledgeCard = memo(function KnowledgeCard({ knowledgeStats, adapterStatus, loaded }: KnowledgeCardProps) {
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Knowledge</span>
+      <span className="sl-label mb-2">Knowledge</span>
       <CardContent className="p-0">
         <KpiGrid columns={2}>
           <StatCard label="Items" value={knowledgeStats ? knowledgeStats.total_items.toString() : (loaded ? '0' : <Skeleton className="h-5 w-10" />)} numeric />

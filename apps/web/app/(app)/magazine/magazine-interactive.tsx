@@ -79,13 +79,13 @@ export function MagazineInteractiveStates() {
                 onMouseLeave={() => setInteractiveHover(false)}
                 aria-label="Hoverable card demo"
               >
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Hover Me
                 </div>
                 <div className="mt-1">Hover card with elevation change.</div>
               </button>
               <div className="rounded-md border border-border p-4">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Focus Ring
                 </div>
                 <div className="mt-2">

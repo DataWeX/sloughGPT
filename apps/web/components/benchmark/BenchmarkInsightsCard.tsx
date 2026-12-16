@@ -52,7 +52,7 @@ export function BenchmarkInsightsCard({ metrics, quality, stats }: BenchmarkInsi
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
           {quality && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Quality
               </div>
               <div className={cn('text-sm font-semibold', qualityInfo?.color)}>
@@ -63,7 +63,7 @@ export function BenchmarkInsightsCard({ metrics, quality, stats }: BenchmarkInsi
           )}
           {quality && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Coherence
               </div>
               <div className={cn('text-sm font-semibold', coherenceInfo?.color)}>
@@ -74,7 +74,7 @@ export function BenchmarkInsightsCard({ metrics, quality, stats }: BenchmarkInsi
           )}
           {perplexity != null && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Perplexity
               </div>
               <div className="text-sm font-semibold">{perplexity.toFixed(2)}</div>
@@ -85,7 +85,7 @@ export function BenchmarkInsightsCard({ metrics, quality, stats }: BenchmarkInsi
           )}
           {throughput != null && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Throughput
               </div>
               <div className="text-sm font-semibold">{throughput.toFixed(1)}</div>

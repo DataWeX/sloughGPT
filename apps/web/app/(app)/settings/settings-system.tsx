@@ -58,7 +58,7 @@ export function SettingsSystem({ wb }: { wb: SettingsWorkbench }) {
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Platform
                 </p>
                 <p className="text-sm font-semibold mt-0.5">
@@ -66,25 +66,25 @@ export function SettingsSystem({ wb }: { wb: SettingsWorkbench }) {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Architecture
                 </p>
                 <p className="text-sm font-semibold mt-0.5">{info.architecture}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Processor
                 </p>
                 <p className="text-sm font-semibold mt-0.5 truncate">{info.processor}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   CPU cores
                 </p>
                 <p className="text-sm font-semibold mt-0.5">{info.cpu_count}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Platform version
                 </p>
                 <p className="text-sm font-normal mt-0.5 font-mono">{info.platform_version}</p>

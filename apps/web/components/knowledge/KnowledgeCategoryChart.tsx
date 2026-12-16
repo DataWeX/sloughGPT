@@ -76,7 +76,7 @@ export const KnowledgeCategoryChart = memo(function KnowledgeCategoryChart({
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+            <div className="sl-label mb-2">
               By Topic ({topics.length})
             </div>
             <div className="space-y-1.5">
@@ -97,7 +97,7 @@ export const KnowledgeCategoryChart = memo(function KnowledgeCategoryChart({
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+            <div className="sl-label mb-2">
               By Importance
             </div>
             <div className="space-y-1.5">

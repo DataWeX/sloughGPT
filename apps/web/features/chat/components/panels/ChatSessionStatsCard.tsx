@@ -58,25 +58,25 @@ export const ChatSessionStatsCard = memo(function ChatSessionStatsCard({
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Sessions
             </div>
             <div className="text-sm font-semibold">{stats.totalSessions}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Messages
             </div>
             <div className="text-sm font-semibold">{stats.totalMessages}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Avg/Session
             </div>
             <div className="text-sm font-semibold">{stats.avgMessages.toFixed(1)}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last Active
             </div>
             <div className="text-sm font-semibold">

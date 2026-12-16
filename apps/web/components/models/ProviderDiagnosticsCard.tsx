@@ -125,7 +125,7 @@ export default memo(function ProviderDiagnosticsCard() {
 
         {modelState && (
           <div className="space-y-1 rounded-md border border-border/40 bg-muted/30 p-2.5">
-            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-0.5">
+            <div className="sl-label mb-0.5">
               Model State
             </div>
             <KvRow label="model" value={modelState.model} mono />
@@ -136,7 +136,7 @@ export default memo(function ProviderDiagnosticsCard() {
         )}
 
         <div className="space-y-1 rounded-md border border-border/40 bg-muted/30 p-2.5">
-          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-0.5">
+          <div className="sl-label mb-0.5">
             Default Router
           </div>
           {defaultRouter ? (
@@ -157,7 +157,7 @@ export default memo(function ProviderDiagnosticsCard() {
           <div className="space-y-1 rounded-md border border-border/40 bg-muted/30 p-2.5">
             <div className="flex items-center gap-1.5 mb-0.5">
               <StatusDot ok={!!textProvider.model_id} />
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <div className="sl-label">
                 Text Provider ({textProviderName})
               </div>
             </div>
@@ -175,7 +175,7 @@ export default memo(function ProviderDiagnosticsCard() {
         )}
 
         <div className="space-y-0.5">
-          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <div className="sl-label">
             All Providers ({Object.keys(providers).length})
           </div>
           {Object.entries(providers).map(([name, info]) => (

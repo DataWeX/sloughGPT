@@ -15,7 +15,7 @@ export function ComponentGalleryCard({ switchOn, onSwitchChange }: ComponentGall
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5 space-y-4">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Buttons</div>
+          <div className="sl-label mb-2">Buttons</div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm">Primary</Button>
             <Button size="sm" variant="secondary">Secondary</Button>
@@ -25,7 +25,7 @@ export function ComponentGalleryCard({ switchOn, onSwitchChange }: ComponentGall
           </div>
         </div>
         <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Badges</div>
+          <div className="sl-label mb-2">Badges</div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="default">Default</Badge>
             <Badge variant="secondary">Secondary</Badge>
@@ -34,7 +34,7 @@ export function ComponentGalleryCard({ switchOn, onSwitchChange }: ComponentGall
           </div>
         </div>
         <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Form Elements</div>
+          <div className="sl-label mb-2">Form Elements</div>
           <div className="space-y-3">
             <Input placeholder="Enter text..." aria-label="Gallery input" />
             <div className="flex items-center gap-2">

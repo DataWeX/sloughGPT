@@ -386,7 +386,7 @@ export const MemoryCard = memo(function MemoryCard() {
       </CardHeader>
 
       <CardContent>
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-3">
+        <p className="sl-label mb-3">
           Facts the AI remembers across conversations
         </p>
 

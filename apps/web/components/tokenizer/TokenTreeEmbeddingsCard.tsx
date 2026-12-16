@@ -36,7 +36,7 @@ export function TokenTreeEmbeddingsCard() {
       <CardContent className="space-y-4">
         <div className="flex items-end gap-2">
           <div className="flex-1 space-y-1">
-            <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <label className="sl-label">
               Token
             </label>
             <Input
@@ -69,7 +69,7 @@ export function TokenTreeEmbeddingsCard() {
             </div>
 
             <div className="space-y-1">
-              <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="sl-label">
                 Largest dimensions by magnitude
               </div>
               <div className="divide-y divide-border/30">

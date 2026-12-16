@@ -128,7 +128,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
             )}
             {revokedKeys.length > 0 && (
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+                <div className="sl-label mb-1">
                   Revoked
                 </div>
                 <div className="space-y-1">

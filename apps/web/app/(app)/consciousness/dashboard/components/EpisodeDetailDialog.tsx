@@ -43,15 +43,15 @@ export function EpisodeDetailDialog({
           {episode && (
             <div className="space-y-4">
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Input</div>
+                <div className="sl-label mb-1">Input</div>
                 <div className="text-sm rounded-md bg-muted p-2">{episode.input_text}</div>
               </div>
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Self Insight</div>
+                <div className="sl-label mb-1">Self Insight</div>
                 <div className="text-sm">{episode.self_insight}</div>
               </div>
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Growth Delta</div>
+                <div className="sl-label mb-1">Growth Delta</div>
                 <div
                   className={`text-sm font-mono ${episode.growth_delta >= 0 ? 'text-success' : 'text-destructive'}`}
                 >
@@ -60,7 +60,7 @@ export function EpisodeDetailDialog({
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+                <div className="sl-label mb-2">
                   Qualia Breakdown
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -84,7 +84,7 @@ export function EpisodeDetailDialog({
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Timestamp</div>
+                <div className="sl-label mb-1">Timestamp</div>
                 <div className="text-xs text-muted-foreground">
                   {new Date(episode.timestamp * 1000).toLocaleString()}
                 </div>

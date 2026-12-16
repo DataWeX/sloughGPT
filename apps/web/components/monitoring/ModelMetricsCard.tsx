@@ -17,7 +17,7 @@ export const ModelMetricsCard = memo(function ModelMetricsCard({
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+      <span className="sl-label mb-2">
         Model activity
       </span>
       <CardContent className="p-0 space-y-1.5">

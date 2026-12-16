@@ -72,7 +72,7 @@ export const PerformanceMetrics = memo(function PerformanceMetrics({
 
       {metrics.assistantMessages > 0 && (
         <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <h4 className="sl-label font-semibold">
             Response Stats
           </h4>
           <div className="grid grid-cols-3 gap-2">

@@ -102,7 +102,7 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
       </Card>
       <div className="rounded-lg border border-border/60 p-3 sm:p-4 flex flex-col justify-between">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">How it works</div>
+          <div className="sl-label mb-2">How it works</div>
           <div className="space-y-2">
             <p className="text-[11px] text-muted-foreground/70">
               Mix and match AI models with personalities. Each one has its own voice and style.

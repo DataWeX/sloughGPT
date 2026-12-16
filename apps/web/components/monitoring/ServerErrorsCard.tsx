@@ -18,7 +18,7 @@ export const ServerErrorsCard = memo(function ServerErrorsCard({
 
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         Server errors
       </span>
       <CardContent

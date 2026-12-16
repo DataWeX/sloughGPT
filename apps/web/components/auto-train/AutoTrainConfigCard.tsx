@@ -36,7 +36,7 @@ export function AutoTrainConfigCard({
       <CardContent>
         <div className="space-y-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+            <div className="sl-label mb-1">
               Pair Threshold
             </div>
             <Input
@@ -52,7 +52,7 @@ export function AutoTrainConfigCard({
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+            <div className="sl-label mb-1">
               Check Interval (seconds)
             </div>
             <Input

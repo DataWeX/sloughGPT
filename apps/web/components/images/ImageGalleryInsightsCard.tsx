@@ -53,25 +53,25 @@ export function ImageGalleryInsightsCard({ gallery, styles }: ImageGalleryInsigh
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total
             </div>
             <div className="text-sm font-semibold">{stats.total}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last 24h
             </div>
             <div className="text-sm font-semibold">{stats.last24h}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last 7d
             </div>
             <div className="text-sm font-semibold">{stats.last7d}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Avg Gap
             </div>
             <div className="text-sm font-semibold">

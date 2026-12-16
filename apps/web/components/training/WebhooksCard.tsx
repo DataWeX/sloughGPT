@@ -163,7 +163,7 @@ export function WebhooksCard({ addToast }: Props) {
         ))}
 
         <div className="space-y-1.5 border-t border-border/30 pt-2.5">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <p className="sl-label">
             Add webhook
           </p>
           <Input

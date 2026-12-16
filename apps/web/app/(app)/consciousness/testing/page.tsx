@@ -372,7 +372,7 @@ export default function ConsciousnessTestingPage() {
               <div className="space-y-2">
                 {(manualResult as any).qualia && (
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="sl-label mb-1">
                       {t('consciousness_testing.qualia')}
                     </div>
                     <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap">
@@ -382,7 +382,7 @@ export default function ConsciousnessTestingPage() {
                 )}
                 {(manualResult as any).beliefs && (
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="sl-label mb-1">
                       {t('consciousness_testing.beliefs')}
                     </div>
                     <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap">
@@ -392,7 +392,7 @@ export default function ConsciousnessTestingPage() {
                 )}
                 {(manualResult as any).narrative && (
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="sl-label mb-1">
                       {t('consciousness_testing.narrative')}
                     </div>
                     <div className="rounded-md border border-border/50 bg-muted/20 p-3 text-sm italic">
@@ -540,7 +540,7 @@ export default function ConsciousnessTestingPage() {
             </Button>
             {stateData && (
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                <div className="sl-label mb-1">
                   {t('consciousness_testing.full_state')}
                 </div>
                 <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-48 whitespace-pre-wrap">
@@ -550,7 +550,7 @@ export default function ConsciousnessTestingPage() {
             )}
             {beliefsData && (
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                <div className="sl-label mb-1">
                   {t('consciousness_testing.beliefs_json')}
                 </div>
                 <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap">
@@ -560,7 +560,7 @@ export default function ConsciousnessTestingPage() {
             )}
             {episodesData.length > 0 && (
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                <div className="sl-label mb-1">
                   {t('consciousness_testing.episodes_json')}
                 </div>
                 <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-48 whitespace-pre-wrap">
@@ -570,7 +570,7 @@ export default function ConsciousnessTestingPage() {
             )}
             {personalityData && (
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                <div className="sl-label mb-1">
                   {t('consciousness_testing.personality_json')}
                 </div>
                 <pre className="rounded-md border border-border/50 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-40 whitespace-pre-wrap">

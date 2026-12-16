@@ -89,7 +89,7 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
         <div className="space-y-2">
           {sub && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Subject
               </div>
               <div className="text-xs font-normal mt-0.5">{sub}</div>
@@ -97,7 +97,7 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
           )}
           {role && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Role
               </div>
               <div className="text-xs font-normal mt-0.5 capitalize">{role}</div>
@@ -126,7 +126,7 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
             </div>
           )}
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-0.5">
+            <div className="sl-label mb-0.5">
               Raw
             </div>
             <div className="text-[11px] font-mono text-muted-foreground break-all bg-muted/50 rounded p-1.5 max-h-16 overflow-y-auto">

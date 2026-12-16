@@ -164,7 +164,7 @@ export const ConsciousnessChatPanel = memo(function ConsciousnessChatPanel({
               {expanded && (
                 <>
                   <div className="border-t border-border/30 pt-2 mt-2">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1.5">
+                    <span className="sl-label font-semibold">
                       {t('consciousness_chat.beliefs')}
                     </span>
                     <div className="space-y-1">
@@ -175,7 +175,7 @@ export const ConsciousnessChatPanel = memo(function ConsciousnessChatPanel({
                   </div>
 
                   <div className="border-t border-border/30 pt-2 mt-2">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
+                    <span className="sl-label font-semibold mb-1">
                       {t('consciousness_chat.growth_delta')}
                     </span>
                     <div className="flex items-center gap-2">

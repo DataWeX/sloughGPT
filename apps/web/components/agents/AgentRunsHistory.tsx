@@ -310,7 +310,7 @@ export function AgentRunsHistory({
                           )}
                           {run.response && (
                             <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
-                              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                              <p className="sl-label mb-1">
                                 Result
                               </p>
                               <p className="text-[11px] whitespace-pre-wrap line-clamp-4">
@@ -320,7 +320,7 @@ export function AgentRunsHistory({
                           )}
                           {run.logs.length > 0 && (
                             <div className="rounded-lg bg-muted/20 p-3">
-                              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                              <p className="sl-label mb-1">
                                 Logs ({run.logs.length})
                               </p>
                               <pre className="text-xs text-muted-foreground whitespace-pre-wrap max-h-40 overflow-y-auto font-mono">

@@ -75,25 +75,25 @@ export function ExportHistoryCard() {
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total Exports
             </div>
             <div className="text-base font-semibold">{history.length}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Formats Used
             </div>
             <div className="text-base font-semibold">{Object.keys(formatCounts).length}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last Export
             </div>
             <div className="text-base font-semibold">{timeAgo(history[0].timestamp)}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total Files
             </div>
             <div className="text-base font-semibold">
@@ -101,7 +101,7 @@ export function ExportHistoryCard() {
             </div>
           </div>
         </div>
-        <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1.5">
+        <div className="sl-label">
           Recent
         </div>
         <div className="space-y-1">

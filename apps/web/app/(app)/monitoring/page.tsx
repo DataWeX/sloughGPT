@@ -668,7 +668,7 @@ export default function SystemHealthPage() {
       {/* Row 3: Health & memory trend — always visible */}
       {loaded && (
         <Card className="p-4">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+          <span className="sl-label mb-2">
             Health &amp; memory trend
           </span>
           <CardContent className="p-0">
@@ -808,7 +808,7 @@ export default function SystemHealthPage() {
                 <ActivityTicker />
               </div>
               <Card className="p-4">
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+                <span className="sl-label mb-2">
                   Errors
                 </span>
                 <CardContent className="p-0 max-h-[200px] overflow-y-auto">

@@ -166,7 +166,7 @@ export function RunFloor({ runsLoading }: { runsLoading: boolean }) {
       {/* Composed result */}
       {response && (
         <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Result</p>
+          <p className="sl-label mb-1">Result</p>
           <p className="text-[11px] whitespace-pre-wrap">{response}</p>
         </div>
       )}

@@ -68,7 +68,7 @@ export function ExperimentStatsCard({
 
           {latestByMetric.length > 0 && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1.5">
+              <div className="sl-label">
                 Metrics
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -85,7 +85,7 @@ export function ExperimentStatsCard({
 
           {params.length > 0 && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1.5">
+              <div className="sl-label">
                 Parameters
               </div>
               <div className="space-y-0.5">

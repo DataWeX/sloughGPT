@@ -57,7 +57,7 @@ export function CurrentStateFold({ currentBeliefs, currentQualia }: CurrentState
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
         {beliefBars.length > 0 && (
           <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Beliefs</div>
+            <div className="sl-label mb-2">Beliefs</div>
             <div className="space-y-1">
               {beliefBars.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 text-xs sm:text-sm">
@@ -81,7 +81,7 @@ export function CurrentStateFold({ currentBeliefs, currentQualia }: CurrentState
         )}
         {qualiaBars.length > 0 && (
           <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Qualia</div>
+            <div className="sl-label mb-2">Qualia</div>
             <div className="space-y-1">
               {qualiaBars.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 text-xs sm:text-sm">

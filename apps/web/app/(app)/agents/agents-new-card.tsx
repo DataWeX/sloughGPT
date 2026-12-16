@@ -50,7 +50,7 @@ export function NewAgentCard({
         </CardHeader>
         <CardContent className="px-2.5 pb-2.5 space-y-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Start from a template</p>
+            <p className="sl-label mb-2">Start from a template</p>
             <div className="flex flex-wrap gap-1.5">
               {AGENT_TEMPLATES.map((t) => (
                 <button
@@ -122,7 +122,7 @@ export function NewAgentCard({
           <div>
             <label
               htmlFor="create-agent-voice"
-              className="block text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1.5"
+              className="sl-label"
             >
               Voice
             </label>

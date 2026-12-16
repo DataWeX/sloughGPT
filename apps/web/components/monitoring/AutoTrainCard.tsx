@@ -12,7 +12,7 @@ interface AutoTrainCardProps {
 export const AutoTrainCard = memo(function AutoTrainCard({ status }: AutoTrainCardProps) {
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+      <span className="sl-label mb-2">
         Auto-Trainer
       </span>
       <CardContent className="p-0">

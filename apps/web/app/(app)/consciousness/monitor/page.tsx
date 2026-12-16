@@ -405,7 +405,7 @@ export default function ConsciousnessMonitorPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+                <div className="sl-label mb-2">
                   {t('consciousness_monitor.qualia')}
                 </div>
                 <div className="space-y-1.5">
@@ -430,7 +430,7 @@ export default function ConsciousnessMonitorPage() {
                 </div>
               </div>
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+                <div className="sl-label mb-2">
                   {t('consciousness_monitor.beliefs')}
                 </div>
                 <div className="space-y-1.5">

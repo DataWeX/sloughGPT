@@ -62,7 +62,7 @@ export function RecentActivity({
     <>
       <Card>
         <CardContent className="py-3">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+          <p className="sl-label mb-2">
             Recent activity
           </p>
           {recentSessions.length === 0 && recentJobs.length === 0 ? (
@@ -131,7 +131,7 @@ export function RecentActivity({
         <Card>
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <p className="sl-label">
                 Recent datasets
               </p>
               <Link

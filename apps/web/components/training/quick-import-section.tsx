@@ -40,7 +40,7 @@ function SourceGroup({ source }: { source: QuickImportSource }) {
           >
             {source.icon}
           </span>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h4 className="sl-label font-semibold">
             {source.label}
           </h4>
         </div>

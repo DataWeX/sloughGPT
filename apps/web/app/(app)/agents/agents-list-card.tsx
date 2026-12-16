@@ -467,7 +467,7 @@ export function AgentsListCard({
                                     ))}
                                   </div>
                                 )}
-                                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                                <p className="sl-label mb-1">
                                   Response
                                 </p>
                                 <p className="text-[11px] whitespace-pre-wrap">{execResult}</p>

@@ -608,7 +608,7 @@ export default function ConsciousnessDebugPage() {
               </div>
               {healthData != null && (
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                  <p className="sl-label mb-1">
                     {t('consciousness_debug.health_report')}
                   </p>
                   <pre className="max-h-40 overflow-auto rounded border border-border/30 bg-background/50 p-2 text-xs font-mono whitespace-pre-wrap">
@@ -618,7 +618,7 @@ export default function ConsciousnessDebugPage() {
               )}
               {evalData != null && (
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                  <p className="sl-label mb-1">
                     {t('consciousness_debug.eval_report')}
                   </p>
                   <pre className="max-h-40 overflow-auto rounded border border-border/30 bg-background/50 p-2 text-xs font-mono whitespace-pre-wrap">

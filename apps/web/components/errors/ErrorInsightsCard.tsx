@@ -79,25 +79,25 @@ export function ErrorInsightsCard({ grouped, recent, total }: ErrorInsightsCardP
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total
             </div>
             <div className="text-sm font-semibold">{total}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Unique
             </div>
             <div className="text-sm font-semibold">{insights.uniqueErrors}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last Hour
             </div>
             <div className="text-sm font-semibold">{insights.recentCount}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Top Error
             </div>
             <div className="text-sm font-semibold truncate">{insights.topError?.count ?? 0}x</div>
@@ -105,7 +105,7 @@ export function ErrorInsightsCard({ grouped, recent, total }: ErrorInsightsCardP
         </div>
         {severityEntries.length > 0 && (
           <div className="space-y-1.5">
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="sl-label">
               By Severity
             </div>
             {severityEntries.map(([label, count]) => (
