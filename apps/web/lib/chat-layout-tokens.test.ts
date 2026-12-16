@@ -5,7 +5,8 @@
  * browser — no build error, no console noise, just layout rot:
  *
  * 1. Deleting `--nav-tab-protrusion` from globals.css: both consumers
- *    (AppLayout's bookmark tab, ConversationSidebar's docked gutter) resolve
+ *    (SidebarRegion's bookmark tab — extracted from AppLayout in the shell
+ *    rebuild — and ConversationSidebar's docked gutter) resolve
  *    `var()` to nothing → tab width/gutter padding drop to initial values and
  *    the tab collides with conversation row titles again (the bug fixed by
  *    8aec74365 / card 88e4d9fb).
@@ -37,12 +38,12 @@ describe('chat layout shell tokens', () => {
   })
 
   it('both consumers read the shared token — no magic 1.15rem on either side', () => {
-    const appLayout = read('components/AppLayout.tsx')
+    const sidebarRegion = read('components/shell/SidebarRegion.tsx')
     const convSidebar = read('features/chat/components/sidebar/ConversationSidebar.tsx')
 
-    expect(appLayout).toContain('var(--nav-tab-protrusion)')
+    expect(sidebarRegion).toContain('var(--nav-tab-protrusion)')
     expect(convSidebar).toContain('var(--nav-tab-protrusion)')
-    expect(appLayout).not.toContain('1.15rem')
+    expect(sidebarRegion).not.toContain('1.15rem')
     expect(convSidebar).not.toContain('1.15rem')
   })
 
