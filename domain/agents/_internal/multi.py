@@ -545,11 +545,15 @@ class MultiAgentOrchestrator:
             return None
         import asyncio
 
+        # get_running_loop raises RuntimeError when no loop runs in this
+        # thread — the normal case for the sync path, not an error.
+        has_running_loop = True
         try:
             asyncio.get_running_loop()
-            return None  # already on a running loop — the sync path cannot block it
         except RuntimeError:
-            pass
+            has_running_loop = False
+        if has_running_loop:
+            return None  # already on a running loop — the sync path cannot block it
         # Fresh loop per call: the ambient current loop may be closed by an
         # earlier async test/run (get_event_loop would hand back the dead
         # loop and every execute would silently fail closed to None).
