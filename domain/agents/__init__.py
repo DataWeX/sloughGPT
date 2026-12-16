@@ -11,6 +11,7 @@ Public API:
     agentic_stream
     make_approver, make_pending_approver, PendingApprovals, READ_ONLY_AUTO_TOOLS
     (approval policy for requires_approval tools)
+    CODING_TOOLS, CODING_AUTO_TOOLS (coding-profile toolsets)
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ _LAZY_IMPORTS = {
     "make_pending_approver": ("._internal.approver", "make_pending_approver"),
     "PendingApprovals": ("._internal.approver", "PendingApprovals"),
     "READ_ONLY_AUTO_TOOLS": ("._internal.approver", "READ_ONLY_AUTO_TOOLS"),
+    "CODING_TOOLS": ("._internal.approver", "CODING_TOOLS"),
+    "CODING_AUTO_TOOLS": ("._internal.approver", "CODING_AUTO_TOOLS"),
     # canonical loop + protocol
     "AgentLoop": ("._internal.loop", "AgentLoop"),
     "Event": ("._internal.loop", "Event"),
@@ -92,6 +95,8 @@ __all__ = [
     "make_pending_approver",
     "PendingApprovals",
     "READ_ONLY_AUTO_TOOLS",
+    "CODING_TOOLS",
+    "CODING_AUTO_TOOLS",
     "AgentLoop",
     "Event",
     "validate_args",

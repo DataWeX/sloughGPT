@@ -15,10 +15,18 @@ import logging
 
 import pytest
 
-from domain.agents import AgentLoop, PendingApprovals, make_approver, make_pending_approver
+from domain.agents import (
+    CODING_AUTO_TOOLS,
+    CODING_TOOLS,
+    READ_ONLY_AUTO_TOOLS,
+    AgentLoop,
+    PendingApprovals,
+    make_approver,
+    make_pending_approver,
+)
 from domain.agents._internal.multi import MultiAgentOrchestrator
 from domain.agents._internal.protocol import ToolCall
-from domain.agents._internal.tools import ToolParam, ToolSpec
+from domain.agents._internal.tools import ToolParam, ToolRegistry, ToolSpec
 
 
 def _call(name: str, **args) -> ToolCall:
@@ -91,6 +99,35 @@ def test_deny_refuses_even_read_only_tools():
 
 def test_default_mode_is_deny():
     assert make_approver()(_call("web_search")) is False
+
+
+def test_read_only_auto_tools_derived_from_registry():
+    # The auto set is derived from the specs' own side_effect classes —
+    # a hand-kept list that drifted from the registry would fail here.
+    assert READ_ONLY_AUTO_TOOLS == ToolRegistry().gated_read_tools()
+    assert READ_ONLY_AUTO_TOOLS == frozenset({"web_search"})
+
+
+def test_workspace_writes_are_gated_by_default():
+    approve = make_approver(mode="auto")
+    assert approve(_call("workspace_write", path="x", content="y")) is False
+    assert approve(_call("workspace_scaffold", template="static")) is False
+    # A coding run may widen auto-approval only by explicit caller choice.
+    coding = make_approver(mode="auto", auto_tools=CODING_TOOLS)
+    assert coding(_call("workspace_write", path="x", content="y")) is True
+
+
+def test_coding_profile_classification():
+    registry = ToolRegistry()
+    for name in CODING_TOOLS:
+        assert registry.get(name) is not None, name
+    for name in ("workspace_write", "workspace_scaffold", "run_code"):
+        spec = registry.get(name)
+        assert spec is not None
+        assert spec.requires_approval and spec.side_effect in {"write", "execute"}
+    file_read = registry.get("file_read")
+    assert file_read is not None and file_read.side_effect == "read"
+    assert CODING_AUTO_TOOLS == CODING_TOOLS & READ_ONLY_AUTO_TOOLS
 
 
 def test_decisions_are_audit_logged_without_arg_values(caplog):

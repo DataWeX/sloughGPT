@@ -32,14 +32,31 @@ from typing import Literal
 
 from domain.agents._internal.loop import ApproveFn
 from domain.agents._internal.protocol import ToolCall
+from domain.agents._internal.tools import ToolRegistry
 
 logger = logging.getLogger("slo.agents.approver")
 
 ApprovalMode = Literal["interactive", "auto", "deny"]
 
-#: Tools safe to auto-approve by default: read-only, no side effects.
-#: ``run_code`` is deliberately absent — execution is never default-auto.
-READ_ONLY_AUTO_TOOLS: frozenset[str] = frozenset({"web_search"})
+#: Tools safe to auto-approve by default: approval-gated tools the
+#: registry itself classes read-only (today: ``web_search``). Derived
+#: from the specs — never a hand-kept list that can drift from the
+#: registry it describes. ``run_code``/workspace writes are absent by
+#: construction: execution and writes are never default-auto.
+READ_ONLY_AUTO_TOOLS: frozenset[str] = ToolRegistry().gated_read_tools()
+
+#: The toolset a coding (software-engineering) agent works with: read a
+#: file, look things up, scaffold/write project files, run code to
+#: verify. Reads flow; writes and execution stay approval-gated unless
+#: a caller widens auto-approval explicitly via ``auto_tools``.
+CODING_TOOLS: frozenset[str] = frozenset(
+    {"file_read", "web_search", "workspace_scaffold", "workspace_write", "run_code"}
+)
+
+#: Auto-allow subset of the coding profile under the default policy
+#: (the coding profile's gated reads — ``file_read`` is ungated, so it
+#: never reaches an approver at all).
+CODING_AUTO_TOOLS: frozenset[str] = CODING_TOOLS & READ_ONLY_AUTO_TOOLS
 
 
 def make_approver(

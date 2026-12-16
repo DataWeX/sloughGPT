@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 logger = logging.getLogger("slo.tools")
 
@@ -54,6 +54,13 @@ class ToolSpec:
     execute: Callable[..., Coroutine[Any, Any, dict[str, Any]]]
     pattern: re.Pattern | None = None
     requires_approval: bool = False
+    #: What the tool does to the world, declared once per spec. The
+    #: approver derives its auto-allow set from this class (gated
+    #: read-class tools flow without prompting; write/execute ask first
+    #: unless a caller widened the set). Default is the gated class — a
+    #: future tool that forgets to declare fails closed, never silently
+    #: auto-allows.
+    side_effect: Literal["read", "write", "execute"] = "execute"
     result: dict[str, Any] | None = None
     auth_scope: str = "public"
     idempotent: bool = False
@@ -125,6 +132,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="calculator",
+                side_effect="read",
                 description="Evaluate a mathematical expression",
                 parameters=[
                     ToolParam(
@@ -143,6 +151,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="current_time",
+                side_effect="read",
                 description="Get the current date and time",
                 parameters=[
                     ToolParam(
@@ -159,6 +168,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="web_search",
+                side_effect="read",
                 description="Search the web for information",
                 parameters=[
                     ToolParam("query", "string", "What to search for", required=True),
@@ -179,6 +189,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="run_code",
+                side_effect="execute",
                 description="Execute Python or shell code safely",
                 parameters=[
                     ToolParam("language", "string", "Code language: python or bash", required=True),
@@ -192,6 +203,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="file_read",
+                side_effect="read",
                 description="Read contents of a file",
                 parameters=[
                     ToolParam("path", "string", "File path to read", required=True),
@@ -205,6 +217,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="knowledge_retrieval",
+                side_effect="read",
                 description="Search knowledge base for relevant information",
                 parameters=[
                     ToolParam(
@@ -220,6 +233,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="image_analysis",
+                side_effect="read",
                 description="Analyze an image and describe its contents",
                 parameters=[
                     ToolParam(
@@ -236,6 +250,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="data_analysis",
+                side_effect="read",
                 description="Analyze a dataset and compute statistics",
                 parameters=[
                     ToolParam(
@@ -265,6 +280,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="image_gen",
+                side_effect="write",
                 description=(
                     "Generate an image from a text description and attach it to the reply. "
                     "Arguments: prompt (required — what to depict), style (optional — "
@@ -294,6 +310,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="file_qa",
+                side_effect="read",
                 description=(
                     "Answer a question from a specific file (targeted excerpts); "
                     "omit path to search the knowledge base"
@@ -323,6 +340,8 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="workspace_scaffold",
+                side_effect="write",
+                requires_approval=True,
                 description=(
                     "Create a project on disk from a template (static site, vite-react "
                     "app, or fastapi service). This WRITES the files — it does not "
@@ -358,6 +377,8 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="workspace_write",
+                side_effect="write",
+                requires_approval=True,
                 description=(
                     "Write or replace one file inside an existing project created by "
                     "workspace_scaffold. Path is relative to the project root."
@@ -390,6 +411,7 @@ class ToolRegistry:
         self.register(
             ToolSpec(
                 name="memory",
+                side_effect="write",
                 description=(
                     "Agent long-term memory — store a fact the user asked you to remember, "
                     "or retrieve what you already know. Arguments: operation ('store' or "
@@ -439,6 +461,18 @@ class ToolRegistry:
                 raise ValueError(f"unknown tool: {n}")
             sub._tools[n] = spec
         return sub
+
+    def gated_read_tools(self) -> frozenset[str]:
+        """Names of approval-gated tools classified read-only.
+
+        This is the set an approver may auto-allow without prompting
+        (see ``approver.READ_ONLY_AUTO_TOOLS``): derived from the specs'
+        own declarations — never a hand-kept list that can drift from
+        the registry it describes.
+        """
+        return frozenset(
+            s.name for s in self._tools.values() if s.requires_approval and s.side_effect == "read"
+        )
 
     def list_tools(self) -> list[dict[str, Any]]:
         return [
