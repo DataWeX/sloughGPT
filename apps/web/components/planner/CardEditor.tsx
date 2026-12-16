@@ -126,7 +126,7 @@ export function CardEditor({ card, onClose, onUpdate, onDelete }: CardEditorProp
         {/* Header */}
         <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-medium text-foreground">Edit Card</h2>
+            <h2 className="text-base font-semibold text-foreground">Edit Card</h2>
             <p className="text-xs font-mono text-muted-foreground mt-0.5">{card.id}</p>
           </div>
           <Button

@@ -611,7 +611,7 @@ export default function ConsciousnessApiExplorerPage() {
 
               {endpoint.params && endpoint.params.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">
+                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
                     {t('consciousness_api_explorer.parameters')}
                   </h4>
                   <div className="space-y-1.5">
@@ -641,7 +641,7 @@ export default function ConsciousnessApiExplorerPage() {
                 endpoint.method === 'PATCH' ||
                 endpoint.method === 'PUT') && (
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">
+                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
                     {t('consciousness_api_explorer.body')}
                   </h4>
                   <textarea
@@ -654,7 +654,7 @@ export default function ConsciousnessApiExplorerPage() {
               )}
 
               <div>
-                <h4 className="text-xs font-medium text-muted-foreground mb-2">
+                <h4 className="text-xs font-semibold text-muted-foreground mb-2">
                   {t('consciousness_api_explorer.headers')}
                 </h4>
                 <div className="space-y-1.5">
@@ -733,7 +733,7 @@ export default function ConsciousnessApiExplorerPage() {
                 <CardContent className="space-y-3">
                   {Object.keys(response.headers).length > 0 && (
                     <div>
-                      <h4 className="text-xs font-medium text-muted-foreground mb-1">
+                      <h4 className="text-xs font-semibold text-muted-foreground mb-1">
                         {t('consciousness_api_explorer.response_headers')}
                       </h4>
                       <div className="rounded-md border border-border/40 bg-muted/20 p-2 space-y-0.5">
@@ -747,7 +747,7 @@ export default function ConsciousnessApiExplorerPage() {
                     </div>
                   )}
                   <div>
-                    <h4 className="text-xs font-medium text-muted-foreground mb-1">
+                    <h4 className="text-xs font-semibold text-muted-foreground mb-1">
                       {t('consciousness_api_explorer.response_body')}
                     </h4>
                     <pre className="rounded-md border border-border/40 bg-muted/20 p-3 text-xs font-mono overflow-auto max-h-80 whitespace-pre-wrap">

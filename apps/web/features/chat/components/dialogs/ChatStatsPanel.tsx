@@ -88,7 +88,7 @@ export const ChatStatsPanel = memo(function ChatStatsPanel({
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <IconChart className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-medium">Conversation Statistics</h2>
+            <h2 className="text-sm font-semibold">Conversation Statistics</h2>
           </div>
           <button
             type="button"

@@ -60,7 +60,7 @@ export const KeyboardShortcutsPanel = memo(function KeyboardShortcutsPanel({
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <IconCode className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-medium">Keyboard Shortcuts</h2>
+            <h2 className="text-sm font-semibold">Keyboard Shortcuts</h2>
           </div>
           <button
             type="button"

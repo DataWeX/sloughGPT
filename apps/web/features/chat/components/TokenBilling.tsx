@@ -253,7 +253,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
             ))}
 
             <div className="pt-2">
-              <h4 className="text-xs font-medium mb-2">Model Pricing (per 1K tokens)</h4>
+              <h4 className="text-xs font-semibold mb-2">Model Pricing (per 1K tokens)</h4>
               <div className="space-y-1">
                 {Object.entries(MODEL_PRICING)
                   .filter(([k]) => k !== 'default')

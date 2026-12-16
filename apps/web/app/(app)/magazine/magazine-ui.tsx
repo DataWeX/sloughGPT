@@ -54,7 +54,7 @@ export function SectionHeader({ number, title }: { number: string; title: string
   return (
     <div className="flex items-baseline gap-3 pt-2">
       <span className="font-mono text-xs text-muted-foreground">{number}</span>
-      <h2 className="text-[11px] font-medium">{title}</h2>
+      <h2 className="text-[11px] font-semibold">{title}</h2>
       <div className="h-px flex-1 bg-border" />
     </div>
   )

@@ -992,7 +992,7 @@ export default function ConsciousnessStatisticsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h4 className="text-sm font-medium mb-2">
+              <h4 className="text-sm font-semibold mb-2">
                 {t('consciousness_statistics.top_qualia')}
               </h4>
               <div className="flex flex-wrap gap-2">
@@ -1021,7 +1021,7 @@ export default function ConsciousnessStatisticsPage() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {bestWorst.best && (
                   <div>
-                    <h4 className="text-sm font-medium mb-1">
+                    <h4 className="text-sm font-semibold mb-1">
                       {t('consciousness_statistics.most_positive')}
                     </h4>
                     <p className="text-xs text-muted-foreground line-clamp-2">
@@ -1034,7 +1034,7 @@ export default function ConsciousnessStatisticsPage() {
                 )}
                 {bestWorst.worst && (
                   <div>
-                    <h4 className="text-sm font-medium mb-1">
+                    <h4 className="text-sm font-semibold mb-1">
                       {t('consciousness_statistics.most_negative')}
                     </h4>
                     <p className="text-xs text-muted-foreground line-clamp-2">
@@ -1050,7 +1050,7 @@ export default function ConsciousnessStatisticsPage() {
 
             {beliefTrends.length > 0 && (
               <div>
-                <h4 className="text-sm font-medium mb-2">
+                <h4 className="text-sm font-semibold mb-2">
                   {t('consciousness_statistics.belief_trends')}
                 </h4>
                 <div className="space-y-1">

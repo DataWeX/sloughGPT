@@ -451,7 +451,7 @@ export function StartupOverlay() {
             <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
           </div>
 
-          <h2 className="text-[14px] font-medium text-term-text mb-3">Still connecting</h2>
+          <h2 className="text-[14px] font-semibold text-term-text mb-3">Still connecting</h2>
 
           {/* Centred column with a readable measure: the warning wraps to two
             lines under the status instead of stretching edge-to-edge with the
@@ -490,7 +490,7 @@ export function StartupOverlay() {
         </div>
 
         {/* Stage label — with the real model-load % in the headline when known */}
-        <h2 className="text-[14px] font-medium text-term-text mb-6">
+        <h2 className="text-[14px] font-semibold text-term-text mb-6">
           {stageLabel}
           {!isIndeterminate && startupModelProgress > 0 && (
             <span className="text-term-text-dim"> · {Math.round(startupModelProgress * 100)}%</span>

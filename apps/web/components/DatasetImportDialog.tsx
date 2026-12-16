@@ -175,7 +175,7 @@ export function DatasetImportDialog({
             aria-label="Source details"
             className="space-y-3 rounded-lg border border-border bg-card p-3"
           >
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Source details
             </h3>
 
@@ -490,7 +490,7 @@ export function DatasetImportDialog({
             aria-label="Dataset options"
             className="space-y-3 rounded-lg border border-border bg-card p-3"
           >
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Dataset options
             </h3>
 

@@ -241,7 +241,7 @@ export default function CalendarPage() {
                           <CardContent className="p-2">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0 flex-1">
-                                <h4 className={cn('text-sm font-medium truncate', colors.text)}>
+                                <h4 className={cn('text-sm font-semibold truncate', colors.text)}>
                                   {event.title}
                                 </h4>
                                 {event.description && (
@@ -272,7 +272,7 @@ export default function CalendarPage() {
         <Card className="mt-4">
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <div className="text-base mb-3 opacity-50">📅</div>
-            <h3 className="text-sm font-medium text-foreground">No events scheduled</h3>
+            <h3 className="text-sm font-semibold text-foreground">No events scheduled</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               This day is clear. Use the API to add events.
             </p>
