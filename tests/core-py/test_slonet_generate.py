@@ -409,7 +409,7 @@ class TestGenerateNumpyParity:
         assert streamed == ref[ids.shape[1] :].tolist()
 
     @pytest.mark.parametrize("activation", ["gelu", "silu"])
-    def test_auto_generate_matches_generate_numpy_greedy(self, activation):
+    def test_auto_calculate_matches_generate_numpy_greedy(self, activation):
         # The autoregressive step core must produce the identical
         # bitstream as the batched serving loop — one model function,
         # two drivers. Boundary types are plain Python ints.
@@ -418,34 +418,34 @@ class TestGenerateNumpyParity:
         ref = np.asarray(
             model.generate_numpy(ids.copy(), max_new_tokens=20, temperature=0.0).token_ids
         ).reshape(-1)
-        got = model.auto_generate(prompt, max_new_tokens=20, temperature=0.0)
+        got = model.auto_calculate(prompt, max_new_tokens=20, temperature=0.0)
         assert all(type(t) is int for t in got)
         assert got == ref.tolist()
 
-    def test_auto_step_loop_matches_auto_generate(self):
+    def test_auto_calculate_step_loop_matches_auto_calculate(self):
         model, ids = self._model("gelu")
         prompt = ids[0].tolist()
-        state = model.auto_state(prompt)
+        state = model.auto_calculate_state(prompt)
         manual = list(prompt)
         for _ in range(12):
-            nxt = model.auto_step(state, temperature=0.0)
+            nxt = model.auto_calculate_step(state, temperature=0.0)
             assert nxt is not None and type(nxt) is int
             manual.append(nxt)
-        assert manual == model.auto_generate(prompt, max_new_tokens=12, temperature=0.0)
+        assert manual == model.auto_calculate(prompt, max_new_tokens=12, temperature=0.0)
         assert state.token_ids == manual
         assert state.generated_ids == manual[len(prompt) :]
         assert state.done is False
 
-    def test_auto_step_stops_at_eos(self):
+    def test_auto_calculate_step_stops_at_eos(self):
         model, ids = self._model("gelu")
         prompt = ids[0].tolist()
-        eos = model.auto_generate(prompt, max_new_tokens=1, temperature=0.0)[-1]
-        got = model.auto_generate(prompt, max_new_tokens=20, temperature=0.0, eos_token=eos)
+        eos = model.auto_calculate(prompt, max_new_tokens=1, temperature=0.0)[-1]
+        got = model.auto_calculate(prompt, max_new_tokens=20, temperature=0.0, eos_token=eos)
         assert got == prompt + [eos]
-        state = model.auto_state(prompt)
-        assert model.auto_step(state, temperature=0.0, eos_token=eos) == eos
+        state = model.auto_calculate_state(prompt)
+        assert model.auto_calculate_step(state, temperature=0.0, eos_token=eos) == eos
         assert state.done is True
-        assert model.auto_step(state, temperature=0.0, eos_token=eos) is None
+        assert model.auto_calculate_step(state, temperature=0.0, eos_token=eos) is None
 
 
 # ── NumpyKVState ────────────────────────────────────────────────────────────

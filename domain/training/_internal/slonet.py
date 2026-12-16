@@ -108,7 +108,7 @@ class GenerateResult:
 
 
 @dataclass
-class AutoState:
+class AutoCalculateState:
     """State of an autoregressive run: the id bitstream plus KV cache.
 
     This is the step core's only state — token ids are plain Python ints
@@ -7382,7 +7382,7 @@ class SloTransformer(SloNet):
         )
         return GenerateResult(out_buf, _gen_metrics)
 
-    def auto_state(self, prompt_ids) -> AutoState:
+    def auto_calculate_state(self, prompt_ids) -> AutoCalculateState:
         """Start an autoregressive run from prompt token ids.
 
         Accepts a ``Sequence[int]`` or a ``(1, n)``/``(n,)`` int array and
@@ -7394,16 +7394,16 @@ class SloTransformer(SloNet):
         else:
             ids = [int(t) for t in prompt_ids]
         if not ids:
-            raise ValueError("auto_state needs at least one prompt token")
-        return AutoState(
+            raise ValueError("auto_calculate_state needs at least one prompt token")
+        return AutoCalculateState(
             token_ids=ids,
             prompt_len=len(ids),
             kv_state=self.new_kv_cache(),
         )
 
-    def auto_step(
+    def auto_calculate_step(
         self,
-        state: AutoState,
+        state: AutoCalculateState,
         *,
         temperature: float = 0.0,
         top_k: int | None = None,
@@ -7451,7 +7451,7 @@ class SloTransformer(SloNet):
             state.done = True
         return new_id
 
-    def auto_generate(
+    def auto_calculate(
         self,
         prompt_ids,
         max_new_tokens: int = 50,
@@ -7463,16 +7463,16 @@ class SloTransformer(SloNet):
         eos_token: int | None = None,
         extra_stop_ids: Sequence[int] | None = None,
     ) -> list[int]:
-        """Autoregressive generation loop over :meth:`auto_step`.
+        """Autoregressive generation loop over :meth:`auto_calculate_step`.
 
         Returns the full id bitstream (prompt + generated) as plain
         ``list[int]`` — no wrapper result type, no array types crossing
         the boundary. Greedy by default (``temperature=0.0``).
         """
-        state = self.auto_state(prompt_ids)
+        state = self.auto_calculate_state(prompt_ids)
         for _ in range(max_new_tokens):
             if (
-                self.auto_step(
+                self.auto_calculate_step(
                     state,
                     temperature=temperature,
                     top_k=top_k,
@@ -8995,7 +8995,7 @@ __all__ = [
     "SloDropout",
     "SloRotaryEmbedding",
     "SloTransformer",
-    "AutoState",
+    "AutoCalculateState",
     "SloNet",
     "SloSGD",
     "SloAdam",
