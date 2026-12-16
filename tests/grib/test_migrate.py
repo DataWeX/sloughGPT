@@ -26,8 +26,8 @@ def _seed_repo_local(root: Path, chained: bool = True) -> tuple[Path, Path]:
     board_dir = root / ".kanban"
     notes_dir = root / ".dev-notes"
     store = PlannerStore(board_dir=board_dir, notes_dir=notes_dir)
-    store.add_card("first card", column="todo")
-    store.add_card("second card", column="wip")
+    store.add_card("first card", column="inbox")
+    store.add_card("second card", column="doing")
     if chained:
         store.compute_chains()
     store.create_note("first note", body="note body")

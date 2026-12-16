@@ -171,6 +171,47 @@ describe('agentsController.orchestrate', () => {
     )
   })
 
+  it('dispatches APPROVAL_REQUESTED and approval_run_id when interactive', async () => {
+    mockFetchSSE([
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'PLAN', status: 'working', data: { goal: 'g', run_id: 'store-1', approval_run_id: 'orch-9' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'PLAN', status: 'success', data: { tasks: [{ id: '1', description: 'code', agent: 'coder', status: 'pending', result_preview: '', depends_on: [] }], task_count: 1, approval_run_id: 'orch-9' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'APPROVAL_REQUESTED', status: 'working', data: { name: 'run_code', args: { code: 'print(1)' }, run_id: 'orch-9' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'EXECUTE', status: 'success', data: { task_id: '1', agent: 'coder', description: 'code', result_preview: 'ok' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'COMPLETE', status: 'complete', data: { response: 'done', tasks: [] } }),
+    ])
+
+    const runIdFn = vi.fn()
+    const approvalFn = vi.fn()
+
+    await agentsController.orchestrate(
+      'g',
+      '',
+      {
+        onApprovalRunId: runIdFn,
+        onApprovalRequested: approvalFn,
+        onComplete: vi.fn(),
+        onError: vi.fn(),
+      },
+      undefined,
+      undefined,
+      { interactiveApproval: true },
+    )
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:9/agents/orchestrate',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ goal: 'g', context: '', agent_ids: [], interactive_approval: true }),
+      }),
+    )
+    expect(runIdFn).toHaveBeenCalledWith('orch-9')
+    expect(approvalFn).toHaveBeenCalledWith({
+      name: 'run_code',
+      args: { code: 'print(1)' },
+      runId: 'orch-9',
+    })
+  })
+
   it('calls onError on HTTP error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,

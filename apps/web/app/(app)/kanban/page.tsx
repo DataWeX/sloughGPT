@@ -3,7 +3,7 @@
 /* Kanban page — client component. Fetches board from planner API,
    renders interactive board with engine-validated transitions. */
 
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { memo, useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
 import { PageContainer } from '@/components/PageContainer'
 import { Button, IconRefresh } from '@sloughgpt/strui'
 import { fetchBoard, transitionCard, type TransitionResult } from '@/lib/planner-client'
@@ -298,7 +298,54 @@ export default function KanbanPage() {
   )
 }
 
-function BoardColumns({
+// Memoized on the card object (stable in board state between refetches) +
+// selected as a PRIMITIVE boolean: a selection click re-renders only the
+// two affected cards, not all ~1,600. `content-visibility:auto` lets the
+// browser skip layout/paint for off-screen cards (the done column) and
+// render them as they approach the viewport; `contain-intrinsic-size`
+// reserves their estimated height so scroll height stays honest.
+const KanbanCard = memo(function KanbanCard({
+  card,
+  selected,
+  onSelect,
+}: {
+  card: Card
+  selected: boolean
+  onSelect: (id: string) => void
+}) {
+  return (
+    <button
+      onClick={() => onSelect(card.id)}
+      className="rounded-lg border p-3 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_4rem]"
+      style={{
+        borderColor: selected ? 'rgb(var(--primary))' : 'rgb(var(--border))',
+        backgroundColor: 'rgb(var(--card))',
+      }}
+    >
+      <span className="text-sm font-medium" style={{ color: 'rgb(var(--foreground))' }}>
+        {card.title}
+      </span>
+      {card.tags.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {card.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded px-1.5 py-0.5 text-xs"
+              style={{
+                backgroundColor: 'rgb(var(--primary) / 0.15)',
+                color: 'rgb(var(--primary))',
+              }}
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </button>
+  )
+})
+
+const BoardColumns = memo(function BoardColumns({
   board,
   selectedCard,
   onSelect,
@@ -307,13 +354,16 @@ function BoardColumns({
   selectedCard: string | null
   onSelect: (id: string) => void
 }) {
-  const cardsByColumn = new Map<string, Card[]>()
-  for (const col of board.columns) {
-    cardsByColumn.set(col.name, [])
-  }
-  for (const card of board.cards) {
-    cardsByColumn.get(card.column)?.push(card)
-  }
+  const cardsByColumn = useMemo(() => {
+    const byColumn = new Map<string, Card[]>()
+    for (const col of board.columns) {
+      byColumn.set(col.name, [])
+    }
+    for (const card of board.cards) {
+      byColumn.get(card.column)?.push(card)
+    }
+    return byColumn
+  }, [board])
 
   return (
     <div className="flex gap-4 overflow-x-auto pb-4" style={{ minHeight: 'calc(100vh - 240px)' }}>
@@ -362,39 +412,12 @@ function BoardColumns({
                   </div>
                 ) : (
                   cards.map((card) => (
-                    <button
+                    <KanbanCard
                       key={card.id}
-                      onClick={() => onSelect(card.id)}
-                      className="rounded-lg border p-3 text-left transition-colors"
-                      style={{
-                        borderColor:
-                          selectedCard === card.id ? 'rgb(var(--primary))' : 'rgb(var(--border))',
-                        backgroundColor: 'rgb(var(--card))',
-                      }}
-                    >
-                      <span
-                        className="text-sm font-medium"
-                        style={{ color: 'rgb(var(--foreground))' }}
-                      >
-                        {card.title}
-                      </span>
-                      {card.tags.length > 0 && (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {card.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded px-1.5 py-0.5 text-xs"
-                              style={{
-                                backgroundColor: 'rgb(var(--primary) / 0.15)',
-                                color: 'rgb(var(--primary))',
-                              }}
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </button>
+                      card={card}
+                      selected={selectedCard === card.id}
+                      onSelect={onSelect}
+                    />
                   ))
                 )}
               </div>
@@ -403,4 +426,4 @@ function BoardColumns({
         })}
     </div>
   )
-}
+})

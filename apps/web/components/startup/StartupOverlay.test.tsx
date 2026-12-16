@@ -242,11 +242,25 @@ describe('StartupOverlay', () => {
     // The layer informs but does not gate: translucent, pass-through, up.
     const layer = container.firstChild as HTMLElement
     expect(layer.className).toContain('pointer-events-none')
-    expect(layer.className).toContain('bg-term-surface/80')
+    expect(layer.className).toContain('bg-term-surface/60')
     expect(layer.className).not.toContain('opacity-0')
+    // App-shaped skeleton ghosted underneath (decorative, never announced).
+    expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy()
+    // Component checklist shows the checked component by its shared label.
+    expect(screen.getByText('Database')).toBeTruthy()
+    // Feature components are listed as loading at startup.
+    expect(screen.getByRole('list', { name: 'Features' })).toBeTruthy()
+    expect(screen.getByText('Kanban')).toBeTruthy()
+    // App-modules header: explicit progress for the preload queue.
+    expect(screen.getByText('App modules')).toBeTruthy()
+    expect(screen.getByText(/of 8 loaded/)).toBeTruthy()
+    expect(screen.getByRole('progressbar', { name: 'App modules loading' })).toHaveAttribute(
+      'aria-valuemax',
+      '8',
+    )
 
     // The overlay's own controls opt back in — pass-through never eats them.
-    expect(screen.getByRole('button', { name: 'Show timing' }).className).toContain(
+    expect(screen.getByRole('button', { name: /Show timing/ }).className).toContain(
       'pointer-events-auto',
     )
     act(() => {
@@ -272,5 +286,16 @@ describe('StartupOverlay', () => {
     )
     expect(screen.getByRole('status')).toHaveTextContent('Ready')
     expect(screen.getByText('Model loaded successfully')).toBeTruthy()
+  })
+
+  it('Continue anyway dismisses the overlay and logs the exit', () => {
+    useLiveStatusMock.mockReturnValue(status({ startupStage: 'init', connected: true }))
+    render(<StartupOverlay />)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue anyway' }))
+    expect(logStateEvent).toHaveBeenCalledWith('overlay_dismissed', expect.anything())
+    act(() => {
+      vi.advanceTimersByTime(600)
+    })
+    expect(screen.queryByRole('progressbar', { name: 'Startup progress' })).toBeNull()
   })
 })

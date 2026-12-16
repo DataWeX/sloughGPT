@@ -1,5 +1,12 @@
 # Test Feature Map — features as the test suite sees them
 
+> **Superseded 2026-12-15** by the generated [`TEST_INVENTORY.md`](TEST_INVENTORY.md)
+> (`scripts/gen_test_inventory.py`, freshness-gated by
+> `tests/test_test_inventory.py`), which also covers web suites and the
+> environment registry in [`TESTING.md`](TESTING.md). This snapshot is
+> retained as the historical audit that seeded the shrink-only baseline
+> in `tests/test_inventory_baseline.json` — do not update its numbers.
+
 **Snapshot: 2026-11-05.** Compiled mechanically from a static parse of
 `tests/` (AST + regex, no hand counts) plus the full `RUN_ALL` run's
 `-v` output, plus `config/feature_flags.json` and the `FEATURE:` tag scan.

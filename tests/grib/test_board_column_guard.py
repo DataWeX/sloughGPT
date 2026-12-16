@@ -21,13 +21,13 @@ HEADER = {
     "schema": "planner/1",
     "name": "Main",
     "columns": [
-        {"name": "todo", "order": 0, "wip_limit": 5},
-        {"name": "in_progress", "order": 1, "wip_limit": 3},
+        {"name": "ready", "order": 0, "wip_limit": 5},
+        {"name": "doing", "order": 1, "wip_limit": 3},
         {"name": "review", "order": 2, "wip_limit": 2},
         {"name": "done", "order": 3, "wip_limit": 0},
     ],
 }
-DECLARED = ["todo", "in_progress", "review", "done"]
+DECLARED = ["ready", "doing", "review", "done"]
 
 
 def _write_board(board_dir: Path, records: list[dict]) -> PlannerStore:
@@ -45,8 +45,8 @@ def test_undeclared_column_is_reported_and_re_homed(tmp_path, caplog):
         tmp_path / "board",
         [
             HEADER,
-            {"id": "good-1", "title": "Good card", "column": "todo"},
-            {"id": "phantom-1", "title": "Phantom card", "column": "in-progress"},
+            {"id": "good-1", "title": "Good card", "column": "ready"},
+            {"id": "phantom-1", "title": "Phantom card", "column": "limbo"},
         ],
     )
     with caplog.at_level(logging.WARNING, logger="grib.store"):
@@ -54,11 +54,11 @@ def test_undeclared_column_is_reported_and_re_homed(tmp_path, caplog):
 
     by_id = {c.id: c for c in board.cards}
     assert "phantom-1" in by_id, "phantom card must stay visible"
-    assert by_id["phantom-1"].column == "todo"
-    assert by_id["good-1"].column == "todo", "valid cards untouched"
+    assert by_id["phantom-1"].column == "ready"
+    assert by_id["good-1"].column == "ready", "valid cards untouched"
 
     warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
-    assert any("phantom-1" in w and "in-progress" in w for w in warnings), warnings
+    assert any("phantom-1" in w and "limbo" in w for w in warnings), warnings
 
 
 def test_every_loaded_card_is_in_a_declared_column(tmp_path):
@@ -66,8 +66,8 @@ def test_every_loaded_card_is_in_a_declared_column(tmp_path):
         tmp_path / "board",
         [
             HEADER,
-            {"id": "a", "title": "A", "column": "todo"},
-            {"id": "b", "title": "B", "column": "in_progress"},
+            {"id": "a", "title": "A", "column": "ready"},
+            {"id": "b", "title": "B", "column": "doing"},
             {"id": "c", "title": "C", "column": "TYPO"},
         ],
     )
@@ -81,7 +81,7 @@ def test_clean_board_loads_without_warnings(tmp_path, caplog):
         tmp_path / "board",
         [
             HEADER,
-            {"id": "a", "title": "A", "column": "in_progress"},
+            {"id": "a", "title": "A", "column": "doing"},
             {"id": "b", "title": "B", "column": "done"},
         ],
     )
@@ -98,8 +98,47 @@ def test_headerless_board_falls_back_to_default_vocabulary(tmp_path, caplog):
     )
     with caplog.at_level(logging.WARNING, logger="grib.store"):
         board = store.load_board()
-    # fallback vocabulary (Board().columns) starts with 'todo'
-    assert [c.column for c in board.cards] == ["todo"]
+    # fallback vocabulary (Board().columns) is the engine's; coercion
+    # lands on 'ready' when the board declares it.
+    assert [c.column for c in board.cards] == ["ready"]
+
+
+def test_legacy_board_columns_are_canonicalized_on_load(tmp_path, caplog):
+    """Pre-engine-vocabulary boards (todo/wip) load in canonical names.
+
+    Reads forgive history (card 20261207_044630): header and card columns
+    canonicalize via config.LEGACY_COLUMN_ALIASES with a warning, writes
+    stay strict — a canonical write validates against the legacy-headed
+    board because column_names() returns the canonical vocabulary.
+    """
+    legacy_header = {
+        "schema": "planner/1",
+        "name": "Main",
+        "columns": [
+            {"name": "todo", "order": 0, "wip_limit": 0},
+            {"name": "wip", "order": 1, "wip_limit": 3},
+            {"name": "review", "order": 2, "wip_limit": 0},
+            {"name": "done", "order": 3, "wip_limit": 0},
+        ],
+    }
+    store = _write_board(
+        tmp_path / "board",
+        [
+            legacy_header,
+            {"id": "a", "title": "A", "column": "todo"},
+            {"id": "b", "title": "B", "column": "wip"},
+        ],
+    )
+    with caplog.at_level(logging.WARNING, logger="grib.store"):
+        board = store.load_board()
+    assert [c.get("name") for c in board.columns] == ["ready", "doing", "review", "done"]
+    assert [c.column for c in board.cards] == ["ready", "doing"]
+    assert store.column_names() == ["ready", "doing", "review", "done"]
+    assert store.validate_column("doing") == "doing"
+    with pytest.raises(ValueError):
+        store.validate_column("wip")
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("Legacy column 'wip'" in w for w in warnings), warnings
 
 
 def test_repo_board_every_card_declared(tmp_path):

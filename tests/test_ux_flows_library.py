@@ -50,15 +50,23 @@ def _is_renderable_source(path: Path) -> bool:
 
 # Ratchet: web flows grandfathered without mapped tests. May only shrink.
 # The tool-mode chat journeys (2-write … 11-wellness) were retired with the
-# plain-composer change (b336a7955); only 0-home, 1-chat, 7-talk, 12-training
-# remain. Of those, 1-chat has tests; 0-home/7-talk/12-training are unmapped.
+# plain-composer change (b336a7955); 0-home, 1-chat, 7-talk, 12-training
+# remain from that era, and 13-agents-loop joined with tests mapped. Of the
+# grandfathered set, 1-chat has tests; 0-home/7-talk/12-training are unmapped.
 _UNMAPPED_WEB_BASELINE = 3
 
 
-def test_four_web_flows_remain():
-    assert len(FLOWS) == 4
-    assert len({f.id for f in FLOWS}) == 4, "flow ids must be unique"
-    assert {f.id for f in FLOWS} == {"0-home", "1-chat", "7-talk", "12-training"}
+def test_web_flows_registry():
+    assert len(FLOWS) == 6
+    assert len({f.id for f in FLOWS}) == 6, "flow ids must be unique"
+    assert {f.id for f in FLOWS} == {
+        "0-home",
+        "1-chat",
+        "7-talk",
+        "12-training",
+        "13-agents-loop",
+        "15-embeddings",
+    }
 
 
 def test_get_flow_lookup():

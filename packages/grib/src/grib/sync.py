@@ -60,7 +60,7 @@ def sync_notes_to_board(note_store: Any, kanban_store: Any) -> tuple[int, int, i
     updated = 0
 
     for note in notes:
-        col = config.STATUS_TO_COLUMN.get((note.status or "").lower(), "todo")
+        col = config.STATUS_TO_COLUMN.get((note.status or "").lower(), "ready")
         title = note.title or "(untitled)"
         card = existing.get(title)
 

@@ -383,8 +383,16 @@ growth.
   station the moment it lands; no refresh, no polling lag
 - Completed and failed runs from history hydrate the same floor (same
   stations, final states) — one view of past and present
+- During an orchestration, code execution pauses the run and shows
+  **Approve** / **Deny** in the orchestration panel — decisions settle
+  one at a time, and silence means no
+- One agent at a time from the Agent Loop panel: type a task, run it, and
+  watch its steps land live (planning, each tool call and result, then the
+  final answer or a plain-language reason it could not run). When a tool
+  needs permission the run pauses and shows **Approve** / **Deny** — nothing
+  runs until you decide, and silence means no
 - Goal text and task descriptions only — never model names, token counts,
-  raw event names, or JSON payloads
+  raw event names, or JSON payloads in the default view
 
 **User flow:**
 
@@ -394,10 +402,17 @@ growth.
 3. **Watch a run move** (click 3) — start an orchestration or watch one
    start: stations light up as tasks dispatch and complete, the run settles
    into done or failed with a visible outcome
+4. **Run one agent** (click 4) — in the Agent Loop panel, type a task and
+   run it: steps appear as the agent works, settling into the Result or a
+   plain-language "no model is running" message. If a step needs permission
+   the run pauses — choose **Approve** or **Deny** to continue. Each step can
+   be expanded to its raw frame — deliberately, per step, never by default
 
 **What they should NOT see:**
 
 - Raw SSE frames or internal event vocabulary (`run_start`, `EXECUTE`, …)
+  pushed at them — raw frame detail exists only behind an explicit expand
+  on a step the operator chose to inspect
 - A floor that only updates on refresh — live means live (loading is an
   explicit state, never inferred from an empty floor)
 - Ghost activity — a station still showing "working" after its run ended,
@@ -440,6 +455,35 @@ builder: the training journeys belong to Alex/Maya/Jon.
 - Tenant internals, raw permission bitmasks, or JSON payloads
 - An admin action that exists only in the CLI — if it is in the journey, it is
   on the page
+
+### Knowledge Embedder — ux/embeddings
+
+**Persona:** Alex (everyday user) — brings their files to Knowledge so the AI can
+answer questions about them. Not an ML engineer: training happens behind one
+button and the result is invisible except for a status light.
+
+**What the user sees:**
+
+- A Knowledge page titled "Knowledge" with the subtitle "Manage facts the AI remembers"
+- Inside the "More — settings & intelligence" section, a "Knowledge Intelligence" card
+- An "Embedder" section inside that card, with a "Train" button
+- A status light showing "Trained" or "Not trained"
+- After clicking Train, the status flips to "Trained"
+
+**User flow:**
+
+1. Open Knowledge → "Manage facts the AI remembers"
+2. Open "More — settings & intelligence" → Knowledge Intelligence card
+3. Find the Embedder section → click "Train"
+4. Watch the status flip to "Trained"
+
+**What they should NOT see:**
+
+- "embed_dim", "vocab_size", "loss", "vectors", "dimensions" — the embedder's
+  internals are hidden; only a trained/not-trained light shows
+- Epochs, learning rate, batch size, or any training parameters — one button,
+  no configuration
+- Model names or technical identifiers — the AI just gets better at your files
 
 ---
 

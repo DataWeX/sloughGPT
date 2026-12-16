@@ -205,7 +205,7 @@ def verify_meta(meta: dict[str, str], board_file: Path, repo: Path | None = None
                 Finding("board", True, f"note links card {card['id']} ('{card['title']}')")
             )
 
-        want_col = config.STATUS_TO_COLUMN.get(status, "todo")
+        want_col = config.STATUS_TO_COLUMN.get(status, "ready")
         have_col = card.get("column", "")
         if have_col == want_col:
             findings.append(

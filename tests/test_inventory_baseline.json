@@ -1,0 +1,36 @@
+{
+  "note": "Shrink-only baseline for tests/test_test_inventory.py (seeded 2026-12-15 from the full mechanical audit in /artifacts/test-audit-2026-12-15.md). Equality-checked sets: fixing a gap fails the gate until its entry is deleted here. feature_tag_files_min is a floor: tagging more files is welcome, untagging is not.",
+  "shadowed": [
+    "tests/cli/test_train_commands.py::test_train_commands.mock_log",
+    "tests/core-py/test_comprehensive_training_journeys.py::test_comprehensive_training_journeys._api_is_ready",
+    "tests/core-py/test_comprehensive_training_journeys.py::test_comprehensive_training_journeys._web_is_ready",
+    "tests/core-py/test_metacognition.py::TestMetacognitiveMonitor.test_assess_context_confidence_empty",
+    "tests/core-py/test_multimodal_v2.py::TestKVCache.test_kv_cache_is_faster_for_long_sequences",
+    "tests/core-py/test_vm.py::test_vm.run_asm",
+    "tests/core-py/test_vm_coverage_gaps.py::TestAssemblerXchgMemoryMore._asm",
+    "tests/test_quantization.py::TestQuantizationPresets.test_get_int4_preset"
+  ],
+  "zero_def_files": [
+    "tests/core-py/test_training_strategies.py"
+  ],
+  "twin_roots": [
+    "tests/test_chat_trainer.py",
+    "tests/test_checkpoint_utils.py",
+    "tests/test_config.py",
+    "tests/test_data_filter.py",
+    "tests/test_entity_extractor.py",
+    "tests/test_ewc.py",
+    "tests/test_export.py",
+    "tests/test_knowledge_augmenter.py",
+    "tests/test_knowledge_graph.py",
+    "tests/test_lm_eval_char.py",
+    "tests/test_quantization.py",
+    "tests/test_rag.py",
+    "tests/test_tokenizer_manager.py",
+    "tests/test_training_pipeline.py",
+    "tests/test_training_status.py",
+    "tests/test_vector_store.py",
+    "tests/test_wandb_helpers.py"
+  ],
+  "feature_tag_files_min": 7
+}

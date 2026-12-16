@@ -555,15 +555,18 @@ async def test_loop_approval_gate_allow_and_deny():
     call = ToolCall(name="danger", args={})
     block = encode_tool_block([call])
 
-    # deny
+    # deny — approval_requested frame precedes the (denied) tool_result
     events = await _run([block, "ok"], tools=registry, approve=lambda c: False)
-    assert events[2].payload["success"] is False
-    assert "denied" in events[2].payload["error"]
+    assert events[2].kind == "approval_requested"
+    assert events[2].payload["name"] == "danger"
+    assert events[3].payload["success"] is False
+    assert "denied" in events[3].payload["error"]
     assert ran["n"] == 0
 
     # allow
     events = await _run([block, "ok"], tools=registry, approve=lambda c: c.name == "danger")
-    assert events[2].payload["success"] is True
+    assert events[2].kind == "approval_requested"
+    assert events[3].payload["success"] is True
     assert ran["n"] == 1
 
 

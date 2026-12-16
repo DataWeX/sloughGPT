@@ -59,7 +59,7 @@ def _events(store_dir: Path) -> list[dict]:
 
 def _seed_card(store_dir: Path, title: str) -> str:
     store = PlannerStore(board_dir=store_dir, notes_dir=store_dir)
-    return store.add_card(title, column="wip").id
+    return store.add_card(title, column="doing").id
 
 
 # ── claim add ────────────────────────────────────────────────────────────

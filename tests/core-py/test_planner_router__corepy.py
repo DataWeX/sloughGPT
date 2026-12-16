@@ -127,15 +127,23 @@ class TestBoard:
         assert resp.status_code == 200
         board = resp.json()["board"]
         assert board["name"] == "Main"
-        assert [c["name"] for c in board["columns"]] == ["todo", "wip", "review", "done"]
+        assert [c["name"] for c in board["columns"]] == [
+            "inbox",
+            "ready",
+            "doing",
+            "review",
+            "verify",
+            "blocked",
+            "done",
+        ]
         assert board["cards"] == []
 
     def test_move_card(self, client: TestClient, store: PlannerStore):
         store.add_card(title="Move me")
         card_id = store.list_cards()[0].id
-        resp = client.post("/api/planner/board/move", json={"card_id": card_id, "column": "wip"})
+        resp = client.post("/api/planner/board/move", json={"card_id": card_id, "column": "doing"})
         assert resp.status_code == 200
-        assert resp.json()["card"]["column"] == "wip"
+        assert resp.json()["card"]["column"] == "doing"
 
     def test_move_unknown_column_is_rejected(self, client: TestClient, store: PlannerStore):
         store.add_card(title="Move me")
@@ -146,7 +154,7 @@ class TestBoard:
         assert resp.status_code == 400
 
     def test_move_missing_card_is_404(self, client: TestClient):
-        resp = client.post("/api/planner/board/move", json={"card_id": "nope", "column": "wip"})
+        resp = client.post("/api/planner/board/move", json={"card_id": "nope", "column": "doing"})
         assert resp.status_code == 404
 
 
@@ -257,7 +265,7 @@ class TestSync:
     def test_sync_reports_added_updated_total(self, client: TestClient, store: PlannerStore):
         # A card already on the board plus a note whose status disagrees: sync
         # links them and moves the card, which is the ``updated`` count.
-        store.add_card(title="A card", column="todo")
+        store.add_card(title="A card", column="inbox")
         store.create_note(title="A card", status="done")
         resp = client.post("/api/planner/sync")
         assert resp.status_code == 200

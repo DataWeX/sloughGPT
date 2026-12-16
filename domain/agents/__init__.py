@@ -9,6 +9,8 @@ Public API:
     validate_args
     make_provider_infer, resolve_provider, render_tool_contract
     agentic_stream
+    make_approver, make_pending_approver, PendingApprovals, READ_ONLY_AUTO_TOOLS
+    (approval policy for requires_approval tools)
 """
 
 from __future__ import annotations
@@ -34,6 +36,11 @@ _LAZY_IMPORTS = {
     "get_agent_run_store": ("._internal.run_history", "get_agent_run_store"),
     # background routine runner (agent phase 2 — file store, task-queue seam)
     "get_routine_runner": ("._internal.routines", "get_routine_runner"),
+    # approval policy factory (the requires_approval seam for every caller)
+    "make_approver": ("._internal.approver", "make_approver"),
+    "make_pending_approver": ("._internal.approver", "make_pending_approver"),
+    "PendingApprovals": ("._internal.approver", "PendingApprovals"),
+    "READ_ONLY_AUTO_TOOLS": ("._internal.approver", "READ_ONLY_AUTO_TOOLS"),
     # canonical loop + protocol
     "AgentLoop": ("._internal.loop", "AgentLoop"),
     "Event": ("._internal.loop", "Event"),
@@ -81,6 +88,10 @@ __all__ = [
     "ToolRegistry",
     "MultiAgentOrchestrator",
     "get_agent_run_store",
+    "make_approver",
+    "make_pending_approver",
+    "PendingApprovals",
+    "READ_ONLY_AUTO_TOOLS",
     "AgentLoop",
     "Event",
     "validate_args",

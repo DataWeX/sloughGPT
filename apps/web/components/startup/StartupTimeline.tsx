@@ -1,20 +1,7 @@
 'use client'
 
 import { useLiveStatus, type HookStatus } from '@/hooks/useLiveStatus'
-import { cn } from '@/lib/utils'
-
-const HOOK_LABELS: Record<string, string> = {
-  db_pool: 'Database',
-  model_load: 'AI Model',
-  core_routers: 'API Routes',
-  model_ready: 'Model Warmup',
-  training_restore: 'Training',
-  wandb: 'Experiment Tracking',
-  multimodal: 'Multimodal',
-  metrics: 'Metrics',
-  autotrainer: 'Auto Trainer',
-  rag_ingest: 'RAG Ingestion',
-}
+import { HOOK_LABELS } from './startup-labels'
 
 const STAGE_COLORS: Record<string, string> = {
   init: 'rgb(var(--muted-foreground))',

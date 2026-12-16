@@ -23,6 +23,7 @@ from journeys.steps import (
     s_any_text,
     s_click,
     s_exists,
+    s_fill,
     s_goto,
     s_send,
     s_wait,
@@ -114,11 +115,77 @@ def flow_chat() -> Flow:
     )
 
 
+def flow_agents_loop() -> Flow:
+    def build():
+        # Two honest ends: with a model serving, the run settles into a
+        # Result; without one, the panel says so in plain language. Assert
+        # either branch, never specific model output.
+        return [
+            s_goto("/agents", verify="Agents"),
+            s_wait("Agent Loop"),
+            s_fill("#agent-loop-task", "Search the web for the latest Python release"),
+            s_click("Run agent"),
+            s_any_text(("Result", "No AI model is running yet."), timeout=90),
+        ]
+
+    return Flow(
+        "13-agents-loop",
+        "Watch the Factory — Agent Loop",
+        "/agents",
+        "### Watch the Factory — ux/agents",
+        build,
+        features=("### Watch the Factory — ux/agents",),
+        impl=(
+            "apps/web/app/(app)/agents/agents-loop-card.tsx",
+            "apps/web/app/(app)/agents/useAgentLoopRun.ts",
+            "apps/web/app/(app)/agents/agents-loop-frames.ts",
+            "apps/api/server/routers/agents.py",
+        ),
+        tests=(
+            "apps/web/app/(app)/agents/agents-loop-frames.test.ts",
+            "apps/web/app/(app)/agents/useAgentLoopRun.test.tsx",
+            "tests/server/test_agents_router.py",
+        ),
+        owner="web lane",
+    )
+
+
+def flow_embeddings() -> Flow:
+    def build():
+        return [
+            s_goto("/knowledge", verify="Knowledge"),
+            s_wait("Embedder"),
+            s_click("Train"),
+            s_any_text(("Trained", "Not trained")),
+        ]
+
+    return Flow(
+        "15-embeddings",
+        "Knowledge Embedder",
+        "/knowledge",
+        "### Knowledge Embedder — ux/embeddings",
+        build,
+        features=("### Knowledge Embedder — ux/embeddings",),
+        impl=(
+            "apps/web/components/knowledge/KnowledgeIntelligenceCard.tsx",
+            "apps/web/lib/knowledge-controller.ts",
+            "apps/api/server/routers/kb.py",
+        ),
+        tests=(
+            "apps/web/components/knowledge/KnowledgeIntelligenceCard.test.tsx",
+            "apps/web/app/(app)/knowledge/page.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
     flow_talk(),
     flow_training(),
+    flow_agents_loop(),
+    flow_embeddings(),
 ]
 
 _BY_ID = {f.id: f for f in FLOWS}

@@ -143,7 +143,7 @@ def store(board_dir: Path) -> KanbanStore:
 def test_loads_jsonl_with_unknown_fields(store: KanbanStore):
     board = store.load_board()
     assert board.name == "Main"
-    assert [c.name for c in board.columns] == ["todo", "wip", "review", "done"]
+    assert [c.name for c in board.columns] == ["ready", "doing", "review", "done"]
     by_id = {c.id: c for c in board.cards}
     assert set(by_id) == {"card-aaa-move-me", "card-bbb-untouched", "card-ccc-stray-col"}
     card = by_id["card-aaa-move-me"]
@@ -161,7 +161,7 @@ def test_loads_jsonl_with_unknown_fields(store: KanbanStore):
 def test_stray_column_coerced_for_display_only(store: KanbanStore, board_dir: Path):
     board = store.load_board()
     stray = next(c for c in board.cards if c.id == "card-ccc-stray-col")
-    assert stray.column == "todo"  # display coerced to declared vocabulary
+    assert stray.column == "doing"  # legacy spelling canonicalized on read
     objs = [
         json.loads(x)
         for x in (board_dir / "board.jsonl").read_text(encoding="utf-8").splitlines()
@@ -176,30 +176,37 @@ def test_stray_column_coerced_for_display_only(store: KanbanStore, board_dir: Pa
 
 def test_move_reseals_chain_preserving_non_card_lines(store: KanbanStore, board_dir: Path):
     """The GUI move re-chains every card line (the move invalidated the
-    moved card's link and both successors') while header, foreign schema
-    rows, and unparsable lines stay byte-for-byte."""
+    moved card's link and both successors') while foreign schema rows and
+    unparsable lines stay byte-for-byte; the header changes only by
+    legacy-column canonicalization."""
     from grib.store import PlannerStore
 
     path = board_dir / "board.jsonl"
     before = path.read_text(encoding="utf-8").splitlines()
-    moved = store.move_card("card-aaa-move-me", "wip")
-    assert moved is not None and moved.column == "wip"
+    moved = store.move_card("card-aaa-move-me", "doing")
+    assert moved is not None and moved.column == "doing"
     after = path.read_text(encoding="utf-8").splitlines()
     assert len(after) == len(before)
     changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
-    assert changed == [1, 2, 3]  # the three card lines; 0/4/5 byte-pinned
+    # Line 0 (header) changes only by legacy-column canonicalization
+    # (todo->ready, wip->doing; card 20261207_044630) — the save persists
+    # the migrated vocabulary. Card lines 1-3 re-chain; 4/5 byte-pinned.
+    assert changed == [0, 1, 2, 3]
+    header_after = json.loads(after[0])
+    assert header_after["schema"] == "planner/1" and header_after["name"] == "Main"
+    assert [c["name"] for c in header_after["columns"]] == ["ready", "doing", "review", "done"]
     by_id = _by_id(after)
     rewritten = by_id["card-aaa-move-me"]
-    assert rewritten["column"] == "wip"
+    assert rewritten["column"] == "doing"
     assert rewritten["root_hash"] == "frozen-at-creation"
     assert rewritten["notes"][0]["action"] == "add"  # unknown note keys survive
     # the stale fake hash is gone — the board is sealed, not pinning "c"*64
     assert PlannerStore(board_dir=board_dir, notes_dir=board_dir).verify_chain() == []
     # content of the untouched card lines survives the re-seal
     assert by_id["card-bbb-untouched"]["title"] == "Web-shaped card B"
-    assert by_id["card-ccc-stray-col"]["column"] == "todo"  # coerced, as on read
-    # non-card lines byte-identical (header, foreign row, unparsable)
-    for i in (0, 4, 5):
+    assert by_id["card-ccc-stray-col"]["column"] == "doing"  # canonicalized, as on read
+    # foreign row and unparsable line byte-identical (header asserted above)
+    for i in (4, 5):
         assert after[i] == before[i]
 
 
@@ -208,12 +215,15 @@ def test_add_appends_one_line_preserving_foreign_rows(store: KanbanStore, board_
 
     path = board_dir / "board.jsonl"
     before = path.read_text(encoding="utf-8").splitlines()
-    card = store.add_card("Fresh from the GUI", column="todo")
+    card = store.add_card("Fresh from the GUI", column="ready")
     after = path.read_text(encoding="utf-8").splitlines()
     assert len(after) == len(before) + 1
-    # Non-card lines stay byte-pinned (header at 0; foreign row and
-    # unparsable line shift by exactly the one added card line).
-    assert after[0] == before[0]
+    # Foreign row and unparsable line stay byte-pinned (shift by exactly
+    # the one added card line). The header at 0 changes only by legacy
+    # column canonicalization (todo->ready, wip->doing) on save.
+    header_after = json.loads(after[0])
+    assert header_after["schema"] == "planner/1" and header_after["name"] == "Main"
+    assert [c["name"] for c in header_after["columns"]] == ["ready", "doing", "review", "done"]
     assert after[5] == before[4]
     assert after[6] == before[5]
     by_id = _by_id(after)
@@ -252,11 +262,11 @@ def test_concurrent_addition_survives_surgical_save(store: KanbanStore, board_di
     with path.open("a", encoding="utf-8") as fh:
         fh.write(_line(foreign) + "\n")
     card = next(c for c in board.cards if c.id == "card-aaa-move-me")
-    card.column = "wip"
+    card.column = "doing"
     store._bk.save(board, baseline=baseline)
     ids = {c.id for c in store.load_board().cards}
     assert "card-zzz-concurrent" in ids  # other session's line preserved
-    assert next(c for c in store.load_board().cards if c.id == card.id).column == "wip"
+    assert next(c for c in store.load_board().cards if c.id == card.id).column == "doing"
 
 
 def test_kanban_writes_leave_chain_sealed(store: KanbanStore, board_dir: Path):
@@ -268,8 +278,8 @@ def test_kanban_writes_leave_chain_sealed(store: KanbanStore, board_dir: Path):
     def chain() -> list[int]:
         return PlannerStore(board_dir=board_dir, notes_dir=board_dir).verify_chain()
 
-    moved = store.move_card("card-aaa-move-me", "wip")
-    assert moved is not None and moved.column == "wip"
+    moved = store.move_card("card-aaa-move-me", "doing")
+    assert moved is not None and moved.column == "doing"
     assert chain() == []
 
     board = store.load_board()
@@ -305,7 +315,7 @@ def test_legacy_board_json_load_and_first_save_migration(tmp_path: Path):
     assert [c.id for c in board.cards] == ["legacy-1"]
     assert board.cards[0].to_dict()["root_hash"] == "keep-me"  # unknown key survived
 
-    store.add_card("First jsonl card", column="todo")
+    store.add_card("First jsonl card", column="ready")
     live = tmp_path / "board.jsonl"
     assert live.exists()
     live_lines = [json.loads(x) for x in live.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -355,8 +365,15 @@ def test_engine_vocab_board_validates_transitions(tmp_path: Path):
     assert moved is not None and moved.column == "doing"
 
 
-def test_legacy_vocab_board_keeps_raw_moves(store: KanbanStore):
-    # todo/wip/review/done is not engine vocabulary: moves stay raw, no
-    # half-enforcement, no ValueError from CardState coercion
-    moved = store.move_card("card-bbb-untouched", "todo")
-    assert moved is not None and moved.column == "todo"
+def test_legacy_vocab_board_canonicalizes_and_validates(store: KanbanStore):
+    # A pre-engine board (todo/wip header) canonicalizes on load — the
+    # vocabulary becomes engine speech, so moves validate through the
+    # engine instead of slipping through raw (card 20261207_044630).
+    board = store.load_board()
+    assert [c.name for c in board.columns] == ["ready", "doing", "review", "done"]
+    # card-bbb sits in done (terminal): the engine refuses the old raw move.
+    assert store.move_card("card-bbb-untouched", "ready") is None
+    assert store.get_card("card-bbb-untouched").column == "done"
+    # card-aaa (legacy todo -> ready on load) takes the legal move.
+    moved = store.move_card("card-aaa-move-me", "doing")
+    assert moved is not None and moved.column == "doing"

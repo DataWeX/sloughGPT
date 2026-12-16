@@ -119,13 +119,11 @@ def _transition_payload(
         store.move_card(result.card_id or card_id, to_state)
         new_status = grib_config.COLUMN_TO_STATUS.get(to_state)
         if new_status:
-            card = store.get_card(result.card_id or card_id)
-            if card is not None:
-                for note in store.list_notes(limit=9999):
-                    if note.card_id == card.id and note.status != new_status:
-                        # Bookkeeping write: a move must not look like a human
-                        # edit and flip the note back on the next sync.
-                        store.update_note(note.id, status=new_status, touch=False)
+            # Bookkeeping sync in ONE journal rewrite (touch=False inside:
+            # a move must not look like a human edit and flip the note back
+            # on the next sync). Was: get_card + list_notes(limit=9999) +
+            # a full read-all/write-all update_note per mismatched note.
+            store.sync_card_note_status(result.card_id or card_id, new_status)
 
     return {
         "ok": result.ok,

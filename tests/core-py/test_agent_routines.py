@@ -444,8 +444,9 @@ class TestHierarchy:
                 "writer": SimpleNamespace(name="writer"),
             }
 
-            def __init__(self, agents: dict | None = None) -> None:
+            def __init__(self, agents: dict | None = None, approve=None) -> None:
                 calls["init"].append(agents)
+                calls.setdefault("approve", []).append(approve)
 
             async def async_execute(self, goal: str, context: str = "") -> dict:
                 calls["execute"].append((goal, context))
@@ -494,6 +495,14 @@ class TestHierarchy:
         # is the filtered one actually executed.
         assert fake["init"][0] is None
         assert list(fake["init"][1]) == ["writer"]
+        # Headless policy is threaded through both constructions: read-only
+        # approval tools auto-allow, execution tools stay denied.
+        from domain.agents._internal.protocol import ToolCall
+
+        for approve in fake["approve"]:
+            assert approve is not None
+            assert approve(ToolCall(name="web_search", args={"query": "x"})) is True
+            assert approve(ToolCall(name="run_code", args={"code": "x"})) is False
 
     async def test_orchestrate_failure_records_error_and_reraises(self, store, queue, fake):
         fake["boom"] = True

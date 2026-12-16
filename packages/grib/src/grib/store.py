@@ -12,7 +12,7 @@ Usage::
     from grib.store import PlannerStore
 
     store = PlannerStore()
-    card = store.add_card("Fix boot order", column="todo", priority="high")
+    card = store.add_card("Fix boot order", column="inbox", priority="high")
     note = store.create_note("Debugged init script", status="done")
     store.sync()  # reconcile notes ↔ board
 """
@@ -55,7 +55,7 @@ class Card:
     id: str = ""
     title: str = ""
     description: str = ""
-    column: str = "todo"
+    column: str = "inbox"
     priority: str = "medium"
     tags: list[str] = field(default_factory=list)
     assignee: str = ""
@@ -87,7 +87,7 @@ class Card:
             id=d.get("id", ""),
             title=d.get("title", ""),
             description=d.get("description", ""),
-            column=d.get("column", "todo"),
+            column=d.get("column", "inbox"),
             priority=d.get("priority", "medium"),
             tags=d.get("tags", []),
             assignee=d.get("assignee", ""),
@@ -178,10 +178,13 @@ class Board:
     name: str = "Main"
     columns: list[dict[str, Any]] = field(
         default_factory=lambda: [
-            {"name": "todo", "wip_limit": 5, "order": 0},
-            {"name": "wip", "wip_limit": 3, "order": 1},
-            {"name": "review", "wip_limit": 2, "order": 2},
-            {"name": "done", "wip_limit": 0, "order": 3},
+            {"name": "inbox", "wip_limit": 0, "order": 0},
+            {"name": "ready", "wip_limit": 0, "order": 1},
+            {"name": "doing", "wip_limit": 3, "order": 2},
+            {"name": "review", "wip_limit": 2, "order": 3},
+            {"name": "verify", "wip_limit": 0, "order": 4},
+            {"name": "blocked", "wip_limit": 0, "order": 5},
+            {"name": "done", "wip_limit": 0, "order": 6},
         ]
     )
     cards: list[Card] = field(default_factory=list)
@@ -197,6 +200,15 @@ _CHAIN_FIELDS = ("chain_index", "chain_prev", "chain_hash")
 _UNHASHED_FIELDS = _CHAIN_FIELDS + ("rev",)
 
 
+def _chain_payload(card: Card) -> dict[str, Any]:
+    return {k: v for k, v in card.to_dict().items() if k not in _UNHASHED_FIELDS}
+
+
+def _hash_payload(payload: dict[str, Any], prev_hash: str) -> str:
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256((prev_hash + "\x00" + blob).encode()).hexdigest()
+
+
 def chain_hash_for(card: Card, prev_hash: str) -> str:
     """Canonical chain hash: sha256(prev ‖ chain-fields-stripped payload).
 
@@ -205,10 +217,30 @@ def chain_hash_for(card: Card, prev_hash: str) -> str:
     The ``rev`` counter is excluded for forward compatibility (see
     ``_UNHASHED_FIELDS``); the content it counts *is* hashed, so tampering
     with a card's text is still caught.
+
+    This hashes the card's CURRENT (in-memory) content — the form a write
+    seals. Verification of a not-yet-migrated board must use
+    :func:`stored_hash_for` instead.
     """
-    payload = {k: v for k, v in card.to_dict().items() if k not in _UNHASHED_FIELDS}
-    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256((prev_hash + "\x00" + blob).encode()).hexdigest()
+    return _hash_payload(_chain_payload(card), prev_hash)
+
+
+def stored_hash_for(card: Card, prev_hash: str) -> str:
+    """Chain hash recomputed over the card AS STORED on disk.
+
+    ``load_board`` canonicalizes legacy column names in memory (``todo`` →
+    ``ready``); the stored hashes still seal the legacy spelling until the
+    board migrates persistently on its next save. Verifying the canonical
+    form against those seals would flag every legacy card as mutated —
+    the read-view normalization must not enter the tamper-evidence check.
+    ``load_board`` records the stored spelling on ``card._stored_column``;
+    cards built any other way verify against their current content.
+    """
+    payload = _chain_payload(card)
+    stored_column = getattr(card, "_stored_column", None)
+    if stored_column is not None and "column" in payload:
+        payload["column"] = stored_column
+    return _hash_payload(payload, prev_hash)
 
 
 # ── Store ────────────────────────────────────────────────────────────────
@@ -393,49 +425,191 @@ class PlannerStore:
         if not self._board_file.exists():
             return 0
 
-        def attempt() -> int:
+        def attempt() -> tuple[int, bool]:
             old_text = self._board_file.read_text(encoding="utf-8")
             token = _token_of(old_text)
-            out: list[str] = []
-            matched = 0
+            # Parse each line once; both seal strategies build on this.
+            entries: list[tuple[str, Any]] = []
             for raw in old_text.splitlines():
                 stripped = raw.strip()
                 if not stripped:
                     continue
                 try:
-                    obj = json.loads(stripped)
+                    obj: Any = json.loads(stripped)
                 except json.JSONDecodeError:
-                    out.append(raw)
-                    continue
-                if isinstance(obj, dict) and obj.get("id") in replacements:
-                    new_line = replacements[obj["id"]]
-                    matched += 1
-                    if new_line is not None:
-                        # Preserve legacy keys the Card round-trip drops
-                        # (note-schema ``body``): fresh line over the
-                        # original, fresh wins on conflicts.
-                        out.append(
-                            json.dumps(
-                                {**obj, **json.loads(new_line)},
-                                sort_keys=True,
-                                ensure_ascii=False,
+                    obj = None  # unparsable line: preserved raw below
+                entries.append((raw, obj))
+            out = self._incremental_seal_lines(entries, replacements)
+            sealed = out is not None
+            matched = 0
+            if not sealed:
+                out = []
+                for raw, obj in entries:
+                    if isinstance(obj, dict) and obj.get("id") in replacements:
+                        new_line = replacements[obj["id"]]
+                        matched += 1
+                        if new_line is not None:
+                            # Preserve legacy keys the Card round-trip drops
+                            # (note-schema ``body``): fresh line over the
+                            # original, fresh wins on conflicts.
+                            out.append(
+                                json.dumps(
+                                    {**obj, **json.loads(new_line)},
+                                    sort_keys=True,
+                                    ensure_ascii=False,
+                                )
                             )
-                        )
-                    continue
-                out.append(raw)
+                        continue
+                    out.append(raw)
             new_text = "\n".join(out) + "\n" if out else ""
             if new_text != old_text:
                 self._atomic_write(new_text, expect=token)
-            return matched
+            return (len(replacements) if sealed else matched), sealed
 
-        matched = self._occ(attempt)
-        if matched:
+        matched, sealed = self._occ(attempt)
+        if matched and not sealed:
             # Seal-at-write (card 20261109_112756): the rewritten line's
             # content changed, invalidating its own hash link and every
             # successor's. Re-chain immediately so verify_chain() != []
             # means tampering — not routine editing.
             self.compute_chains()
         return matched
+
+    def _incremental_seal_lines(
+        self, entries: list[tuple[str, Any]], replacements: dict[str, str | None]
+    ) -> list[str] | None:
+        """Replacement lines with the chain re-sealed inline, or ``None``.
+
+        The common edit (move/update one card) leaves the topological
+        chain order untouched, so the full ``compute_chains`` re-seal —
+        a re-read, a second full parse, a merge/rewrite of every line —
+        is pure waste: the hash of each card depends only on its content
+        and its predecessor, so changing card *k* invalidates only the
+        suffix from *k*. This builder re-seals exactly that suffix in
+        the single read/parse the rewrite already did, one atomic write.
+
+        Eligibility is strict — any doubt returns ``None`` and the
+        caller falls back to the full seal path unchanged:
+
+        - no deletions (they shift every successor's index);
+        - every replacement targets exactly one chained card (id+title
+          line, no duplicate ids) and leaves topo inputs (``id``,
+          ``created_at``, ``blocked_by``) unchanged;
+        - chained lines form one contiguous block (else the full path's
+          block-emitting reorder would move lines around them);
+        - the stored chain verifies against current content (index,
+          prev-link, and hash per card, with ``load_board``'s column
+          canonicalization applied) — a broken board takes the full
+          path's heal-on-edit, exactly as before;
+        - prefix cards' columns are already canonical, since only
+          suffix lines are rewritten here (the full path would
+          canonicalize them during its load).
+
+        Under those conditions the output is identical to what the
+        write-then-``compute_chains`` path produces for a board this
+        code sealed: prefix hashes verify unchanged, order is the same
+        topological order, suffix hashes recompute from the same prev.
+        """
+        if not replacements or any(line is None for line in replacements.values()):
+            return None
+        # Chained cards, in file order == load_board order.
+        positions: list[tuple[int, dict[str, Any]]] = []
+        for idx, (_raw, obj) in enumerate(entries):
+            if isinstance(obj, dict) and obj.get("id") and obj.get("title"):
+                positions.append((idx, obj))
+        if not positions:
+            return None
+        ids = [obj["id"] for _idx, obj in positions]
+        if len(set(ids)) != len(ids) or not set(replacements) <= set(ids):
+            return None
+        entry_idxs = [idx for idx, _obj in positions]
+        if entry_idxs != list(range(entry_idxs[0], entry_idxs[0] + len(entry_idxs))):
+            return None
+        pos_of = {obj["id"]: pos for pos, (_idx, obj) in enumerate(positions)}
+
+        # Declared columns last-header-wins, mirroring load_board.
+        declared: list[str] | None = None
+        for _raw, obj in entries:
+            if isinstance(obj, dict) and obj.get("schema") == "planner/1" and obj.get("columns"):
+                names: list[str] = []
+                for col in obj["columns"]:
+                    name = config.normalize_column_name(col.get("name", ""))
+                    if name not in names:
+                        names.append(name)
+                declared = names
+        if declared is None:
+            declared = [c["name"] for c in Board().columns]
+        declared_set = set(declared)
+        fallback = "ready" if "ready" in declared_set else (declared[0] if declared else "ready")
+
+        def canonical(card: Card) -> Card:
+            # Mirrors load_board's per-card column coercion exactly.
+            card.column = config.normalize_column_name(card.column)
+            if card.column not in declared_set:
+                card.column = fallback
+            return card
+
+        # The stored chain must verify against current content, or the
+        # full path's heal-on-edit owns this write.
+        prev = CHAIN_GENESIS
+        for pos, (_idx, obj) in enumerate(positions):
+            card = canonical(Card.from_dict(obj))
+            if (
+                card.chain_index != pos
+                or card.chain_prev != prev
+                or card.chain_hash != chain_hash_for(card, prev)
+            ):
+                return None
+            prev = card.chain_hash
+
+        merged: dict[str, dict[str, Any]] = {}
+        first = len(positions)
+        for rid, line in replacements.items():
+            _idx, obj = positions[pos_of[rid]]
+            try:
+                fresh = json.loads(line)
+            except json.JSONDecodeError:
+                return None
+            merged_obj = {**obj, **fresh}
+            old_card = Card.from_dict(obj)
+            new_card = Card.from_dict(merged_obj)
+            if (new_card.id, new_card.created_at, list(new_card.blocked_by or [])) != (
+                old_card.id,
+                old_card.created_at,
+                list(old_card.blocked_by or []),
+            ):
+                return None  # topo inputs changed → full re-chain
+            merged[rid] = merged_obj
+            first = min(first, pos_of[rid])
+
+        # Prefix lines stay byte-for-byte; only sealed-canonical columns
+        # survive that (the full path would rewrite spellings on load).
+        for pos in range(first):
+            raw_column = positions[pos][1].get("column", "inbox")
+            if (
+                config.normalize_column_name(raw_column) != raw_column
+                or raw_column not in declared_set
+            ):
+                return None
+
+        out = [raw for raw, _obj in entries]
+        prev = positions[first - 1][1].get("chain_hash", "") if first else CHAIN_GENESIS
+        for pos in range(first, len(positions)):
+            entry_idx, obj = positions[pos]
+            merged_obj = merged.get(obj["id"], obj)
+            card = canonical(Card.from_dict(merged_obj))
+            card.chain_index = pos
+            card.chain_prev = prev
+            card.chain_hash = chain_hash_for(card, prev)
+            prev = card.chain_hash
+            # Same legacy-key merge _reorder_cards performs: original
+            # line under the fresh canonical line, fresh wins.
+            out[entry_idx] = json.dumps(
+                {**merged_obj, **json.loads(self._card_line(card))},
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+        return out
 
     def _append_card(self, card: Card) -> None:
         """Append a single card line, adding the schema header only if missing.
@@ -492,23 +666,48 @@ class PlannerStore:
 
         The JSONL is hand-editable by design, so defense belongs on READ too
         (card b538ecbd): a retired or misspelled spelling — ``in-progress``,
-        ``TODO`` — is downgraded to ``todo`` with a warning instead of
+        ``TODO`` — is downgraded to ``ready`` with a warning instead of
         silently yielding a card that header-driven readers (board show)
-        never render while stats counts it. Write paths reject the same
-        spelling via :meth:`validate_column`.
+        never render while stats counts it. Write paths reject non-canonical
+        spellings via :meth:`validate_column`. Pre-engine-vocabulary boards
+        (``todo``/``wip`` columns, card 20261207_044630) are the one
+        exception on read: legacy names canonicalize via
+        ``config.LEGACY_COLUMN_ALIASES`` so the existing board keeps working
+        and migrates persistently on the next save.
         """
         lines = self._read_board_lines()
         board = Board()
+        header_renames: list[str] = []
         for obj in lines:
             if obj.get("schema") == "planner/1" and obj.get("columns"):
                 board.name = obj.get("name", "Main")
-                board.columns = obj["columns"]
+                seen: set[str] = set()
+                deduped: list[dict[str, Any]] = []
+                for col in obj["columns"]:
+                    raw_name = col.get("name", "")
+                    name = config.normalize_column_name(raw_name)
+                    if name != raw_name and raw_name not in header_renames:
+                        header_renames.append(raw_name)
+                    if name in seen:
+                        continue
+                    seen.add(name)
+                    col["name"] = name
+                    deduped.append(col)
+                board.columns = deduped
             elif obj.get("id") and obj.get("title"):
                 board.cards.append(Card.from_dict(obj))
         declared = [c.get("name") for c in board.columns]
         declared_set = set(declared)
-        fallback = "todo" if "todo" in declared_set else (declared[0] if declared else "todo")
+        fallback = "ready" if "ready" in declared_set else (declared[0] if declared else "ready")
+        renamed: dict[str, int] = {}
         for card in board.cards:
+            # Remember the on-disk spelling: chain verification seals the
+            # stored form (see stored_hash_for), writes seal this one.
+            card._stored_column = card.column  # type: ignore[attr-defined]
+            canonical = config.normalize_column_name(card.column)
+            if canonical != card.column:
+                renamed[card.column] = renamed.get(card.column, 0) + 1
+                card.column = canonical
             if card.column not in declared_set:
                 logger.warning(
                     "Card %s has undeclared column %r — coercing to %r (declared: %s)",
@@ -518,6 +717,22 @@ class PlannerStore:
                     ", ".join(declared),
                 )
                 card.column = fallback
+        for legacy_name in header_renames:
+            if legacy_name not in renamed:
+                logger.warning(
+                    "Legacy column %r in board header normalized to %r; "
+                    "the board migrates persistently on next save",
+                    legacy_name,
+                    config.normalize_column_name(legacy_name),
+                )
+        for legacy_name, count in sorted(renamed.items()):
+            logger.warning(
+                "Legacy column %r normalized to %r for %d card(s); "
+                "the board migrates persistently on next save",
+                legacy_name,
+                config.normalize_column_name(legacy_name),
+                count,
+            )
         return board
 
     def column_names(self) -> list[str]:
@@ -539,7 +754,12 @@ class PlannerStore:
                     except json.JSONDecodeError:
                         continue
                     if obj.get("schema") == "planner/1" and obj.get("columns"):
-                        return [c.get("name") for c in obj["columns"]]
+                        names: list[str] = []
+                        for c in obj["columns"]:
+                            name = config.normalize_column_name(c.get("name", ""))
+                            if name not in names:
+                                names.append(name)
+                        return names
         return [c["name"] for c in Board().columns]
 
     def validate_column(self, column: str) -> str:
@@ -548,10 +768,14 @@ class PlannerStore:
         The single source of truth for the column vocabulary: every write
         path (CLI add/move, ``update_card``, sync) funnels through here, so a
         retired or misspelled spelling — ``in_progress``, ``in-progress``,
-        ``TODO`` — can never enter the board again. Reads meet the same
-        vocabulary at the boundary instead of raising: ``load_board()``
-        coerces an undeclared column to the fallback and warns (stale data
-        stays visible and consistently counted, never silently filtered).
+        ``TODO``, legacy ``todo``/``wip`` — can never enter the board again.
+        Reads forgive at the boundary instead of raising: ``load_board()``
+        canonicalizes legacy names (``config.LEGACY_COLUMN_ALIASES``) and
+        coerces anything still undeclared to the fallback, with a warning
+        (stale data stays visible and consistently counted, never silently
+        filtered). ``column_names()`` likewise returns the canonical
+        vocabulary of a legacy-headed board, so canonical writes validate
+        against pre-migration data.
         """
         valid = self.column_names()
         if column not in valid:
@@ -599,7 +823,7 @@ class PlannerStore:
     def add_card(
         self,
         title: str,
-        column: str = "todo",
+        column: str = "inbox",
         priority: str = "medium",
         description: str = "",
         tags: list[str] | None = None,
@@ -674,6 +898,7 @@ class PlannerStore:
         board = self.load_board()
         cards = board.cards
         if column:
+            column = config.normalize_column_name(column)
             cards = [c for c in cards if c.column == column]
         if assignee:
             cards = [c for c in cards if c.assignee == assignee]
@@ -902,6 +1127,35 @@ class PlannerStore:
 
         return self._occ(attempt)
 
+    def sync_card_note_status(self, card_id: str, status: str) -> int:
+        """Set ``status`` on every note linked to a card, in ONE journal rewrite.
+
+        The planner-transition bookkeeping sync (``touch=False`` semantics:
+        never bump ``updated_at``, or linking would look like the latest
+        human edit and flip the card on the next sync — see ``update_note``).
+        ``card_id`` accepts any form ``get_card`` resolves (exact/prefix/
+        substring); notes link by canonical card id. Returns how many notes
+        changed; no write at all when nothing is linked or already in sync.
+        Replaces the per-note ``list_notes`` + ``update_note`` loop, which
+        paid a full read-all + write-all of the notes journal per note.
+        """
+        card = self.get_card(card_id)
+        if card is None:
+            return 0
+
+        def attempt() -> int:
+            notes, token = self._read_notes_with_token()
+            changed = 0
+            for note in notes:
+                if note.card_id == card.id and note.status != status:
+                    note.status = status
+                    changed += 1
+            if changed:
+                self._write_notes(notes, expect=token)
+            return changed
+
+        return self._occ(attempt)
+
     def delete_note(self, note_id: str) -> bool:
 
         def attempt() -> bool:
@@ -1065,6 +1319,13 @@ class PlannerStore:
         matches its predecessor's stored hash, and every card is chained.
         A mutated card is flagged at its own index — untouched successors
         keep verifying against their stored (stale) predecessor hash.
+
+        Column spelling is equivalence-classed (see ``stored_hash_for``):
+        the stored seal matches if it hashes either the as-stored legacy
+        spelling (pre-migration board) or the canonical spelling the
+        current vocabulary reads (post-migration board, or a spelling-only
+        hand edit). Writes always seal the canonical form, so the two
+        acceptance forms converge on the next save.
         """
         cards = self.load_board().cards
         broken: set[int] = set()
@@ -1076,7 +1337,10 @@ class PlannerStore:
             if card.chain_index < 0:
                 broken.add(-1)
                 continue
-            if card.chain_prev != prev or card.chain_hash != chain_hash_for(card, prev):
+            if card.chain_prev != prev or card.chain_hash not in (
+                stored_hash_for(card, prev),
+                chain_hash_for(card, prev),
+            ):
                 broken.add(card.chain_index)
             prev = card.chain_hash
         return sorted(broken)
@@ -1132,7 +1396,7 @@ class PlannerStore:
             """Link every note to *card*; the latest note decides its state."""
             nonlocal updated
             winner = max(group, key=rank)
-            col = config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "todo")
+            col = config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "ready")
 
             by_id[card.id] = card
             by_title.setdefault(title, card)
@@ -1187,7 +1451,7 @@ class PlannerStore:
                 origin = min(group, key=lambda n: (n.created_at or "", n.id or ""))
                 card = self.add_card(
                     title=title,
-                    column=config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "todo"),
+                    column=config.STATUS_TO_COLUMN.get((winner.status or "").lower(), "ready"),
                     tags=list(winner.tags or []),
                     description=winner.body or "",
                     assignee=winner.assignee or "",

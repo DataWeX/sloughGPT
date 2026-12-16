@@ -265,7 +265,7 @@ def test_board_returns_default_columns(server):
     with _client() as c:
         data = c.get(server.base_url + "/api/board").json()["board"]
     names = [col["name"] for col in data["columns"]]
-    assert names == ["todo", "wip", "review", "done"]
+    assert names == ["inbox", "ready", "doing", "review", "verify", "blocked", "done"]
     assert data["cards"] == []
 
 
@@ -286,7 +286,7 @@ def test_sync_creates_cards_for_notes(server):
         assert body["total"] == 1
         board = c.get(server.base_url + "/api/board").json()["board"]
         assert board["cards"][0]["title"] == "Cardable note"
-        assert board["cards"][0]["column"] == "todo"
+        assert board["cards"][0]["column"] == "ready"
 
 
 def test_sync_is_idempotent(server):
@@ -304,21 +304,24 @@ def test_move_card_syncs_note_status(server):
         created = c.post(
             server.base_url + "/api/notes",
             json={
-                "title": "Drag me to done",
+                "title": "Drag me along",
                 "status": "wip",
             },
         ).json()["note"]
         c.post(server.base_url + "/api/sync")
         card = c.get(server.base_url + "/api/board").json()["board"]["cards"][0]
         assert card["title"] == created["title"]
+        # status wip projects to the doing column; doing -> review is the
+        # engine-legal forward move (doing -> done is not).
+        assert card["column"] == "doing"
 
-        r = c.post(server.base_url + "/api/board/move", json={"id": card["id"], "column": "done"})
+        r = c.post(server.base_url + "/api/board/move", json={"id": card["id"], "column": "review"})
         assert r.status_code == 200
-        assert r.json()["card"]["column"] == "done"
+        assert r.json()["card"]["column"] == "review"
 
         note = c.get(server.base_url + "/api/notes").json()["notes"][0]
         assert note["id"] == created["id"]
-        assert note["status"] == "done"
+        assert note["status"] == "review"
 
 
 def test_move_card_bad_column_404(server):
@@ -462,13 +465,13 @@ def test_transition_engine_valid_move(server):
 
 def test_transition_engine_errors_are_409_not_500(server):
     """Engine errors are results, not exceptions — including a transition
-    FROM a non-canonical default column (todo), which used to raise
+    FROM the default landing column (ready), which used to raise
     ValueError inside the illegal-transition branch (→ 500)."""
     with _client() as c:
         c.post(server.base_url + "/api/notes", json={"title": "T-card"})
         c.post(server.base_url + "/api/sync")
         card = c.get(server.base_url + "/api/board").json()["board"]["cards"][0]
-        # from 'todo' (non-canonical) → 'done': illegal, must be 409 not 500
+        # from 'ready' → 'done': illegal, must be 409 not 500
         r = c.post(
             server.base_url + "/api/board/transition",
             json={"card_id": card["id"], "to_state": "done"},

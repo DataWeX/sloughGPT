@@ -2,6 +2,48 @@
 
 This document covers the testing infrastructure for sloughGPT across both the Python backend and Vite + React frontend.
 
+## Test environments & inventory (declared — read this first)
+
+Testing is formalized the same way as pages, flags, and routes: **one
+declaration, generated projections, a mechanical gate.** The declared
+environment set below is the single source of truth for _where tests
+run_; `docs/TEST_INVENTORY.md` is the generated inventory of _what
+cases exist_ (regenerate with `python scripts/gen_test_inventory.py` —
+never hand-edit). `tests/test_test_inventory.py` gates both: inventory
+freshness, environment-id parity with this section, and a shrink-only
+baseline (`tests/test_inventory_baseline.json`) of today's known gaps
+(shadowed definitions, zero-test files, root/core-py twins) — fixing a
+gap means deleting its baseline entry.
+
+| Environment id      | Where                                       | Trigger             |
+| ------------------- | ------------------------------------------- | ------------------- |
+| `local-affected`    | dev machine / any worktree                  | per change          |
+| `local-full`        | dev machine                                 | on demand           |
+| `local-make`        | dev machine                                 | manual              |
+| `live-integration`  | dev machine with the stack up               | manual              |
+| `journey-sweep`     | dev machine with dev-stack (never CI)       | manual              |
+| `cloud-sandbox`     | ephemeral cloud container                   | per session         |
+| `ci-pr-selective`   | GitHub Actions `ci_cd.yml` test-core-py     | pull_request        |
+| `ci-main-full`      | GitHub Actions `ci_cd.yml`                  | push to main        |
+| `ci-web`            | GitHub Actions `ci.yml` / `test-web`        | PR / push           |
+| `ci-e2e`            | GitHub Actions `ci.yml` frontend-e2e        | PR / push (FE diff) |
+| `ci-gates`          | GitHub Actions feature-tags/board/contract  | PR / push           |
+| `ci-mobile-gateway` | GitHub Actions `mobile.yml` / `gateway.yml` | push/PR paths       |
+
+Per-environment commands, coverage, and silent-skip behaviour are in
+the generated table in `docs/TEST_INVENTORY.md` (sourced from the
+`ENVIRONMENTS` declaration in `scripts/gen_test_inventory.py`). Two
+facts worth knowing before trusting any green checkmark: the `slow`
+suite has no CI home (local background phase or `make test-py-slow`
+only), and `tests/server/` currently runs in no CI job — both are
+recorded as known gaps in the baseline, not folklore.
+
+Case mapping rule: a Python test file's _area_ is its first path
+component under `tests/`; web cases map by their root package. Journey
+cases additionally declare their flow in `journeys/flows.py`
+(`impl`/`tests`/`features`/`owner`), printed by
+`scripts/journey_report.py`.
+
 ## Test Overview
 
 | Stack    | Framework                      | Location         | Run Command                                    |
@@ -151,17 +193,17 @@ describe('MyComponent', () => {
 `pytest.ini` `testpaths = tests`, matching `pyproject.toml`). New tests go
 here, grouped by the surface they gate:
 
-| Root              | Contents                                                        |
-| ----------------- | --------------------------------------------------------------- |
-| `tests/`          | flat root — API, SDK, training, inference, security, gates      |
-| `tests/core-py/`  | core-py unit tests (moved 2026-10-25)                           |
-| `tests/cli/`      | CLI tests (moved 2026-11-27 from `apps/cli/tests`)              |
-| `tests/wire-py/`  | wire tests (moved 2026-11-27 from `packages/wire-py/tests`)     |
-| `tests/server/`   | HTTP/API coverage                                               |
-| `tests/contract/` | endpoint/contract gates                                         |
-| `tests/{grib,planner,mogdb,devtools}/` | package suites (moved 2026-11-28)     |
-| `tests/{avion,downcraft,chargectl,aml,sdk-py}/` | never-run suites, now in CI (moved 2026-11-28) |
-| `tests/{bawl,infra-lib}/` | last unwired suites, ported on ruling (2026-11-30) |
+| Root                                            | Contents                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `tests/`                                        | flat root — API, SDK, training, inference, security, gates  |
+| `tests/core-py/`                                | core-py unit tests (moved 2026-10-25)                       |
+| `tests/cli/`                                    | CLI tests (moved 2026-11-27 from `apps/cli/tests`)          |
+| `tests/wire-py/`                                | wire tests (moved 2026-11-27 from `packages/wire-py/tests`) |
+| `tests/server/`                                 | HTTP/API coverage                                           |
+| `tests/contract/`                               | endpoint/contract gates                                     |
+| `tests/{grib,planner,mogdb,devtools}/`          | package suites (moved 2026-11-28)                           |
+| `tests/{avion,downcraft,chargectl,aml,sdk-py}/` | never-run suites, now in CI (moved 2026-11-28)              |
+| `tests/{bawl,infra-lib}/`                       | last unwired suites, ported on ruling (2026-11-30)          |
 
 Only one legacy root still lives outside `tests/`: `apps/api/server/tests/`
 (107 files, runs in its own cwd-based CI job — a separate slice). `bawl` (97

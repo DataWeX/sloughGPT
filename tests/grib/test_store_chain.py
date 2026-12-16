@@ -135,7 +135,7 @@ class TestChainVerify:
         assert store.verify_chain() == []
         store.update_card(a.id, title="renamed")
         assert store.verify_chain() == []
-        store.move_card(b.id, "wip")
+        store.move_card(b.id, "doing")
         assert store.verify_chain() == []
         store.block_card(b.id, a.id)
         assert store.verify_chain() == []
@@ -218,9 +218,9 @@ class TestCardRevision:
 
     def test_move_bumps_rev(self, store: PlannerStore):
         card = store.add_card("movable")
-        store.move_card(card.id, "wip")
+        store.move_card(card.id, "doing")
         assert store.get_card(card.id).rev == 1
-        assert store.get_card(card.id).column == "wip"
+        assert store.get_card(card.id).column == "doing"
 
     def test_block_and_unblock_bump_rev(self, store: PlannerStore):
         blocker = store.add_card("blocker")
@@ -274,3 +274,122 @@ class TestCardRevision:
         # and re-reading it gives the field a sane default
         first = next(c for c in store.load_board().cards if c.chain_index == 0)
         assert first.rev == 0
+
+
+def _seed(store: PlannerStore, n: int = 5) -> list:
+    """n ready cards, sealed; returned in chain order."""
+    for i in range(n):
+        store.add_card(f"card-{i}", column="ready")
+    store.compute_chains()
+    return store.load_board().cards
+
+
+def _lines_by_id(store: PlannerStore) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for raw in store._board_file.read_text().splitlines():
+        if not raw.strip():
+            continue
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and obj.get("title"):
+            out[obj["id"]] = raw
+    return out
+
+
+class TestIncrementalSeal:
+    """_surgical_rewrite re-seals only the suffix from the edited card.
+
+    The equivalence pin: after an incremental seal, a full
+    compute_chains() must be a no-op (byte-identical file) — the fast
+    path produces exactly what the slow path would have.
+    """
+
+    def test_move_middle_card_seals_suffix_prefix_untouched(self, store: PlannerStore):
+        cards = _seed(store)
+        before = _lines_by_id(store)
+        target = cards[2]
+
+        assert store.move_card(target.id, "doing") is True
+
+        assert store.verify_chain() == []
+        moved = store.get_card(target.id)
+        assert moved.column == "doing"
+        assert moved.chain_index == 2  # order preserved: plain column move
+        after = _lines_by_id(store)
+        for earlier in cards[:2]:
+            assert after[earlier.id] == before[earlier.id], "prefix lines stay byte-identical"
+
+    def test_incremental_output_matches_full_recompute_bytes(self, store: PlannerStore):
+        cards = _seed(store)
+        store.move_card(cards[1].id, "doing")
+        store.update_card(cards[3].id, title="renamed card")
+        sealed = store._board_file.read_text()
+
+        store.compute_chains()
+        assert store._board_file.read_text() == sealed
+
+    def test_update_title_rehashes_suffix_only(self, store: PlannerStore):
+        cards = _seed(store)
+        before = {c.id: c.chain_hash for c in cards}
+
+        store.update_card(cards[2].id, title="changed")
+        assert store.verify_chain() == []
+
+        after = {c.id: c.chain_hash for c in store.load_board().cards}
+        assert after[cards[0].id] == before[cards[0].id]
+        assert after[cards[1].id] == before[cards[1].id]
+        assert after[cards[2].id] != before[cards[2].id]  # content changed
+        assert after[cards[3].id] != before[cards[3].id]  # prev link moved
+
+    def test_block_card_still_orders_topologically(self, store: PlannerStore):
+        cards = _seed(store)
+        # cards[0] becomes blocked by cards[4]: full path must reorder so
+        # the blocker precedes it in the file.
+        store.block_card(cards[0].id, cards[4].id)
+        assert store.verify_chain() == []
+        ordered = _file_card_ids(store)
+        assert ordered.index(cards[4].id) < ordered.index(cards[0].id)
+
+    def test_delete_card_shifts_and_verifies(self, store: PlannerStore):
+        cards = _seed(store)
+        assert store.delete_card(cards[1].id) is True
+        assert store.verify_chain() == []
+        remaining = store.load_board().cards
+        assert [c.chain_index for c in remaining] == [0, 1, 2, 3]
+
+    def test_broken_chain_heals_on_next_move(self, store: PlannerStore):
+        cards = _seed(store)
+        # Tamper: change content without re-sealing (hash now stale).
+        lines = _lines_by_id(store)
+        tampered = json.loads(lines[cards[0].id])
+        tampered["title"] = "forged"
+        text = store._board_file.read_text().replace(
+            lines[cards[0].id], json.dumps(tampered, sort_keys=True)
+        )
+        store._atomic_write(text)
+        assert store.verify_chain() != []
+
+        store.move_card(cards[3].id, "doing")
+        assert store.verify_chain() == []  # full-path heal, as before
+
+    def test_legacy_column_spelling_canonicalizes_in_suffix(self, store: PlannerStore):
+        cards = _seed(store)
+        # Sealed content says "ready"; hand-edit the stored spelling to
+        # the legacy "todo" (load_board canonicalizes on read, so the
+        # chain still verifies — the incremental path must too, and
+        # must write the canonical spelling back for suffix cards).
+        lines = _lines_by_id(store)
+        last = json.loads(lines[cards[-1].id])
+        last["column"] = "todo"
+        text = store._board_file.read_text().replace(
+            lines[cards[-1].id], json.dumps(last, sort_keys=True, ensure_ascii=False)
+        )
+        store._atomic_write(text)
+        assert store.verify_chain() == []
+
+        store.move_card(cards[0].id, "doing")
+        assert store.verify_chain() == []
+        written = json.loads(_lines_by_id(store)[cards[-1].id])
+        assert written["column"] == "ready"

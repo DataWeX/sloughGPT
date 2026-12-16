@@ -19,6 +19,7 @@ import { AVAILABLE_TOOLS } from './agents-constants'
 import { NewAgentCard } from './agents-new-card'
 import { AgentsListCard } from './agents-list-card'
 import { OrchestrationCard } from './agents-orchestration-card'
+import { AgentLoopCard } from './agents-loop-card'
 import { RunHistoryCard } from './agents-run-history'
 import { DeleteAgentDialog } from './agents-delete-dialog'
 
@@ -72,6 +73,9 @@ export default function AgentsPage() {
 
       {/* Orchestration */}
       <OrchestrationCard {...wb} />
+
+      {/* Single-agent loop runs (ux/agents) — self-contained panel */}
+      <AgentLoopCard />
 
       {/* Run history */}
       <RunHistoryCard {...wb} />

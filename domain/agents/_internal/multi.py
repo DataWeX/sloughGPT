@@ -20,9 +20,11 @@ Usage:
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any
@@ -141,10 +143,36 @@ class MultiAgentOrchestrator:
     wall-clock time for goals that decompose into independent subtasks.
     """
 
-    def __init__(self, agents: dict[str, SpecializedAgent] | None = None):
+    def __init__(
+        self,
+        agents: dict[str, SpecializedAgent] | None = None,
+        approve: Callable[..., bool] | None = None,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
+    ):
         self.agents = agents or dict(DEFAULT_AGENTS)
         self._cmds = ShellCommands
+        # Approval policy for requires_approval tools (web_search, run_code):
+        # None = fail-closed refusal, exactly as before this seam existed.
+        # Callers with a human (REPL) or a policy (headless routines, API)
+        # pass make_approver(...) / make_pending_approver(...) — see
+        # domain.agents._internal.approver. Async (pending) approvers are
+        # honored on the async path only; the sync gate fails closed on them.
+        self._approve = approve
+        # Transport event sink (approval_requested frames), invoked
+        # synchronously BEFORE each approval decision — the same
+        # frame-first rule as AgentLoop._run_call. Per-instance state: a
+        # streaming caller builds a FRESH orchestrator per run (never share
+        # the singleton across concurrent streams).
+        self._on_event = on_event
         self._load_custom_agents()
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        if self._on_event is None:
+            return
+        try:
+            self._on_event(event)
+        except Exception as exc:  # a broken sink must not break the gate
+            logger.debug("orchestrator event sink failed: %s", exc)
 
     def _load_custom_agents(self):
         """Load custom agents from ~/.config/sloughgpt/custom_agents.json."""
@@ -443,6 +471,64 @@ class MultiAgentOrchestrator:
             return f"[LLM error: {result['error']}]"
         return str(result)
 
+    def _gate_approval(
+        self, registry: Any, tool_name: str, args: dict[str, Any]
+    ) -> tuple[bool, Callable[..., bool] | None]:
+        """Decide approval for one detected intent (mirrors loop._run_call).
+
+        Returns ``(False, None)`` to refuse the call; otherwise ``(True,
+        approve)`` where ``approve`` is the callable to pass to ``execute()``
+        as the approval-obtained-upstream declaration (``None`` when the tool
+        needs none). Without an installed approver, approval-requiring tools
+        refuse — the pre-seam behavior, now policy-driven instead of bare.
+        """
+        from .protocol import ToolCall
+
+        spec = registry.get(tool_name)
+        if spec is None or not spec.requires_approval:
+            return True, None
+        if self._approve is None:
+            return False, None
+        # Frame-first: the transport learns a decision is pending BEFORE the
+        # approver (possibly a human prompt, possibly a parked future) runs.
+        self._emit({"phase": "approval_requested", "name": tool_name, "args": args})
+        decision = self._approve(ToolCall(name=tool_name, args=args))
+        if inspect.isawaitable(decision):
+            # Async approver on the sync path: never truthily waved through
+            # (a coroutine object is truthy!) — close it and fail closed.
+            # Pending approvers belong to the async gate below.
+            if inspect.iscoroutine(decision):
+                decision.close()
+            return False, None
+        if not decision:
+            return False, None
+        return True, self._approve
+
+    async def _gate_approval_async(
+        self, registry: Any, tool_name: str, args: dict[str, Any]
+    ) -> tuple[bool, Callable[..., bool] | None]:
+        """Async twin of ``_gate_approval``: awaits awaitable approvers.
+
+        This is the gate the one-way-stream transports use: the emitted
+        ``approval_requested`` event precedes the (possibly parked) pending
+        decision, exactly like ``AgentLoop._run_call``. Sync approvers keep
+        working unchanged (their bool decision is used as-is).
+        """
+        from .protocol import ToolCall
+
+        spec = registry.get(tool_name)
+        if spec is None or not spec.requires_approval:
+            return True, None
+        if self._approve is None:
+            return False, None
+        self._emit({"phase": "approval_requested", "name": tool_name, "args": args})
+        decision = self._approve(ToolCall(name=tool_name, args=args))
+        if inspect.isawaitable(decision):
+            decision = await decision
+        if not decision:
+            return False, None
+        return True, self._approve
+
     def _try_execute_tool(self, text: str, agent_tools: list[str]) -> str | None:
         """Detect and execute a tool from agent output text. Returns result or None."""
         from .tools import get_tool_registry
@@ -454,15 +540,30 @@ class MultiAgentOrchestrator:
         tool_name, args = intent
         if tool_name not in agent_tools:
             return None
+        granted, approve_arg = self._gate_approval(registry, tool_name, args)
+        if not granted:
+            return None
         import asyncio
 
+        # get_running_loop raises RuntimeError when no loop runs in this
+        # thread — the normal case for the sync path, not an error.
+        has_running_loop = True
         try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                return None
-            result = loop.run_until_complete(registry.execute(tool_name, args))
+            asyncio.get_running_loop()
+        except RuntimeError:
+            has_running_loop = False
+        if has_running_loop:
+            return None  # already on a running loop — the sync path cannot block it
+        # Fresh loop per call: the ambient current loop may be closed by an
+        # earlier async test/run (get_event_loop would hand back the dead
+        # loop and every execute would silently fail closed to None).
+        loop = asyncio.new_event_loop()
+        try:
+            result = loop.run_until_complete(registry.execute(tool_name, args, approve=approve_arg))
         except Exception:
             return None
+        finally:
+            loop.close()
         if result.success:
             return result.output
         return None
@@ -478,8 +579,11 @@ class MultiAgentOrchestrator:
         tool_name, args = intent
         if tool_name not in agent_tools:
             return None
+        granted, approve_arg = await self._gate_approval_async(registry, tool_name, args)
+        if not granted:
+            return None
         try:
-            result = await registry.execute(tool_name, args)
+            result = await registry.execute(tool_name, args, approve=approve_arg)
         except Exception:
             return None
         if result.success:
@@ -587,10 +691,15 @@ class MultiAgentOrchestrator:
 _orchestrator: MultiAgentOrchestrator | None = None
 
 
-def get_orchestrator() -> MultiAgentOrchestrator:
+def get_orchestrator(approve: Callable[..., bool] | None = None) -> MultiAgentOrchestrator:
     global _orchestrator
     if _orchestrator is None:
-        _orchestrator = MultiAgentOrchestrator()
+        _orchestrator = MultiAgentOrchestrator(approve=approve)
+    elif approve is not None:
+        # A caller with a live human (the REPL) re-points the shared
+        # orchestrator at its approver; headless callers pass nothing and
+        # keep whatever policy the process installed.
+        _orchestrator._approve = approve
     return _orchestrator
 
 

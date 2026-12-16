@@ -5603,6 +5603,43 @@ class TestCmdAgents:
         assert repl._last_exit_code == 0
         assert "task done" in out
 
+    def test_agents_goal_installs_interactive_approver(self, repl):
+        from unittest.mock import MagicMock, patch
+
+        from domain.agents._internal.protocol import ToolCall
+
+        orch = MagicMock()
+        orch.execute.return_value = {"response": "task done", "tasks": []}
+        with (
+            patch("domain.agents._internal.multi.get_orchestrator", return_value=orch) as get_orch,
+            patch.object(repl, "_require_api", return_value=True),
+            patch.object(repl, "_spinner_call", side_effect=lambda msg, fn: fn()),
+        ):
+            out = capture_cmd(repl, repl._cmd_agents, "research topic X")
+        assert "task done" in out
+        approve = get_orch.call_args_list[-1].kwargs["approve"]
+        # Read-only tools auto-allow without touching the terminal...
+        assert approve(ToolCall(name="web_search", args={"query": "x"})) is True
+        # ...execution tools prompt; the fake terminal answers empty -> deny.
+        assert approve(ToolCall(name="run_code", args={"code": "x"})) is False
+
+    def test_agents_auto_installs_auto_all_approver(self, repl):
+        from unittest.mock import MagicMock, patch
+
+        from domain.agents._internal.protocol import ToolCall
+
+        orch = MagicMock()
+        orch.execute.return_value = {"response": "task done", "tasks": []}
+        with (
+            patch("domain.agents._internal.multi.get_orchestrator", return_value=orch) as get_orch,
+            patch.object(repl, "_require_api", return_value=True),
+            patch.object(repl, "_spinner_call", side_effect=lambda msg, fn: fn()),
+        ):
+            out = capture_cmd(repl, repl._cmd_agents, "--auto research topic X")
+        assert "task done" in out
+        approve = get_orch.call_args_list[-1].kwargs["approve"]
+        assert approve(ToolCall(name="run_code", args={"code": "x"})) is True
+
     def test_agents_api_unavailable(self, repl):
         with patch.object(repl, "_require_api", return_value=False):
             repl._cmd_agents("research X")

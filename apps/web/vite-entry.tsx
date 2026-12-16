@@ -24,8 +24,17 @@ import { REDIRECTS, splitTarget } from '@/lib/redirects'
 
 function PageFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-      Loading…
+    <div
+      className="flex min-h-[40vh] flex-col items-center justify-center gap-3 p-6"
+      role="status"
+      aria-busy="true"
+    >
+      <div className="w-full max-w-md space-y-2" aria-hidden>
+        <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+        <div className="h-4 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+      </div>
+      <span className="text-sm text-muted-foreground">Loading…</span>
     </div>
   )
 }
@@ -79,61 +88,59 @@ function App() {
   return (
     <ThemeProvider>
       <BootstrapProvider>
-          <LocaleProvider>
-            <ErrorLifecycle />
-            <StartupOverlay />
-            <BrowserRouter>
-              <Routes>
-                <Route element={<Shell />}>
-                  {/* Legacy redirects first — Next proxy shadows real pages (30/39 have page.tsx) */}
-                  {Object.entries(REDIRECTS).map(([from, to]) => {
-                    const { path, search } = splitTarget(to)
-                    return (
-                      <Route
-                        key={from}
-                        path={from}
-                        element={<Navigate to={{ pathname: path, search }} replace />}
-                      />
-                    )
-                  })}
-                  {/* The sentinel sits INSIDE each route's Suspense boundary,
+        <LocaleProvider>
+          <ErrorLifecycle />
+          <StartupOverlay />
+          <BrowserRouter>
+            <Routes>
+              <Route element={<Shell />}>
+                {/* Legacy redirects first — Next proxy shadows real pages (30/39 have page.tsx) */}
+                {Object.entries(REDIRECTS).map(([from, to]) => {
+                  const { path, search } = splitTarget(to)
+                  return (
+                    <Route
+                      key={from}
+                      path={from}
+                      element={<Navigate to={{ pathname: path, search }} replace />}
+                    />
+                  )
+                })}
+                {/* The sentinel sits INSIDE each route's Suspense boundary,
                       beside the (lazy) page: React mounts a suspended boundary's
                       children only once its chunk has committed, so the
                       data-app-ready flag can never lead the route content it
                       declares readiness for. */}
-                  {discoveredRoutes.map(({ path, Component, Loading, ErrorComponent }) => (
-                    <Route
-                      key={path}
-                      path={path}
-                      element={
-                        <RouteErrorBoundary errorComponent={ErrorComponent}>
-                          <Suspense fallback={Loading ? <Loading /> : <PageFallback />}>
-                            <Component />
-                            <AppReadySentinel />
-                          </Suspense>
-                        </RouteErrorBoundary>
-                      }
-                    />
-                  ))}
-                  {!hasHome ? (
-                    <Route path="/" element={<Navigate to="/datasets" replace />} />
-                  ) : null}
-                  {/* 404s render a real (static) route — the sentinel still has to
-                      ride beside the content so readiness is declared for THIS
-                      commit, not for the shell that loaded before it. */}
+                {discoveredRoutes.map(({ path, Component, Loading, ErrorComponent }) => (
                   <Route
-                    path="*"
+                    key={path}
+                    path={path}
                     element={
-                      <>
-                        <NotFound />
-                        <AppReadySentinel />
-                      </>
+                      <RouteErrorBoundary errorComponent={ErrorComponent}>
+                        <Suspense fallback={Loading ? <Loading /> : <PageFallback />}>
+                          <Component />
+                          <AppReadySentinel />
+                        </Suspense>
+                      </RouteErrorBoundary>
                     }
                   />
-                </Route>
-              </Routes>
-            </BrowserRouter>
-          </LocaleProvider>
+                ))}
+                {!hasHome ? <Route path="/" element={<Navigate to="/datasets" replace />} /> : null}
+                {/* 404s render a real (static) route — the sentinel still has to
+                      ride beside the content so readiness is declared for THIS
+                      commit, not for the shell that loaded before it. */}
+                <Route
+                  path="*"
+                  element={
+                    <>
+                      <NotFound />
+                      <AppReadySentinel />
+                    </>
+                  }
+                />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </LocaleProvider>
       </BootstrapProvider>
     </ThemeProvider>
   )
