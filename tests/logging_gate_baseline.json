@@ -1,11 +1,7 @@
 {
   "bad_namespaces": {
-    "apps/api/server/schemas/common.py": [
-      "audit"
-    ],
-    "domain/shell/_internal/vm.py": [
-      "x86.rbac"
-    ]
+    "apps/api/server/schemas/common.py": ["audit"],
+    "domain/shell/_internal/vm.py": ["x86.rbac"]
   },
   "silent_except_pass": {
     "apps/api/server/controllers/models.py": 2,
@@ -81,7 +77,6 @@
     "domain/memory/_internal/maintenance.py": 1,
     "domain/settings/_internal/persistent.py": 1,
     "domain/shell/_internal/addons/neural.py": 1,
-    "domain/shell/_internal/agent_loop.py": 2,
     "domain/shell/_internal/cmds/dashboard.py": 2,
     "domain/shell/_internal/cmds/linux.py": 25,
     "domain/shell/_internal/cmds/models_cmd.py": 1,
