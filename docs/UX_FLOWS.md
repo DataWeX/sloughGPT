@@ -558,3 +558,35 @@ results.
 - Message IDs, storage keys, or anything that orphans a note when the chat reloads
 - Notes leaking into clones/branches of the conversation
 - A blank screen or error when the notes store is empty — no note means no strip
+
+---
+
+## Operator Journeys
+
+### Find a Shared Artifact — ux/artifacts
+
+**What the operator sees:**
+
+- Every shared file (a mockup, a showcase, a report, a screenshot) lives in one
+  artifacts folder, named plainly by what it is: the topic first, then what kind
+  of thing it is — like `app-shell-lowfi.html` or `typography-after.html`
+- One index page lists everything in that folder, newest first, each entry
+  showing its plain title, when it was made, and how big it is
+- Folders (like a built showcase site) open straight to their front page from
+  the index — no digging inside
+
+**User flow:**
+
+1. Something new is published → it is saved to the artifacts folder with a
+   `<topic>-<kind>` name (no dates or random words in the filename — the index
+   carries the date)
+2. The publisher runs the index refresh once (`node scripts/gen_artifacts_index.mjs`)
+3. Anyone looking for it later opens the index (`INDEX.md` for reading,
+   `index.html` for clicking) and finds it by its title or topic — newest first
+
+**What they should NOT see:**
+
+- Timestamped dumps or cryptic filenames that only make sense to whoever made them
+- A separate list that someone has to remember to update by hand — the index is
+  regenerated from what's actually in the folder, every time
+- Anything here that needs searching: two fixed locations, always the same names
