@@ -74,8 +74,11 @@ def test_record_version_transition_appends_entry(ledger):
 def test_record_state_only_and_both_kinds(ledger):
     entry = version.record_version_transition("chat", to_state="beta", path=ledger)
     assert entry["kind"] == "state"
+    # Kind describes the transition vs the registry (recording does not
+    # mutate it): chat is 1.0.0/stable, so changing both fields below is a
+    # version+state transition. (to_state="stable" would be version-only.)
     entry = version.record_version_transition(
-        "chat", to_api="2.0.0", to_state="stable", path=ledger
+        "chat", to_api="2.0.0", to_state="experimental", path=ledger
     )
     assert entry["kind"] == "version+state"
 
