@@ -171,10 +171,33 @@ class AsyncEngine:
         Async processes run directly on the event loop.
         Returns the number of processes dispatched.
         """
+        self._engine.validate_graph()
+
         dispatchable: list[AsyncProcess] = []
         held: list[AsyncProcess] = []
 
         for proc in list(self._engine._pending):
+            # Failure cascade (mirrors Engine.dispatch): a proc whose
+            # dependency failed/cancelled can never be released by
+            # _deps_met — fail it with the dependency named.
+            failed_dep_id = None
+            failed_dep = None
+            for dep_id in proc.depends_on:
+                dep = self._processes.get(dep_id) or self._engine._processes.get(dep_id)
+                if dep is not None and dep.status in (
+                    ProcessStatus.FAILED,
+                    ProcessStatus.CANCELLED,
+                ):
+                    failed_dep_id, failed_dep = dep_id, dep
+                    break
+            if failed_dep is not None:
+                proc.fail(
+                    f"dependency {failed_dep_id} {failed_dep.status.value}: "
+                    f"{failed_dep.error or ''}".strip()
+                )
+                if proc in self._engine._pending:
+                    self._engine._pending.remove(proc)
+                continue
             if proc.depends_on and not self._deps_met(proc):
                 held.append(proc)
             else:

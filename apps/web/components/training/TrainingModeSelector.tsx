@@ -16,7 +16,7 @@ import { formatToastError } from '@/lib/error-utils'
 import type { InputMode } from '@/hooks/useTrainingForm'
 
 /**
- * "How do you want to train?" — inline mode choice for the /training
+ * "How do you want to train?" — inline mode selector for the /training
  * journey page (card 20261119_130319).
  *
  * The page only surfaced datasets, so the other ways in were invisible.
@@ -38,7 +38,7 @@ import type { InputMode } from '@/hooks/useTrainingForm'
 
 export type TrainingModeId = 'dataset' | 'text' | 'quick' | 'chats'
 
-export interface TrainingModeChoiceProps {
+export interface TrainingModeSelectorProps {
   /** Current guided-setup data source — drives the "you are here" cue. */
   inputMode: InputMode
   /** Dataset card → set data source to files and open the Data step. */
@@ -77,12 +77,12 @@ function chatsLabel(run: ChatsRun): string {
   }
 }
 
-export function TrainingModeChoice({
+export function TrainingModeSelector({
   inputMode,
   onPickDataset,
   onPickText,
   onPickQuick,
-}: TrainingModeChoiceProps) {
+}: TrainingModeSelectorProps) {
   const [chats, setChats] = useState<ChatsRun>(IDLE)
   const cancelledRef = useRef(false)
 
@@ -178,7 +178,7 @@ export function TrainingModeChoice({
   const showRun = chats.phase !== 'idle'
 
   return (
-    <Card data-testid="training-mode-choice">
+    <Card data-testid="training-mode-selector">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">How do you want to train?</CardTitle>
         <CardDescription>

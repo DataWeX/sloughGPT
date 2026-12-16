@@ -280,7 +280,9 @@ class TestToolRegistry:
         registry = ToolRegistry()
 
         result = await registry.execute(
-            "workspace_scaffold", {"name": "site", "template": "static"}
+            "workspace_scaffold",
+            {"name": "site", "template": "static"},
+            approve=lambda call: True,
         )
 
         assert result.success is True
@@ -289,7 +291,11 @@ class TestToolRegistry:
     async def test_registry_surfaces_workspace_error(self, projects):
         registry = ToolRegistry()
 
-        result = await registry.execute("workspace_scaffold", {"name": "site", "template": "rails"})
+        result = await registry.execute(
+            "workspace_scaffold",
+            {"name": "site", "template": "rails"},
+            approve=lambda call: True,
+        )
 
         assert result.success is False
         assert "unknown template" in (result.error or "")
