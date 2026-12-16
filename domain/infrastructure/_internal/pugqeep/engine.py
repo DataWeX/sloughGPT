@@ -1482,6 +1482,7 @@ class Engine:
         depends_on: list[str] | None = None,
         subprocess: bool = False,
         register_cancel: bool = False,
+        pass_dep_results: bool = False,
         **kwargs: Any,
     ) -> Process:
         proc = Process(fn=fn, args=args, kwargs=kwargs, name=name, timeout=timeout)
@@ -1492,6 +1493,23 @@ class Engine:
             proc.depends_on = list(depends_on)
             for dep_id in depends_on:
                 self._dependents.setdefault(dep_id, []).append(proc.id)
+        if pass_dep_results and depends_on:
+            # Edge-carried values (the spawn_chain idiom, generalized to
+            # fan-in): at execution, resolve each dependency's result and
+            # pass it as dep_results={dep_id: result}. In-process/threaded
+            # execution only — the wrapper closes over this engine.
+            dep_ids = list(depends_on)
+            base_fn, base_args, base_kwargs = proc.fn, proc.args, proc.kwargs
+
+            def _wrapped(*_a: Any, **_k: Any) -> Any:
+                results: dict[str, Any] = {}
+                for dep_id in dep_ids:
+                    dep = self._processes.get(dep_id)
+                    results[dep_id] = dep.result if dep is not None else None
+                return base_fn(*base_args, dep_results=results, **base_kwargs)
+
+            _wrapped.__name__ = getattr(base_fn, "__name__", "wrapped")
+            proc.fn, proc.args, proc.kwargs = _wrapped, (), {}
 
         # Check cache for hit
         if self._cache is not None:
@@ -1591,6 +1609,26 @@ class Engine:
         if not self._pending:
             return 0
 
+        # Failure cascade: a pending proc whose dependency failed or was
+        # cancelled can never run — fail it now with the dependency named,
+        # instead of holding it in _pending forever (_deps_met only ever
+        # releases on COMPLETED).
+        doomed: list[Process] = []
+        for proc in list(self._pending):
+            for dep_id in proc.depends_on:
+                dep = self._processes.get(dep_id)
+                if dep is not None and dep.status in (
+                    ProcessStatus.FAILED,
+                    ProcessStatus.CANCELLED,
+                ):
+                    proc.fail(f"dependency {dep_id} {dep.status.value}: {dep.error or ''}".strip())
+                    doomed.append(proc)
+                    break
+        if doomed:
+            with self._lock:
+                doomed_ids = {id(p) for p in doomed}
+                self._pending = [p for p in self._pending if id(p) not in doomed_ids]
+
         dispatchable: list[Process] = []
         for proc in self._pending:
             # Unmet deps simply stay out of `dispatchable`, so the commit
@@ -1666,6 +1704,7 @@ class Engine:
     def run(
         self, poll_interval: float = 0.1, on_progress: Callable[[dict], None] | None = None
     ) -> None:
+        self.validate_graph()
         self._running = True
         logger.info("Engine[%s]: starting main loop", self.name)
 
@@ -2098,6 +2137,37 @@ class Engine:
             for dep_id in proc.depends_on:
                 edges.append({"from": dep_id, "to": proc.id})
         return {"nodes": nodes, "edges": edges}
+
+    def validate_graph(self) -> None:
+        """Raise ValueError if the depends_on graph contains a cycle.
+
+        Kahn topological check over registered processes. A cycle would
+        otherwise sit in _pending forever: _deps_met can never become
+        true for its members, and failure cascade never fires because
+        nothing fails. Enforced at run() start; callable directly to
+        fail fast at graph-build time.
+        """
+        procs = list(self._processes.values())
+        ids = {p.id for p in procs}
+        indegree: dict[str, int] = {p.id: 0 for p in procs}
+        dependents: dict[str, list[str]] = {}
+        for proc in procs:
+            for dep_id in proc.depends_on:
+                if dep_id in ids:
+                    dependents.setdefault(dep_id, []).append(proc.id)
+                    indegree[proc.id] += 1
+        ready = [pid for pid, deg in indegree.items() if deg == 0]
+        seen = 0
+        while ready:
+            pid = ready.pop()
+            seen += 1
+            for child_id in dependents.get(pid, []):
+                indegree[child_id] -= 1
+                if indegree[child_id] == 0:
+                    ready.append(child_id)
+        if seen < len(procs):
+            cycle = sorted(pid for pid, deg in indegree.items() if deg > 0)
+            raise ValueError(f"dependency cycle involving processes: {cycle}")
 
     def critical_path(self) -> list[str]:
         if not self._processes:
