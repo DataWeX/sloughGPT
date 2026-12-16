@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "cf2a5c9c2fbd57211ef4253ff267eb08c487f8d8",
+    "recorded_commit": "2d819bd583d65eea993e13f32ca7ae8ed472a2e1",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -21,7 +21,7 @@
       "consumers": ["tests/", "apps/api/", "domain/shell/"],
       "note": "agent runtime loop + tool executor (cognitive reasoning over core serving)",
       "debt": null,
-      "tree_hash": "cb27cba6b9323f37781146b6d0213c2bb76ac1a4"
+      "tree_hash": "aa5c6e2c6540a54d49a8cdf788b766026eb23a15"
     },
     "ai_personality": {
       "class": "feature",
