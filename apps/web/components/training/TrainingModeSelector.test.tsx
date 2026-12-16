@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Mode choice guard — card 20261119_130319
- * ("training page: 'How do you want to train?' mode choice").
+ * Mode selector guard — card 20261119_130319
+ * ("training page: 'How do you want to train?' mode selector").
  *
  * The choice is an inline widget on the existing /training journey page —
  * it exists because the page only surfaced datasets. Two invariants:
@@ -9,7 +9,7 @@
  *  1. Every card does something REAL. A card is either a hand-off into a
  *     flow that already exists (guided setup / fast-train fold) or it runs
  *     the from-chats training that already has an HTTP entry. DPO and
- *     chat-train stay off the choice until they have one — a dead button
+ *     chat-train stay off the selector until they have one — a dead button
  *     is worse than a missing one.
  *  2. Plain language (UX_FLOWS Feature #12 "What they should NOT see" +
  *     the translation table): no "Epoch", no "LoRA", no learning rate /
@@ -55,7 +55,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
 })
 
-import { TrainingModeChoice } from './TrainingModeChoice'
+import { TrainingModeSelector } from './TrainingModeSelector'
 
 type SseEvent = {
   status: string
@@ -67,7 +67,7 @@ async function* sse(events: SseEvent[]) {
   for (const e of events) yield e
 }
 
-function renderChoice(overrides: Partial<React.ComponentProps<typeof TrainingModeChoice>> = {}) {
+function renderSelector(overrides: Partial<React.ComponentProps<typeof TrainingModeSelector>> = {}) {
   const props = {
     inputMode: 'dataset' as const,
     onPickDataset: vi.fn(),
@@ -75,7 +75,7 @@ function renderChoice(overrides: Partial<React.ComponentProps<typeof TrainingMod
     onPickQuick: vi.fn(),
     ...overrides,
   }
-  const utils = render(<TrainingModeChoice {...props} />)
+  const utils = render(<TrainingModeSelector {...props} />)
   return { ...utils, props }
 }
 
@@ -87,9 +87,9 @@ afterEach(() => {
   cleanup()
 })
 
-describe('TrainingModeChoice', () => {
+describe('TrainingModeSelector', () => {
   it('offers four plain-language ways to train', () => {
-    const { container } = renderChoice()
+    const { container } = renderSelector()
 
     expect(screen.getByRole('button', { name: /Train on a dataset/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Paste text/ })).toBeTruthy()
@@ -97,7 +97,7 @@ describe('TrainingModeChoice', () => {
     expect(screen.getByRole('button', { name: /Train from your chats/ })).toBeTruthy()
 
     // Methods are folded into the descriptions, and the native-vs-external
-    // model axis is named — the choice replaces the jargon, it doesn't
+    // model axis is named — the selector replaces the jargon, it doesn't
     // re-label it.
     const text = container.textContent ?? ''
     expect(text).toMatch(/native SloNet/)
@@ -114,7 +114,7 @@ describe('TrainingModeChoice', () => {
   })
 
   it('hands dataset and paste-text cards to the guided setup', () => {
-    const { props } = renderChoice()
+    const { props } = renderSelector()
 
     // The guided setup starts on files — that card carries the "you are here" cue.
     expect(screen.getByRole('button', { name: /Train on a dataset/ })).toHaveAttribute(
@@ -132,7 +132,7 @@ describe('TrainingModeChoice', () => {
   })
 
   it('hands the quick card to the existing fast-train flow', () => {
-    const { props } = renderChoice()
+    const { props } = renderSelector()
 
     fireEvent.click(screen.getByRole('button', { name: /Quick train/ }))
     expect(props.onPickQuick).toHaveBeenCalledTimes(1)
@@ -149,7 +149,7 @@ describe('TrainingModeChoice', () => {
       ]),
     )
 
-    renderChoice()
+    renderSelector()
 
     fireEvent.click(screen.getByRole('button', { name: /Train from your chats/ }))
 
@@ -161,7 +161,7 @@ describe('TrainingModeChoice', () => {
   it('surfaces a start failure instead of a dead button', async () => {
     mockCtl.startFromSessionsSloNet.mockRejectedValue(new Error('Training already in progress'))
 
-    renderChoice()
+    renderSelector()
     fireEvent.click(screen.getByRole('button', { name: /Train from your chats/ }))
 
     expect(await screen.findByText(/already in progress/)).toBeTruthy()
@@ -181,7 +181,7 @@ describe('TrainingModeChoice', () => {
     mockCtl.streamFromSessionsSloNet.mockReturnValue(hanging())
     mockCtl.cancelFromSessionsSloNet.mockResolvedValue(undefined)
 
-    renderChoice()
+    renderSelector()
     fireEvent.click(screen.getByRole('button', { name: /Train from your chats/ }))
 
     expect(await screen.findByText(/Learning from your conversations/)).toBeTruthy()
