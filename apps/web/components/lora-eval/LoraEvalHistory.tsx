@@ -29,7 +29,7 @@ export function LoraEvalHistory({ history, loading }: LoraEvalHistoryProps) {
             {history.map((h, i) => (
               <div key={i} className="rounded bg-muted/30 px-3 py-2 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span className="font-medium">{h.status}</span>
+                  <span className="font-normal">{h.status}</span>
                   {h.elapsed_ms != null && <span className="text-muted-foreground">{h.elapsed_ms}ms</span>}
                 </div>
                 {h.report && <p className="text-muted-foreground whitespace-pre-wrap">{h.report}</p>}

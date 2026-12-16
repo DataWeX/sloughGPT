@@ -152,7 +152,7 @@ export const ContextWindowViewer = memo(function ContextWindowViewer({
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-foreground/80">Context Window</span>
+          <span className="text-xs font-normal text-foreground/80">Context Window</span>
           <span className="text-xs text-muted-foreground">
             {items.length} items · ~{estimatedTokens.toLocaleString()} tokens
           </span>

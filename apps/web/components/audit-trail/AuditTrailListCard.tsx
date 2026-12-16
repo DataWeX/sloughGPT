@@ -66,7 +66,7 @@ export function AuditTrailListCard({ activities }: AuditTrailListCardProps) {
                       >
                         {a.type}
                       </span>
-                      <span className="text-xs font-medium">{a.action}</span>
+                      <span className="text-xs font-normal">{a.action}</span>
                     </div>
                     {a.detail && (
                       <div className="text-xs text-muted-foreground mt-0.5 truncate">

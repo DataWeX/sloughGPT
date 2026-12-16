@@ -162,7 +162,7 @@ export const VoiceInputAgent = memo(function VoiceInputAgent({
               isRecording ? 'bg-destructive animate-pulse motion-reduce:animate-none' : 'bg-muted',
             )}
           />
-          <span className="text-xs font-medium">
+          <span className="text-xs font-normal">
             {isRecording ? (isPaused ? 'Paused' : 'Recording') : 'Voice Input'}
           </span>
         </div>
@@ -255,20 +255,20 @@ export const VoiceInputAgent = memo(function VoiceInputAgent({
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Duration:</span>
-              <span className="text-xs font-medium">{formatSeconds(audioStats.duration)}</span>
+              <span className="text-xs font-normal">{formatSeconds(audioStats.duration)}</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Words:</span>
-              <span className="text-xs font-medium">{audioStats.words}</span>
+              <span className="text-xs font-normal">{audioStats.words}</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Tokens:</span>
-              <span className="text-xs font-medium">{audioStats.tokens}</span>
+              <span className="text-xs font-normal">{audioStats.tokens}</span>
             </div>
           </div>
           <div className="flex items-center gap-1">
             <span className="text-xs text-muted-foreground">Est. cost:</span>
-            <span className="text-xs font-medium text-primary">
+            <span className="text-xs font-normal text-primary">
               {formatCost(audioStats.estimatedCost)}
             </span>
           </div>

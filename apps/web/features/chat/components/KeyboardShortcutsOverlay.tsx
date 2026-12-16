@@ -46,7 +46,7 @@ export const KeyboardShortcutsOverlay = memo(function KeyboardShortcutsOverlay({
     >
       <div className="bg-background border rounded-lg shadow-xl w-[480px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b">
-          <span className="text-sm font-medium">Keyboard Shortcuts</span>
+          <span className="text-sm font-normal">Keyboard Shortcuts</span>
           <Button
             variant="ghost"
             size="icon-sm"

@@ -327,7 +327,7 @@ export default function ConsciousnessVersionsPage() {
                     <span
                       className={`inline-block w-2 h-2 rounded-full ${config.enabled ? 'bg-success' : 'bg-muted-foreground/50'}`}
                     />
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-semibold">
                       {config.enabled ? 'Active' : 'Disabled'}
                     </span>
                   </div>
@@ -336,13 +336,13 @@ export default function ConsciousnessVersionsPage() {
                   <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                     {t('consciousness_versions.voice')}
                   </p>
-                  <p className="text-sm font-medium mt-0.5">{personality?.voice || '—'}</p>
+                  <p className="text-sm font-semibold mt-0.5">{personality?.voice || '—'}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                     {t('consciousness_versions.style')}
                   </p>
-                  <p className="text-sm font-medium mt-0.5">{personality?.style || '—'}</p>
+                  <p className="text-sm font-semibold mt-0.5">{personality?.style || '—'}</p>
                 </div>
               </div>
             )}
@@ -418,7 +418,7 @@ export default function ConsciousnessVersionsPage() {
                   >
                     <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium truncate">{version.name}</p>
+                        <p className="text-sm font-semibold truncate">{version.name}</p>
                         <Badge variant="outline" className="text-xs shrink-0">
                           {LEVEL_LABELS[version.config.level] || `L${version.config.level}`}
                         </Badge>
@@ -476,7 +476,7 @@ export default function ConsciousnessVersionsPage() {
                       >
                         <div className="space-y-0.5 min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium truncate">{version.name}</p>
+                            <p className="text-sm font-semibold truncate">{version.name}</p>
                             <Badge variant="secondary" className="text-xs shrink-0">
                               Auto
                             </Badge>

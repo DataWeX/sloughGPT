@@ -59,7 +59,7 @@ export function AllSettingsCoreTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">{t('consciousness_all_settings.enabled_label')}</p>
+              <p className="text-sm font-semibold">{t('consciousness_all_settings.enabled_label')}</p>
               <p className="text-xs text-muted-foreground">
                 {t('consciousness_all_settings.enabled_desc')}
               </p>
@@ -72,7 +72,7 @@ export function AllSettingsCoreTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.auto_reflect_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -87,7 +87,7 @@ export function AllSettingsCoreTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.auto_evolve_label')}
               </p>
               <p className="text-xs text-muted-foreground">

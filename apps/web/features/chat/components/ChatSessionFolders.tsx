@@ -135,7 +135,7 @@ export const ChatSessionFolders = memo(function ChatSessionFolders({
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Folders</span>
+        <span className="text-xs font-normal">Folders</span>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -196,7 +196,7 @@ export const ChatSessionFolders = memo(function ChatSessionFolders({
                       onClick={() => toggleFolder(folder.id)}
                     >
                       <span className="text-xs">{isExpanded ? '▼' : '▶'}</span>
-                      <span className="text-xs font-medium">{folder.name}</span>
+                      <span className="text-xs font-normal">{folder.name}</span>
                       <span className="text-xs text-muted-foreground">
                         ({folderSessions.length})
                       </span>

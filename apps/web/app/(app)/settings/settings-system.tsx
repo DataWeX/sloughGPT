@@ -61,7 +61,7 @@ export function SettingsSystem({ wb }: { wb: SettingsWorkbench }) {
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   Platform
                 </p>
-                <p className="text-sm font-medium mt-0.5">
+                <p className="text-sm font-semibold mt-0.5">
                   {info.platform} {info.platform_release}
                 </p>
               </div>
@@ -69,25 +69,25 @@ export function SettingsSystem({ wb }: { wb: SettingsWorkbench }) {
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   Architecture
                 </p>
-                <p className="text-sm font-medium mt-0.5">{info.architecture}</p>
+                <p className="text-sm font-semibold mt-0.5">{info.architecture}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   Processor
                 </p>
-                <p className="text-sm font-medium mt-0.5 truncate">{info.processor}</p>
+                <p className="text-sm font-semibold mt-0.5 truncate">{info.processor}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   CPU cores
                 </p>
-                <p className="text-sm font-medium mt-0.5">{info.cpu_count}</p>
+                <p className="text-sm font-semibold mt-0.5">{info.cpu_count}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                   Platform version
                 </p>
-                <p className="text-sm font-medium mt-0.5 font-mono">{info.platform_version}</p>
+                <p className="text-sm font-normal mt-0.5 font-mono">{info.platform_version}</p>
               </div>
             </div>
           </CardContent>

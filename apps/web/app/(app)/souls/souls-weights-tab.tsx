@@ -39,7 +39,7 @@ export function WeightsTab({ wb }: { wb: SoulsWorkbench }) {
                   <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     {key}
                   </div>
-                  <div className="text-sm font-medium">{mode.label}</div>
+                  <div className="text-sm font-semibold">{mode.label}</div>
                   <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-primary transition-all"

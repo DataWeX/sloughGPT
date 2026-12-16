@@ -30,7 +30,7 @@ export function WorldRenderConfigCard({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Render Config</CardTitle>
+        <CardTitle className="text-xs font-semibold">Render Config</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5 space-y-4">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">

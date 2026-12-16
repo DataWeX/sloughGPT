@@ -199,7 +199,7 @@ export const ChatInputAgentBox = memo(function ChatInputAgentBox({
               <span className="text-xs text-muted-foreground">Tokens:</span>
               <span
                 className={cn(
-                  'text-xs font-medium',
+                  'text-xs font-normal',
                   stats.tokens > 4000
                     ? 'text-destructive'
                     : stats.tokens > 2000
@@ -212,20 +212,20 @@ export const ChatInputAgentBox = memo(function ChatInputAgentBox({
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Words:</span>
-              <span className="text-xs font-medium">{stats.words.toLocaleString()}</span>
+              <span className="text-xs font-normal">{stats.words.toLocaleString()}</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Chars:</span>
-              <span className="text-xs font-medium">{stats.chars.toLocaleString()}</span>
+              <span className="text-xs font-normal">{stats.chars.toLocaleString()}</span>
             </div>
             <div className="flex items-center gap-1">
               <span className="text-xs text-muted-foreground">Lines:</span>
-              <span className="text-xs font-medium">{stats.lines}</span>
+              <span className="text-xs font-normal">{stats.lines}</span>
             </div>
           </div>
           <div className="flex items-center gap-1">
             <span className="text-xs text-muted-foreground">Est. cost:</span>
-            <span className="text-xs font-medium text-primary">
+            <span className="text-xs font-normal text-primary">
               {formatCost(stats.estimatedCost)}
             </span>
           </div>

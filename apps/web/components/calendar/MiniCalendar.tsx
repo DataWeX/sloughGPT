@@ -133,7 +133,7 @@ export function MiniCalendar({ selected, onSelect, className }: MiniCalendarProp
     >
       <div className="flex items-center justify-between gap-1 border-b border-border/30 bg-muted/20 px-2 py-1">
         <span
-          className="text-xs font-medium text-muted-foreground/60"
+          className="text-xs font-normal text-muted-foreground/60"
           data-testid="mini-calendar-label"
         >
           {label}
@@ -200,7 +200,7 @@ export function MiniCalendar({ selected, onSelect, className }: MiniCalendarProp
             {WEEKDAY_INITIALS.map((initial, i) => (
               <span
                 key={i}
-                className="flex h-4 items-center justify-center text-xs font-medium text-muted-foreground/60"
+                className="flex h-4 items-center justify-center text-xs font-normal text-muted-foreground/60"
               >
                 {initial}
               </span>

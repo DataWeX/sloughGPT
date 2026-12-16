@@ -85,7 +85,7 @@ export const ChatPresets = memo(function ChatPresets({ onSelect, className }: Ch
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Prompt Presets</span>
+        <span className="text-xs font-normal">Prompt Presets</span>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -157,7 +157,7 @@ export const ChatPresets = memo(function ChatPresets({ onSelect, className }: Ch
                   className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset flex-1 text-left min-w-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   onClick={() => handleSelect(preset.prompt)}
                 >
-                  <div className="text-xs font-medium truncate">{preset.name}</div>
+                  <div className="text-xs font-normal truncate">{preset.name}</div>
                   <div className="text-xs text-muted-foreground truncate">
                     {preset.prompt.slice(0, 80)}
                     {preset.prompt.length > 80 ? '…' : ''}

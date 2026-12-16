@@ -57,7 +57,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
                     className="flex items-center justify-between p-2.5 rounded border border-border hover:border-primary/30 transition-colors"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium">{key.name}</div>
+                      <div className="text-xs font-normal">{key.name}</div>
                       <div className="flex items-center gap-2 mt-0.5">
                         <code className="text-xs text-muted-foreground font-mono">
                           {key.key_hash}
@@ -138,7 +138,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
                       className="flex items-center justify-between p-2 rounded border border-border opacity-60"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium">{key.name}</span>
+                        <span className="text-xs font-normal">{key.name}</span>
                         <code className="text-xs text-muted-foreground font-mono">
                           {key.key_hash}
                         </code>

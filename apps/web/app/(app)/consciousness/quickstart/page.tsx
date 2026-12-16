@@ -199,19 +199,19 @@ export default function ConsciousnessQuickstartPage() {
           <CardContent className="space-y-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-sm">
               <div className="rounded-md bg-muted p-3">
-                <p className="font-medium mb-1">{t('consciousness_quickstart.benefit1_title')}</p>
+                <p className="font-semibold mb-1">{t('consciousness_quickstart.benefit1_title')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_quickstart.benefit1_desc')}
                 </p>
               </div>
               <div className="rounded-md bg-muted p-3">
-                <p className="font-medium mb-1">{t('consciousness_quickstart.benefit2_title')}</p>
+                <p className="font-semibold mb-1">{t('consciousness_quickstart.benefit2_title')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_quickstart.benefit2_desc')}
                 </p>
               </div>
               <div className="rounded-md bg-muted p-3">
-                <p className="font-medium mb-1">{t('consciousness_quickstart.benefit3_title')}</p>
+                <p className="font-semibold mb-1">{t('consciousness_quickstart.benefit3_title')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_quickstart.benefit3_desc')}
                 </p>
@@ -234,7 +234,7 @@ export default function ConsciousnessQuickstartPage() {
                   {step.done ? '✓' : step.num}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">{t(step.titleKey)}</p>
+                  <p className="text-sm font-semibold">{t(step.titleKey)}</p>
                   <p className="text-xs text-muted-foreground">{t(step.descKey)}</p>
                 </div>
                 <Button
@@ -269,7 +269,7 @@ export default function ConsciousnessQuickstartPage() {
                 disabled={enabling}
                 className="h-auto flex-col items-start p-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {t('consciousness_quickstart.action_enable')}
                 </span>
                 <span className="text-xs text-muted-foreground">PATCH /consciousness/config</span>
@@ -280,7 +280,7 @@ export default function ConsciousnessQuickstartPage() {
                 disabled={applying}
                 className="h-auto flex-col items-start p-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {t('consciousness_quickstart.action_personality')}
                 </span>
                 <span className="text-xs text-muted-foreground">
@@ -293,7 +293,7 @@ export default function ConsciousnessQuickstartPage() {
                 disabled={seeding}
                 className="h-auto flex-col items-start p-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {seeding
                     ? t('consciousness_quickstart.seeding')
                     : t('consciousness_quickstart.action_seed')}
@@ -307,7 +307,7 @@ export default function ConsciousnessQuickstartPage() {
                 onClick={handleOpenChat}
                 className="h-auto flex-col items-start p-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {t('consciousness_quickstart.action_chat')}
                 </span>
                 <span className="text-xs text-muted-foreground">/chat</span>
@@ -317,7 +317,7 @@ export default function ConsciousnessQuickstartPage() {
                 onClick={() => router.push('/consciousness/dashboard')}
                 className="h-auto flex-col items-start p-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {t('consciousness_quickstart.action_dashboard')}
                 </span>
                 <span className="text-xs text-muted-foreground">/consciousness/dashboard</span>
@@ -363,7 +363,7 @@ export default function ConsciousnessQuickstartPage() {
                   onClick={() => router.push(link.path)}
                   className="rounded-md border p-3 text-left text-sm hover:bg-muted transition-colors"
                 >
-                  <p className="font-medium">{t(link.labelKey)}</p>
+                  <p className="font-normal">{t(link.labelKey)}</p>
                   <p className="text-xs text-muted-foreground font-mono">{link.path}</p>
                 </button>
               ))}

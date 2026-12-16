@@ -482,7 +482,7 @@ export const MemoryCard = memo(function MemoryCard() {
         {editingItem && (
           <SectionErrorBoundary sectionName="Memory editor">
             <div className="rounded-lg border border-primary/40 p-3 mb-3 space-y-2">
-              <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+              <p className="text-xs font-normal text-foreground flex items-center gap-1.5">
                 <IconEdit className="h-3.5 w-3.5 text-muted-foreground" />
                 Edit memory fact
               </p>

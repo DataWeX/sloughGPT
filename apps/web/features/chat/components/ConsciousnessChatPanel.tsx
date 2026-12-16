@@ -122,7 +122,7 @@ export const ConsciousnessChatPanel = memo(function ConsciousnessChatPanel({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset flex items-center gap-1.5 text-xs font-normal text-muted-foreground hover:text-foreground transition-colors"
           aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
         >
           <IconBrain className="h-3.5 w-3.5 text-primary/70" />

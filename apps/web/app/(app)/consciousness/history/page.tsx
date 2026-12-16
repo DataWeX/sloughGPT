@@ -487,7 +487,7 @@ export default function ConsciousnessHistoryPage() {
                                 <div className="text-xs text-muted-foreground mb-1">
                                   {formatTimestamp(ep.timestamp)}
                                 </div>
-                                <div className="text-sm font-medium truncate">
+                                <div className="text-sm font-semibold truncate">
                                   {truncate(ep.input, 120)}
                                 </div>
                                 <div className="flex items-center gap-2 mt-1.5">
@@ -516,7 +516,7 @@ export default function ConsciousnessHistoryPage() {
                             <div className="mt-3 space-y-3 border-t pt-3">
                               {ep.response && (
                                 <div>
-                                  <div className="text-xs font-medium text-muted-foreground mb-1">
+                                  <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
                                     {t('consciousness_history.response')}
                                   </div>
                                   <div className="text-sm rounded-md bg-muted p-2 whitespace-pre-wrap">
@@ -526,7 +526,7 @@ export default function ConsciousnessHistoryPage() {
                               )}
                               {ep.narrative && (
                                 <div>
-                                  <div className="text-xs font-medium text-muted-foreground mb-1">
+                                  <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
                                     {t('consciousness_history.narrative')}
                                   </div>
                                   <div className="text-sm italic text-muted-foreground">
@@ -536,7 +536,7 @@ export default function ConsciousnessHistoryPage() {
                               )}
                               {ep.qualia && Object.keys(ep.qualia).length > 0 && (
                                 <div>
-                                  <div className="text-xs font-medium text-muted-foreground mb-2">
+                                  <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
                                     {t('consciousness_history.qualia_breakdown')}
                                   </div>
                                   <div className="grid grid-cols-2 gap-2">

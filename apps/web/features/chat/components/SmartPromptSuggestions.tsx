@@ -183,7 +183,7 @@ export const SmartPromptSuggestions = memo(function SmartPromptSuggestions({
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Quick Prompts</span>
+        <span className="text-xs font-normal">Quick Prompts</span>
         <Button
           variant="ghost"
           size="sm"

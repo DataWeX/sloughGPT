@@ -34,7 +34,7 @@ export function MemoryItemDetail({
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-[11px] font-medium">
+          <CardTitle className="text-xs font-semibold">
             {item ? (item.topic ?? 'Detail') : 'Select item'}
           </CardTitle>
           {item && (

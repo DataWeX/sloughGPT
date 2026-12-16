@@ -93,7 +93,7 @@ export function WorkspaceLimitsCard({
               className="h-4 w-4 rounded border-border"
             />
             <div>
-              <span className="text-sm font-medium text-foreground">Allow data sharing</span>
+              <span className="text-sm font-semibold text-foreground">Allow data sharing</span>
               <p className="text-xs text-muted-foreground">
                 Allow members to share datasets and knowledge with other workspaces
               </p>

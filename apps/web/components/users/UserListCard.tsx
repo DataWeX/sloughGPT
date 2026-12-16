@@ -33,7 +33,7 @@ export function UserListCard({ users, onEdit, onDelete }: UserListCardProps) {
               <div className="flex items-center justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-xs">{u.username}</span>
+                    <span className="font-normal text-xs">{u.username}</span>
                     <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
                       {u.role}
                     </span>

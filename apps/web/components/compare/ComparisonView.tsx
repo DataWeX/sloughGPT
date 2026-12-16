@@ -78,7 +78,7 @@ export function ComparisonView({
                   <button
                     type="button"
                     onClick={() => onLoadSnapshot(snap)}
-                    className="text-xs font-medium hover:text-primary transition-colors"
+                    className="text-xs font-normal hover:text-primary transition-colors"
                   >
                     {snap.name}
                   </button>

@@ -391,7 +391,7 @@ export default function ConsciousnessComparePage() {
 
                   {data?.beliefs && Object.keys(data.beliefs).length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="text-xs font-normal text-muted-foreground">
                         {t('consciousness_compare.beliefs')}
                       </span>
                       {Object.entries(data.beliefs).map(([belief, confidence]) => {

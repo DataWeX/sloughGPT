@@ -201,7 +201,7 @@ export const ConversationViewer = memo(function ConversationViewer({
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span
                       className={cn(
-                        'text-xs font-medium',
+                        'text-xs font-normal',
                         message.role === 'user' ? 'text-primary' : 'text-muted-foreground',
                       )}
                     >

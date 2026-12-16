@@ -136,7 +136,7 @@ export default function VectorPage() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Initialize</CardTitle>
+          <CardTitle className="text-xs font-semibold">Initialize</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 px-2.5 pb-2.5">
           <p className="text-xs text-muted-foreground/60">
@@ -168,7 +168,7 @@ export default function VectorPage() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Add Entries</CardTitle>
+          <CardTitle className="text-xs font-semibold">Add Entries</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 px-2.5 pb-2.5">
           <p className="text-xs text-muted-foreground/60">
@@ -201,7 +201,7 @@ export default function VectorPage() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Similarity Search</CardTitle>
+          <CardTitle className="text-xs font-semibold">Similarity Search</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 px-2.5 pb-2.5">
           <div className="flex gap-1.5">

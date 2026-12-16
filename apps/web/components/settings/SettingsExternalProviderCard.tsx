@@ -236,10 +236,10 @@ export function SettingsExternalProviderCard({ version }: SettingsExternalProvid
                 {saving ? 'Saving...' : 'Save provider'}
               </Button>
               {registered === true && (
-                <span className="text-xs text-success font-medium">Registered</span>
+                <span className="text-xs text-success font-normal">Registered</span>
               )}
               {enabled && registered === false && (
-                <span className="text-xs text-warning font-medium">Not registered</span>
+                <span className="text-xs text-warning font-normal">Not registered</span>
               )}
             </div>
           </>

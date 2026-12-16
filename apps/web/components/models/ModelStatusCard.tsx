@@ -51,7 +51,7 @@ export default memo(function ModelStatusCard({
                     h.model_loaded ? 'bg-success animate-pulse' : 'bg-warning',
                   )}
                 />
-                <span className="text-xs font-medium">
+                <span className="text-xs font-normal">
                   {modelDisplayName(h.model_type) || 'No model'}
                 </span>
               </div>

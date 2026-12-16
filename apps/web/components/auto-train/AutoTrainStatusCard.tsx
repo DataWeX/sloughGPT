@@ -88,7 +88,7 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
                   >
                     {q}
                   </span>
-                  <span className="text-xs font-medium">{count}</span>
+                  <span className="text-xs font-normal">{count}</span>
                 </div>
               ))}
             </div>

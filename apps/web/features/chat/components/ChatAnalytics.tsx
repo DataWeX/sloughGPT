@@ -103,7 +103,7 @@ function StatCard({
       <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
         {label}
       </div>
-      <div className="text-sm font-medium">
+      <div className="text-sm font-semibold">
         {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
       {subtext && <div className="text-xs text-muted-foreground">{subtext}</div>}

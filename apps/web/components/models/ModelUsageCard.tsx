@@ -44,7 +44,7 @@ export default function ModelUsageCard({
             <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
               Active Model
             </div>
-            <div className="text-sm font-medium truncate mt-0.5">{modelType ?? 'None'}</div>
+            <div className="text-sm font-semibold truncate mt-0.5">{modelType ?? 'None'}</div>
           </div>
           <div className="rounded-lg bg-muted/20 px-3 py-2">
             <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">

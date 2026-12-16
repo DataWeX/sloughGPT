@@ -53,7 +53,7 @@ export function AgentRunCard({ runs }: AgentRunCardProps) {
                 <StatusDot status={run.status} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium truncate">{run.task}</span>
+                    <span className="text-xs font-normal truncate">{run.task}</span>
                     <Badge variant="secondary" className="text-[11px] shrink-0">
                       {run.status}
                     </Badge>

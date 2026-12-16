@@ -73,7 +73,7 @@ export function WorkspaceMembersCard({
                 className="flex items-center justify-between px-2 py-1.5 rounded text-xs hover:bg-muted/50"
               >
                 <div className="min-w-0 flex-1">
-                  <span className="font-medium">{m.username}</span>
+                  <span className="font-normal">{m.username}</span>
                   <span className="text-muted-foreground ml-1.5">{m.email}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

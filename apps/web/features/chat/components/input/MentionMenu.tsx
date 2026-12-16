@@ -179,7 +179,7 @@ export function MentionMenu({ value, onInsert, onClose }: MentionMenuProps) {
             {item.type === 'agent' ? 'Agent' : 'Model'}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{item.name}</p>
+            <p className="text-sm font-semibold truncate">{item.name}</p>
             {item.description && (
               <p className="text-xs text-muted-foreground/60 truncate mt-0.5">{item.description}</p>
             )}

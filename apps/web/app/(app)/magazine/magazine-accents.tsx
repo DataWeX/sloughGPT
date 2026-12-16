@@ -49,7 +49,7 @@ export function MagazineAccentThemes() {
                     style={{ backgroundColor: `rgb(${t.rgb})` }}
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">{t.label}</div>
+                    <div className="text-xs font-normal">{t.label}</div>
                     <div className="font-mono text-[10px] text-muted-foreground">{t.desc}</div>
                   </div>
                   <Button

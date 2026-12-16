@@ -91,7 +91,7 @@ export function QuickImportSection({
       open={defaultOpen}
       heading={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-foreground">Quick Import</span>
+          <span className="text-sm font-normal text-foreground">Quick Import</span>
           <Badge size="sm" variant="outline">
             {sources.map((s) => s.label).join(' · ')}
           </Badge>

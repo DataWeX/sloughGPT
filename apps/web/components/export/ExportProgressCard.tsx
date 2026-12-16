@@ -134,7 +134,7 @@ export function ExportProgressCard() {
                 >
                   {job.status}
                 </span>
-                <span className="font-medium">{job.type}</span>
+                <span className="font-normal">{job.type}</span>
               </div>
               <span className="text-[11px] text-muted-foreground">
                 {formatDuration((job.completedAt ?? Date.now()) - job.startedAt)}

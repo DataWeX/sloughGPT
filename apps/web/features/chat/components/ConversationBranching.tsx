@@ -88,7 +88,7 @@ export const ConversationBranching = memo(function ConversationBranching({
   return (
     <div className={cn('mt-1 rounded border bg-muted/30 p-2 space-y-2', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="text-xs font-normal text-muted-foreground">
           Branch from message {currentIndex + 1} of {messages.length}
         </span>
         <Button

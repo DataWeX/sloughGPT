@@ -55,7 +55,7 @@ export function MagazineTypography() {
               </div>
               <div className="flex items-center justify-between border-b border-border/40 pb-2">
                 <div>
-                  <div className="font-numeric tabular-nums text-sm font-medium">1,234.56</div>
+                  <div className="font-numeric tabular-nums text-sm font-semibold">1,234.56</div>
                   <div className="text-xs text-muted-foreground">
                     Numeric data &mdash; same face as body
                   </div>
@@ -64,7 +64,7 @@ export function MagazineTypography() {
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-mono text-sm font-medium">JetBrains Mono</div>
+                  <div className="font-mono text-sm font-semibold">JetBrains Mono</div>
                   <div className="text-xs text-muted-foreground">
                     Code &mdash; ui-monospace fallback
                   </div>

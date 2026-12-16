@@ -123,7 +123,7 @@ export function RunDetailsPanel({
 
         <div className="border-t pt-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium">Tags</span>
+            <span className="text-sm font-normal">Tags</span>
           </div>
           <div className="flex flex-wrap gap-1 mb-2">
             {(run.tags || []).map((tag) => (
@@ -161,7 +161,7 @@ export function RunDetailsPanel({
 
         <div className="border-t pt-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium">Notes</span>
+            <span className="text-sm font-normal">Notes</span>
             {!editingNotes && (
               <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={onEditNotes}>
                 Edit
@@ -198,7 +198,7 @@ export function RunDetailsPanel({
         <div className="border-t pt-3">
           <div className="flex items-center gap-2 mb-2">
             <GitCompare className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-sm font-medium">Compare</span>
+            <span className="text-sm font-normal">Compare</span>
           </div>
           <div className="flex gap-1">
             <select
@@ -227,7 +227,7 @@ export function RunDetailsPanel({
           </div>
           {compareResult && (
             <div className="mt-2 text-xs space-y-1 bg-muted/50 rounded p-2">
-              <div className="font-medium">Differences:</div>
+              <div className="font-normal">Differences:</div>
               {Object.entries(
                 (compareResult.differences as Record<
                   string,

@@ -222,7 +222,7 @@ export default function ConsciousnessTrainingPage() {
 
             {trainStatus?.last_result && (
               <div className="rounded-md bg-muted p-3 text-sm space-y-1">
-                <div className="font-medium">{t('consciousness_training.last_result')}</div>
+                <div className="font-normal">{t('consciousness_training.last_result')}</div>
                 <div className="flex gap-4">
                   <span className="text-muted-foreground">
                     {t('consciousness_training.status')}:{' '}
@@ -343,7 +343,7 @@ export default function ConsciousnessTrainingPage() {
 
                 {evalReport.diagnostics && evalReport.diagnostics.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-sm font-medium">
+                    <div className="text-sm font-semibold">
                       {t('consciousness_training.diagnostics')}
                     </div>
                     <div className="space-y-1">

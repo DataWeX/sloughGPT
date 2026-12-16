@@ -74,7 +74,7 @@ export const TrainingIndicator = memo(function TrainingIndicator() {
         />
       </div>
       <div className="min-w-0 flex-1" role="status" aria-live="polite">
-        <div className="truncate text-xs font-medium">
+        <div className="truncate text-xs font-normal">
           {phase === 'complete'
             ? 'Training complete'
             : `${method === 'turbo' ? 'Turbo' : 'Training'}`}

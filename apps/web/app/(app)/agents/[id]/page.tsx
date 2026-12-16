@@ -238,7 +238,7 @@ export default function AgentDetailPage() {
                   <div className="space-y-1">
                     <label
                       htmlFor="edit-agent-voice"
-                      className="block text-xs font-medium text-muted-foreground"
+                      className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
                     >
                       Voice
                     </label>
@@ -263,15 +263,15 @@ export default function AgentDetailPage() {
                 <>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Name</span>
-                    <span className="font-medium">{agent.name}</span>
+                    <span className="font-normal">{agent.name}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Description</span>
-                    <span className="font-medium">{agent.description || '—'}</span>
+                    <span className="font-normal">{agent.description || '—'}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Voice</span>
-                    <span className="font-medium">{voiceLabel(agent.voice)}</span>
+                    <span className="font-normal">{voiceLabel(agent.voice)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">ID</span>

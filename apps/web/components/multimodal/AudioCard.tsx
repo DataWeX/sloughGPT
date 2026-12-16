@@ -52,7 +52,7 @@ export default function AudioCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Speech-to-text</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Speech-to-text</p>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
@@ -83,7 +83,7 @@ export default function AudioCard({
           )}
         </div>
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Text-to-speech</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Text-to-speech</p>
           <div className="flex items-center gap-2">
             <Input
               value={synthText}

@@ -416,7 +416,7 @@ export default function DatasetDetailPage() {
                 </div>
               ) : (
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-sm font-medium">{dataset.name}</span>
+                  <span className="text-sm font-normal">{dataset.name}</span>
                   <Button
                     variant="ghost"
                     size="icon-sm"

@@ -46,13 +46,13 @@ export function SoulDetailDialog({ soul, currentSoul, onClose, onSwitch }: SoulD
               <div>
                 <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Training Info</div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  {soul.lineage && <div><span className="text-muted-foreground">Lineage:</span> <span className="font-medium">{soul.lineage}</span></div>}
-                  {soul.base_model && <div><span className="text-muted-foreground">Base:</span> <span className="font-medium">{soul.base_model}</span></div>}
-                  {soul.born_at && <div><span className="text-muted-foreground">Created:</span> <span className="font-medium">{formatShortDate(soul.born_at)}</span></div>}
-                  {(soul.size_mb != null && soul.size_mb > 0) && <div><span className="text-muted-foreground">Size:</span> <span className="font-medium">{soul.size_mb.toFixed(1)} MB</span></div>}
-                  {(soul.epochs_trained != null && soul.epochs_trained > 0) && <div><span className="text-muted-foreground">Epochs:</span> <span className="font-medium">{soul.epochs_trained}</span></div>}
-                  {soul.final_train_loss != null && <div><span className="text-muted-foreground">Train loss:</span> <span className="font-medium">{soul.final_train_loss.toFixed(4)}</span></div>}
-                  {soul.final_val_loss != null && <div><span className="text-muted-foreground">Val loss:</span> <span className="font-medium">{soul.final_val_loss.toFixed(4)}</span></div>}
+                  {soul.lineage && <div><span className="text-muted-foreground">Lineage:</span> <span className="font-normal">{soul.lineage}</span></div>}
+                  {soul.base_model && <div><span className="text-muted-foreground">Base:</span> <span className="font-normal">{soul.base_model}</span></div>}
+                  {soul.born_at && <div><span className="text-muted-foreground">Created:</span> <span className="font-normal">{formatShortDate(soul.born_at)}</span></div>}
+                  {(soul.size_mb != null && soul.size_mb > 0) && <div><span className="text-muted-foreground">Size:</span> <span className="font-normal">{soul.size_mb.toFixed(1)} MB</span></div>}
+                  {(soul.epochs_trained != null && soul.epochs_trained > 0) && <div><span className="text-muted-foreground">Epochs:</span> <span className="font-normal">{soul.epochs_trained}</span></div>}
+                  {soul.final_train_loss != null && <div><span className="text-muted-foreground">Train loss:</span> <span className="font-normal">{soul.final_train_loss.toFixed(4)}</span></div>}
+                  {soul.final_val_loss != null && <div><span className="text-muted-foreground">Val loss:</span> <span className="font-normal">{soul.final_val_loss.toFixed(4)}</span></div>}
                   {soul.training_dataset && <div className="col-span-2"><span className="text-muted-foreground">Dataset:</span> <span className="font-medium font-mono text-xs">{soul.training_dataset.split('/').pop()}</span></div>}
                 </div>
               </div>
@@ -90,7 +90,7 @@ export function SoulDetailDialog({ soul, currentSoul, onClose, onSwitch }: SoulD
                   {Object.entries(soul.behavior).map(([key, value]) => (
                     <div key={key}>
                       <span className="text-muted-foreground">{traitLabel(key)}: </span>
-                      <span className="font-medium">
+                      <span className="font-normal">
                         {typeof value === 'number' ? (value * 100).toFixed(0) + '%' : String(value)}
                       </span>
                     </div>

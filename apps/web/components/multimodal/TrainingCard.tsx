@@ -49,7 +49,7 @@ export default function TrainingCard({ report, trainStatus }: TrainingCardProps)
         )}
         {report.accuracy_history.length > 1 && (
           <div className="mt-4">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Accuracy over time</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Accuracy over time</p>
             <div className="h-32">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
@@ -81,7 +81,7 @@ export default function TrainingCard({ report, trainStatus }: TrainingCardProps)
         )}
         {report.caption_history.length > 0 && (
           <div className="mt-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Recent captions</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Recent captions</p>
             <div className="max-h-24 overflow-y-auto space-y-0.5">
               {report.caption_history
                 .slice(-6)

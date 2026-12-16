@@ -60,7 +60,7 @@ export const HistoryTab = memo(function HistoryTab({ vs }: HistoryTabProps) {
 
           {vs.trainingReport.accuracy_history.length > 0 && (
             <div className="space-y-1">
-              <div className="text-xs font-medium text-muted-foreground">Accuracy history</div>
+              <div className="text-xs font-normal text-muted-foreground">Accuracy history</div>
               <div className="flex items-end gap-0.5 h-16">
                 {vs.trainingReport.accuracy_history.map((a, i) => (
                   <div
@@ -83,7 +83,7 @@ export const HistoryTab = memo(function HistoryTab({ vs }: HistoryTabProps) {
 
           {vs.trainingReport.caption_history.length > 0 && (
             <div className="space-y-1">
-              <div className="text-xs font-medium text-muted-foreground">
+              <div className="text-xs font-normal text-muted-foreground">
                 Recent captions learned
               </div>
               <ul className="space-y-1 max-h-40 overflow-y-auto">

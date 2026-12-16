@@ -67,7 +67,7 @@ export function PersonalityPersonas({ wb }: { wb: PersonalityWorkbench }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm sm:text-base font-medium truncate">
+                        <span className="text-sm sm:text-base font-semibold truncate">
                           {persona.name}
                         </span>
                         {persona.active && (

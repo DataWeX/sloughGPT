@@ -159,7 +159,7 @@ export function SpacedReviewCard({ addToast }: Props) {
           </>
         ) : (
           <div className="text-center py-4">
-            <p className="text-sm font-medium text-success">All done!</p>
+            <p className="text-sm font-semibold text-success">All done!</p>
             <p className="text-xs text-muted-foreground mt-1">Nothing to review right now.</p>
           </div>
         )}

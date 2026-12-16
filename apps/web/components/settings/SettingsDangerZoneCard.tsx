@@ -19,7 +19,7 @@ export function SettingsDangerZoneCard({ onClearChat, onResetSettings }: Setting
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium">Clear chat history</p>
+            <p className="text-sm font-semibold">Clear chat history</p>
             <p className="text-xs text-muted-foreground">Removes all saved conversations from this browser</p>
           </div>
           <Button type="button" variant="destructive" size="sm" onClick={onClearChat}>Clear</Button>
@@ -27,7 +27,7 @@ export function SettingsDangerZoneCard({ onClearChat, onResetSettings }: Setting
         <div className="border-t border-border/30" />
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium">Reset all settings</p>
+            <p className="text-sm font-semibold">Reset all settings</p>
             <p className="text-xs text-muted-foreground">Restore theme, model defaults, and custom instructions to defaults</p>
           </div>
           <Button type="button" variant="destructive" size="sm" onClick={onResetSettings}>Reset</Button>

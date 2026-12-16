@@ -37,7 +37,7 @@ export const ConversationSummary = memo(function ConversationSummary({
   return (
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-foreground/80">Conversation Summary</span>
+        <span className="text-xs font-normal text-foreground/80">Conversation Summary</span>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"

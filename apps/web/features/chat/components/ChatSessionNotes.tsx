@@ -136,7 +136,7 @@ export const ChatSessionNotes = memo(function ChatSessionNotes({
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Session Notes</span>
+        <span className="text-xs font-normal">Session Notes</span>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{notes.length}</span>
           <Button

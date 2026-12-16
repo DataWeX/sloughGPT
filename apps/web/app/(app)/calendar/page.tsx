@@ -221,7 +221,7 @@ export default function CalendarPage() {
               <div className="w-16 shrink-0 py-2 pr-3 text-right">
                 <span
                   className={cn(
-                    'text-xs font-medium',
+                    'text-xs font-normal',
                     isCurrentHour ? 'text-primary' : 'text-muted-foreground',
                   )}
                 >

@@ -424,7 +424,7 @@ export function OverviewTab() {
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <span className="font-medium">{a.action}</span>
+                      <span className="font-normal">{a.action}</span>
                       {a.detail && (
                         <span className="text-muted-foreground ml-1.5 truncate">{a.detail}</span>
                       )}

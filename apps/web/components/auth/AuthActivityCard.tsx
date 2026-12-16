@@ -123,7 +123,7 @@ export function AuthActivityCard() {
                       {meta.icon}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-medium capitalize">
+                      <div className="text-xs font-normal capitalize">
                         {evt.type.replace('_', ' ')}
                       </div>
                       {evt.details && (

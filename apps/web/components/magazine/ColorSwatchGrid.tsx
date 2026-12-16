@@ -26,7 +26,7 @@ function Swatch({ rgb, label, description }: { rgb: string; label: string; descr
         aria-label={`${label}: rgb(${rgb})`}
       />
       <div className="text-center">
-        <div className="text-xs font-medium">{label}</div>
+        <div className="text-xs font-normal">{label}</div>
         <div className="font-mono text-xs text-muted-foreground">{rgb}</div>
         {description && <div className="text-xs text-muted-foreground">{description}</div>}
       </div>

@@ -38,7 +38,7 @@ export function SettingsDangerZone({ wb }: { wb: SettingsWorkbench }) {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">Clear chat history</p>
+              <p className="text-sm font-semibold">Clear chat history</p>
               <p className="text-xs text-muted-foreground">
                 Removes all saved conversations from this browser
               </p>
@@ -69,7 +69,7 @@ export function SettingsDangerZone({ wb }: { wb: SettingsWorkbench }) {
           <div className="border-t border-border/30" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">Reset all settings</p>
+              <p className="text-sm font-semibold">Reset all settings</p>
               <p className="text-xs text-muted-foreground">
                 Restore theme, model defaults, and custom instructions to defaults
               </p>

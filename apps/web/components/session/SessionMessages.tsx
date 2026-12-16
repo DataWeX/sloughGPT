@@ -29,7 +29,7 @@ export function SessionMessages({ messages, title }: SessionMessagesProps) {
               <div className="flex items-center gap-1 mb-0.5">
                 <span
                   className={cn(
-                    'text-xs font-medium',
+                    'text-xs font-normal',
                     msg.role === 'assistant' ? 'text-primary' : 'text-muted-foreground/60',
                   )}
                 >

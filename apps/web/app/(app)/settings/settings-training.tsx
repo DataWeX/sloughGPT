@@ -71,7 +71,7 @@ export function SettingsTraining({ wb }: { wb: SettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">Auto-train</p>
+              <p className="text-sm font-semibold">Auto-train</p>
               <p className="text-xs text-muted-foreground">
                 Automatically train when data quality exceeds threshold
               </p>
@@ -83,7 +83,7 @@ export function SettingsTraining({ wb }: { wb: SettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">Enable outcome tracking</p>
+              <p className="text-sm font-semibold">Enable outcome tracking</p>
               <p className="text-xs text-muted-foreground">
                 Record training runs for adaptive learning
               </p>

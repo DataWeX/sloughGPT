@@ -52,43 +52,43 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
                   {detailSoul.lineage && (
                     <div>
                       <span className="text-muted-foreground">Lineage:</span>{' '}
-                      <span className="font-medium">{detailSoul.lineage}</span>
+                      <span className="font-normal">{detailSoul.lineage}</span>
                     </div>
                   )}
                   {detailSoul.base_model && (
                     <div>
                       <span className="text-muted-foreground">Base:</span>{' '}
-                      <span className="font-medium">{detailSoul.base_model}</span>
+                      <span className="font-normal">{detailSoul.base_model}</span>
                     </div>
                   )}
                   {detailSoul.born_at && (
                     <div>
                       <span className="text-muted-foreground">Created:</span>{' '}
-                      <span className="font-medium">{formatShortDate(detailSoul.born_at)}</span>
+                      <span className="font-normal">{formatShortDate(detailSoul.born_at)}</span>
                     </div>
                   )}
                   {detailSoul.size_mb != null && detailSoul.size_mb > 0 && (
                     <div>
                       <span className="text-muted-foreground">Size:</span>{' '}
-                      <span className="font-medium">{detailSoul.size_mb.toFixed(1)} MB</span>
+                      <span className="font-normal">{detailSoul.size_mb.toFixed(1)} MB</span>
                     </div>
                   )}
                   {detailSoul.epochs_trained != null && detailSoul.epochs_trained > 0 && (
                     <div>
                       <span className="text-muted-foreground">Epochs:</span>{' '}
-                      <span className="font-medium">{detailSoul.epochs_trained}</span>
+                      <span className="font-normal">{detailSoul.epochs_trained}</span>
                     </div>
                   )}
                   {detailSoul.final_train_loss != null && (
                     <div>
                       <span className="text-muted-foreground">Train loss:</span>{' '}
-                      <span className="font-medium">{detailSoul.final_train_loss.toFixed(4)}</span>
+                      <span className="font-normal">{detailSoul.final_train_loss.toFixed(4)}</span>
                     </div>
                   )}
                   {detailSoul.final_val_loss != null && (
                     <div>
                       <span className="text-muted-foreground">Val loss:</span>{' '}
-                      <span className="font-medium">{detailSoul.final_val_loss.toFixed(4)}</span>
+                      <span className="font-normal">{detailSoul.final_val_loss.toFixed(4)}</span>
                     </div>
                   )}
                   {detailSoul.training_dataset && (
@@ -148,7 +148,7 @@ export function SoulDetailDialog({ wb }: { wb: SoulsWorkbench }) {
                   {Object.entries(detailSoul.behavior).map(([key, value]) => (
                     <div key={key}>
                       <span className="text-muted-foreground">{traitLabel(key)}: </span>
-                      <span className="font-medium">
+                      <span className="font-normal">
                         {typeof value === 'number' ? (value * 100).toFixed(0) + '%' : String(value)}
                       </span>
                     </div>

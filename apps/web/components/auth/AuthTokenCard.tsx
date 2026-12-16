@@ -92,7 +92,7 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
               <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Subject
               </div>
-              <div className="text-xs font-medium mt-0.5">{sub}</div>
+              <div className="text-xs font-normal mt-0.5">{sub}</div>
             </div>
           )}
           {role && (
@@ -100,7 +100,7 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
               <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Role
               </div>
-              <div className="text-xs font-medium mt-0.5 capitalize">{role}</div>
+              <div className="text-xs font-normal mt-0.5 capitalize">{role}</div>
             </div>
           )}
           {exp && (

@@ -59,7 +59,7 @@ export function OrchestrationPanel({
   return (
     <Card data-testid="orchestration-panel">
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Multi-Agent Orchestration</CardTitle>
+        <CardTitle className="text-xs font-semibold">Multi-Agent Orchestration</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5 space-y-3">
         <p className="text-xs text-muted-foreground">
@@ -96,7 +96,7 @@ export function OrchestrationPanel({
         />
         {agents.length > 0 && (
           <div>
-            <p className="text-xs font-medium text-muted-foreground mb-1.5">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1.5">
               Agents (optional — leave empty for all)
             </p>
             <div className="flex flex-wrap gap-1.5" data-testid="orch-agent-list">
@@ -158,7 +158,7 @@ export function OrchestrationPanel({
 
         {tasks.length > 0 && (
           <div className="space-y-1.5" data-testid="orch-tasks">
-            <p className="text-xs font-medium text-muted-foreground">Tasks ({tasks.length})</p>
+            <p className="text-xs font-normal text-muted-foreground">Tasks ({tasks.length})</p>
             {tasks.map((task) => {
               const status = taskStatuses[task.id] || 'pending'
               return (
@@ -178,7 +178,7 @@ export function OrchestrationPanel({
                             : 'bg-muted-foreground/30',
                     )}
                   />
-                  <span className="font-medium text-xs min-w-[64px] text-muted-foreground">
+                  <span className="font-normal text-xs min-w-[64px] text-muted-foreground">
                     {task.agent}
                   </span>
                   <span className="flex-1 truncate">{task.description}</span>
@@ -198,7 +198,7 @@ export function OrchestrationPanel({
             className="rounded-lg border border-border/40 bg-muted/30 p-3"
             data-testid="orch-response"
           >
-            <p className="text-xs font-medium text-muted-foreground mb-1">Result</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">Result</p>
             <p className="text-[11px] whitespace-pre-wrap">{response}</p>
           </div>
         )}

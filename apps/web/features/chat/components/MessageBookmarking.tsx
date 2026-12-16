@@ -99,7 +99,7 @@ export const MessageBookmarking = memo(function MessageBookmarking({
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium">Bookmarks</span>
+          <span className="text-xs font-normal">Bookmarks</span>
           <span className="text-xs text-muted-foreground">({stats.total})</span>
         </div>
         <Button

@@ -81,7 +81,7 @@ export function VmResultColumn({
             {permissionDenied && (
               <div className="text-xs text-warning bg-warning/10 p-2 rounded">
                 A syscall was denied for the current role (EAX = -2). Training and other privileged
-                operations require the <span className="font-medium">admin</span> role — switch the
+                operations require the <span className="font-normal">admin</span> role — switch the
                 role selector above and run again.
               </div>
             )}

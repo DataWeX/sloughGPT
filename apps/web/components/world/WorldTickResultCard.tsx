@@ -25,17 +25,17 @@ export function WorldTickResultCard({ tickResult, neuralResult }: WorldTickResul
       {tickResult && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Tick Result</CardTitle>
+            <CardTitle className="text-xs font-semibold">Tick Result</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5">
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               <div className="rounded-lg border-border/40 bg-muted/30 p-2.5 text-center hover:bg-muted/20">
                 <div className="text-xs text-muted-foreground">Tick</div>
-                <div className="text-[11px] font-mono font-medium tabular-nums">{tickResult.tick}</div>
+                <div className="text-[11px] font-mono font-normal tabular-nums">{tickResult.tick}</div>
               </div>
               <div className="rounded-lg border-border/40 bg-muted/30 p-2.5 text-center hover:bg-muted/20">
                 <div className="text-xs text-muted-foreground">Babies</div>
-                <div className="text-[11px] font-mono font-medium tabular-nums">{tickResult.babies}</div>
+                <div className="text-[11px] font-mono font-normal tabular-nums">{tickResult.babies}</div>
               </div>
             </div>
           </CardContent>
@@ -45,7 +45,7 @@ export function WorldTickResultCard({ tickResult, neuralResult }: WorldTickResul
       {neuralResult && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Neural Processing</CardTitle>
+            <CardTitle className="text-xs font-semibold">Neural Processing</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5 space-y-3">
             <div className="grid grid-cols-2 gap-1.5">

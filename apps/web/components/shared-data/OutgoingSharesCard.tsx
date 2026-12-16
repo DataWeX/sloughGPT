@@ -66,13 +66,13 @@ export function OutgoingSharesCard({
                       <Icon className="h-2.5 w-2.5 inline mr-0.5" />
                       {s.resource_type}
                     </span>
-                    <span className="font-medium">
+                    <span className="font-normal">
                       {resolveName(s.resource_type, s.resource_id)}
                     </span>
                   </div>
                   <div className="text-muted-foreground mt-0.5 flex items-center gap-1">
                     To{' '}
-                    <span className="font-medium">{resolveWorkspace(s.target_workspace_id)}</span> ·{' '}
+                    <span className="font-normal">{resolveWorkspace(s.target_workspace_id)}</span> ·{' '}
                     {s.permission}
                   </div>
                 </div>

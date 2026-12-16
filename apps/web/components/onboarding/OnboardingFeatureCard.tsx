@@ -106,7 +106,7 @@ export function OnboardingFeatureCard({ onNavigate }: OnboardingFeatureCardProps
               data-testid={`feature-${f.id}`}
             >
               <div className="text-base mb-1">{f.icon}</div>
-              <div className="text-xs font-medium">{f.title}</div>
+              <div className="text-xs font-semibold">{f.title}</div>
               {expanded === f.id && (
                 <div className="mt-1.5">
                   <div className="text-xs text-muted-foreground">{f.description}</div>

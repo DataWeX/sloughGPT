@@ -124,7 +124,7 @@ export function OnboardingTipsCard({ onNavigate }: OnboardingTipsCardProps) {
               data-testid={`tip-${tip.id}`}
             >
               <div className="flex items-center justify-between">
-                <div className="text-xs font-medium">{tip.title}</div>
+                <div className="text-xs font-semibold">{tip.title}</div>
                 <span className="text-[11px] text-muted-foreground px-1.5 py-0.5 bg-muted rounded">
                   {tip.category}
                 </span>

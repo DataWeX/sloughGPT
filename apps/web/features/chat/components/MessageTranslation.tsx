@@ -81,7 +81,7 @@ export const MessageTranslation = memo(function MessageTranslation({
   return (
     <div className={cn('mt-1 rounded border bg-muted/30 p-2 space-y-2', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">Translate to</span>
+        <span className="text-xs font-normal text-muted-foreground">Translate to</span>
         <Button
           variant="ghost"
           size="icon-sm"

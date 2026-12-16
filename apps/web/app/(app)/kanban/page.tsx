@@ -205,7 +205,7 @@ export default function KanbanPage() {
           style={{ backgroundColor: 'rgb(var(--card))' }}
         >
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-medium" style={{ color: 'rgb(var(--foreground))' }}>
+            <span className="text-xs font-normal" style={{ color: 'rgb(var(--foreground))' }}>
               {selected?.title ?? selectedCard}
             </span>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -322,7 +322,7 @@ const KanbanCard = memo(function KanbanCard({
         backgroundColor: 'rgb(var(--card))',
       }}
     >
-      <span className="text-sm font-medium" style={{ color: 'rgb(var(--foreground))' }}>
+      <span className="text-sm font-normal" style={{ color: 'rgb(var(--foreground))' }}>
         {card.title}
       </span>
       {card.tags.length > 0 && (

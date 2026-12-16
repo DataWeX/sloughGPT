@@ -330,7 +330,7 @@ function Row({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="flex justify-between">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
+      <span className="font-normal">{value}</span>
     </div>
   )
 }

@@ -111,12 +111,12 @@ export function SettingsConnection({ wb }: { wb: SettingsWorkbench }) {
               {connectionTest.status === 'testing' ? 'Testing...' : 'Test connection'}
             </Button>
             {connectionTest.status === 'ok' && (
-              <span className="text-xs text-success font-medium">
+              <span className="text-xs text-success font-normal">
                 Connected ({connectionTest.latency}ms)
               </span>
             )}
             {connectionTest.status === 'error' && (
-              <span className="text-xs text-destructive font-medium">{connectionTest.error}</span>
+              <span className="text-xs text-destructive font-normal">{connectionTest.error}</span>
             )}
           </div>
         </CardContent>

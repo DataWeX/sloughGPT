@@ -43,7 +43,7 @@ export function MemoryEditForm({ item, onSaved, onCancelled }: MemoryEditFormPro
 
   return (
     <div className="space-y-1.5 rounded border border-primary/40 p-2">
-      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+      <p className="text-xs font-normal text-muted-foreground flex items-center gap-1.5">
         <IconEdit className="h-3 w-3" />
         Edit memory fact
       </p>

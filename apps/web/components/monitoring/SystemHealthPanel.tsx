@@ -343,7 +343,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
         <div className="flex-1 min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <StatusDot active={connectionStatus === 'connected'} />
-            <span className={cn('text-xs font-medium', connColor)}>{connLabel}</span>
+            <span className={cn('text-xs font-normal', connColor)}>{connLabel}</span>
             {h?.is_inferencing && (
               <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-medium">
                 <span className="inline-block h-1 w-1 rounded-full bg-primary animate-pulse" />

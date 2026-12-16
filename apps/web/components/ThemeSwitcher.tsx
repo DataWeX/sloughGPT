@@ -30,7 +30,7 @@ export function ThemeSwitcher() {
           {showLight ? <IconSun aria-hidden="true" /> : <IconMoon aria-hidden="true" />}
         </Button>
 
-        <span className="text-xs text-muted-foreground/50 font-medium">or</span>
+        <span className="text-xs text-muted-foreground/50 font-normal">or</span>
 
         <div className="flex items-center gap-1" role="radiogroup" aria-label="Color theme">
           {THEMES.map((t) => (

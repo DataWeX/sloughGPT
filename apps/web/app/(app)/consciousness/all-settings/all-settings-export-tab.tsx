@@ -29,7 +29,7 @@ export function AllSettingsExportTab({ wb }: { wb: AllSettingsWorkbench }) {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">{t('consciousness_all_settings.export_label')}</p>
+              <p className="text-sm font-semibold">{t('consciousness_all_settings.export_label')}</p>
               <p className="text-xs text-muted-foreground">
                 {t('consciousness_all_settings.export_desc')}
               </p>
@@ -41,7 +41,7 @@ export function AllSettingsExportTab({ wb }: { wb: AllSettingsWorkbench }) {
           <div className="border-t border-border/30" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">{t('consciousness_all_settings.import_label')}</p>
+              <p className="text-sm font-semibold">{t('consciousness_all_settings.import_label')}</p>
               <p className="text-xs text-muted-foreground">
                 {t('consciousness_all_settings.import_desc')}
               </p>

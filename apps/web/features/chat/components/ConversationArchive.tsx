@@ -68,7 +68,7 @@ export const ConversationArchive = memo(function ConversationArchive({
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
         <div className="flex items-center gap-2">
           <IconDownload className="h-3 w-3 text-muted-foreground" />
-          <span className="text-xs font-medium">Conversation Archive</span>
+          <span className="text-xs font-normal">Conversation Archive</span>
           <span className="text-xs text-muted-foreground">
             ({stats.active} active, {stats.archived} archived)
           </span>
@@ -102,7 +102,7 @@ export const ConversationArchive = memo(function ConversationArchive({
             {filtered.map((conv) => (
               <div key={conv.id} className="flex items-center gap-2 px-3 py-2 hover:bg-muted/30">
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium truncate">{conv.title}</div>
+                  <div className="text-xs font-semibold truncate">{conv.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {conv.messageCount} messages ·{' '}
                     {new Date(conv.lastActivity).toLocaleDateString()}

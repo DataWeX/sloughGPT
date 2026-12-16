@@ -100,7 +100,7 @@ function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded border bg-muted/30 p-2">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-sm font-medium">{value}</div>
+      <div className="text-sm font-semibold">{value}</div>
     </div>
   )
 }
@@ -109,7 +109,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-center">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-xs font-medium">{value}</div>
+      <div className="text-xs font-normal">{value}</div>
     </div>
   )
 }

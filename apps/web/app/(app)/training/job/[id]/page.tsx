@@ -113,7 +113,7 @@ export default function TrainingJobDetailPage() {
           {/* Plain-language explanation when completed */}
           {job.status === 'completed' && job.explanation && (
             <div className="rounded-lg border border-success/20 bg-success/5 p-4">
-              <p className="text-sm font-medium text-success">{job.explanation}</p>
+              <p className="text-sm font-normal text-success">{job.explanation}</p>
             </div>
           )}
 

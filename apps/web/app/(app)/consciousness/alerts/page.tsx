@@ -458,7 +458,7 @@ export default function ConsciousnessAlertsPage() {
                       className={`inline-block w-2 h-2 rounded-full mt-1 shrink-0 ${severityBadgeColor(alert.severity)}`}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium">{alert.message}</p>
+                      <p className="text-xs font-normal">{alert.message}</p>
                       <p className="text-xs opacity-70 mt-0.5">{formatTimeAgo(alert.timestamp)}</p>
                     </div>
                     <Badge variant="outline" className="shrink-0 text-xs capitalize">
@@ -548,7 +548,7 @@ export default function ConsciousnessAlertsPage() {
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_alerts.notifications_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -563,7 +563,7 @@ export default function ConsciousnessAlertsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">{t('consciousness_alerts.sound_label')}</p>
+                <p className="text-sm font-semibold">{t('consciousness_alerts.sound_label')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_alerts.sound_desc')}
                 </p>
@@ -576,7 +576,7 @@ export default function ConsciousnessAlertsPage() {
             </div>
             <div className="border-t border-border/30" />
             <div>
-              <p className="text-sm font-medium mb-3">{t('consciousness_alerts.rules_title')}</p>
+              <p className="text-sm font-semibold mb-3">{t('consciousness_alerts.rules_title')}</p>
               <div className="space-y-3">
                 {settings.rules.map((rule) => (
                   <div key={rule.id} className="flex items-center gap-3">
@@ -586,7 +586,7 @@ export default function ConsciousnessAlertsPage() {
                       aria-label={`Toggle ${rule.label}`}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">{rule.label}</p>
+                      <p className="text-xs font-normal truncate">{rule.label}</p>
                     </div>
                     <Input
                       type="number"

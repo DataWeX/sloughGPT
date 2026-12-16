@@ -244,7 +244,7 @@ export default function BenchmarkPage() {
           </KpiGrid>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-              <CardTitle className="text-[11px] font-medium">Model Metrics</CardTitle>
+              <CardTitle className="text-xs font-semibold">Model Metrics</CardTitle>
               <Button
                 size="sm"
                 variant="ghost"
@@ -271,7 +271,7 @@ export default function BenchmarkPage() {
                       className="rounded-lg bg-muted/20 p-2.5 text-center hover:bg-muted/20"
                     >
                       <div className="text-[11px] text-muted-foreground">{s.label}</div>
-                      <div className="text-[11px] font-mono font-medium tabular-nums">
+                      <div className="text-[11px] font-mono font-normal tabular-nums">
                         {s.value}
                       </div>
                     </div>
@@ -305,7 +305,7 @@ export default function BenchmarkPage() {
       {tab === 'quality' && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Quality Metrics</CardTitle>
+            <CardTitle className="text-xs font-semibold">Quality Metrics</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5">
             {quality ? (
@@ -333,7 +333,7 @@ export default function BenchmarkPage() {
                     className="rounded-lg bg-muted/20 p-2.5 text-center hover:bg-muted/20"
                   >
                     <div className="text-[11px] text-muted-foreground">{s.label}</div>
-                    <div className={cn('text-[11px] font-mono font-medium tabular-nums', s.color)}>
+                    <div className={cn('text-[11px] font-mono font-normal tabular-nums', s.color)}>
                       {s.value}
                     </div>
                   </div>
@@ -373,7 +373,7 @@ export default function BenchmarkPage() {
           />
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-              <CardTitle className="text-[11px] font-medium">
+              <CardTitle className="text-xs font-semibold">
                 Logged Responses ({responses.length})
               </CardTitle>
               <div className="flex gap-1">
@@ -438,7 +438,7 @@ export default function BenchmarkPage() {
       {tab === 'perplexity' && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Perplexity Calculator</CardTitle>
+            <CardTitle className="text-xs font-semibold">Perplexity Calculator</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5 space-y-3">
             <Textarea
@@ -459,19 +459,19 @@ export default function BenchmarkPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                 <div className="rounded-lg bg-muted/20 p-2.5 text-center hover:bg-muted/20">
                   <div className="text-[11px] text-muted-foreground">Perplexity</div>
-                  <div className="text-[11px] font-mono font-medium tabular-nums">
+                  <div className="text-[11px] font-mono font-normal tabular-nums">
                     {pplxResult.perplexity}
                   </div>
                 </div>
                 <div className="rounded-lg bg-muted/20 p-2.5 text-center hover:bg-muted/20">
                   <div className="text-[11px] text-muted-foreground">Loss</div>
-                  <div className="text-[11px] font-mono font-medium tabular-nums">
+                  <div className="text-[11px] font-mono font-normal tabular-nums">
                     {pplxResult.loss}
                   </div>
                 </div>
                 <div className="rounded-lg bg-muted/20 p-2.5 text-center hover:bg-muted/20">
                   <div className="text-[11px] text-muted-foreground">Tokens</div>
-                  <div className="text-[11px] font-mono font-medium tabular-nums">
+                  <div className="text-[11px] font-mono font-normal tabular-nums">
                     {pplxResult.tokens}
                   </div>
                 </div>
@@ -484,7 +484,7 @@ export default function BenchmarkPage() {
       {tab === 'compare' && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Compare Models</CardTitle>
+            <CardTitle className="text-xs font-semibold">Compare Models</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5 space-y-4">
             <div className="flex flex-wrap gap-2">

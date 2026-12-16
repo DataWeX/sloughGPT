@@ -115,7 +115,7 @@ export default function PluginsCloudPage() {
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`relative px-4 py-2.5 text-xs font-medium transition-colors ${
+              className={`relative px-4 py-2.5 text-xs font-normal transition-colors ${
                 activeTab === tab ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
               }`}
             >

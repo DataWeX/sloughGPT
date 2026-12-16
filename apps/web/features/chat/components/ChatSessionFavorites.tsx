@@ -74,7 +74,7 @@ export const ChatSessionFavorites = memo(function ChatSessionFavorites({
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Favorites</span>
+        <span className="text-xs font-normal">Favorites</span>
         <span className="text-xs text-muted-foreground">{favoriteSessions.length}</span>
       </div>
 
@@ -93,7 +93,7 @@ export const ChatSessionFavorites = memo(function ChatSessionFavorites({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium truncate">{session.title}</p>
+                    <p className="text-xs font-semibold truncate">{session.title}</p>
                     {session.lastMessage && (
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
                         {session.lastMessage.slice(0, 50)}

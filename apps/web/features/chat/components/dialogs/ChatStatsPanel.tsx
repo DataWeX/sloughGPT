@@ -108,7 +108,7 @@ export const ChatStatsPanel = memo(function ChatStatsPanel({
                 className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0"
               >
                 <span className="text-sm text-foreground/80">{row.label}</span>
-                <span className="text-sm font-medium text-muted-foreground">{row.value}</span>
+                <span className="text-sm font-normal text-muted-foreground">{row.value}</span>
               </div>
             ))}
           </div>

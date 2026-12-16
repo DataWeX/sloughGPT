@@ -93,7 +93,7 @@ export function WorkflowPipeline({ status }: WorkflowPipelineProps) {
                 >
                   {i + 1}
                 </div>
-                <span className="text-xs font-medium mt-1">{step.label}</span>
+                <span className="text-xs font-normal mt-1">{step.label}</span>
                 <span className="text-[11px] text-muted-foreground/60 font-mono tabular-nums">
                   {step.interval}
                 </span>

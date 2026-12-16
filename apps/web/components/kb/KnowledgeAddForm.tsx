@@ -30,7 +30,7 @@ export function KnowledgeAddForm({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Add Knowledge Entry</CardTitle>
+        <CardTitle className="text-xs font-semibold">Add Knowledge Entry</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5 space-y-4">
         <div className="space-y-2">

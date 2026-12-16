@@ -408,7 +408,7 @@ export default function HomePage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="text-xs font-medium truncate">
+                  <p className="text-xs font-normal truncate">
                     {recentSessions[0].name || 'Untitled conversation'}
                   </p>
                   {recentSessions[0].starred && <span className="text-xs">★</span>}
@@ -428,7 +428,7 @@ export default function HomePage() {
                the banner lands without shifting anything below it (the
                pending skeleton above uses the same p-3 geometry). */
             <div className="w-full rounded-lg border border-dashed border-border/50 bg-muted/10 p-3">
-              <p className="text-xs font-medium">No conversations yet</p>
+              <p className="text-xs font-normal">No conversations yet</p>
               <p className="text-xs text-muted-foreground">
                 Start a chat and it will appear here for one-click resume.
               </p>
@@ -477,7 +477,7 @@ export default function HomePage() {
               <Card className="border-accent/25 bg-accent/[0.03]">
                 <CardContent className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">Ready to train</p>
+                    <p className="text-sm font-semibold">Ready to train</p>
                     <p className="text-xs text-muted-foreground">
                       {datasetStats.totalDatasets} dataset
                       {datasetStats.totalDatasets === 1 ? '' : 's'} available ·{' '}

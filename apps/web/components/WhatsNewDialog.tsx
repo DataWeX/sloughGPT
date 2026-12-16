@@ -160,7 +160,7 @@ export function WhatsNewDialog({
                           {item.title}
                         </Link>
                       ) : (
-                        <span className="text-sm font-medium">{item.title}</span>
+                        <span className="text-sm font-semibold">{item.title}</span>
                       )}
                       <span className="text-xs text-muted-foreground/60">{item.date}</span>
                       {isUnseen && (

@@ -110,25 +110,25 @@ export default function CollectionsContent() {
           <Card>
             <CardContent className="p-3">
               <p className="text-xs text-muted-foreground">Pipelines</p>
-              <p className="text-base font-medium">{stats.pipelines}</p>
+              <p className="text-base font-semibold">{stats.pipelines}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3">
               <p className="text-xs text-muted-foreground">Sources</p>
-              <p className="text-base font-medium">{stats.sources}</p>
+              <p className="text-base font-semibold">{stats.sources}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3">
               <p className="text-xs text-muted-foreground">Stores</p>
-              <p className="text-base font-medium">{stats.stores}</p>
+              <p className="text-base font-semibold">{stats.stores}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-3">
               <p className="text-xs text-muted-foreground">Filters</p>
-              <p className="text-base font-medium">{stats.filters}</p>
+              <p className="text-base font-semibold">{stats.filters}</p>
             </CardContent>
           </Card>
         </div>

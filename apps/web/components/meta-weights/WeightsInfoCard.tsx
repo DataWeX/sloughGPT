@@ -6,7 +6,7 @@ export function WeightsInfoCard() {
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">How It Works</CardTitle>
+        <CardTitle className="text-xs font-semibold">How It Works</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5">
         <div className="text-xs text-muted-foreground/60 space-y-1">

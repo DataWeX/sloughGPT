@@ -38,7 +38,7 @@ export function MemberPermissionsList({ members }: MemberPermissionsListProps) {
               onClick={() => setSelectedId(selectedId === m.user_id ? null : m.user_id)}
             >
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{m.username || m.user_id}</div>
+                <div className="font-normal">{m.username || m.user_id}</div>
               </div>
               <span
                 className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${ROLE_COLORS[m.role] || 'bg-muted'}`}

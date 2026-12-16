@@ -64,7 +64,7 @@ function StatItem({ label, value }: { label: string; value: string | number }) {
       <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
         {label}
       </div>
-      <div className="text-sm font-medium">
+      <div className="text-sm font-normal">
         {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
     </div>

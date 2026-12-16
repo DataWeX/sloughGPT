@@ -390,7 +390,7 @@ export default function ConsciousnessExportPage() {
                     className="flex items-center justify-between rounded-md border border-border/30 p-3"
                   >
                     <div className="space-y-0.5">
-                      <p className="text-sm font-medium">{formatDate(backup.timestamp)}</p>
+                      <p className="text-sm font-semibold">{formatDate(backup.timestamp)}</p>
                       <p className="text-xs text-muted-foreground">{formatBytes(backup.size)}</p>
                     </div>
                     <div className="flex gap-2">

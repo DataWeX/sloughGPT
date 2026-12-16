@@ -231,7 +231,7 @@ export function KnowledgeDetailFold({ id }: { id: string }) {
                       style={{ width: `${item.importance * 100}%` }}
                     />
                   </div>
-                  <span className="text-sm font-medium">{(item.importance * 100).toFixed(0)}%</span>
+                  <span className="text-sm font-normal">{(item.importance * 100).toFixed(0)}%</span>
                 </div>
               </CardContent>
             </Card>
@@ -265,7 +265,7 @@ export function KnowledgeDetailFold({ id }: { id: string }) {
             <CardContent className="space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Source</span>
-                <span className="font-medium">{item.source || 'manual'}</span>
+                <span className="font-normal">{item.source || 'manual'}</span>
               </div>
               {item.url && (
                 <div className="flex justify-between text-sm">

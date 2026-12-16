@@ -250,7 +250,7 @@ export default function ConsciousnessPersonalityPage() {
                     onClick={() => handleApplyPreset(preset.name)}
                     disabled={applyingPreset === preset.name}
                   >
-                    <span className="text-sm font-medium">{preset.name}</span>
+                    <span className="text-sm font-semibold">{preset.name}</span>
                     {preset.description && (
                       <span className="text-xs text-muted-foreground mt-1 line-clamp-2">
                         {preset.description}
@@ -299,7 +299,7 @@ export default function ConsciousnessPersonalityPage() {
                 {history.map((entry, i) => (
                   <div key={i} className="rounded-lg border p-3 text-sm">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-medium">{entry.name}</span>
+                      <span className="font-normal">{entry.name}</span>
                       <span className="text-xs text-muted-foreground">#{history.length - i}</span>
                     </div>
                     {entry.description && (

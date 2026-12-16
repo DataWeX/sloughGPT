@@ -110,7 +110,7 @@ export function QuickActionsTab() {
               >
                 {action.method}
               </span>
-              <span className="text-sm font-medium text-border">{action.label}</span>
+              <span className="text-sm font-normal text-border">{action.label}</span>
               {running === action.label && (
                 <span className="ml-auto flex items-center gap-1.5 text-xs text-warning">
                   <StatusDot tone="warning" pulse />

@@ -56,7 +56,7 @@ export const ChatToolbar = memo(function ChatToolbar({
         <div className="flex items-center gap-1.5 min-w-0">
           <IconChat className="w-3.5 h-3.5 text-primary/60 shrink-0 hidden sm:block" />
           {currentName ? (
-            <span className="text-sm font-medium truncate" title={currentName}>
+            <span className="text-sm font-semibold truncate" title={currentName}>
               {currentName}
             </span>
           ) : (

@@ -221,7 +221,7 @@ export function OrchestrationCard({
                       }
                       pulse={status === 'live'}
                     />
-                    <span className="min-w-[72px] text-sm font-medium">{task.agent}</span>
+                    <span className="min-w-[72px] text-sm font-semibold">{task.agent}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">{task.description}</span>
                     {task.depends_on && task.depends_on.length > 0 && (
                       <span className="shrink-0 text-xs text-muted-foreground/60">

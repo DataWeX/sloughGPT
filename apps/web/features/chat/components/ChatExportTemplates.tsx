@@ -39,7 +39,7 @@ export const ChatExportTemplates = memo(function ChatExportTemplates({
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
         <div className="flex items-center gap-2">
           <IconDownload className="h-3 w-3 text-muted-foreground" />
-          <span className="text-xs font-medium">Export Templates</span>
+          <span className="text-xs font-normal">Export Templates</span>
         </div>
         <Button
           variant="ghost"
@@ -114,7 +114,7 @@ export const ChatExportTemplates = memo(function ChatExportTemplates({
                   className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset flex-1 text-left min-w-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   onClick={() => setSelectedId(template.id)}
                 >
-                  <div className="text-xs font-medium">{template.name}</div>
+                  <div className="text-xs font-normal">{template.name}</div>
                   <div className="text-xs text-muted-foreground uppercase">
                     {template.format} · {template.messageFilter}
                   </div>

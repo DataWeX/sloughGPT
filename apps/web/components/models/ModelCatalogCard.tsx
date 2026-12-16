@@ -203,7 +203,7 @@ export default memo(function ModelCatalogCard({
                           >
                             <IconStar className="h-3 w-3" filled={isFav} />
                           </button>
-                          <div className="text-sm font-medium truncate">
+                          <div className="text-sm font-semibold truncate">
                             {model.name || model.id}
                           </div>
                           {isLoading && (

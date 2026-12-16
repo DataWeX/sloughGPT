@@ -127,7 +127,7 @@ export function SettingsChatDefaultsCard({
         </div>
         <div className="flex items-center justify-between pt-2">
           <div>
-            <p className="text-sm font-medium">Streaming</p>
+            <p className="text-sm font-semibold">Streaming</p>
             <p className="text-xs text-muted-foreground">Show tokens as they are generated</p>
           </div>
           <Switch

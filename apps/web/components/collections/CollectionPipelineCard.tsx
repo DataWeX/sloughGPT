@@ -53,7 +53,7 @@ export function CollectionPipelineCard({
               className="flex items-center justify-between p-2.5 rounded-lg border border-border hover:border-primary/30 transition-colors"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium">{p.name}</div>
+                <div className="text-xs font-normal">{p.name}</div>
                 <div className="flex items-center gap-2 mt-0.5">
                   <span
                     className={cn(

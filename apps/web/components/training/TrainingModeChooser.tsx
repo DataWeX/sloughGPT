@@ -202,7 +202,7 @@ export function TrainingModeChooser({
                   : 'border-border/60 bg-card/40',
               )}
             >
-              <span className="text-sm font-medium text-foreground">{mode.title}</span>
+              <span className="text-sm font-semibold text-foreground">{mode.title}</span>
               <span className="text-xs text-muted-foreground">{mode.description}</span>
             </button>
           ))}
@@ -216,7 +216,7 @@ export function TrainingModeChooser({
             className="space-y-2 rounded-lg border border-border/60 bg-card/40 p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">{chatsLabel(chats)}</span>
+              <span className="text-xs font-normal text-foreground">{chatsLabel(chats)}</span>
               {(chats.phase === 'starting' || chats.phase === 'running') && (
                 <Button
                   size="sm"

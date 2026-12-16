@@ -200,7 +200,7 @@ export function WebhooksCard({ addToast }: Props) {
           <div className="border-t border-border/30 pt-2.5 space-y-1.5">
             <button
               type="button"
-              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground/60 hover:text-foreground"
+              className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground/60 hover:text-foreground"
               onClick={() => setShowRetries(!showRetries)}
               aria-expanded={showRetries}
             >
