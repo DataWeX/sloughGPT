@@ -1,5 +1,8 @@
-import { addons } from '@storybook/manager-api'
-import { create } from '@storybook/theming/create'
+// Storybook 11: manager API + theming ship inside the `storybook`
+// package (the scoped @storybook/manager-api / @storybook/theming
+// packages froze at 8.x).
+import { addons } from 'storybook/manager-api'
+import { create } from 'storybook/theming/create'
 
 const struiTheme = create({
   base: 'light',

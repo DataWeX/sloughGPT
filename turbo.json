@@ -6,6 +6,10 @@
       "dependsOn": ["^build"],
       "outputs": ["dist-vite/**", "dist/**"]
     },
+    "build-storybook": {
+      "dependsOn": ["^build"],
+      "outputs": ["storybook-static/**"]
+    },
     "lint": {
       "dependsOn": [],
       "outputs": []
