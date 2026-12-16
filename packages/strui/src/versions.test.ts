@@ -3,9 +3,13 @@ import {
   STRUI_VERSION,
   FEATURE_VERSIONS,
   NEW_FEATURES,
+  VERSION_STATES,
+  compareFeatureVersions,
   getComponentFeature,
+  getVersionState,
   isNewFeature,
   listFeatures,
+  summarizeVersionState,
 } from './versions'
 
 // ── STRUI_VERSION ──────────────────────────────────────────────────
@@ -15,8 +19,8 @@ describe('STRUI_VERSION', () => {
     expect(STRUI_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
   })
 
-  it('is currently 0.2.0', () => {
-    expect(STRUI_VERSION).toBe('0.2.0')
+  it('is currently 0.3.0', () => {
+    expect(STRUI_VERSION).toBe('0.3.0')
   })
 })
 
@@ -216,5 +220,102 @@ describe('isNewFeature', () => {
   it('returns false for a feature released in the future', () => {
     const beforeRelease = new Date(Date.parse('2020-01-01T00:00:00Z'))
     expect(isNewFeature('consciousness', beforeRelease)).toBe(false)
+  })
+})
+
+// ── Version state (lifecycle + dates) ──────────────────────────────
+
+describe('version state', () => {
+  it('every feature has a valid lifecycle state', () => {
+    for (const [name, info] of Object.entries(FEATURE_VERSIONS)) {
+      expect(VERSION_STATES).toContain(info.state)
+      expect(typeof info.state, name).toBe('string')
+    }
+  })
+
+  it('every feature has ISO releasedAt/updatedAt dates in order', () => {
+    for (const [name, info] of Object.entries(FEATURE_VERSIONS)) {
+      expect(info.releasedAt, name).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(info.updatedAt, name).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(info.updatedAt >= info.releasedAt, name).toBe(true)
+    }
+  })
+
+  it('covers the twelve backend-only features with no components yet', () => {
+    const backendOnly = [
+      'feedback',
+      'datasets',
+      'souls',
+      'memory',
+      'multimodal',
+      'vector',
+      'security',
+      'vm',
+      'shell',
+      'infer',
+      'tokenizer',
+      'benchmark',
+    ]
+    for (const name of backendOnly) {
+      const info = FEATURE_VERSIONS[name]
+      expect(info, name).toBeDefined()
+      expect(info.backend, name).toBe(`/${name}`)
+      expect(info.api, name).toBe('1.0.0')
+      expect(info.components, name).toEqual([])
+    }
+  })
+
+  it('getVersionState returns the state or null', () => {
+    expect(getVersionState('core')).toBe('stable')
+    expect(getVersionState('icons')).toBe('stable')
+    expect(getVersionState('nope')).toBeNull()
+  })
+
+  it('listFeatures includes state and dates', () => {
+    for (const f of listFeatures()) {
+      expect(f).toHaveProperty('state')
+      expect(f).toHaveProperty('releasedAt')
+      expect(f).toHaveProperty('updatedAt')
+    }
+  })
+})
+
+// ── compareFeatureVersions / summarizeVersionState ─────────────────
+
+describe('compareFeatureVersions', () => {
+  it('matches equal versions', () => {
+    expect(compareFeatureVersions('1.0.0', '1.0.0')).toBe('match')
+  })
+
+  it('flags different versions as mismatch', () => {
+    expect(compareFeatureVersions('1.0.0', '2.0.0')).toBe('mismatch')
+  })
+
+  it('treats missing or placeholder versions as unknown', () => {
+    expect(compareFeatureVersions('1.0.0', null)).toBe('unknown')
+    expect(compareFeatureVersions('1.0.0', undefined)).toBe('unknown')
+    expect(compareFeatureVersions('0.0.0', '0.0.0')).toBe('unknown')
+    expect(compareFeatureVersions('', '1.0.0')).toBe('unknown')
+  })
+})
+
+describe('summarizeVersionState', () => {
+  it('counts states and reports all unknown without backend data', () => {
+    const summary = summarizeVersionState()
+    expect(summary.total).toBe(Object.keys(FEATURE_VERSIONS).length)
+    expect(summary.byState.stable).toBe(summary.total)
+    expect(summary.unknown).toBe(summary.total)
+    expect(summary.matched).toBe(0)
+    expect(summary.mismatched).toBe(0)
+  })
+
+  it('counts alignment against backend features', () => {
+    const summary = summarizeVersionState({
+      core: { api: '1.0.0' },
+      chat: { api: '2.0.0' },
+    })
+    expect(summary.matched).toBe(1)
+    expect(summary.mismatched).toBe(1)
+    expect(summary.unknown).toBe(summary.total - 2)
   })
 })

@@ -3846,7 +3846,7 @@ Examples:
 
         The prompt callable injected into ``make_approver(mode="interactive")``
         for the ``agents`` command — same shape as the shell agent loop's
-        ``_get_approval``: fail-closed on EOF/interrupt, y/yes/ok/approve wins.
+        approval prompt: fail-closed on EOF/interrupt, y/yes/ok/approve wins.
         """
         self._print(f"  Tool '{call.name}' requires approval (args: {sorted(call.args)})")
         try:

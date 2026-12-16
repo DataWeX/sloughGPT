@@ -104,7 +104,10 @@ export function SettingsSystem({ wb }: { wb: SettingsWorkbench }) {
           <CardDescription>Strui component ↔ backend feature version alignment</CardDescription>
         </CardHeader>
         <CardContent>
-          <VersionInspector backendFeatures={detailed?.versions?.features} />
+          <VersionInspector
+            backendFeatures={detailed?.versions?.features}
+            transitions={detailed?.versions?.transitions}
+          />
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/40">
             <p className="text-xs text-muted-foreground">Component ↔ feature version sync</p>
             <span className="text-xs text-muted-foreground font-mono">strui {STRUI_VERSION}</span>
