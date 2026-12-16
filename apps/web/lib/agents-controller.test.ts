@@ -233,4 +233,41 @@ describe('agentsController.orchestrate', () => {
     await agentsController.orchestrate('test', '', { onComplete: vi.fn(), onError: errorFn })
     expect(errorFn).toHaveBeenCalledWith('LLM failed')
   })
+
+  it('treats a per-task EXECUTE failure as non-terminal and reports task vocabulary', async () => {
+    mockFetchSSE([
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'EXECUTE', status: 'success', data: { task_id: '1', agent: 'coder', description: 'code', result_preview: 'ok' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'EXECUTE', status: 'error', data: { task_id: '2', agent: 'coder', description: 'run checks', error: 'denied by operator' } }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'COMPOSE', status: 'working' }),
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'COMPLETE', status: 'complete', data: { response: 'done with one failure', tasks: [] } }),
+    ])
+
+    const statusFn = vi.fn()
+    const completeFn = vi.fn()
+    const errorFn = vi.fn()
+    await agentsController.orchestrate('test', '', {
+      onTaskStatus: statusFn,
+      onComplete: completeFn,
+      onError: errorFn,
+    })
+
+    // Wire success/error surface as task vocabulary; the failed task does
+    // not kill the run — COMPLETE still lands, onError never fires.
+    expect(statusFn).toHaveBeenCalledWith('1', 'completed', 'coder', 'code', 'ok')
+    expect(statusFn).toHaveBeenCalledWith('2', 'failed', 'coder', 'run checks', undefined)
+    expect(completeFn).toHaveBeenCalledWith('done with one failure', [])
+    expect(errorFn).not.toHaveBeenCalled()
+  })
+
+  it('keeps PLAN failures terminal', async () => {
+    mockFetchSSE([
+      JSON.stringify({ stream: 'agent-orchestrate', phase: 'PLAN', status: 'error', data: { error: 'Could not plan this goal' } }),
+    ])
+
+    const completeFn = vi.fn()
+    const errorFn = vi.fn()
+    await agentsController.orchestrate('test', '', { onComplete: completeFn, onError: errorFn })
+    expect(errorFn).toHaveBeenCalledWith('Could not plan this goal')
+    expect(completeFn).not.toHaveBeenCalled()
+  })
 })
