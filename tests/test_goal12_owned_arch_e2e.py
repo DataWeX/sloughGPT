@@ -196,3 +196,42 @@ class TestSoulToSlnc:
         assert arch.positional in ("rope", "absolute")
         # Native identity: file keys are the model params.
         assert arch.weight_map.get("embed.token") == "tok_emb.weight"
+
+
+class TestCrossArtifactGreedyIdentity:
+    """Mechanized bridge gate: one trained function, three artifact faces.
+
+    The Dec 2026 owned-slice proofs ran this by hand (bridge gate: weight
+    identity, greedy identical across .soul -> .slnc). Until now no test
+    asserted it — the classes above check arch/config/shape only, and
+    ``TestGenerateNumpyParity`` compares in-process paths on an untrained
+    model. Greedy-token identity across reload/compile is the observable
+    contract of the owned path; a divergence here is train/serve skew
+    (the RoPE-transpose / FFN-activation class), invisible to shape checks.
+    """
+
+    @staticmethod
+    def _greedy(model, max_new_tokens: int = 12) -> np.ndarray:
+        ids = np.array([[1, 2, 3]], dtype=np.int64)
+        out = model.generate(ids, max_new_tokens=max_new_tokens, temperature=0.0)
+        arr = out.data if hasattr(out, "data") else out
+        return np.asarray(arr).reshape(-1)
+
+    def test_soul_reload_greedy_deterministic(self, trained_soul: str) -> None:
+        from domain.inference._internal.slonet_provider import SloNetChatProvider
+
+        first = SloNetChatProvider.from_soul(trained_soul, model_id="parity-a")
+        second = SloNetChatProvider.from_soul(trained_soul, model_id="parity-b")
+        np.testing.assert_array_equal(self._greedy(first._model), self._greedy(second._model))
+
+    def test_soul_and_slnc_greedy_identical(self, trained_soul: str, tmp_path: Path) -> None:
+        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
+
+        soul_provider = SloNetChatProvider.from_soul(trained_soul, model_id="parity-soul")
+        slnc_path = soul_to_slnc(trained_soul, tmp_path / "parity.slnc")
+        slnc_provider = SloNetChatProvider.from_slnc(slnc_path, model_id="parity-slnc")
+
+        np.testing.assert_array_equal(
+            self._greedy(soul_provider._model), self._greedy(slnc_provider._model)
+        )
