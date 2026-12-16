@@ -23,6 +23,7 @@ from domain.training._internal.slonet import (
     _pow,
     _reshape,
     _rmsnorm,
+    _rotate_half_t,
     _softmax,
     _sum,
     cross_entropy,
@@ -687,3 +688,50 @@ class TestRoPEBackward:
                     "the gradient picks up a reflected rotation"
                 ),
             )
+
+
+class TestRotateHalfBackward:
+    """The primitive's VJP is -R (R is a 90° rotation, R^T = -R).
+
+    RoPE composes this primitive instead of hand-writing a composite
+    backward, so this finite-difference check is the one place the sign
+    is pinned for every consumer. Forward-mode tangent matches too:
+    the op is linear, so the tangent is R applied to the tangent.
+    """
+
+    def test_rotate_half_gradient_matches_finite_differences(self):
+        rng = np.random.default_rng(0)
+        x0 = rng.standard_normal((1, 4, 1, 8)).astype(np.float32)
+        g = rng.standard_normal((1, 4, 1, 8)).astype(np.float32)
+
+        def loss_of(xd):
+            x = Tensor(xd, requires_grad=True)
+            out = _rotate_half_t(x)
+            return (out * Tensor(g)).sum(), x, out
+
+        total, x, out = loss_of(x0)
+        total.backward()
+        analytic = x.grad.data.copy()
+
+        eps = 1e-3
+        numeric = np.zeros_like(x0, dtype=np.float64)
+        for idx in np.ndindex(x0.shape):
+            delta = np.zeros_like(x0)
+            delta[idx] = eps
+            plus = loss_of(x0 + delta)[0].data.astype(np.float64).sum()
+            minus = loss_of(x0 - delta)[0].data.astype(np.float64).sum()
+            numeric[idx] = (plus - minus) / (2 * eps)
+
+        np.testing.assert_allclose(
+            analytic,
+            numeric,
+            rtol=5e-2,
+            atol=2e-3,
+            err_msg="rotate_half VJP must be -rotate_half(g) (R^T = -R for a 90° rotation)",
+        )
+
+        # Forward-mode: tangent of R(x) is R(tangent).
+        tangent = rng.standard_normal((1, 4, 1, 8)).astype(np.float32)
+        np.testing.assert_array_equal(
+            out._forward_fn(tangent), _rotate_half_t(Tensor(tangent)).data
+        )
