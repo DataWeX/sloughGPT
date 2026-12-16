@@ -110,7 +110,7 @@ export function SettingsAppearance({ wb }: { wb: SettingsWorkbench }) {
                       </span>
                     </span>
                   </span>
-                  <span className="text-xs font-medium text-foreground">{p.label}</span>
+                  <span className="text-xs font-normal text-foreground">{p.label}</span>
                   {selected && (
                     <span
                       aria-hidden="true"

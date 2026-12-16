@@ -159,7 +159,7 @@ export const ConversationSearch = memo(function ConversationSearch({
                 >
                   <div className="flex items-center gap-2 mb-1.5">
                     <IconMessage className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <span className="text-sm font-medium truncate">{r.session.name}</span>
+                    <span className="text-sm font-semibold truncate">{r.session.name}</span>
                     <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium shrink-0 tabular-nums">
                       {r.matches.length} match{r.matches.length !== 1 ? 'es' : ''}
                     </span>

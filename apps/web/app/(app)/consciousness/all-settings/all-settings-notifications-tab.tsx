@@ -30,7 +30,7 @@ export function AllSettingsNotificationsTab({ wb }: { wb: AllSettingsWorkbench }
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.browser_notifications_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -45,7 +45,7 @@ export function AllSettingsNotificationsTab({ wb }: { wb: AllSettingsWorkbench }
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.sound_notifications_label')}
               </p>
               <p className="text-xs text-muted-foreground">

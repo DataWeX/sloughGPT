@@ -61,10 +61,10 @@ function computeStats(messages: ChatMessage[]): Stats {
 function StatItem({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="space-y-0.5">
-      <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+      <div className="sl-label">
         {label}
       </div>
-      <div className="text-sm font-medium">
+      <div className="text-sm font-normal">
         {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
     </div>

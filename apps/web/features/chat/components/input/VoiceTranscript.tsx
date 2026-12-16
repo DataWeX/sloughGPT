@@ -21,7 +21,7 @@ export const VoiceTranscript = forwardRef<HTMLDivElement, VoiceTranscriptProps>(
         ))}
         {responseText && !isSpeaking && (
           <div className="text-sm text-success">
-            <span className="font-medium text-xs text-muted-foreground">Assistant</span>
+            <span className="font-normal text-xs text-muted-foreground">Assistant</span>
             <p className="mt-0.5">{responseText}</p>
           </div>
         )}
@@ -34,11 +34,11 @@ function TranscriptExchange({ exchange }: { exchange: VoiceExchange }) {
   return (
     <div className="space-y-1">
       <div className="text-sm text-primary/80">
-        <span className="font-medium text-xs text-muted-foreground">You</span>
+        <span className="font-normal text-xs text-muted-foreground">You</span>
         <p className="mt-0.5">{exchange.userText}</p>
       </div>
       <div className="text-sm text-success">
-        <span className="font-medium text-xs text-muted-foreground">Assistant</span>
+        <span className="font-normal text-xs text-muted-foreground">Assistant</span>
         <p className="mt-0.5">{exchange.assistantText}</p>
       </div>
     </div>

@@ -48,7 +48,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Memory Training
                 </p>
                 {adapterStatus.adapter_exists ? (
@@ -99,7 +99,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Deep Memory
                 </p>
                 <span className="text-xs px-1.5 py-0.5 rounded-full bg-success/15 text-success font-medium">
@@ -192,7 +192,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
       ) : topics.length > 0 ? (
         <Card>
           <CardContent className="p-3">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-2">
+            <p className="sl-label mb-2">
               What we talk about
             </p>
             <div className="space-y-1.5">

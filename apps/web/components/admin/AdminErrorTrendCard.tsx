@@ -52,7 +52,7 @@ export function AdminErrorTrendCard({
           </div>
           <div className="rounded-md bg-muted/30 px-3 py-2">
             <p className="text-[11px] text-muted-foreground">Top Error</p>
-            <p className="text-sm font-medium truncate" data-testid="top-error">
+            <p className="text-sm font-semibold truncate" data-testid="top-error">
               {topError ?? '—'}
             </p>
           </div>

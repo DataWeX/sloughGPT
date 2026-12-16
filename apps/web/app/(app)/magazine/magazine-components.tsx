@@ -94,13 +94,13 @@ export function MagazineComponentGallery() {
             <div className="space-y-4">
               <div className="grid gap-1.5 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <label className="sl-label">
                     Input
                   </label>
                   <Input placeholder="Enter text..." aria-label="Example input" />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <label className="sl-label">
                     Input (disabled)
                   </label>
                   <Input placeholder="Disabled input" disabled aria-label="Disabled input" />
@@ -125,7 +125,7 @@ export function MagazineComponentGallery() {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <label className="sl-label">
                   Progress
                 </label>
                 <Progress value={64} className="h-2" aria-label="Progress: 64%" />
@@ -142,19 +142,19 @@ export function MagazineComponentGallery() {
           <CardContent className="px-2.5 pb-2.5">
             <div className="grid gap-1.5 sm:grid-cols-3">
               <div className="rounded-lg border border-border/40 p-2.5 hover:bg-muted/20 shadow-sm">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Shadow SM
                 </div>
                 <div className="mt-1 text-sm">Subtle elevation for cards at rest.</div>
               </div>
               <div className="rounded-lg border border-border/40 p-2.5 hover:bg-muted/20 shadow-md">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Shadow MD
                 </div>
                 <div className="mt-1 text-sm">Hover states, dropdowns.</div>
               </div>
               <div className="rounded-lg border border-border/40 p-2.5 hover:bg-muted/20 shadow-lg">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Shadow LG
                 </div>
                 <div className="mt-1 text-sm">Modals, popovers.</div>

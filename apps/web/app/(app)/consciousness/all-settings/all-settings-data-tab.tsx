@@ -79,7 +79,7 @@ export function AllSettingsDataTab({ wb }: { wb: AllSettingsWorkbench }) {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.clear_episodes_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -115,7 +115,7 @@ export function AllSettingsDataTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.clear_beliefs_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -151,7 +151,7 @@ export function AllSettingsDataTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.reset_personality_label')}
               </p>
               <p className="text-xs text-muted-foreground">

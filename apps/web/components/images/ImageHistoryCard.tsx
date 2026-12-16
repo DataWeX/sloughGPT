@@ -119,7 +119,7 @@ export function ImageHistoryCard({ onReUse }: ImageHistoryCardProps) {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium truncate">{h.prompt}</div>
+                  <div className="text-xs font-normal truncate">{h.prompt}</div>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-[11px] text-muted-foreground">{h.style}</span>
                     <span className="text-[11px] text-muted-foreground">

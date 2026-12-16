@@ -282,7 +282,7 @@ export function QuickPrompts({ onUsePrompt }: QuickPromptsProps) {
                               <MessageCircle className="h-3.5 w-3.5" />
                             )}
                           </span>
-                          <span className="text-xs font-medium">{p.name}</span>
+                          <span className="text-xs font-normal">{p.name}</span>
                           {p.category === 'custom' && (
                             <span className="text-[11px] text-muted-foreground ml-auto">
                               custom

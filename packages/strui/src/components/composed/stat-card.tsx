@@ -11,6 +11,13 @@ export interface StatCardProps {
   numeric?: boolean
 }
 
+/**
+ * @deprecated Use the root `StatCard` export (`components/ui/stat-card`) instead —
+ * same label/value/icon/trend/numeric props plus `description`/`loading` skeleton.
+ * This composed variant is retained for existing dense-layout imports only;
+ * migrate when next touched. (Two same-named StatCards was the duplication
+ * this note exists to retire.)
+ */
 export function StatCard({ label, value, icon, trend, className, numeric }: StatCardProps) {
   return (
     <div
@@ -25,14 +32,14 @@ export function StatCard({ label, value, icon, trend, className, numeric }: Stat
       <div className="flex items-baseline gap-1.5">
         <span
           className={cn(
-            'text-[11px] font-mono font-medium tabular-nums',
+            'text-base font-semibold font-mono tabular-nums',
             numeric && 'font-numeric',
           )}
         >
           {value}
         </span>
         {trend && (
-          <span className={cn('text-xs', trend.positive ? 'text-success' : 'text-destructive')}>
+          <span className={cn('text-xs tabular-nums', trend.positive ? 'text-success' : 'text-destructive')}>
             {trend.positive ? '+' : ''}
             {trend.value}%
           </span>

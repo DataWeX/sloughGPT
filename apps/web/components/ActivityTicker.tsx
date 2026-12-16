@@ -75,7 +75,7 @@ export function ActivityTicker({ className, onExpand }: ActivityTickerProps) {
           flash ? 'bg-destructive animate-pulse' : 'bg-destructive/60',
         )}
       />
-      <span className="font-medium tabular-nums font-mono">{errorCount}</span>
+      <span className="font-normal tabular-nums font-mono">{errorCount}</span>
       {latest && (
         <>
           <span className="truncate opacity-70">·</span>

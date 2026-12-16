@@ -28,7 +28,7 @@ export function ListRow({ label, value, action, icon, onClick, className }: List
     >
       <div className="flex items-center gap-2 min-w-0">
         {icon && <span className="text-muted-foreground shrink-0">{icon}</span>}
-        <span className="text-sm truncate">{label}</span>
+        <span className="text-sm font-semibold truncate">{label}</span>
       </div>
       <div className="flex items-center gap-2 shrink-0 ml-3">
         {value && <span className="text-sm text-muted-foreground">{value}</span>}

@@ -12,7 +12,7 @@ export function VectorInitCard({ provider, loading, onInit }: VectorInitCardProp
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Initialize</CardTitle>
+        <CardTitle className="text-xs font-semibold">Initialize</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <p className="text-xs text-muted-foreground/60">

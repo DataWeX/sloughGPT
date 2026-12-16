@@ -53,7 +53,7 @@ export function CompanionPresetCard({ presets, activePreset, onSelect }: Compani
                 }}
                 data-testid={`preset-${p.id}`}
               >
-                <div className="text-xs font-medium capitalize">{p.name}</div>
+                <div className="text-xs font-normal capitalize">{p.name}</div>
                 {p.description && (
                   <div className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                     {p.description}

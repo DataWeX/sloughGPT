@@ -36,7 +36,7 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Mode
             </div>
             <div
@@ -49,19 +49,19 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Threshold
             </div>
             <div className="text-sm font-semibold mt-0.5">{status?.threshold ?? 10}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Pending
             </div>
             <div className="text-sm font-semibold mt-0.5">{stats?.pending ?? 0}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total Pairs
             </div>
             <div className="text-sm font-semibold mt-0.5">{stats?.total ?? 0}</div>
@@ -70,7 +70,7 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
 
         {stats && Object.keys(stats.by_quality).length > 0 && (
           <div className="mt-4">
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1.5">
+            <div className="sl-label">
               Quality Breakdown
             </div>
             <div className="flex gap-2 flex-wrap">
@@ -88,7 +88,7 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
                   >
                     {q}
                   </span>
-                  <span className="text-xs font-medium">{count}</span>
+                  <span className="text-xs font-normal">{count}</span>
                 </div>
               ))}
             </div>

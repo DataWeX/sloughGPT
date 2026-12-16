@@ -14,7 +14,7 @@ export function RateLimitConfigCard({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Configuration</CardTitle>
+        <CardTitle className="text-xs font-semibold">Configuration</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5">
         <pre className="rounded-lg bg-muted/20 p-2.5 text-[11px] font-mono overflow-auto whitespace-pre-wrap">

@@ -43,16 +43,16 @@ export function AuthSessionInfoCard({ token, user, onLogout }: AuthSessionInfoCa
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 User
               </div>
-              <div className="text-sm font-medium mt-0.5">{user.username}</div>
+              <div className="text-sm font-semibold mt-0.5">{user.username}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Email
               </div>
-              <div className="text-sm font-medium mt-0.5">{user.email}</div>
+              <div className="text-sm font-semibold mt-0.5">{user.email}</div>
             </div>
           </div>
           {exp && (

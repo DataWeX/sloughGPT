@@ -82,7 +82,7 @@ export function OutputPanel({ open, onClose }: OutputPanelProps) {
                   : 'bg-muted-foreground/50',
             )}
           />
-          <span className="text-sm font-medium">Service Output</span>
+          <span className="text-sm font-semibold">Service Output</span>
           <span className="text-xs text-muted-foreground">
             ({filtered.length}/{lines.length})
           </span>

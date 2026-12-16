@@ -66,7 +66,7 @@ export function AgentCreateCard({
           />
           {availableTools.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Tools
               </div>
               <div className="flex flex-wrap gap-2">

@@ -8,10 +8,19 @@ export { cn } from './lib/cn'
 export {
   STRUI_VERSION,
   FEATURE_VERSIONS,
+  VERSION_STATES,
   getComponentFeature,
   listFeatures,
+  getVersionState,
+  compareFeatureVersions,
+  summarizeVersionState,
   type FeatureVersion,
   type FeatureName,
+  type VersionState,
+  type VersionAlignment,
+  type VersionStateSummary,
+  type VersionTransition,
+  type VersionTransitionKind,
 } from './versions'
 
 // Button

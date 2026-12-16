@@ -132,7 +132,7 @@ export function TrainingPresets({
               onClick={() => onApply(p)}
               className="group relative flex items-center gap-1 rounded-md border border-border/40 bg-muted/30 px-2 py-1 text-[11px] hover:bg-primary/10 hover:border-primary/30 transition-colors"
             >
-              <span className="font-medium">{p.name}</span>
+              <span className="font-normal">{p.name}</span>
               <span className="text-muted-foreground/60 hidden sm:inline">{p.description}</span>
               {isCustom && (
                 <span

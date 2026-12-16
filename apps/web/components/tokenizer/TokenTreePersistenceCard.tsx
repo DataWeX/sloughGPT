@@ -140,7 +140,7 @@ export function TokenTreePersistenceCard({
         <>
           <div className="flex items-end gap-2">
             <div className="flex-1 space-y-1">
-              <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <label className="sl-label">
                 Save current tree
               </label>
               <Input
@@ -173,7 +173,7 @@ export function TokenTreePersistenceCard({
               {trees.map((tree) => (
                 <div key={tree.name} className="flex items-center gap-3 py-2">
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">{tree.name}</div>
+                    <div className="text-sm font-semibold truncate">{tree.name}</div>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       <Chip label={`Vocab ${tree.vocab_size}`} />
                       <Chip label={`Merged ${tree.num_merges}`} />

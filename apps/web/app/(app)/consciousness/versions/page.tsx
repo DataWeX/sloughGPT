@@ -307,7 +307,7 @@ export default function ConsciousnessVersionsPage() {
             {config && (
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                  <p className="sl-label">
                     {t('consciousness_versions.level')}
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -320,35 +320,35 @@ export default function ConsciousnessVersionsPage() {
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                  <p className="sl-label">
                     {t('consciousness_versions.status')}
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span
                       className={`inline-block w-2 h-2 rounded-full ${config.enabled ? 'bg-success' : 'bg-muted-foreground/50'}`}
                     />
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-semibold">
                       {config.enabled ? 'Active' : 'Disabled'}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                  <p className="sl-label">
                     {t('consciousness_versions.voice')}
                   </p>
-                  <p className="text-sm font-medium mt-0.5">{personality?.voice || '—'}</p>
+                  <p className="text-sm font-semibold mt-0.5">{personality?.voice || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                  <p className="sl-label">
                     {t('consciousness_versions.style')}
                   </p>
-                  <p className="text-sm font-medium mt-0.5">{personality?.style || '—'}</p>
+                  <p className="text-sm font-semibold mt-0.5">{personality?.style || '—'}</p>
                 </div>
               </div>
             )}
             {personality?.traits && personality.traits.length > 0 && (
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_versions.traits')}
                 </p>
                 <div className="flex flex-wrap gap-1 mt-1">
@@ -418,7 +418,7 @@ export default function ConsciousnessVersionsPage() {
                   >
                     <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium truncate">{version.name}</p>
+                        <p className="text-sm font-semibold truncate">{version.name}</p>
                         <Badge variant="outline" className="text-xs shrink-0">
                           {LEVEL_LABELS[version.config.level] || `L${version.config.level}`}
                         </Badge>
@@ -465,7 +465,7 @@ export default function ConsciousnessVersionsPage() {
                 {autoSaves.length > 0 && (
                   <>
                     <div className="border-t border-border/30 pt-2 mt-2">
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-2">
+                      <p className="sl-label mb-2">
                         {t('consciousness_versions.auto_saves')}
                       </p>
                     </div>
@@ -476,7 +476,7 @@ export default function ConsciousnessVersionsPage() {
                       >
                         <div className="space-y-0.5 min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium truncate">{version.name}</p>
+                            <p className="text-sm font-semibold truncate">{version.name}</p>
                             <Badge variant="secondary" className="text-xs shrink-0">
                               Auto
                             </Badge>
@@ -575,7 +575,7 @@ export default function ConsciousnessVersionsPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <label className="sl-label">
                   {t('consciousness_versions.version_left')}
                 </label>
                 <select
@@ -592,7 +592,7 @@ export default function ConsciousnessVersionsPage() {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <label className="sl-label">
                   {t('consciousness_versions.version_right')}
                 </label>
                 <select
@@ -616,7 +616,7 @@ export default function ConsciousnessVersionsPage() {
                 if (!left || !right) return null
                 return (
                   <div className="space-y-3 rounded-md border border-border/30 p-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                    <p className="sl-label">
                       {t('consciousness_versions.config_diff')}
                     </p>
                     {renderDiffRow(
@@ -630,7 +630,7 @@ export default function ConsciousnessVersionsPage() {
                       right.config.enabled ? 'Yes' : 'No',
                     )}
                     <div className="border-t border-border/30 pt-3 mt-3">
-                      <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-2">
+                      <p className="sl-label mb-2">
                         {t('consciousness_versions.personality_diff')}
                       </p>
                       {renderDiffRow(

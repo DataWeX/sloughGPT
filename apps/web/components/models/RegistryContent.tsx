@@ -194,7 +194,7 @@ export default function RegistryContent() {
                 </div>
                 {expandedModel === m.model_id && m.metrics && (
                   <div className="mt-2 rounded bg-muted/30 p-2">
-                    <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">
+                    <div className="sl-label mb-1">
                       Error Details
                     </div>
                     <div className="grid grid-cols-2 gap-1">

@@ -40,7 +40,7 @@ export const VisionTabContent = memo(function VisionTabContent({
     <>
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium">Vision Model</span>
+          <span className="text-xs font-normal">Vision Model</span>
           <span
             className={cn(
               'inline-block h-1.5 w-1.5 rounded-full',
@@ -56,11 +56,11 @@ export const VisionTabContent = memo(function VisionTabContent({
         <div className="grid grid-cols-2 gap-2">
           <div className="p-2 rounded bg-muted/30 border border-border/40">
             <div className="text-xs text-muted-foreground">Images learned</div>
-            <div className="text-sm font-medium">{visionImagesLearned ?? 0}</div>
+            <div className="text-sm font-semibold">{visionImagesLearned ?? 0}</div>
           </div>
           <div className="p-2 rounded bg-muted/30 border border-border/40">
             <div className="text-xs text-muted-foreground">Status</div>
-            <div className="text-sm font-medium capitalize">
+            <div className="text-sm font-semibold capitalize">
               {visionStatus || statusLabel || 'ready'}
             </div>
           </div>
@@ -87,7 +87,7 @@ export const VisionTabContent = memo(function VisionTabContent({
         {visionVocabSize !== undefined && visionVocabSize > 0 && (
           <div className="p-2 rounded bg-muted/30 border border-border/40 flex justify-between items-center">
             <span className="text-xs text-muted-foreground">Vocabulary</span>
-            <span className="text-sm font-medium">{visionVocabSize} words</span>
+            <span className="text-sm font-normal">{visionVocabSize} words</span>
           </div>
         )}
 

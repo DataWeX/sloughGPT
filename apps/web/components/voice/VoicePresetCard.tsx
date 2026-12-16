@@ -148,7 +148,7 @@ export function VoicePresetCard({ onApply }: VoicePresetCardProps) {
               {editing === p.name ? (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-xs">{p.name}</span>
+                    <span className="font-normal text-xs">{p.name}</span>
                   </div>
                   <div className="flex items-center gap-3 text-xs">
                     <Slider

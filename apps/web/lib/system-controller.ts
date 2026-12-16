@@ -7,6 +7,8 @@
  *   for await (const line of systemController.streamOutput()) { ... }
  */
 
+import type { VersionTransition } from '@sloughgpt/strui'
+
 import { apiGet, apiPost, apiPut, streamSSE } from './http-client'
 
 export interface SystemMetrics {
@@ -255,7 +257,17 @@ export interface DetailedHealth {
     package?: string
     torch?: string
     pydantic?: string
-    features?: Record<string, { backend: string; api: string }>
+    features?: Record<
+      string,
+      {
+        backend: string
+        api: string
+        state?: string
+        releasedAt?: string
+        updatedAt?: string
+      }
+    >
+    transitions?: VersionTransition[]
   }
   mps_monitor?: { usage: number; locked_to_cpu: boolean } | null
   idle?: { enabled: boolean; idle_seconds?: number }

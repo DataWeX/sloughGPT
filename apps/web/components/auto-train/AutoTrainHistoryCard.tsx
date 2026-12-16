@@ -48,7 +48,7 @@ export function AutoTrainHistoryCard({ lastTrain }: AutoTrainHistoryCardProps) {
               <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Pairs Used
               </span>
-              <span className="text-xs font-medium">{lastTrain.pairs_used}</span>
+              <span className="text-xs font-normal">{lastTrain.pairs_used}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">

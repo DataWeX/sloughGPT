@@ -201,7 +201,7 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
         <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
           <div className={cn('text-2xl font-bold font-mono', scoreColor)}>{score}</div>
           <div>
-            <p className={cn('text-sm font-medium', scoreColor)}>{scoreLabel}</p>
+            <p className={cn('text-sm font-semibold', scoreColor)}>{scoreLabel}</p>
             <p className="text-[11px] text-muted-foreground">Security score</p>
           </div>
           <div className="flex-1">
@@ -228,7 +228,7 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
             >
               <span className="font-bold text-xs shrink-0 mt-px">{SEVERITY_ICON[f.severity]}</span>
               <div className="min-w-0">
-                <p className="font-medium">{f.title}</p>
+                <p className="font-semibold">{f.title}</p>
                 <p className="text-[11px] text-muted-foreground/70 mt-0.5">{f.detail}</p>
               </div>
             </div>

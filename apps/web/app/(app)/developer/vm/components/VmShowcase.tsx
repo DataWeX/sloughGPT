@@ -36,7 +36,7 @@ export function VmShowcase({ onLoad }: VmShowcaseProps) {
               className="group text-left rounded-lg border border-border bg-card p-3 flex flex-col gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-mono text-sm font-medium">{entry.name}</span>
+                <span className="font-mono text-sm font-normal">{entry.name}</span>
                 <span
                   className={
                     entry.kind === 'captured'

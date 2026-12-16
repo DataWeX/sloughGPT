@@ -142,7 +142,7 @@ export function RunFloor({ runsLoading }: { runsLoading: boolean }) {
                 )}
                 aria-hidden="true"
               />
-              <span className="text-xs font-medium truncate min-w-0 flex-1">
+              <span className="text-xs font-normal truncate min-w-0 flex-1">
                 {station.agent || `task ${id}`}
               </span>
               <span
@@ -166,7 +166,7 @@ export function RunFloor({ runsLoading }: { runsLoading: boolean }) {
       {/* Composed result */}
       {response && (
         <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
-          <p className="text-xs font-medium text-muted-foreground mb-1">Result</p>
+          <p className="sl-label mb-1">Result</p>
           <p className="text-[11px] whitespace-pre-wrap">{response}</p>
         </div>
       )}

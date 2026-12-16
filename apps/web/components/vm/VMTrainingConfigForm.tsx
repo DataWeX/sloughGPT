@@ -190,14 +190,14 @@ export function VMTrainingConfigForm({
           <ul className="space-y-0.5 text-xs text-warning">
             {hints.map((hint) => (
               <li key={hint.label}>
-                <span className="font-medium">{hint.label}</span>: {hint.message}
+                <span className="font-normal">{hint.label}</span>: {hint.message}
               </li>
             ))}
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
           Generates the <span className="font-mono">train</span> sample with this config and runs
-          it. Requires the <span className="font-medium">admin</span> role — the Training card
+          it. Requires the <span className="font-normal">admin</span> role — the Training card
           polls the job and shows the final result.
         </p>
         {role === 'user' && (

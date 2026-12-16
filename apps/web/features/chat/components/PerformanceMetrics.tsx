@@ -72,7 +72,7 @@ export const PerformanceMetrics = memo(function PerformanceMetrics({
 
       {metrics.assistantMessages > 0 && (
         <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <h4 className="sl-label font-semibold">
             Response Stats
           </h4>
           <div className="grid grid-cols-3 gap-2">
@@ -100,7 +100,7 @@ function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded border bg-muted/30 p-2">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-sm font-medium">{value}</div>
+      <div className="text-sm font-semibold">{value}</div>
     </div>
   )
 }
@@ -109,7 +109,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-center">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-xs font-medium">{value}</div>
+      <div className="text-xs font-normal">{value}</div>
     </div>
   )
 }

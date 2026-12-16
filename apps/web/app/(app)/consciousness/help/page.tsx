@@ -152,7 +152,7 @@ export default function ConsciousnessHelpPage() {
                   onClick={() => router.push(link.path)}
                   className="rounded-md border p-3 text-left text-sm hover:bg-muted transition-colors"
                 >
-                  <p className="font-medium">{t(link.labelKey)}</p>
+                  <p className="font-normal">{t(link.labelKey)}</p>
                   <p className="text-xs text-muted-foreground">{t(link.descKey)}</p>
                 </button>
               ))}

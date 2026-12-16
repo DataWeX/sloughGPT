@@ -92,7 +92,7 @@ function TrendTooltip({
             style={{ backgroundColor: entry.color }}
           />
           <span className="text-muted-foreground">{entry.name}:</span>
-          <span className="font-medium">
+          <span className="font-normal">
             {typeof entry.value === 'number' ? entry.value.toFixed(0) : entry.value}
           </span>
         </div>

@@ -59,7 +59,7 @@ export function TokenTreePlaygroundCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <label className="sl-label">
             Text
           </label>
           <Textarea

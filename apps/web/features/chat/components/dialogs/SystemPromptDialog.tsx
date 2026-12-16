@@ -138,7 +138,7 @@ export const SystemPromptDialog = memo(function SystemPromptDialog({
 
             {presets.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <p className="sl-label font-semibold">
                   Presets
                 </p>
                 <div className="flex flex-wrap gap-1.5">

@@ -100,10 +100,10 @@ function StatCard({
 }) {
   return (
     <div className="space-y-0.5">
-      <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+      <div className="sl-label">
         {label}
       </div>
-      <div className="text-sm font-medium">
+      <div className="text-sm font-semibold">
         {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
       {subtext && <div className="text-xs text-muted-foreground">{subtext}</div>}
@@ -182,7 +182,7 @@ export const ChatAnalytics = memo(function ChatAnalytics({ className }: ChatAnal
 
       {analytics.sessionTrend.length > 0 && (
         <div className="space-y-1">
-          <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+          <div className="sl-label">
             Recent Activity
           </div>
           <MiniBarChart data={analytics.sessionTrend} />

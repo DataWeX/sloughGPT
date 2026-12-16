@@ -170,7 +170,7 @@ export function NotificationsPanel() {
                         >
                           {n.type}
                         </span>
-                        <span className="font-medium">{n.title}</span>
+                        <span className="font-semibold">{n.title}</span>
                       </div>
                       {n.detail && <div className="text-muted-foreground mt-0.5">{n.detail}</div>}
                     </div>

@@ -73,7 +73,7 @@ export const ReasoningPanel = memo(function ReasoningPanel({
           </span>
           <span
             className={cn(
-              'text-xs font-medium',
+              'text-xs font-normal',
               isThinking ? 'text-foreground' : 'text-muted-foreground',
             )}
           >

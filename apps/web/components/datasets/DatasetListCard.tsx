@@ -100,7 +100,7 @@ export function DatasetListCard({
                 data-testid="dataset-entry"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{d.name}</p>
+                  <p className="text-sm font-semibold truncate">{d.name}</p>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-xs text-muted-foreground">{formatSize(d.size)}</span>
                     <span className="text-xs text-muted-foreground">

@@ -53,7 +53,7 @@ export function TrainingCard({ job, onStop }: { job: VMTrainingJob | null; onSto
         )}
         {job.status === 'completed' && job.result && (
           <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="sl-label">
               Result
             </p>
             <pre className="text-xs font-mono bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap text-success">

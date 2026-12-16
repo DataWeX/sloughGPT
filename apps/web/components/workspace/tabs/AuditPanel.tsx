@@ -278,7 +278,7 @@ export function AuditPanel() {
                           >
                             {a.type}
                           </span>
-                          <span className="font-medium">{a.action}</span>
+                          <span className="font-normal">{a.action}</span>
                         </div>
                         {a.detail && (
                           <div className="text-muted-foreground mt-0.5 ml-5 truncate">
@@ -314,22 +314,22 @@ export function AuditPanel() {
                           <div className="flex items-center gap-1.5">
                             <Activity className="h-3 w-3 text-muted-foreground" />
                             <span className="text-muted-foreground">Type:</span>
-                            <span className="font-medium">{a.type}</span>
+                            <span className="font-normal">{a.type}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <FileText className="h-3 w-3 text-muted-foreground" />
                             <span className="text-muted-foreground">Action:</span>
-                            <span className="font-medium">{a.action}</span>
+                            <span className="font-normal">{a.action}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <User className="h-3 w-3 text-muted-foreground" />
                             <span className="text-muted-foreground">User:</span>
-                            <span className="font-medium">{a.user || '—'}</span>
+                            <span className="font-normal">{a.user || '—'}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <Clock className="h-3 w-3 text-muted-foreground" />
                             <span className="text-muted-foreground">Time:</span>
-                            <span className="font-medium">{formatTime(a.timestamp)}</span>
+                            <span className="font-normal">{formatTime(a.timestamp)}</span>
                           </div>
                         </div>
                         {a.detail && (

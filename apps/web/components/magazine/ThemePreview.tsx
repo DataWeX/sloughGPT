@@ -31,7 +31,7 @@ export function ThemePreview({ themes, onApply }: ThemePreviewProps) {
                 style={{ backgroundColor: `rgb(${t.rgb})` }}
               />
               <div className="min-w-0">
-                <div className="text-xs font-medium">{t.label}</div>
+                <div className="text-xs font-normal">{t.label}</div>
                 <div className="font-mono text-xs text-muted-foreground">html.theme-{t.name}</div>
               </div>
               <Button

@@ -16,7 +16,7 @@ export function CardDeck({ title, description, footer, children, className }: Ca
     <div className={cn('border border-border rounded-lg overflow-hidden bg-card', className)}>
       {(title || description) && (
         <div className="px-4 py-3 border-b border-border">
-          {title && <p className="font-medium text-sm text-foreground">{title}</p>}
+          {title && <p className="font-semibold text-sm text-foreground">{title}</p>}
           {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
         </div>
       )}

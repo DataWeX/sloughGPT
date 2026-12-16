@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "cc2471ec7538b5cd7f67b1d358fa8d47dbff5453",
+    "recorded_commit": "9c00f758b584f0146041cd2567ba48429574826f",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -451,7 +451,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "e27f849ef34f499a66c18518b60da8e00930dcbf"
+      "tree_hash": "a5fd0a576f1f3d92617804cc3639a2a131b74fb3"
     },
     "slolib": {
       "class": "core-capability",
@@ -523,7 +523,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "5e2b4900ddb6b7548da3e80c00fb33a50dcc60ae"
+      "tree_hash": "27d124aecbd4206649d836d59385fd49c3d79e58"
     },
     "voice": {
       "class": "core-capability",

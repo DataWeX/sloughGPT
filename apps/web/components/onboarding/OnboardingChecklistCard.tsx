@@ -129,7 +129,7 @@ export function OnboardingChecklistCard({ onNavigate }: OnboardingChecklistCardP
               <div className="min-w-0 flex-1">
                 <div
                   className={cn(
-                    'text-xs font-medium',
+                    'text-xs font-normal',
                     item.completed && 'line-through text-muted-foreground',
                   )}
                 >

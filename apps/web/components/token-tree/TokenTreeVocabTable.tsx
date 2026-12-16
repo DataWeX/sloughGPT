@@ -26,7 +26,7 @@ export function TokenTreeVocabTable({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Vocabulary ({total} tokens)</CardTitle>
+        <CardTitle className="text-xs font-semibold">Vocabulary ({total} tokens)</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <div className="max-h-[400px] overflow-y-auto">

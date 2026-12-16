@@ -53,7 +53,7 @@ export function AuthWorkspaceCard({
               data-testid={`workspace-${ws.id}`}
             >
               <div className="flex items-center justify-between">
-                <div className="text-xs font-medium">{ws.name}</div>
+                <div className="text-xs font-normal">{ws.name}</div>
                 <span
                   className={cn(
                     'text-[11px] px-1.5 py-0.5 rounded font-medium',

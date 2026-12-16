@@ -210,7 +210,7 @@ export function ApiKeysPanel() {
                       className="flex flex-wrap items-center justify-between gap-2 p-3 border rounded-lg"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium">{key.name}</div>
+                        <div className="font-normal">{key.name}</div>
                         <div className="text-xs text-muted-foreground">
                           <code>{key.key_hash}</code>
                           {' · '}
@@ -286,7 +286,7 @@ export function ApiKeysPanel() {
                       className="flex items-center justify-between p-3 border rounded-lg opacity-60"
                     >
                       <div>
-                        <span className="font-medium">{key.name}</span>
+                        <span className="font-normal">{key.name}</span>
                         <span className="ml-2 text-xs text-muted-foreground">
                           <code>{key.key_hash}</code>
                           {' · revoked'}

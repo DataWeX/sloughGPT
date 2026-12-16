@@ -83,7 +83,7 @@ export function ExperimentListCard({
                 data-testid={`experiment-${exp.id}`}
               >
                 <button className="flex-1 text-left min-w-0" onClick={() => onSelect?.(exp.id)}>
-                  <div className="text-xs font-medium truncate">{exp.name ?? exp.id}</div>
+                  <div className="text-xs font-normal truncate">{exp.name ?? exp.id}</div>
                   <div className="flex items-center gap-2 mt-0.5">
                     {exp.status && (
                       <span

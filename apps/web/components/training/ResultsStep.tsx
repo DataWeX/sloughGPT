@@ -70,7 +70,7 @@ function QualitySparkline({ values }: { values: number[] }) {
           strokeLinejoin="round"
         />
       </svg>
-      <span className={`text-xs font-medium ${trend ? 'text-success' : 'text-destructive'}`}>
+      <span className={`text-xs font-normal ${trend ? 'text-success' : 'text-destructive'}`}>
         {trend ? 'Improving' : 'Declining'}
       </span>
     </div>

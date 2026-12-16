@@ -25,7 +25,7 @@ export const TrafficCard = memo(function TrafficCard({ liveHealth }: TrafficCard
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Traffic</span>
+      <span className="sl-label mb-2">Traffic</span>
       <CardContent className="p-0">
         <KpiGrid columns={3}>
           <StatCard

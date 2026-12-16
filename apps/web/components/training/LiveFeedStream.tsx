@@ -158,7 +158,7 @@ export const LiveFeedStream = memo(function LiveFeedStream() {
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <StatusDot tone={connTone} pulse={conn === 'live'} />
-          <span className="text-sm font-medium">{connLabel}</span>
+          <span className="text-sm font-semibold">{connLabel}</span>
           {TRAINING_FEATURE ? (
             <Badge
               variant="outline"

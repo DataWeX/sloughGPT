@@ -107,6 +107,26 @@ class GenerateResult:
         return NotImplemented
 
 
+@dataclass
+class AutoState:
+    """State of an autoregressive run: the id bitstream plus KV cache.
+
+    This is the step core's only state — token ids are plain Python ints
+    (the bitstream crossing the boundary is ``list[int]`` in and out; the
+    KV cache object stays an internal serving detail). ``token_ids``
+    holds prompt + generated so far; ``generated_ids`` is the new part.
+    """
+
+    token_ids: list[int]
+    prompt_len: int = 0
+    kv_state: NumpyKVCache | None = None
+    done: bool = False
+
+    @property
+    def generated_ids(self) -> list[int]:
+        return self.token_ids[self.prompt_len :]
+
+
 # Lazy GPU acceleration — import on demand, never at module load
 _ACCELERATOR = None
 
@@ -603,8 +623,6 @@ class Tensor:
         return _max(self)
 
     def backward(self):
-        if self.grad is None:
-            self.grad = Tensor(np.ones_like(self.data), _copy=False)
         visited: set = set()
         topo: list = []
         # Iterative post-order with exactly the visit order of the former
@@ -625,6 +643,21 @@ class Tensor:
             children = [c for c in (getattr(v, "_children", None) or ()) if isinstance(c, Tensor)]
             for c in reversed(children):
                 stack.append((c, False))
+        # Intermediate grads are owned by this pass: clear them so a
+        # repeated backward() re-derives them from the seed instead of
+        # compounding stale values through intermediates (composed ops
+        # accumulate grad through intermediate nodes; without clearing,
+        # pass two counts pass one's grads again). Leaf grads persist —
+        # they are the parameters being trained. The root grad is the
+        # caller's seed, not pass-owned state: callers preset it (the
+        # brain writes its reward onto pred.grad; tests write a slice's
+        # grad) and backward() must honour it — clearing it here silently
+        # replaced every preset seed with ones.
+        for node in topo:
+            if getattr(node, "_children", ()) and node is not self:
+                node.grad = None
+        if self.grad is None:
+            self.grad = Tensor(np.ones_like(self.data), _copy=False)
         for node in reversed(topo):
             g = node.grad.data if node.grad is not None else np.ones_like(node.data)
             node.grad = Tensor(g, _copy=False)
@@ -3044,57 +3077,65 @@ def _apply_rope(
     return q_out, k_out
 
 
+def _rotate_half_t(x: Tensor) -> Tensor:
+    """``rotate_half`` as an autograd primitive: forward + VJP stated once.
+
+    ``rotate_half`` is a 90° rotation R, so its transpose (the VJP) is
+    ``-R`` — the one place the sign must be gotten right, pinned by
+    finite-difference gradcheck (``TestRotateHalfBackward``). Composite
+    functions (RoPE) must build on this primitive instead of hand-writing
+    their own backward closures: hand-derived composite VJPs are how the
+    RoPE transpose bug shipped — the forward form (+sin) reused as its own
+    backward trained Q/K on a reflected gradient (175% relative error vs
+    numerical) while every forward test stayed green.
+    """
+    out = Tensor(
+        _rotate_half(x.data),
+        requires_grad=x.requires_grad,
+        _children=(x,),
+        _copy=False,
+    )
+
+    def bk(g):
+        if x.requires_grad:
+            gx = -_rotate_half(g)
+            if x.grad is None:
+                x.grad = Tensor(gx, _copy=False)
+            else:
+                x.grad.data += gx
+
+    out._backward_fn = bk
+
+    def fwd(t_x):
+        # Linear op: output tangent is R applied to the input tangent.
+        if t_x is None:
+            return np.zeros_like(x.data)
+        return _rotate_half(t_x)
+
+    out._forward_fn = fwd
+    return out
+
+
 def _apply_rope_t(Q: Tensor, K: Tensor, cos: np.ndarray, sin: np.ndarray) -> tuple[Tensor, Tensor]:
     """Apply rotary embeddings to 4D Q, K Tensors with gradient tracking.
 
-    Uses raw numpy ops with a custom backward since the computation is
-    element-wise (scale/rotate per head dimension).
+    Composed from Tensor primitives (``mul``/``add``/``_rotate_half_t``)
+    so the backward is derived by the autograd graph — there is no
+    hand-written composite VJP to transpose incorrectly. Skip RoPE for K
+    when sequence lengths differ (cross-attention: K comes from the
+    encoder with a different seq len than Q, so cos/sin sized for Q would
+    broadcast incorrectly over K's seq dim); the identity composition
+    keeps K in the graph unchanged.
     """
-    q_data = Q.data * cos + _rotate_half(Q.data) * sin
-    # Skip RoPE for K when sequence lengths differ (cross-attention:
-    # K comes from encoder with different seq len than Q, so cos/sin
-    # sized for Q would broadcast incorrectly over K's seq dim).
+    q_out = Q * cos + _rotate_half_t(Q) * sin
     if K.data.shape[1] == cos.shape[1]:
-        k_data = K.data * cos + _rotate_half(K.data) * sin
+        k_out = K * cos + _rotate_half_t(K) * sin
     else:
-        k_data = K.data
-
-    Q_out = Tensor(q_data, requires_grad=True, _children=(Q,))
-    K_out = Tensor(k_data, requires_grad=True, _children=(K,))
-
-    _rope_applied_k = K.data.shape[1] == cos.shape[1]
-
-    def bk_q(g):
-        if Q.requires_grad:
-            # VJP of ``x*cos + rotate_half(x)*sin`` is ``g*cos - rotate_half(g)*sin``:
-            # rotate_half is a 90° rotation R, so its transpose is -R. Reusing the
-            # forward form (+sin) is not a transpose and silently trains Q/K on a
-            # reflected gradient (measured 175% relative error vs numerical).
-            g_q = g * cos - _rotate_half(g) * sin
-            if Q.grad is None:
-                Q.grad = Tensor(g_q, _copy=False)
-            else:
-                Q.grad.data += g_q
-            if Q._backward_fn:
-                Q._backward_fn(g_q)
-
-    def bk_k(g):
-        if K.requires_grad:
-            if _rope_applied_k:
-                # Same transpose form as bk_q (see above).
-                g_k = g * cos - _rotate_half(g) * sin
-            else:
-                g_k = g
-            if K.grad is None:
-                K.grad = Tensor(g_k, _copy=False)
-            else:
-                K.grad.data += g_k
-            if K._backward_fn:
-                K._backward_fn(g_k)
-
-    Q_out._backward_fn = bk_q
-    K_out._backward_fn = bk_k
-    return Q_out, K_out
+        # Identity composition (not bare K): downstream must see a node
+        # whose backward forwards grad to K, so repeated backward()
+        # accumulates through it exactly as through any other consumer.
+        k_out = K * 1.0
+    return q_out, k_out
 
 
 def _fuse_quant_weights_uncached(linears):
@@ -7341,6 +7382,110 @@ class SloTransformer(SloNet):
         )
         return GenerateResult(out_buf, _gen_metrics)
 
+    def auto_state(self, prompt_ids) -> AutoState:
+        """Start an autoregressive run from prompt token ids.
+
+        Accepts a ``Sequence[int]`` or a ``(1, n)``/``(n,)`` int array and
+        normalizes to the bitstream form ``list[int]``. Text belongs to
+        the tokenizer seam outside the model — ids in, ids out.
+        """
+        if isinstance(prompt_ids, np.ndarray):
+            ids = [int(t) for t in prompt_ids.reshape(-1)]
+        else:
+            ids = [int(t) for t in prompt_ids]
+        if not ids:
+            raise ValueError("auto_state needs at least one prompt token")
+        return AutoState(
+            token_ids=ids,
+            prompt_len=len(ids),
+            kv_state=self.new_kv_cache(),
+        )
+
+    def auto_step(
+        self,
+        state: AutoState,
+        *,
+        temperature: float = 0.0,
+        top_k: int | None = None,
+        top_p: float | None = None,
+        repetition_penalty: float = 1.0,
+        eos_token: int | None = None,
+        extra_stop_ids: Sequence[int] | None = None,
+    ) -> int | None:
+        """One autoregressive step: sample the next id, append it, return it.
+
+        Delegates arithmetic to ``generate_numpy`` with the state's
+        persistent KV cache — step N reuses the cached prefix and
+        recomputes exactly one token, so there is one implementation of
+        the model function, exposed step-wise. Returns ``None`` when the
+        run is done (stop token sampled, or context exhausted); the stop
+        token itself is appended before ``done`` is set, matching
+        ``generate_numpy`` semantics.
+        """
+        if state.done:
+            return None
+        ids = np.array([state.token_ids], dtype=np.int64)
+        result = self.generate_numpy(
+            ids,
+            max_new_tokens=1,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
+            eos_token=eos_token,
+            extra_stop_ids=extra_stop_ids,
+            kv_state=state.kv_state,
+        )
+        out = result.token_ids
+        if out.shape[1] <= len(state.token_ids):
+            state.done = True
+            return None
+        new_id = int(out[0, -1])
+        state.token_ids.append(new_id)
+        stop_ids: set[int] = set()
+        if eos_token is not None:
+            stop_ids.add(int(eos_token))
+        if extra_stop_ids:
+            stop_ids.update(int(t) for t in extra_stop_ids)
+        if new_id in stop_ids:
+            state.done = True
+        return new_id
+
+    def auto_generate(
+        self,
+        prompt_ids,
+        max_new_tokens: int = 50,
+        *,
+        temperature: float = 0.0,
+        top_k: int | None = None,
+        top_p: float | None = None,
+        repetition_penalty: float = 1.0,
+        eos_token: int | None = None,
+        extra_stop_ids: Sequence[int] | None = None,
+    ) -> list[int]:
+        """Autoregressive generation loop over :meth:`auto_step`.
+
+        Returns the full id bitstream (prompt + generated) as plain
+        ``list[int]`` — no wrapper result type, no array types crossing
+        the boundary. Greedy by default (``temperature=0.0``).
+        """
+        state = self.auto_state(prompt_ids)
+        for _ in range(max_new_tokens):
+            if (
+                self.auto_step(
+                    state,
+                    temperature=temperature,
+                    top_k=top_k,
+                    top_p=top_p,
+                    repetition_penalty=repetition_penalty,
+                    eos_token=eos_token,
+                    extra_stop_ids=extra_stop_ids,
+                )
+                is None
+            ):
+                break
+        return list(state.token_ids)
+
     def generate_numpy_stream(
         self,
         input_ids,
@@ -8850,6 +8995,7 @@ __all__ = [
     "SloDropout",
     "SloRotaryEmbedding",
     "SloTransformer",
+    "AutoState",
     "SloNet",
     "SloSGD",
     "SloAdam",
@@ -8910,6 +9056,7 @@ __all__ = [
     "cuda",
     "cpu",
     "_rotate_half",
+    "_rotate_half_t",
     "_apply_rope",
     "compute_sensitivity",
 ]

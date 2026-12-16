@@ -58,7 +58,7 @@ export function AgentListToolbar({
     <Card data-testid="agent-list-toolbar">
       <CardHeader className="pb-2 pt-2.5 px-2.5">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-[11px] font-medium">Agents</CardTitle>
+          <CardTitle className="text-xs font-semibold">Agents</CardTitle>
           <Button
             size="sm"
             variant="ghost"

@@ -65,7 +65,7 @@ export default memo(function ComposableLayersCard({
             >
               <div className="flex items-center gap-1.5 mb-0.5">
                 {layer.icon}
-                <span className="text-xs font-medium">{layer.title}</span>
+                <span className="text-xs font-semibold">{layer.title}</span>
               </div>
               <p className="text-xs text-muted-foreground/60 mb-1">{layer.desc}</p>
               <span className="text-[11px] text-muted-foreground/40">{layer.count} available</span>

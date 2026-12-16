@@ -17,7 +17,7 @@ export function Panel({ title, actions, children, className, testId }: PanelProp
       data-testid={testId}
     >
       <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-border/30 bg-muted/20">
-        <span className="text-xs font-medium text-muted-foreground/60">{title}</span>
+        <span className="text-xs font-normal text-muted-foreground/60">{title}</span>
         {actions && <div className="flex items-center gap-0.5">{actions}</div>}
       </div>
       <div className="p-2.5">{children}</div>

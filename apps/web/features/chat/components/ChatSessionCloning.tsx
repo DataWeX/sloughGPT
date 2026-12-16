@@ -59,7 +59,7 @@ export const ChatSessionCloning = memo(function ChatSessionCloning({
   return (
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <span className="text-xs font-medium">Clone Session</span>
+        <span className="text-xs font-normal">Clone Session</span>
       </div>
 
       <div className="p-2 space-y-2">
@@ -83,7 +83,7 @@ export const ChatSessionCloning = memo(function ChatSessionCloning({
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 )}
               >
-                <div className="font-medium truncate">{session.title}</div>
+                <div className="font-semibold truncate">{session.title}</div>
                 <div className="text-xs text-muted-foreground">
                   {session.messages.length} messages
                 </div>
@@ -95,7 +95,7 @@ export const ChatSessionCloning = memo(function ChatSessionCloning({
         {showConfirm && selectedSession && (
           <div className="border-t pt-2 space-y-2">
             <div className="text-xs text-muted-foreground">
-              Cloning: <span className="font-medium">{selectedSession.title}</span>
+              Cloning: <span className="font-semibold">{selectedSession.title}</span>
             </div>
             <input
               type="text"

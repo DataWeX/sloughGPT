@@ -31,7 +31,7 @@ export const OperatorSummaryCard = memo(function OperatorSummaryCard({
 
   return (
     <Card className="p-3" data-testid="operator-summary">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+      <span className="sl-label mb-2">
         System view
       </span>
       <CardContent className="p-0 grid grid-cols-1 md:grid-cols-3 gap-3">

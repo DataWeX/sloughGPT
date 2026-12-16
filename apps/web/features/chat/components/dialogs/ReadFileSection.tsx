@@ -63,7 +63,7 @@ export default function ReadFileSection({
               className="cursor-pointer flex flex-col items-center gap-1 rounded peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
             >
               <span className="text-2xl">📄</span>
-              <span className="text-sm font-medium">
+              <span className="text-sm font-semibold">
                 {readLoading ? 'Reading your file...' : 'Release to upload'}
               </span>
               <span className="text-[11px] text-muted-foreground">{FORMATS}</span>
@@ -75,7 +75,7 @@ export default function ReadFileSection({
             className="flex items-center gap-2 w-full px-3 py-1.5 border border-dashed border-border/30 rounded-lg text-sm cursor-pointer hover:border-primary/40 hover:bg-muted/10 transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
           >
             <span className="text-base">📄</span>
-            <span className="font-medium">Drop a file here or click to upload</span>
+            <span className="font-normal">Drop a file here or click to upload</span>
             <span className="hidden sm:inline text-[11px] text-muted-foreground ml-auto">
               {FORMATS}
             </span>

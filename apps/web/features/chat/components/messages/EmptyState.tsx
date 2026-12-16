@@ -108,7 +108,7 @@ export const EmptyState = memo(function EmptyState({
                 className="h-4 w-4 text-primary/60 group-hover:text-primary transition-colors"
                 aria-hidden="true"
               />
-              <span className="text-sm font-medium text-foreground">{c.title}</span>
+              <span className="text-sm font-semibold text-foreground">{c.title}</span>
               <span className="text-xs text-muted-foreground leading-relaxed">{c.caption}</span>
             </button>
           )

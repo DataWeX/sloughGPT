@@ -61,6 +61,7 @@ export interface OrchestrateCallbacks {
     args: Record<string, unknown>
     runId: string | null
   }) => void
+  /** Status is task vocabulary (`completed` | `failed` | `working`), translated from the wire's `success` | `error` | `working`. */
   onTaskStatus?: (
     taskId: string,
     status: string,
@@ -144,15 +145,22 @@ export const agentsController = {
         body,
         signal,
       })) {
-        if (event.status === 'error') {
+        const phase = event.phase
+        const d = event.data ?? {}
+
+        // Terminal only for run-level failures. A per-task EXECUTE failure
+        // (status=error carries a task_id) is not terminal: the server
+        // continues the remaining levels and still emits COMPOSE/COMPLETE
+        // (the reducer maps it to a failed station). PLAN errors stay
+        // terminal — the server returns after emitting one.
+        const isTaskFailure =
+          event.status === 'error' && phase === 'EXECUTE' && typeof d.task_id === 'string'
+        if (event.status === 'error' && !isTaskFailure) {
           callbacks.onError(
             event.message || (event.data?.error as string) || 'Could not orchestration',
           )
           return
         }
-
-        const phase = event.phase
-        const d = event.data ?? {}
 
         if (phase === 'APPROVAL_REQUESTED') {
           callbacks.onApprovalRequested?.({
@@ -188,9 +196,17 @@ export const agentsController = {
         if (phase === 'EXECUTE') {
           const taskId = d.task_id as string | undefined
           if (taskId) {
+            // Wire → task vocabulary (see OrchestrateCallbacks): consumers
+            // switch on completed/failed, never on success/error.
+            const taskStatus =
+              event.status === 'success'
+                ? 'completed'
+                : event.status === 'error'
+                  ? 'failed'
+                  : (event.status ?? 'unknown')
             callbacks.onTaskStatus?.(
               taskId,
-              event.status ?? 'unknown',
+              taskStatus,
               (d.agent as string) ?? '',
               (d.description as string) ?? '',
               d.result_preview as string | undefined,

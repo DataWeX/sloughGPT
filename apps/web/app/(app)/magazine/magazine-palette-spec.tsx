@@ -47,7 +47,7 @@ export function MagazinePaletteSpec() {
                   style={{ backgroundColor: OS_BLUE_BASES[mode] }}
                 />
                 <div className="min-w-0">
-                  <div className="text-xs font-medium capitalize">{mode} base</div>
+                  <div className="text-xs font-normal capitalize">{mode} base</div>
                   <div className="font-mono text-[10px] text-muted-foreground">
                     {OS_BLUE_BASES[mode]} · anchor shade {deriveRamp(mode).anchor}
                   </div>

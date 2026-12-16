@@ -75,7 +75,7 @@ export const ErrorBanner = memo(function ErrorBanner({
     >
       <div className="mx-auto flex max-w-2xl items-start gap-2 sm:gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-destructive sm:text-sm">{info.title}</p>
+          <p className="text-xs font-semibold text-destructive sm:text-sm">{info.title}</p>
           <p className="mt-0.5 text-xs text-destructive/70">{error.message}</p>
           {error.httpMethod && error.httpPath && (
             <p className="mt-0.5 text-xs text-destructive/50 font-mono">

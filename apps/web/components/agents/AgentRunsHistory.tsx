@@ -124,7 +124,7 @@ export function AgentRunsHistory({
     <Card data-testid="agent-runs-history">
       <CardHeader className="pb-2 pt-2.5 px-2.5">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-[11px] font-medium">Run History</CardTitle>
+          <CardTitle className="text-xs font-semibold">Run History</CardTitle>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -282,7 +282,7 @@ export function AgentRunsHistory({
                           )}
                           {run.tasks.length > 0 && (
                             <div className="space-y-1.5">
-                              <p className="text-xs font-medium text-muted-foreground">
+                              <p className="text-xs font-normal text-muted-foreground">
                                 Tasks ({run.tasks.length})
                               </p>
                               {run.tasks.map((task) => (
@@ -300,7 +300,7 @@ export function AgentRunsHistory({
                                           : 'bg-muted-foreground/30',
                                     )}
                                   />
-                                  <span className="font-medium text-xs min-w-[64px] text-muted-foreground">
+                                  <span className="font-normal text-xs min-w-[64px] text-muted-foreground">
                                     {task.agent}
                                   </span>
                                   <span className="flex-1 truncate">{task.description}</span>
@@ -310,7 +310,7 @@ export function AgentRunsHistory({
                           )}
                           {run.response && (
                             <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
-                              <p className="text-xs font-medium text-muted-foreground mb-1">
+                              <p className="sl-label mb-1">
                                 Result
                               </p>
                               <p className="text-[11px] whitespace-pre-wrap line-clamp-4">
@@ -320,7 +320,7 @@ export function AgentRunsHistory({
                           )}
                           {run.logs.length > 0 && (
                             <div className="rounded-lg bg-muted/20 p-3">
-                              <p className="text-xs font-medium text-muted-foreground mb-1">
+                              <p className="sl-label mb-1">
                                 Logs ({run.logs.length})
                               </p>
                               <pre className="text-xs text-muted-foreground whitespace-pre-wrap max-h-40 overflow-y-auto font-mono">

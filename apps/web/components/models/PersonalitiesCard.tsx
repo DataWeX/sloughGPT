@@ -92,7 +92,7 @@ export default function PersonalitiesCard({
                       )}
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium truncate">{s.name}</div>
+                      <div className="text-sm font-semibold truncate">{s.name}</div>
                       <div className="text-xs text-muted-foreground truncate">
                         {s.description || ''}
                       </div>

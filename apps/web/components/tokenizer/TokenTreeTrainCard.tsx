@@ -66,7 +66,7 @@ export function TokenTreeTrainCard({ onTrained }: TokenTreeTrainCardProps) {
           />
         )}
         <div className="space-y-2">
-          <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <label className="sl-label">
             Corpus
           </label>
           <Textarea
@@ -79,7 +79,7 @@ export function TokenTreeTrainCard({ onTrained }: TokenTreeTrainCardProps) {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <label className="sl-label">
               Vocab size
             </label>
             <Input
@@ -93,7 +93,7 @@ export function TokenTreeTrainCard({ onTrained }: TokenTreeTrainCardProps) {
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <label className="sl-label">
               Embed dim
             </label>
             <Input
@@ -107,7 +107,7 @@ export function TokenTreeTrainCard({ onTrained }: TokenTreeTrainCardProps) {
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <label className="sl-label">
               Min frequency
             </label>
             <Input

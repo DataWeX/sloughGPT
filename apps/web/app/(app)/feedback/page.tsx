@@ -289,7 +289,7 @@ export default function FeedbackPage() {
       {tab === 'conversations' && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">
+            <CardTitle className="text-xs font-semibold">
               Conversations ({conversations.length})
             </CardTitle>
             <Button
@@ -398,7 +398,7 @@ export default function FeedbackPage() {
         <>
           <Card>
             <CardHeader className="pb-2 pt-2.5 px-2.5">
-              <CardTitle className="text-[11px] font-medium">Training Data</CardTitle>
+              <CardTitle className="text-xs font-semibold">Training Data</CardTitle>
             </CardHeader>
             <CardContent className="px-2.5 pb-2.5">
               {trainStats ? (
@@ -436,7 +436,7 @@ export default function FeedbackPage() {
           {workflow && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-                <CardTitle className="text-[11px] font-medium">Workflow Controls</CardTitle>
+                <CardTitle className="text-xs font-semibold">Workflow Controls</CardTitle>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -468,7 +468,7 @@ export default function FeedbackPage() {
                       </div>
                       <div
                         className={cn(
-                          'text-[11px] font-mono font-medium tabular-nums mt-0.5',
+                          'text-[11px] font-mono font-normal tabular-nums mt-0.5',
                           s.color ?? '',
                         )}
                       >

@@ -176,7 +176,7 @@ export function WorkflowSection() {
               ].map((c) => (
                 <div key={c.label} className="rounded-lg bg-muted/30 p-2 text-center">
                   <div className="text-xs text-muted-foreground/60">{c.label}</div>
-                  <div className="text-[11px] font-mono font-medium tabular-nums">{c.value}</div>
+                  <div className="text-[11px] font-mono font-normal tabular-nums">{c.value}</div>
                 </div>
               ))}
             </div>
@@ -193,25 +193,25 @@ export function WorkflowSection() {
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-muted/30 p-2 text-center">
                 <div className="text-xs text-muted-foreground/60">Feedback Recorded</div>
-                <div className="text-[13px] font-mono font-medium tabular-nums">
+                <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.feedback_recorded ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
                 <div className="text-xs text-muted-foreground/60">Auto-train Steps</div>
-                <div className="text-[13px] font-mono font-medium tabular-nums">
+                <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.auto_train_steps ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
                 <div className="text-xs text-muted-foreground/60">Workflow Runs</div>
-                <div className="text-[13px] font-mono font-medium tabular-nums">
+                <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.workflow_runs ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
                 <div className="text-xs text-muted-foreground/60">DPO Train Steps</div>
-                <div className="text-[13px] font-mono font-medium tabular-nums">
+                <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.dpo_train_steps ?? 0}
                 </div>
               </div>

@@ -279,7 +279,7 @@ export function UsersPanel() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-xs">{u.username}</span>
+                            <span className="font-normal text-xs">{u.username}</span>
                             <span
                               className={`text-xs px-1.5 py-0.5 rounded-full ${
                                 u.role === 'owner'

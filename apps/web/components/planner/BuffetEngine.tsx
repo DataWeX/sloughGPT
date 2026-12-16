@@ -434,7 +434,7 @@ function CreateCardDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
       <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md shadow-2xl">
-        <h2 className="text-base font-medium mb-4 text-foreground">New Card</h2>
+        <h2 className="text-base font-semibold mb-4 text-foreground">New Card</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"

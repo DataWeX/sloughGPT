@@ -29,7 +29,7 @@ export function AllSettingsDisplayTab({ wb }: { wb: AllSettingsWorkbench }) {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.show_in_chat_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -44,7 +44,7 @@ export function AllSettingsDisplayTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.show_in_statusbar_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -59,7 +59,7 @@ export function AllSettingsDisplayTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.realtime_label')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -74,7 +74,7 @@ export function AllSettingsDisplayTab({ wb }: { wb: AllSettingsWorkbench }) {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold">
                 {t('consciousness_all_settings.auto_refresh_label')}
               </p>
               <p className="text-xs text-muted-foreground">

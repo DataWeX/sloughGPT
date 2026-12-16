@@ -38,14 +38,14 @@ CardHeader.displayName = 'CardHeader'
 
 const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement> & { as?: ElementType }>(
   ({ className, as: Component = 'h3', ...props }, ref) => (
-    <Component ref={ref} className={cn('text-base font-medium leading-none tracking-tight', className)} {...props} />
+    <Component ref={ref} className={cn('text-base font-semibold leading-none tracking-tight', className)} {...props} />
   )
 )
 CardTitle.displayName = 'CardTitle'
 
 const CardDescription = forwardRef<HTMLParagraphElement, HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn('text-sm text-muted-foreground', className)} {...props} />
+    <p ref={ref} className={cn('text-sm font-normal text-muted-foreground', className)} {...props} />
   )
 )
 CardDescription.displayName = 'CardDescription'

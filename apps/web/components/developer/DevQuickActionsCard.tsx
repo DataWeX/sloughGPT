@@ -113,7 +113,7 @@ export function DevQuickActionsCard() {
               >
                 {action.method}
               </span>
-              <span className="text-sm font-medium text-term-text-strong">{action.label}</span>
+              <span className="text-sm font-normal text-term-text-strong">{action.label}</span>
               {running === action.label && (
                 <span className="ml-auto flex items-center gap-1.5 text-xs text-term-minimize">
                   <span className="w-1.5 h-1.5 rounded-full bg-term-minimize animate-pulse" />

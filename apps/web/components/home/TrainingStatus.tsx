@@ -65,7 +65,7 @@ export function TrainingStatus({
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">Training: {runningTraining.name}</p>
+                  <p className="text-sm font-semibold truncate">Training: {runningTraining.name}</p>
                   <p className="text-xs text-muted-foreground truncate">
                     {runningTraining.status_message}
                   </p>
@@ -89,7 +89,7 @@ export function TrainingStatus({
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">Model loading</p>
+                  <p className="text-sm font-semibold">Model loading</p>
                   <p className="text-xs text-muted-foreground">{modelReadiness.message}</p>
                 </div>
                 <div className="h-1.5 w-16 rounded-full bg-muted/60 overflow-hidden shrink-0">
@@ -107,7 +107,7 @@ export function TrainingStatus({
         <Card className="border-dashed border-border/60 bg-muted/20">
           <CardContent className="py-3 flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">No model loaded</p>
+              <p className="text-sm font-semibold">No model loaded</p>
               <p className="text-xs text-muted-foreground">
                 Load a model in Developer to start chatting
               </p>

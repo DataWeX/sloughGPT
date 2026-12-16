@@ -142,7 +142,7 @@ export default function TrainingRunsPage() {
 
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
-          <span className="text-sm font-medium">{selectedIds.size} selected</span>
+          <span className="text-sm font-normal">{selectedIds.size} selected</span>
           <div className="flex items-center gap-1 ml-2">
             <Input
               placeholder="Tag name..."

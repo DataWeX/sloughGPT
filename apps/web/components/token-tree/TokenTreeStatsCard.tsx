@@ -39,7 +39,7 @@ export function TokenTreeStatsCard({ stats }: TokenTreeStatsCardProps) {
               <div className="text-[11px] text-muted-foreground/60 uppercase tracking-wider">
                 {s.label}
               </div>
-              <div className="text-[11px] font-mono font-medium tabular-nums mt-0.5">{s.value}</div>
+              <div className="text-[11px] font-mono font-normal tabular-nums mt-0.5">{s.value}</div>
             </div>
           ))}
         </div>

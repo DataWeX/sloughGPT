@@ -55,7 +55,7 @@ export function TokenizerEfficiencyCard({ stats, samples }: TokenizerEfficiencyC
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Vocab Utilization
             </div>
             <div className="text-sm font-semibold">{efficiency.vocabUtilization.toFixed(0)}%</div>
@@ -68,14 +68,14 @@ export function TokenizerEfficiencyCard({ stats, samples }: TokenizerEfficiencyC
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Compression
             </div>
             <div className="text-sm font-semibold">{efficiency.compressionRatio.toFixed(1)}x</div>
             <div className="text-xs text-muted-foreground">chars per token</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Avg Tokens/Word
             </div>
             <div className="text-sm font-semibold">{efficiency.avgTokensPerWord.toFixed(1)}</div>
@@ -88,7 +88,7 @@ export function TokenizerEfficiencyCard({ stats, samples }: TokenizerEfficiencyC
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Merge Efficiency
             </div>
             <div className="text-sm font-semibold">{efficiency.mergeEfficiency.toFixed(0)}%</div>

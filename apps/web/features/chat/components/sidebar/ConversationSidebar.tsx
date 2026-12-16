@@ -284,7 +284,7 @@ function SidebarContent({
               <IconChevronLeft className="h-4 w-4" />
             </button>
           )}
-          <span className="text-xs font-medium text-foreground">Conversations</span>
+          <span className="text-xs font-normal text-foreground">Conversations</span>
           {unreadCount > 0 && (
             <>
               <span className="h-4 min-w-4 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-medium px-1 tabular-nums">

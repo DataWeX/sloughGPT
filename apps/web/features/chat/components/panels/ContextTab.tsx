@@ -213,7 +213,7 @@ export function ContextTab() {
                     className="flex items-center justify-between px-2 py-1 rounded bg-muted/30 border border-border/40"
                   >
                     <span className="text-xs text-muted-foreground">{label}</span>
-                    <span className="text-xs font-medium">{value}</span>
+                    <span className="text-xs font-normal">{value}</span>
                   </div>
                 ))}
               </div>
@@ -251,7 +251,7 @@ export function ContextTab() {
                 {knowledgeCount != null && (
                   <div className="flex items-center justify-between px-2 py-1 rounded bg-muted/30 border border-border/40">
                     <span className="text-xs text-muted-foreground">Knowledge</span>
-                    <span className="text-xs font-medium">
+                    <span className="text-xs font-normal">
                       {knowledgeCount} snippet{knowledgeCount !== 1 ? 's' : ''}
                     </span>
                   </div>
@@ -262,7 +262,7 @@ export function ContextTab() {
                     title="Feedback recorded on your responses"
                   >
                     <span className="text-xs text-muted-foreground">Feedback</span>
-                    <span className="text-xs font-medium">
+                    <span className="text-xs font-normal">
                       {feedback.up} up · {feedback.down} down
                     </span>
                   </div>

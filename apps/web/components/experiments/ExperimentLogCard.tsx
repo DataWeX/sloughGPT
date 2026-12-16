@@ -80,7 +80,7 @@ export function ExperimentLogCard({
         <div className="space-y-3">
           {onLogMetric && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+              <div className="sl-label mb-1">
                 Metric
               </div>
               <div className="flex gap-1.5">
@@ -111,7 +111,7 @@ export function ExperimentLogCard({
           )}
           {onLogParam && (
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+              <div className="sl-label mb-1">
                 Parameter
               </div>
               <div className="flex gap-1.5">

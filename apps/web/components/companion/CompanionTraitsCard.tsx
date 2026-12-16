@@ -77,7 +77,7 @@ export function CompanionTraitsCard({ traits, onSave, onReset }: CompanionTraits
         {current && (
           <>
             <div className="flex items-center gap-3 mb-4">
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <div className="sl-label">
                 Overall
               </div>
               <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
@@ -86,7 +86,7 @@ export function CompanionTraitsCard({ traits, onSave, onReset }: CompanionTraits
                   style={{ width: `${avg * 100}%` }}
                 />
               </div>
-              <div className="text-xs font-medium">{(avg * 100).toFixed(0)}%</div>
+              <div className="text-xs font-normal">{(avg * 100).toFixed(0)}%</div>
             </div>
             <div className="space-y-3">
               {traitEntries.map(([key, value]) => {
@@ -96,7 +96,7 @@ export function CompanionTraitsCard({ traits, onSave, onReset }: CompanionTraits
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs">{meta.icon}</span>
-                        <span className="text-xs font-medium">{meta.label}</span>
+                        <span className="text-xs font-normal">{meta.label}</span>
                       </div>
                       <span className="text-xs text-muted-foreground">
                         {(value * 100).toFixed(0)}%

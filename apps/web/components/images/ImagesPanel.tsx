@@ -81,7 +81,7 @@ export function ImagesPanel() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Generate</CardTitle>
+          <CardTitle className="text-xs font-semibold">Generate</CardTitle>
           <Button
             size="sm"
             variant="ghost"
@@ -135,7 +135,7 @@ export function ImagesPanel() {
       {lastGenerated && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Last Generated</CardTitle>
+            <CardTitle className="text-xs font-semibold">Last Generated</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5">
             <img
@@ -149,7 +149,7 @@ export function ImagesPanel() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Gallery ({gallery.length})</CardTitle>
+          <CardTitle className="text-xs font-semibold">Gallery ({gallery.length})</CardTitle>
         </CardHeader>
         <CardContent className="px-2.5 pb-2.5">
           {gallery.length === 0 ? (

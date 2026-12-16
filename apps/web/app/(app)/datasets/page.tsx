@@ -193,7 +193,7 @@ export default function DatasetsPage() {
               >
                 <CardContent className="flex items-center justify-between py-2.5 px-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{ds.name}</p>
+                    <p className="text-sm font-semibold truncate">{ds.name}</p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                       {ds.has_corpus === false ? (
                         <span className="text-warning">no corpus</span>
@@ -324,7 +324,7 @@ export default function DatasetsPage() {
                 <Card key={ds.id} className="bg-muted/20 border-border/40">
                   <CardContent className="flex items-center justify-between py-2 px-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium truncate text-muted-foreground">
+                      <p className="text-xs font-normal truncate text-muted-foreground">
                         {ds.name}
                       </p>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">

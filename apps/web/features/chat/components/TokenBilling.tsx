@@ -122,7 +122,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
     <div className={cn('border rounded-lg bg-card overflow-hidden', className)}>
       <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">Token Billing</span>
+          <span className="text-sm font-normal">Token Billing</span>
           {balance && (
             <span
               className={cn(
@@ -211,7 +211,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
                   className="flex items-center justify-between py-2 border-b last:border-0"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium truncate">{record.model}</div>
+                    <div className="text-xs font-normal truncate">{record.model}</div>
                     <div className="text-xs text-muted-foreground">
                       {new Date(record.timestamp).toLocaleString()}
                     </div>
@@ -237,7 +237,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-medium capitalize">{tier}</span>
+                  <span className="text-xs font-normal capitalize">{tier}</span>
                   <span className="text-xs font-bold">
                     {limits.price === 0 ? 'Free' : `$${limits.price}/mo`}
                   </span>
@@ -253,7 +253,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
             ))}
 
             <div className="pt-2">
-              <h4 className="text-xs font-medium mb-2">Model Pricing (per 1K tokens)</h4>
+              <h4 className="text-xs font-semibold mb-2">Model Pricing (per 1K tokens)</h4>
               <div className="space-y-1">
                 {Object.entries(MODEL_PRICING)
                   .filter(([k]) => k !== 'default')
@@ -309,7 +309,7 @@ function UsageBar({
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-center p-2 rounded bg-muted/30">
-      <div className="text-sm font-medium">{value}</div>
+      <div className="text-sm font-semibold">{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   )

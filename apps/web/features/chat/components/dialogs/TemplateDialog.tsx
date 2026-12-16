@@ -101,7 +101,7 @@ export const TemplateDialog = memo(function TemplateDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h2 className="text-sm font-medium">Conversation Templates</h2>
+          <h2 className="text-sm font-semibold">Conversation Templates</h2>
           <button
             type="button"
             onClick={onClose}
@@ -179,7 +179,7 @@ export const TemplateDialog = memo(function TemplateDialog({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{template.name}</p>
+                      <p className="text-sm font-semibold truncate">{template.name}</p>
                       <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
                         {template.content}
                       </p>

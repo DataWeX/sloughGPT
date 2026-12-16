@@ -52,13 +52,13 @@ export function CheckpointDetailDialog({ wb }: { wb: SoulsWorkbench }) {
               {checkpointDetail.soul && (
                 <div>
                   <span className="text-muted-foreground">Soul:</span>{' '}
-                  <span className="font-medium">{checkpointDetail.soul}</span>
+                  <span className="font-normal">{checkpointDetail.soul}</span>
                 </div>
               )}
               {checkpointDetail.model_type && (
                 <div>
                   <span className="text-muted-foreground">Type:</span>{' '}
-                  <span className="font-medium">{checkpointDetail.model_type}</span>
+                  <span className="font-normal">{checkpointDetail.model_type}</span>
                 </div>
               )}
               {checkpointDetail.loss != null && (
@@ -94,7 +94,7 @@ export function CheckpointDetailDialog({ wb }: { wb: SoulsWorkbench }) {
               {checkpointDetail.born_at && (
                 <div className="col-span-2">
                   <span className="text-muted-foreground">Created:</span>{' '}
-                  <span className="font-medium">
+                  <span className="font-normal">
                     {formatDateTimeFull(checkpointDetail.born_at)}
                   </span>
                 </div>

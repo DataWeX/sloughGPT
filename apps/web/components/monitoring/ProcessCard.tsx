@@ -33,7 +33,7 @@ export const ProcessCard = memo(function ProcessCard({ detailed }: ProcessCardPr
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">Process</span>
+      <span className="sl-label mb-2">Process</span>
       <CardContent className="p-0">
         <KpiGrid columns={2}>
           <StatCard

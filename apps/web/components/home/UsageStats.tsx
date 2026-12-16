@@ -62,18 +62,18 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
       {convStats && convStats.totalConversations > 0 && (
         <Card>
           <CardContent className="py-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+            <p className="sl-label mb-2">
               Your stats
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Conversations
                 </p>
                 <p className="text-sm font-semibold tabular-nums">{convStats.totalConversations}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Messages
                 </p>
                 <p className="text-sm font-semibold tabular-nums">
@@ -81,7 +81,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Words
                 </p>
                 <p className="text-sm font-semibold tabular-nums">
@@ -89,7 +89,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Active days
                 </p>
                 <p className="text-sm font-semibold tabular-nums">{convStats.activeDays}</p>
@@ -107,7 +107,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
         <Card>
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <p className="sl-label">
                 Datasets
               </p>
               <Link
@@ -120,13 +120,13 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Datasets
                 </p>
                 <p className="text-sm font-semibold tabular-nums">{datasetStats.totalDatasets}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   Total size
                 </p>
                 <p className="text-sm font-semibold tabular-nums">
@@ -135,7 +135,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
               </div>
             </div>
             <div className="mt-2 pt-2 border-t border-border/30">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <p className="sl-label">
                 Samples
               </p>
               <p className="text-sm font-semibold tabular-nums">

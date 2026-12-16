@@ -29,7 +29,7 @@ export function KbStatsCards({ stats }: KbStatsCardsProps) {
         <Card key={s.label}>
           <CardContent className="p-3 text-center">
             <div className="text-xs text-muted-foreground">{s.label}</div>
-            <div className="text-[11px] font-mono font-medium tabular-nums">{s.value}</div>
+            <div className="text-[11px] font-mono font-normal tabular-nums">{s.value}</div>
           </CardContent>
         </Card>
       ))}

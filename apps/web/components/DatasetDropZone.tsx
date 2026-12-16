@@ -119,11 +119,11 @@ export function DatasetDropZone({ onUploadComplete, className }: DatasetDropZone
         />
         {uploadFile.isLoading ? (
           <div className="space-y-1">
-            <p className="text-sm font-medium">{progress}</p>
+            <p className="text-sm font-semibold">{progress}</p>
           </div>
         ) : (
           <div className="space-y-1">
-            <p className="text-sm font-medium">
+            <p className="text-sm font-semibold">
               {isDragging ? 'Drop files here' : 'Drag & drop files here'}
             </p>
             <p className="text-xs text-muted-foreground">

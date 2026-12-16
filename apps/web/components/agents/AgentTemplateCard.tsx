@@ -34,7 +34,7 @@ export function AgentTemplateCard({ templates, onSelect }: AgentTemplateCardProp
                 key={template.name}
                 className="flex flex-col gap-2 p-3 rounded border border-border hover:border-primary/30 transition-colors"
               >
-                <div className="text-xs font-medium">{template.name}</div>
+                <div className="text-xs font-normal">{template.name}</div>
                 <div className="text-[11px] text-muted-foreground line-clamp-2">
                   {template.desc}
                 </div>

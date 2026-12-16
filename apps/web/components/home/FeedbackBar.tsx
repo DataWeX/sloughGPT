@@ -35,7 +35,7 @@ export function FeedbackBar({ loading, feedbackStats }: FeedbackBarProps) {
       <CardContent className="py-3">
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Feedback</span>
+            <span className="text-xs font-normal text-muted-foreground">Feedback</span>
             <span className="text-sm font-semibold tabular-nums">{feedback_total}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -64,7 +64,7 @@ export function FeedbackBar({ loading, feedbackStats }: FeedbackBarProps) {
             </div>
             <span
               className={cn(
-                'text-xs font-medium tabular-nums shrink-0',
+                'text-xs font-normal tabular-nums shrink-0',
                 ratio >= 0.7 ? 'text-success' : ratio >= 0.4 ? 'text-warning' : 'text-destructive',
               )}
             >

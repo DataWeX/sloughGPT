@@ -200,7 +200,7 @@ export const MessageContent = memo(function MessageContent({
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}
             className={cn(
-              'active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset mt-1 text-xs font-medium transition-colors',
+              'active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset mt-1 text-xs font-normal transition-colors',
               role === 'user'
                 ? 'text-primary/70 hover:text-primary'
                 : 'text-primary-foreground/70 hover:text-primary-foreground',

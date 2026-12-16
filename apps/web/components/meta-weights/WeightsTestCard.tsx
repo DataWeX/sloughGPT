@@ -44,7 +44,7 @@ export function WeightsTestCard({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Test Weights</CardTitle>
+        <CardTitle className="text-xs font-semibold">Test Weights</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <p className="text-xs text-muted-foreground/60">
@@ -79,7 +79,7 @@ export function WeightsTestCard({
               {weightBars.map((w) => (
                 <div key={w.label} className="space-y-0.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium">{w.label}</span>
+                    <span className="text-xs font-normal">{w.label}</span>
                     <span className="text-xs font-mono tabular-nums text-muted-foreground/60">
                       {w.value.toFixed(3)}
                     </span>

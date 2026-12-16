@@ -133,7 +133,7 @@ export function ImageUploaderCard({ onUpload }: ImageUploaderCardProps) {
         </div>
         {uploads.length > 0 && (
           <div className="mt-4 space-y-2">
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               {uploads.length} upload{uploads.length !== 1 ? 's' : ''}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -208,13 +208,13 @@ export function VoiceRecordingCard() {
                 className="flex items-center gap-2 p-2 rounded border border-border/60 text-sm group hover:bg-muted/50 transition-colors"
               >
                 <button
-                  className="text-primary hover:text-primary/80 text-xs font-medium"
+                  className="text-primary hover:text-primary/80 text-xs font-normal"
                   onClick={() => playRecording(rec)}
                 >
                   Play
                 </button>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium truncate">{rec.label}</p>
+                  <p className="text-xs font-normal truncate">{rec.label}</p>
                   <p className="text-xs text-muted-foreground">{formatDuration(rec.duration)}</p>
                 </div>
                 <Button

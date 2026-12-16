@@ -42,7 +42,7 @@ export function CollectionCreateCard({ onCreate }: CollectionCreateCardProps) {
       {open && (
         <CardContent className="space-y-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+            <div className="sl-label mb-1">
               Name
             </div>
             <Input
@@ -54,7 +54,7 @@ export function CollectionCreateCard({ onCreate }: CollectionCreateCardProps) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+              <div className="sl-label mb-1">
                 Source
               </div>
               <select
@@ -71,7 +71,7 @@ export function CollectionCreateCard({ onCreate }: CollectionCreateCardProps) {
               </select>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">
+              <div className="sl-label mb-1">
                 Store
               </div>
               <select

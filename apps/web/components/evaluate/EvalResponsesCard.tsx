@@ -22,7 +22,7 @@ export function EvalResponsesCard({ responses, onRefresh, onClear }: EvalRespons
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">
+        <CardTitle className="text-xs font-semibold">
           Logged Responses ({responses.length})
         </CardTitle>
         <div className="flex gap-1">

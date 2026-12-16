@@ -40,7 +40,7 @@ export const QualityCard = memo(function QualityCard({ quality, stats }: Quality
 
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         Quality
       </span>
       <CardContent className="p-0">

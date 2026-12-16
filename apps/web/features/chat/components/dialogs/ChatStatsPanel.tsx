@@ -88,7 +88,7 @@ export const ChatStatsPanel = memo(function ChatStatsPanel({
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <IconChart className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-medium">Conversation Statistics</h2>
+            <h2 className="text-sm font-semibold">Conversation Statistics</h2>
           </div>
           <button
             type="button"
@@ -108,7 +108,7 @@ export const ChatStatsPanel = memo(function ChatStatsPanel({
                 className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0"
               >
                 <span className="text-sm text-foreground/80">{row.label}</span>
-                <span className="text-sm font-medium text-muted-foreground">{row.value}</span>
+                <span className="text-sm font-normal text-muted-foreground">{row.value}</span>
               </div>
             ))}
           </div>

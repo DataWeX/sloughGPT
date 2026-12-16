@@ -62,7 +62,7 @@ export function RecentActivity({
     <>
       <Card>
         <CardContent className="py-3">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+          <p className="sl-label mb-2">
             Recent activity
           </p>
           {recentSessions.length === 0 && recentJobs.length === 0 ? (
@@ -79,7 +79,7 @@ export function RecentActivity({
                 className="w-full flex items-center gap-2.5 text-left hover:bg-muted/30 rounded-lg px-2 py-1.5 transition-colors group"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-primary/50 shrink-0 group-hover:bg-primary transition-colors" />
-                <span className="text-xs truncate flex-1 font-medium">{s.name}</span>
+                <span className="text-xs truncate flex-1 font-normal">{s.name}</span>
                 {s.starred && (
                   <IconStar filled className="h-3 w-3 shrink-0 text-warning" aria-hidden="true" />
                 )}
@@ -106,7 +106,7 @@ export function RecentActivity({
                           : 'bg-muted-foreground/40',
                   )}
                 />
-                <span className="text-xs truncate flex-1 font-medium">{j.name || j.id}</span>
+                <span className="text-xs truncate flex-1 font-normal">{j.name || j.id}</span>
                 <span
                   className={cn(
                     'text-xs px-1.5 py-0.5 rounded-full font-medium',
@@ -131,7 +131,7 @@ export function RecentActivity({
         <Card>
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <p className="sl-label">
                 Recent datasets
               </p>
               <Link
@@ -151,7 +151,7 @@ export function RecentActivity({
                   className="w-full flex items-center gap-2.5 text-left hover:bg-muted/30 rounded-lg px-2 py-1.5 transition-colors group"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-accent/50 shrink-0 group-hover:bg-accent transition-colors" />
-                  <span className="text-xs truncate flex-1 font-medium">{ds.name}</span>
+                  <span className="text-xs truncate flex-1 font-normal">{ds.name}</span>
                   {ds.samples != null && (
                     <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                       {ds.samples.toLocaleString()} samples

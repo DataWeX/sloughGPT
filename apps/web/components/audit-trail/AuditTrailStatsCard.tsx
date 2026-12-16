@@ -38,25 +38,25 @@ export function AuditTrailStatsCard({ activities }: AuditTrailStatsCardProps) {
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Total
             </div>
             <div className="text-sm font-semibold mt-0.5">{activities.length}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last 24h
             </div>
             <div className="text-sm font-semibold mt-0.5">{last24h}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Last 7d
             </div>
             <div className="text-sm font-semibold mt-0.5">{last7d}</div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Types
             </div>
             <div className="text-sm font-semibold mt-0.5">{Object.keys(typeCounts).length}</div>
@@ -78,7 +78,7 @@ export function AuditTrailStatsCard({ activities }: AuditTrailStatsCardProps) {
               >
                 {type}
               </span>
-              <span className="text-xs font-medium">{count}</span>
+              <span className="text-xs font-normal">{count}</span>
             </div>
           ))}
         </div>

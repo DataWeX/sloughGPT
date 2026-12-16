@@ -17,7 +17,7 @@ import { useTrainingDatasets } from '@/hooks/useTrainingDatasets'
 import { useTrainingCheckpoints } from '@/hooks/useTrainingCheckpoints'
 import { useTestDialog } from '@/hooks/useTestDialog'
 import { TrainingPipeline } from '@/components/training/TrainingPipeline'
-import { TrainingModeChooser } from '@/components/training/TrainingModeChooser'
+import { TrainingModeChoice } from '@/components/training/TrainingModeChoice'
 import { LiveFeedStream } from '@/components/training/LiveFeedStream'
 import { QuickTrainCard } from '@/components/training/QuickTrainCard'
 import { StopTrainingButton } from '@/components/training/StopTrainingButton'
@@ -153,7 +153,7 @@ export default function TrainingPage() {
   const completedCount = form.allJobs.filter((j) => j.status === 'completed').length
   const runningCount = form.allJobs.filter((j) => j.status === 'running').length
 
-  // Chooser hand-off: scroll a card's target into view. Reduced-motion users
+  // Choice hand-off: scroll a card's target into view. Reduced-motion users
   // get an instant jump — smooth scrolling is decoration, not information.
   const scrollTo = (id: string) => {
     const target = document.getElementById(id)
@@ -263,9 +263,9 @@ export default function TrainingPage() {
         <StatCard label="Saved checkpoints" value={checkpoints.checkpoints.length} numeric />
       </KpiGrid>
 
-      {/* Mode chooser — the other ways in, surfaced as an inline widget
+      {/* Mode choice — the other ways in, surfaced as an inline widget
           (surface ladder: compose onto the journey page, no new page). */}
-      <TrainingModeChooser
+      <TrainingModeChoice
         inputMode={form.inputMode}
         onPickDataset={() => {
           form.setInputMode('dataset')

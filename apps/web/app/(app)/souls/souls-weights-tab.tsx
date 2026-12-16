@@ -36,10 +36,10 @@ export function WeightsTab({ wb }: { wb: SoulsWorkbench }) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {Object.entries(modes).map(([key, mode]) => (
                 <div key={key} className="rounded-md border border-border/40 p-3 space-y-1">
-                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <div className="sl-label">
                     {key}
                   </div>
-                  <div className="text-sm font-medium">{mode.label}</div>
+                  <div className="text-sm font-semibold">{mode.label}</div>
                   <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-primary transition-all"
@@ -88,7 +88,7 @@ export function WeightsTab({ wb }: { wb: SoulsWorkbench }) {
             <div className="space-y-6">
               {Object.entries(editedWeights).map(([category, weights]) => (
                 <div key={category}>
-                  <div className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">
+                  <div className="sl-label mb-3">
                     {category}
                   </div>
                   <div className="space-y-3">

@@ -116,7 +116,7 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
           <>
             <div className="flex items-end gap-2">
               <div className="flex-1 space-y-1">
-                <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <label className="sl-label">
                   Tree A
                 </label>
                 <Select value={a} onValueChange={setA}>
@@ -133,7 +133,7 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
                 </Select>
               </div>
               <div className="flex-1 space-y-1">
-                <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <label className="sl-label">
                   Tree B
                 </label>
                 <Select value={b} onValueChange={setB}>
@@ -175,19 +175,19 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                    <div className="text-base font-medium">{result.shared_tokens}</div>
+                    <div className="text-base font-semibold">{result.shared_tokens}</div>
                     <div className="text-xs text-muted-foreground uppercase tracking-wider">
                       shared tokens
                     </div>
                   </div>
                   <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                    <div className="text-base font-medium">{result.only_a_tokens}</div>
+                    <div className="text-base font-semibold">{result.only_a_tokens}</div>
                     <div className="text-xs text-muted-foreground uppercase tracking-wider">
                       only in A
                     </div>
                   </div>
                   <div className="rounded-md bg-muted/50 px-2 py-1.5">
-                    <div className="text-base font-medium">{result.only_b_tokens}</div>
+                    <div className="text-base font-semibold">{result.only_b_tokens}</div>
                     <div className="text-xs text-muted-foreground uppercase tracking-wider">
                       only in B
                     </div>

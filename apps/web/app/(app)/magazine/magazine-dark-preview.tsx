@@ -20,7 +20,7 @@ export function MagazineDarkPreview() {
         >
           <div className="space-y-4">
             <div className="flex items-baseline justify-between">
-              <h3 className="text-base font-medium" style={{ color: 'rgb(var(--foreground))' }}>
+              <h3 className="text-base font-semibold" style={{ color: 'rgb(var(--foreground))' }}>
                 Dark Mode Palette
               </h3>
               <span

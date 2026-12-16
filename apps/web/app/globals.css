@@ -239,7 +239,9 @@ html {
   max-height: 100dvh;
   background-color: rgb(var(--background));
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* No padding-bottom here: the in-flow BottomNav is the last child and
+     owns the bottom safe-area — shell padding would leave a dead strip
+     below the navbar on notched phones. */
   overflow: hidden;
 }
 
@@ -416,8 +418,7 @@ html {
   display: flex;
   align-items: stretch;
   justify-content: space-around;
-  height: var(--app-bottom-nav-h);
-  min-height: var(--app-bottom-nav-h);
+  min-height: calc(var(--app-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
   flex-shrink: 0;
   border-top: 1px solid color-mix(in srgb, rgb(var(--border)) 50%, transparent);
   background-color: color-mix(in srgb, rgb(var(--background)) 85%, transparent);
@@ -474,9 +475,9 @@ html {
 @media (min-width: 1024px) {
   .sl-bottom-nav { display: none; }
 }
-@media (max-width: 1023px) {
-  .sl-app-main { padding-bottom: var(--app-bottom-nav-h); }
-}
+/* No main clearance padding for the bottom nav: it is in-flow in the
+   shell column (not fixed/overlay), so reserving --app-bottom-nav-h inside
+   main only stacked a dead gap between the status bar and the navbar. */
 
 /* ── Bottom Status Bar ──────────────────────────────────── */
 .sl-status-bar {
@@ -714,9 +715,17 @@ html {
     border-right-color: color-mix(in srgb, rgb(var(--border)) 55%, transparent);
   }
 
-  /* Headings */
+  /* Headings — keep in sync with packages/strui/src/styles/globals.css */
   .sl-h1 {
     @apply text-2xl md:text-3xl font-semibold tracking-tight text-foreground;
+  }
+
+  .sl-h2 {
+    @apply text-lg font-semibold tracking-tight text-foreground;
+  }
+
+  .sl-label {
+    @apply block text-xs font-medium text-muted-foreground mb-1.5 uppercase tracking-wider;
   }
 }
 

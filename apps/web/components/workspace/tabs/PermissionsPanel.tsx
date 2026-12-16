@@ -165,7 +165,7 @@ export function PermissionsPanel() {
                     className="flex w-full items-center justify-between rounded-md border border-transparent px-3 py-2 text-left text-xs outline-none transition-colors hover:bg-muted/50 hover:border-border/40 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium">{m.username || m.user_id}</div>
+                      <div className="font-normal">{m.username || m.user_id}</div>
                     </div>
                     <span
                       className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${ROLE_COLORS[m.role] || 'bg-muted'}`}

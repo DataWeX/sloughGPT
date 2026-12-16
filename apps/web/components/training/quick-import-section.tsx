@@ -40,7 +40,7 @@ function SourceGroup({ source }: { source: QuickImportSource }) {
           >
             {source.icon}
           </span>
-          <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <h4 className="sl-label font-semibold">
             {source.label}
           </h4>
         </div>
@@ -91,7 +91,7 @@ export function QuickImportSection({
       open={defaultOpen}
       heading={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-foreground">Quick Import</span>
+          <span className="text-sm font-normal text-foreground">Quick Import</span>
           <Badge size="sm" variant="outline">
             {sources.map((s) => s.label).join(' · ')}
           </Badge>

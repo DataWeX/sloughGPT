@@ -349,7 +349,7 @@ export default function ConsciousnessExportPage() {
             />
             {importPreview.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_export.preview_label')} ({importPreview.length})
                 </p>
                 <div className="max-h-48 overflow-auto rounded-md border border-border/30 bg-muted/30 p-2 text-xs font-mono">
@@ -390,7 +390,7 @@ export default function ConsciousnessExportPage() {
                     className="flex items-center justify-between rounded-md border border-border/30 p-3"
                   >
                     <div className="space-y-0.5">
-                      <p className="text-sm font-medium">{formatDate(backup.timestamp)}</p>
+                      <p className="text-sm font-semibold">{formatDate(backup.timestamp)}</p>
                       <p className="text-xs text-muted-foreground">{formatBytes(backup.size)}</p>
                     </div>
                     <div className="flex gap-2">

@@ -27,7 +27,7 @@ export function ReasoningPanel({
       )}
       open={defaultOpen}
     >
-      <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+      <summary className="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
         <span className="select-none">{title}</span>
       </summary>
       <div className="border-t border-border px-3 py-2 text-sm leading-relaxed text-muted-foreground">

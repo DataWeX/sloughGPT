@@ -61,7 +61,7 @@ export const ChatHistoryTimeline = memo(function ChatHistoryTimeline({
       <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
         <div className="flex items-center gap-2">
           <IconClock className="h-3 w-3 text-muted-foreground" />
-          <span className="text-xs font-medium">History Timeline</span>
+          <span className="text-xs font-normal">History Timeline</span>
           <span className="text-xs text-muted-foreground">({messages.length} messages)</span>
         </div>
         <Button

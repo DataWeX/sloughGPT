@@ -142,7 +142,7 @@ export function BenchmarkCompareCard({ results }: BenchmarkCompareCardProps) {
           <div className="grid grid-cols-2 gap-2">
             {results.map(([model, r]) => (
               <div key={model} className="rounded-md bg-muted/20 p-2 text-center">
-                <p className="text-xs font-medium truncate">{model}</p>
+                <p className="text-xs font-normal truncate">{model}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {r.total_tokens ?? 0} tokens · {r.inference_count ?? 0} runs
                 </p>

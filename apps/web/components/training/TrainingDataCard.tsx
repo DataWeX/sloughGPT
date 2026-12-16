@@ -158,25 +158,25 @@ export const TrainingDataCard = memo(function TrainingDataCard({ addToast }: Pro
         ) : stats ? (
           <div className="grid grid-cols-4 gap-2">
             <div className="rounded-lg bg-muted/20 px-2 py-1.5 text-center">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <p className="sl-label">
                 Total
               </p>
               <p className="text-sm font-semibold tabular-nums mt-0.5">{stats.total}</p>
             </div>
             <div className="rounded-lg bg-muted/20 px-2 py-1.5 text-center">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <p className="sl-label">
                 Pending
               </p>
               <p className="text-sm font-semibold tabular-nums mt-0.5">{stats.pending}</p>
             </div>
             <div className="rounded-lg bg-muted/20 px-2 py-1.5 text-center">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <p className="sl-label">
                 Synced
               </p>
               <p className="text-sm font-semibold tabular-nums mt-0.5">{stats.synced}</p>
             </div>
             <div className="rounded-lg bg-muted/20 px-2 py-1.5 text-center">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+              <p className="sl-label">
                 Used
               </p>
               <p className="text-sm font-semibold tabular-nums mt-0.5">{stats.used}</p>

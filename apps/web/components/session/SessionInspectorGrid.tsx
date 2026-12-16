@@ -39,7 +39,7 @@ export function SessionInspectorGrid({
         ].map((s) => (
           <div key={s.label} className="rounded-lg bg-muted/30 p-2 text-center">
             <div className="text-xs text-muted-foreground/60">{s.label}</div>
-            <div className="text-[13px] font-mono font-medium tabular-nums">{s.value ?? '--'}</div>
+            <div className="text-[13px] font-mono font-normal tabular-nums">{s.value ?? '--'}</div>
           </div>
         ))}
       </div>

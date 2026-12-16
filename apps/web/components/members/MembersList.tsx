@@ -54,7 +54,7 @@ export function MembersList({ members, loading, onRemove }: MembersListProps) {
               className="flex items-center justify-between px-3 py-2 rounded-md text-xs hover:bg-muted/50"
             >
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{m.username}</div>
+                <div className="font-normal">{m.username}</div>
                 <div className="text-muted-foreground">{m.email}</div>
               </div>
               <div className="flex items-center gap-3 shrink-0">

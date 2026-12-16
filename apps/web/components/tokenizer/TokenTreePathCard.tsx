@@ -35,7 +35,7 @@ export function TokenTreePathCard() {
       <CardContent className="space-y-4">
         <div className="flex items-end gap-2">
           <div className="flex-1 space-y-1">
-            <label className="block text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <label className="sl-label">
               Text
             </label>
             <Input

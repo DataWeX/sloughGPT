@@ -79,13 +79,13 @@ export function TokenTreeMatrixCard() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Most energetic
                 </div>
                 {summary.most_energetic.length ? energyRows(summary.most_energetic) : null}
               </div>
               <div className="space-y-1">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="sl-label">
                   Least energetic
                 </div>
                 {summary.least_energetic.length ? energyRows(summary.least_energetic) : null}

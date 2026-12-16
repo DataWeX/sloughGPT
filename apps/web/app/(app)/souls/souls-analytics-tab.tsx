@@ -43,7 +43,7 @@ export function AnalyticsTab({ wb }: { wb: SoulsWorkbench }) {
                       <TraitRadar values={soul.personality || {}} size={40} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium">{soul.name}</span>
+                          <span className="font-normal">{soul.name}</span>
                           {currentSoul === soul.name && (
                             <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                               active
@@ -75,7 +75,7 @@ export function AnalyticsTab({ wb }: { wb: SoulsWorkbench }) {
               {/* Personality comparison chart */}
               {souls.length > 1 && (
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                  <div className="sl-label mb-2">
                     Personality Comparison
                   </div>
                   <div className="grid grid-cols-1 gap-1">
@@ -127,7 +127,7 @@ export function AnalyticsTab({ wb }: { wb: SoulsWorkbench }) {
               {/* Checkpoint summary */}
               {checkpoints.length > 0 && (
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">
+                  <div className="sl-label mb-2">
                     Checkpoint Summary
                   </div>
                   <div className="grid grid-cols-3 gap-3 text-sm">

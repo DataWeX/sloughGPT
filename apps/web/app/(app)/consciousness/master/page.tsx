@@ -605,7 +605,7 @@ export default function ConsciousnessMasterDashboardPage() {
                   ].map((item) => (
                     <div key={item.label} className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">{item.label}</span>
-                      <span className="font-medium">{item.value}</span>
+                      <span className="font-normal">{item.value}</span>
                     </div>
                   ))}
                 </div>

@@ -97,7 +97,7 @@ export function SettingsSection({
     <Collapsible defaultOpen={defaultOpen}>
       <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 rounded-lg border border-border/40 bg-card px-4 py-3 text-left transition-colors hover:border-border/70 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2">
         <span className="min-w-0">
-          <span className="block text-sm font-medium">{title}</span>
+          <span className="block text-sm font-semibold">{title}</span>
           {description ? (
             <span className="block text-xs text-muted-foreground">{description}</span>
           ) : null}

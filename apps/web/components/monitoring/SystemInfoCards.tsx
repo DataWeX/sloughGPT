@@ -16,7 +16,7 @@ export const GpuCard = memo(function GpuCard({ gpu }: { gpu?: GPUInfo }) {
   if (!gpu) return null
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         GPU
       </span>
       <CardContent className="p-0 space-y-px text-xs">
@@ -54,7 +54,7 @@ export const DiskCard = memo(function DiskCard({ disk }: { disk?: DiskUsage }) {
   const color = pct > 90 ? 'bg-destructive' : pct > 75 ? 'bg-warning' : 'bg-success'
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         Disk
       </span>
       <CardContent className="p-0 space-y-1.5">
@@ -85,7 +85,7 @@ export const ServerInfoCard = memo(function ServerInfoCard({ info }: { info?: Sy
   if (!info) return null
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         Server
       </span>
       <CardContent className="p-0 space-y-px text-xs">
@@ -170,7 +170,7 @@ export const BatteryCard = memo(function BatteryCard({
 
   return (
     <Card className="p-2.5">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">
+      <span className="sl-label font-semibold">
         Battery
       </span>
       <CardContent className="p-0 space-y-1.5">

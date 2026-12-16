@@ -30,7 +30,7 @@ export const AnalyzeTab = memo(function AnalyzeTab({ vs, onSendText }: AnalyzeTa
         )}
       >
         <IconUpload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-        <p className="text-sm font-medium mb-1">
+        <p className="text-sm font-semibold mb-1">
           {vs.previewUrl ? 'Change image' : 'Drop an image here or browse'}
         </p>
         <p className="text-xs text-muted-foreground">Supports JPG, PNG, WebP</p>
@@ -77,7 +77,7 @@ export const AnalyzeTab = memo(function AnalyzeTab({ vs, onSendText }: AnalyzeTa
       {vs.analyzeResult && (
         <div className="space-y-3">
           <div className="p-3 rounded-lg bg-muted/30 border border-border/40">
-            <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">
+            <div className="sl-label mb-1">
               Caption
             </div>
             <div className="text-sm leading-relaxed">{vs.analyzeResult.caption}</div>

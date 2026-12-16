@@ -42,7 +42,7 @@ export const ToolApprovalDialog = memo(function ToolApprovalDialog({
       aria-label={`Tool approval required: ${toolName}`}
     >
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground truncate">{toolName}</p>
+        <p className="text-sm font-semibold text-foreground truncate">{toolName}</p>
         {args && Object.keys(args).length > 0 && (
           <p className="text-xs text-muted-foreground mt-0.5 truncate">
             {Object.entries(args)

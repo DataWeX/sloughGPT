@@ -20,7 +20,7 @@ export function SettingsRow({ title, description, control, className }: Settings
       )}
     >
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       <div className="flex shrink-0 items-center justify-start sm:justify-end">{control}</div>

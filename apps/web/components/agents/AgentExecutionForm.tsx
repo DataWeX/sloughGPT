@@ -76,7 +76,7 @@ export function AgentExecutionForm({
               ))}
             </div>
           )}
-          <p className="text-xs font-medium text-muted-foreground mb-1">Response</p>
+          <p className="sl-label mb-1">Response</p>
           <p className="text-[11px] whitespace-pre-wrap">{result}</p>
         </div>
       )}

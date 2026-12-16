@@ -20,7 +20,7 @@ export const RateViolationsCard = memo(function RateViolationsCard({
 
   return (
     <Card className="p-3">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
+      <span className="sl-label mb-2">
         Rate violations
       </span>
       <CardContent className="p-0 max-h-[220px] overflow-y-auto space-y-1.5">

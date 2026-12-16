@@ -77,11 +77,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          # Storybook (build-storybook below) requires Node >= 22.12;
+          # Node 20 failed the showcase gate on PR #494 while passing locally.
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: package-lock.json
       # ONE workspace-root install — see the typecheck job's comment.
       - run: npm ci --ignore-scripts
+      # Library dist first: production consumers resolve strui's dist
+      # exports (development condition → src/ only applies to dev/test).
+      - run: npm run build
+        working-directory: packages/strui
+      # Showcase gate: a broken Storybook build fails here instead of
+      # rotting silently (deps were previously undeclared entirely).
+      - run: npm run build-storybook
+        working-directory: packages/strui
       - run: npm run build
         working-directory: apps/web
 

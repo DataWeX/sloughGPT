@@ -76,7 +76,7 @@ export function ReadMyFilesCard({ addToast, onIngested }: Props) {
       <CardContent className="p-5 space-y-3">
         <div className="flex items-center gap-2">
           <IconUpload className="h-4 w-4 text-primary" aria-hidden />
-          <p className="text-base font-medium">Read my files</p>
+          <p className="text-base font-semibold">Read my files</p>
           <p className="text-xs text-muted-foreground">
             PDF or text files — drop one here or click to upload
           </p>
@@ -122,7 +122,7 @@ export function ReadMyFilesCard({ addToast, onIngested }: Props) {
           <div className="space-y-2 animate-in fade-in" aria-live="polite">
             <p className="text-sm">
               Got it — I read {result.totalChunks} piece{result.totalChunks === 1 ? '' : 's'} from{' '}
-              <span className="font-medium">{result.filename}</span>. What do you want to know?
+              <span className="font-normal">{result.filename}</span>. What do you want to know?
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTED_QUESTIONS.map((q) => (

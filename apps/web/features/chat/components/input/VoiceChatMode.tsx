@@ -71,7 +71,7 @@ export function VoiceChatMode({ onMessage, onClose, voice }: VoiceChatModeProps)
               tone.pulse && 'animate-pulse motion-reduce:animate-none',
             )}
           />
-          <span className="text-sm font-medium" aria-live="polite">
+          <span className="text-sm font-normal" aria-live="polite">
             {isListening
               ? 'Listening'
               : isProcessing

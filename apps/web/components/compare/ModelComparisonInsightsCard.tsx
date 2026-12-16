@@ -74,7 +74,7 @@ export const ModelComparisonInsightsCard = memo(function ModelComparisonInsights
       <CardContent>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Fastest
             </div>
             <div className="text-sm font-semibold truncate">{fastestName}</div>
@@ -85,7 +85,7 @@ export const ModelComparisonInsightsCard = memo(function ModelComparisonInsights
             )}
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Highest Throughput
             </div>
             <div className="text-sm font-semibold truncate">{throughputName}</div>
@@ -96,7 +96,7 @@ export const ModelComparisonInsightsCard = memo(function ModelComparisonInsights
             )}
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Most Efficient
             </div>
             <div className="text-sm font-semibold truncate">{memoryName}</div>
@@ -107,7 +107,7 @@ export const ModelComparisonInsightsCard = memo(function ModelComparisonInsights
             )}
           </div>
           <div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <div className="sl-label">
               Models Compared
             </div>
             <div className="text-sm font-semibold">{completedResults.length}</div>

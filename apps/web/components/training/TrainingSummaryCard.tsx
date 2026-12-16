@@ -107,7 +107,7 @@ export const TrainingSummaryCard = memo(function TrainingSummaryCard({
               <p className="text-[11px] text-muted-foreground/60 uppercase tracking-wider">
                 {s.label}
               </p>
-              <p className="text-[11px] font-mono font-medium tabular-nums mt-0.5">{s.value}</p>
+              <p className="text-[11px] font-mono font-normal tabular-nums mt-0.5">{s.value}</p>
             </div>
           ))}
         </div>

@@ -174,7 +174,7 @@ export default function AdaptersPage() {
       {stats && (
         <Card>
           <CardHeader className="pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium">Adapter Stats</CardTitle>
+            <CardTitle className="text-xs font-semibold">Adapter Stats</CardTitle>
           </CardHeader>
           <CardContent className="px-2.5 pb-2.5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -186,7 +186,7 @@ export default function AdaptersPage() {
               ].map((s) => (
                 <div key={s.label} className="rounded-md bg-muted/30 p-3 text-center">
                   <div className="text-xs text-muted-foreground">{s.label}</div>
-                  <div className="text-[11px] font-mono font-medium tabular-nums">{s.value}</div>
+                  <div className="text-[11px] font-mono font-normal tabular-nums">{s.value}</div>
                 </div>
               ))}
             </div>
@@ -198,7 +198,7 @@ export default function AdaptersPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Actions</CardTitle>
+          <CardTitle className="text-xs font-semibold">Actions</CardTitle>
           <Button size="sm" variant="ghost" onClick={refreshData} aria-label="Refresh">
             <Spinner className="h-4 w-4" />
           </Button>
@@ -217,7 +217,7 @@ export default function AdaptersPage() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Adapters ({adapters.length})</CardTitle>
+          <CardTitle className="text-xs font-semibold">Adapters ({adapters.length})</CardTitle>
         </CardHeader>
         <CardContent className="px-2.5 pb-2.5">
           {adapters.length === 0 ? (
@@ -271,7 +271,7 @@ export default function AdaptersPage() {
 
       <Card>
         <CardHeader className="pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Evaluation</CardTitle>
+          <CardTitle className="text-xs font-semibold">Evaluation</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 px-2.5 pb-2.5">
           <Button size="sm" onClick={handleRunEval} disabled={runningEval}>

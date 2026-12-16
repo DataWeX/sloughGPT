@@ -49,7 +49,7 @@ export function MoleSummary({ report, ageS }: MoleSummaryProps) {
             pulse={overall === 'critical'}
             aria-hidden
           />
-          <span className="text-sm font-medium" data-testid="mole-overall">
+          <span className="text-sm font-semibold" data-testid="mole-overall">
             Overall {SEVERITY_LABEL[overall]}
           </span>
           <StatusBadge tone={SEVERITY_BADGE_TONE[overall]} size="md">

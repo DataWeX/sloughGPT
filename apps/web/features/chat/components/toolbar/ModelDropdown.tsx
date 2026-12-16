@@ -173,7 +173,7 @@ export const ModelDropdown = memo(function ModelDropdown({
           {dlProgress?.status === 'downloading' &&
             dlProgress.percentage != null &&
             dlProgress.percentage > 0 && (
-              <span className="text-xs font-medium shrink-0 tabular-nums text-warning">
+              <span className="text-xs font-normal shrink-0 tabular-nums text-warning">
                 {dlProgress.percentage.toFixed(0)}%
               </span>
             )}

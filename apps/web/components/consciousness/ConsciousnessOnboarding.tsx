@@ -145,7 +145,7 @@ export function ConsciousnessOnboarding({ onComplete, onDismiss }: Consciousness
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{opt.label}</span>
+                      <span className="text-xs font-normal">{opt.label}</span>
                       {selectedLevel === opt.value && (
                         <span className="text-[11px] text-primary">
                           {t('consciousness_onboarding.selected')}
@@ -177,7 +177,7 @@ export function ConsciousnessOnboarding({ onComplete, onDismiss }: Consciousness
                         : 'border-border/40 hover:border-border'
                     }`}
                   >
-                    <span className="text-xs font-medium">{preset.label}</span>
+                    <span className="text-xs font-normal">{preset.label}</span>
                   </button>
                 ))}
               </div>
@@ -199,7 +199,7 @@ export function ConsciousnessOnboarding({ onComplete, onDismiss }: Consciousness
               </p>
               <div className="rounded-lg border border-border/40 p-3 text-center">
                 {seedDone ? (
-                  <p className="text-xs text-success font-medium">
+                  <p className="text-xs text-success font-normal">
                     {t('consciousness_onboarding.step4_done')}
                   </p>
                 ) : (

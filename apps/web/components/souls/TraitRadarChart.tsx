@@ -59,7 +59,7 @@ export default memo(function TraitRadarChart({ data, label, color }: TraitRadarC
 
   return (
     <div className="flex flex-col items-center">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+      <span className="sl-label font-semibold mb-1">
         {label}
       </span>
       <ResponsiveContainer width="100%" height={180}>

@@ -48,7 +48,7 @@ const StepRow = memo(function StepRow({ step }: { step: LoopStep }) {
     <div className="rounded-lg border border-border/40 px-3 py-2.5">
       <div className="flex items-center gap-2.5">
         <StatusDot tone={stepTone(step)} pulse={stepPulses(step)} />
-        <span className="text-sm font-medium">{step.title}</span>
+        <span className="text-sm font-semibold">{step.title}</span>
       </div>
       {step.detail && (
         <p className="mt-1 break-words pl-5 text-xs leading-relaxed text-muted-foreground">

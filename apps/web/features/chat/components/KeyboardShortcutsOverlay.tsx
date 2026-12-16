@@ -46,7 +46,7 @@ export const KeyboardShortcutsOverlay = memo(function KeyboardShortcutsOverlay({
     >
       <div className="bg-background border rounded-lg shadow-xl w-[480px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b">
-          <span className="text-sm font-medium">Keyboard Shortcuts</span>
+          <span className="text-sm font-normal">Keyboard Shortcuts</span>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -61,7 +61,7 @@ export const KeyboardShortcutsOverlay = memo(function KeyboardShortcutsOverlay({
         <div className="overflow-y-auto p-4 space-y-4">
           {categories.map((cat) => (
             <div key={cat}>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+              <h3 className="sl-label font-semibold mb-2">
                 {cat}
               </h3>
               <div className="space-y-1">

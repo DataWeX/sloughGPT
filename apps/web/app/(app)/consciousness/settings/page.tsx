@@ -251,7 +251,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">{t('consciousness_settings.enabled_label')}</p>
+                <p className="text-sm font-semibold">{t('consciousness_settings.enabled_label')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_settings.enabled_desc')}
                 </p>
@@ -264,7 +264,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.auto_reflect_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -279,7 +279,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.auto_evolve_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -305,7 +305,7 @@ export default function ConsciousnessSettingsPage() {
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">{t('consciousness_settings.seed_label')}</p>
+                <p className="text-sm font-semibold">{t('consciousness_settings.seed_label')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_settings.seed_desc')}
                 </p>
@@ -332,7 +332,7 @@ export default function ConsciousnessSettingsPage() {
             <div className="border-t border-border/30" />
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.clear_episodes_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -368,7 +368,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.clear_beliefs_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -404,7 +404,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.reset_personality_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -498,7 +498,7 @@ export default function ConsciousnessSettingsPage() {
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.show_in_chat_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -513,7 +513,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">
+                <p className="text-sm font-semibold">
                   {t('consciousness_settings.show_in_statusbar_label')}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -528,7 +528,7 @@ export default function ConsciousnessSettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">{t('consciousness_settings.realtime_label')}</p>
+                <p className="text-sm font-semibold">{t('consciousness_settings.realtime_label')}</p>
                 <p className="text-xs text-muted-foreground">
                   {t('consciousness_settings.realtime_desc')}
                 </p>
@@ -552,35 +552,35 @@ export default function ConsciousnessSettingsPage() {
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.version')}
                 </p>
-                <p className="text-sm font-medium mt-0.5 font-mono">3.0.0</p>
+                <p className="text-sm font-semibold mt-0.5 font-mono">3.0.0</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.status')}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span
                     className={`inline-block w-2 h-2 rounded-full ${status?.enabled ? 'bg-success' : 'bg-muted-foreground/50'}`}
                   />
-                  <span className="text-sm font-medium">
+                  <span className="text-sm font-semibold">
                     {status?.enabled ? 'Active' : 'Disabled'}
                   </span>
                 </div>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.episodes')}
                 </p>
-                <p className="text-sm font-medium mt-0.5 font-mono">{status?.episodes ?? 0}</p>
+                <p className="text-sm font-semibold mt-0.5 font-mono">{status?.episodes ?? 0}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="sl-label">
                   {t('consciousness_settings.beliefs_count')}
                 </p>
-                <p className="text-sm font-medium mt-0.5 font-mono">
+                <p className="text-sm font-normal mt-0.5 font-mono">
                   {Object.keys(status?.beliefs ?? {}).length}
                 </p>
               </div>

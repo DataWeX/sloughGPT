@@ -90,7 +90,7 @@ export const CodeExecutionResults = memo(function CodeExecutionResults({
               <span className={cn('text-xs font-mono', getStatusColor(exec.exitCode))}>
                 {getStatusIcon(exec.exitCode)}
               </span>
-              <span className="text-xs font-medium">{exec.language}</span>
+              <span className="text-xs font-normal">{exec.language}</span>
               <span className="text-xs text-muted-foreground">
                 {formatDurationCompact(exec.duration)}
               </span>

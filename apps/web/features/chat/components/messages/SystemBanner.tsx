@@ -37,7 +37,7 @@ export const SystemBanner = memo(function SystemBanner({ type, title, message, a
       <div className="flex items-start gap-2">
         <span className="shrink-0 mt-0.5">{ICONS[type]}</span>
         <div className="flex-1 min-w-0">
-          <p className="font-medium">{title}</p>
+          <p className="font-normal">{title}</p>
           {message && <p className="mt-1 opacity-80">{message}</p>}
         </div>
         <div className="flex shrink-0 gap-2">

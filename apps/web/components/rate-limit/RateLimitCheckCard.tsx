@@ -21,7 +21,7 @@ export function RateLimitCheckCard({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Check Rate Limit</CardTitle>
+        <CardTitle className="text-xs font-semibold">Check Rate Limit</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <p className="text-xs text-muted-foreground/60">
@@ -33,7 +33,7 @@ export function RateLimitCheckCard({
         {checkResult && (
           <div className="rounded-lg bg-muted/20 px-2.5 py-2 text-[11px] space-y-0.5">
             <div className="flex justify-between">
-              <span className="font-medium">Allowed: {checkResult.allowed ? 'Yes' : 'No'}</span>
+              <span className="font-normal">Allowed: {checkResult.allowed ? 'Yes' : 'No'}</span>
               {!checkResult.allowed && (
                 <span className="text-warning font-mono tabular-nums">
                   Wait: {checkResult.wait_time.toFixed(1)}s

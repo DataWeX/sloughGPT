@@ -238,7 +238,7 @@ export default function PersonalitySummary({
                           />
                         </div>
                         <span
-                          className="text-xs font-mono font-medium tabular-nums w-6 text-right"
+                          className="text-xs font-mono font-normal tabular-nums w-6 text-right"
                           style={{ color: groupColor }}
                         >
                           {pct}

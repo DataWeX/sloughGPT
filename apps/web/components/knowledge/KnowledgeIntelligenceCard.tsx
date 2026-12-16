@@ -149,7 +149,7 @@ export function KnowledgeIntelligenceCard() {
       <CardContent className="space-y-4">
         {/* Auto-label */}
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Auto-label</p>
+          <p className="text-xs font-normal text-muted-foreground">Auto-label</p>
           <div className="flex gap-2">
             <Input
               value={labelText}
@@ -170,7 +170,7 @@ export function KnowledgeIntelligenceCard() {
           {labelResult && (
             <div className="rounded bg-muted/30 px-3 py-2 text-xs space-y-1">
               <div className="flex items-center gap-2">
-                <span className="font-medium">Label: {labelResult.label}</span>
+                <span className="font-normal">Label: {labelResult.label}</span>
                 <span className="text-muted-foreground">
                   ({(labelResult.confidence * 100).toFixed(0)}%)
                 </span>
@@ -199,7 +199,7 @@ export function KnowledgeIntelligenceCard() {
 
         {/* Duplicate check */}
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Duplicate check</p>
+          <p className="text-xs font-normal text-muted-foreground">Duplicate check</p>
           <div className="flex gap-2">
             <Input
               value={dupText}
@@ -246,7 +246,7 @@ export function KnowledgeIntelligenceCard() {
 
         {/* Categorize */}
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Auto-categorize</p>
+          <p className="text-xs font-normal text-muted-foreground">Auto-categorize</p>
           <div className="flex gap-2">
             <Input
               value={catText}
@@ -267,7 +267,7 @@ export function KnowledgeIntelligenceCard() {
           {catResult && (
             <div className="rounded bg-muted/30 px-3 py-2 text-xs space-y-1">
               <p>
-                <span className="font-medium">Topic:</span> {catResult.topic}
+                <span className="font-normal">Topic:</span> {catResult.topic}
               </p>
               {catResult.suggestions.length > 1 && (
                 <div className="flex flex-wrap gap-1 pt-1">
@@ -290,7 +290,7 @@ export function KnowledgeIntelligenceCard() {
         {/* Embedder */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Embedder</p>
+            <p className="text-xs font-normal text-muted-foreground">Embedder</p>
             <div className="flex gap-1">
               <Button
                 size="sm"
@@ -354,7 +354,7 @@ export function KnowledgeIntelligenceCard() {
                 <div className="rounded bg-warning/10 px-3 py-2 text-xs space-y-1">
                   {gaps.gaps.map((g, i) => (
                     <div key={i}>
-                      <span className="font-medium">{g.topic}:</span>{' '}
+                      <span className="font-normal">{g.topic}:</span>{' '}
                       <span className="text-muted-foreground">{g.suggestion}</span>
                     </div>
                   ))}

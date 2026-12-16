@@ -414,7 +414,7 @@ export default function ConsciousnessInsightsPage() {
               <CardContent>
                 <div className="space-y-2">
                   <div className="text-xs text-muted-foreground">{insight.description}</div>
-                  <div className="text-xs font-medium">{insight.suggestion}</div>
+                  <div className="text-xs font-normal">{insight.suggestion}</div>
                   {expandedCard === insight.id && (
                     <div className="mt-2 rounded border border-border/30 bg-muted/10 p-2 text-xs text-muted-foreground font-mono">
                       {insight.detail}

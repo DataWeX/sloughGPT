@@ -3,6 +3,7 @@ export { AppShell, type AppShellProps } from './app-shell'
 export { NavRail, NavRailLink, type NavRailProps, type NavRailLinkProps } from './nav-rail'
 export { FormField, type FormFieldProps } from './form-field'
 export { SettingsRow, type SettingsRowProps } from './settings-row'
+// @deprecated composed StatCard/ListRow below duplicate the root ui/ exports — see notes in stat-card.tsx/list-row.tsx
 export { StatCard, type StatCardProps } from './stat-card'
 export { KpiGrid, type KpiGridProps } from './kpi-grid'
 export { InlineBanner, bannerVariants, type InlineBannerProps } from './inline-banner'
@@ -17,6 +18,7 @@ export { StepIndicator, type StepIndicatorProps } from './step-indicator'
 export { Chip, chipVariants, type ChipProps } from './chip'
 export { SectionHeader, type SectionHeaderProps } from './section-header'
 export { ScrollPanel, type ScrollPanelProps } from './scroll-panel'
+// @deprecated duplicate of root ui/list-row — see list-row.tsx
 export { ListRow, type ListRowProps } from './list-row'
 export {
   StatusDot,

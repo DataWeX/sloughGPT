@@ -257,7 +257,7 @@ export default function FilesPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-          <CardTitle className="text-[11px] font-medium">Files</CardTitle>
+          <CardTitle className="text-xs font-semibold">Files</CardTitle>
           <div className="flex gap-1">
             <Button
               size="sm"
@@ -453,7 +453,7 @@ export default function FilesPage() {
       {previewFile && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 pt-2.5 px-2.5">
-            <CardTitle className="text-[11px] font-medium truncate">
+            <CardTitle className="text-xs font-semibold truncate">
               {previewFile.filename}
             </CardTitle>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground/60 shrink-0">

@@ -16,7 +16,7 @@ import { formatToastError } from '@/lib/error-utils'
 import type { InputMode } from '@/hooks/useTrainingForm'
 
 /**
- * "How do you want to train?" — inline mode chooser for the /training
+ * "How do you want to train?" — inline mode choice for the /training
  * journey page (card 20261119_130319).
  *
  * The page only surfaced datasets, so the other ways in were invisible.
@@ -26,7 +26,7 @@ import type { InputMode } from '@/hooks/useTrainingForm'
  *    already exists on this page (guided setup, fast-train fold) or runs
  *    training through an entry the API already serves. Ways without a
  *    web-reachable entry (DPO, chat-train, curriculum) stay off the
- *    chooser rather than becoming a button that does nothing.
+ *    choice rather than becoming a button that does nothing.
  *  - **One path to Start.** The dataset and paste-text cards only
  *    *configure* the guided setup below — they never launch a run of
  *    their own. There is exactly one Start for the form.
@@ -38,7 +38,7 @@ import type { InputMode } from '@/hooks/useTrainingForm'
 
 export type TrainingModeId = 'dataset' | 'text' | 'quick' | 'chats'
 
-export interface TrainingModeChooserProps {
+export interface TrainingModeChoiceProps {
   /** Current guided-setup data source — drives the "you are here" cue. */
   inputMode: InputMode
   /** Dataset card → set data source to files and open the Data step. */
@@ -77,12 +77,12 @@ function chatsLabel(run: ChatsRun): string {
   }
 }
 
-export function TrainingModeChooser({
+export function TrainingModeChoice({
   inputMode,
   onPickDataset,
   onPickText,
   onPickQuick,
-}: TrainingModeChooserProps) {
+}: TrainingModeChoiceProps) {
   const [chats, setChats] = useState<ChatsRun>(IDLE)
   const cancelledRef = useRef(false)
 
@@ -178,7 +178,7 @@ export function TrainingModeChooser({
   const showRun = chats.phase !== 'idle'
 
   return (
-    <Card data-testid="training-mode-chooser">
+    <Card data-testid="training-mode-choice">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">How do you want to train?</CardTitle>
         <CardDescription>
@@ -202,7 +202,7 @@ export function TrainingModeChooser({
                   : 'border-border/60 bg-card/40',
               )}
             >
-              <span className="text-sm font-medium text-foreground">{mode.title}</span>
+              <span className="text-sm font-semibold text-foreground">{mode.title}</span>
               <span className="text-xs text-muted-foreground">{mode.description}</span>
             </button>
           ))}
@@ -216,7 +216,7 @@ export function TrainingModeChooser({
             className="space-y-2 rounded-lg border border-border/60 bg-card/40 p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">{chatsLabel(chats)}</span>
+              <span className="text-xs font-normal text-foreground">{chatsLabel(chats)}</span>
               {(chats.phase === 'starting' || chats.phase === 'running') && (
                 <Button
                   size="sm"

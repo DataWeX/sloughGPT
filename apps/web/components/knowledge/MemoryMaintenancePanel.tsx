@@ -174,7 +174,7 @@ export function MemoryMaintenancePanel({
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+              <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <IconFilter className="h-3.5 w-3.5 text-muted-foreground" />
                 Consolidate duplicates
               </p>
@@ -194,7 +194,7 @@ export function MemoryMaintenancePanel({
           </div>
           <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+              <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <IconFolder className="h-3.5 w-3.5 text-muted-foreground" />
                 Provenance archive
               </p>
@@ -233,7 +233,7 @@ export function MemoryMaintenancePanel({
           </div>
           <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+              <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <IconClock className="h-3.5 w-3.5 text-muted-foreground" />
                 Archive retention
               </p>
@@ -267,7 +267,7 @@ export function MemoryMaintenancePanel({
           </div>
           <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+              <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <IconDownload className="h-3.5 w-3.5 text-muted-foreground" />
                 Backup memory
               </p>

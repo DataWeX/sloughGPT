@@ -30,7 +30,7 @@ export function SavedTreesCard({
   return (
     <Card>
       <CardHeader className="pb-2 pt-2.5 px-2.5">
-        <CardTitle className="text-[11px] font-medium">Saved Trees</CardTitle>
+        <CardTitle className="text-xs font-semibold">Saved Trees</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <div className="flex gap-1.5">

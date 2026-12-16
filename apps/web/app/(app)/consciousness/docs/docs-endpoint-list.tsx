@@ -23,7 +23,7 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
   }
   return (
     <div className="flex-1 space-y-4">
-      <h2 className="text-base font-medium">
+      <h2 className="text-base font-semibold">
         {t(CATEGORIES.find((c) => c.id === activeCategory)!.labelKey)}
       </h2>
 
@@ -49,7 +49,7 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
             <CardContent className="space-y-3">
               {ep.params && ep.params.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-1">
+                  <h4 className="text-xs font-semibold text-muted-foreground mb-1">
                     {t('consciousness_docs.params')}
                   </h4>
                   <div className="rounded-md border border-border/40 overflow-hidden">
@@ -96,7 +96,7 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
               {ep.requestBody && (
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <h4 className="text-xs font-medium text-muted-foreground">
+                    <h4 className="text-xs font-semibold text-muted-foreground">
                       {t('consciousness_docs.request_body')}
                     </h4>
                     <Button
@@ -119,7 +119,7 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <h4 className="text-xs font-medium text-muted-foreground">
+                  <h4 className="text-xs font-semibold text-muted-foreground">
                     {t('consciousness_docs.response_example')}
                   </h4>
                   <Button

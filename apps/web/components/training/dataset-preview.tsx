@@ -24,7 +24,7 @@ export function DatasetPreviewPanel({ preview }: { preview: DatasetPreview }) {
       className="space-y-2 rounded-lg border border-border bg-muted p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground/80">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
           Preview
         </h4>
         <span className="text-xs text-muted-foreground/60">
