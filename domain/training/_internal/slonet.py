@@ -648,9 +648,13 @@ class Tensor:
         # compounding stale values through intermediates (composed ops
         # accumulate grad through intermediate nodes; without clearing,
         # pass two counts pass one's grads again). Leaf grads persist —
-        # they are the parameters being trained.
+        # they are the parameters being trained. The root grad is the
+        # caller's seed, not pass-owned state: callers preset it (the
+        # brain writes its reward onto pred.grad; tests write a slice's
+        # grad) and backward() must honour it — clearing it here silently
+        # replaced every preset seed with ones.
         for node in topo:
-            if getattr(node, "_children", ()):
+            if getattr(node, "_children", ()) and node is not self:
                 node.grad = None
         if self.grad is None:
             self.grad = Tensor(np.ones_like(self.data), _copy=False)
