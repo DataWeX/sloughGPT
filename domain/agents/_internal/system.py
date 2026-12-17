@@ -371,7 +371,7 @@ class AgentSystem:
                 self._instructions = instructions
                 self._agent_id = agent_id
 
-            # ── Core path: agentic loop (reason → act → observe → iterate) ──
+            # ── Core path: direct tool execution, no model ──
 
             INTENT_PLANS: dict[str, dict] = {
                 "health": {
