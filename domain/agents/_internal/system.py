@@ -11,7 +11,9 @@ import os
 from typing import Any
 
 from domain.agents._internal.agents import Agent, AgentConfig, ToolCapability, get_agent
-from domain.agents._internal.specs import AGENTS, match_intent, INTENTS
+from domain.agents._internal.specs import (
+    AGENTS, match_intent, INTENTS, AgentEvent,
+)
 from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
 
@@ -329,7 +331,8 @@ class AgentSystem:
                 """Execute a tool directly from the request text (utility backend).
 
                 Resolves an IntentSpec from INTENTS, extracts typed args,
-                and calls ToolRegistry.execute() once. No reasoning, no model —
+                validates the tool exists in ToolRegistry, then calls
+                ToolRegistry.execute() once. No reasoning, no model —
                 just dispatch against a typed intent spec.
                 """
                 from domain.agents._internal.specs import match_intent, INTENTS
@@ -346,6 +349,16 @@ class AgentSystem:
 
                 tool_name = intent.tools[0]
                 args = intent.extract_args(request)
+
+                # Validate the tool exists in the registry before dispatching
+                if self._registry.get(tool_name) is None:
+                    return {
+                        "output": "",
+                        "error": f"Tool '{tool_name}' not registered in ToolRegistry",
+                        "success": False,
+                        "tool": tool_name,
+                        "intent": intent.name,
+                    }
 
                 try:
                     result = await self._registry.execute(tool_name, args, approve=lambda c: True)
@@ -364,6 +377,7 @@ class AgentSystem:
                 # Core path: direct execution, no model needed
                 if self._infer_fn is None:
                     from domain.agents._internal.run_history import get_agent_run_store
+                    from dataclasses import asdict
 
                     store = None
                     run_id = None
@@ -374,28 +388,26 @@ class AgentSystem:
                         logger.debug("Run persistence unavailable: %s", e, extra={"tag": "AGENT"})
                         store = None
 
-                    yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
+                    yield asdict(AgentEvent("run_start", run_id=run_id, session_id=session_id))
 
                     result = await self._direct_execute(request)
 
                     if result.get("error") and not result.get("output"):
-                        yield {"event": "error", "error": result["error"], "run_id": run_id}
+                        yield asdict(AgentEvent("error", run_id=run_id, error=result["error"]))
                     else:
-                        yield {
-                            "event": "tool_result",
-                            "tool": result.get("tool", "unknown"),
-                            "result": {
+                        yield asdict(AgentEvent(
+                            "tool_result", run_id=run_id,
+                            tool=result.get("tool", "unknown"),
+                            result={
                                 "output": result.get("output", ""),
                                 "error": result.get("error"),
                                 "success": result.get("success", True),
                             },
-                            "run_id": run_id,
-                        }
-                        yield {
-                            "event": "final",
-                            "text": result.get("output", "") or result.get("error", "completed"),
-                            "run_id": run_id,
-                        }
+                        ))
+                        yield asdict(AgentEvent(
+                            "final", run_id=run_id,
+                            text=result.get("output", "") or result.get("error", "completed"),
+                        ))
 
                     if store is not None and run_id is not None:
                         try:
@@ -403,11 +415,12 @@ class AgentSystem:
                         except Exception:
                             pass
 
-                    yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
+                    yield asdict(AgentEvent("run_end", run_id=run_id, session_id=session_id))
                     return
 
                 # Model path: AgentLoop (the core agentic path)
                 from domain.agents._internal.run_history import get_agent_run_store
+                from dataclasses import asdict
 
                 store = None
                 run_id = None
@@ -418,7 +431,7 @@ class AgentSystem:
                     logger.debug("Run persistence unavailable: %s", e, extra={"tag": "AGENT"})
                     store = None
 
-                yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
+                yield asdict(AgentEvent("run_start", run_id=run_id, session_id=session_id))
 
                 messages = []
                 if self._instructions:
@@ -437,12 +450,12 @@ class AgentSystem:
                     for step in range(budget):
                         text = await self._infer_fn(messages, specs)
                         # Try to parse tool calls from response
-                        from domain.agents._internal.protocol import decode, ToolCall
+                        from domain.agents._internal.protocol import decode
                         tool_names = {s.name for s in specs}
                         try:
                             calls, residual = decode(text, tool_names=tool_names)
                         except Exception as e:
-                            yield {"event": "error", "error": str(e), "run_id": run_id}
+                            yield asdict(AgentEvent("error", run_id=run_id, error=str(e)))
                             return
 
                         if not calls:
@@ -452,13 +465,10 @@ class AgentSystem:
                         messages.append({"role": "assistant", "content": text})
 
                         for call in calls:
-                            yield {
-                                "event": "tool_start",
-                                "tool": call.name,
-                                "args": call.args,
-                                "step": step,
-                                "run_id": run_id,
-                            }
+                            yield asdict(AgentEvent(
+                                "tool_start", run_id=run_id,
+                                tool=call.name, args=call.args, step=step,
+                            ))
                             try:
                                 result = await self._registry.execute(call.name, call.args, approve=lambda c: True)
                             except Exception as e:
@@ -474,13 +484,12 @@ class AgentSystem:
                                 except Exception:
                                     pass
 
-                            yield {
-                                "event": "tool_result",
-                                "tool": call.name,
-                                "result": {"output": result.output, "error": result.error, "success": result.error is None},
-                                "step": step,
-                                "run_id": run_id,
-                            }
+                            yield asdict(AgentEvent(
+                                "tool_result", run_id=run_id,
+                                tool=call.name,
+                                result={"output": result.output, "error": result.error, "success": result.error is None},
+                                step=step,
+                            ))
 
                             messages.append({
                                 "role": "tool",
@@ -489,14 +498,14 @@ class AgentSystem:
                             })
 
                     final_text = final_text or "Task completed"
-                    yield {"event": "final", "text": final_text, "run_id": run_id}
+                    yield asdict(AgentEvent("final", run_id=run_id, text=final_text))
                 except Exception as e:
                     if store is not None and run_id is not None:
                         try:
                             store.fail(run_id, str(e))
                         except Exception:
                             pass
-                    yield {"event": "error", "error": str(e), "run_id": run_id}
+                    yield asdict(AgentEvent("error", run_id=run_id, error=str(e)))
                     raise
                 else:
                     if store is not None and run_id is not None:
@@ -504,7 +513,7 @@ class AgentSystem:
                             store.complete(run_id, response=final_text)
                         except Exception:
                             pass
-                yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
+                yield asdict(AgentEvent("run_end", run_id=run_id, session_id=session_id))
 
             async def execute(self, request, session_id="", user_id="default"):
                 # Collect from execute_stream (stream is the default path)
