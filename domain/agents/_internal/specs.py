@@ -84,7 +84,7 @@ class ToolCall:
 
 @dataclass
 class AgentEvent:
-    event: str           # run_start | tool_start | tool_result | final | error | run_end
+    event: str           # run_start | tool_start | tool_result | final | error | run_end | context
     run_id: str | None = None
     session_id: str | None = None
     step: int | None = None
@@ -93,6 +93,8 @@ class AgentEvent:
     result: dict[str, Any] | None = None
     text: str | None = None
     error: str | None = None
+    context_chars: int | None = None   # chars sent to model this turn (token proxy)
+    context_budget: int | None = None  # max chars before model path halts
 
 
 # ── Default specs ──────────────────────────────────────────────────────

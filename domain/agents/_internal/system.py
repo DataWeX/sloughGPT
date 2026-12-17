@@ -445,9 +445,32 @@ class AgentSystem:
                 tool_results = []
                 final_text = ""
                 budget = max(1, 10)
+                context_budget = 8000  # chars — rough token proxy (~4 chars/token)
 
                 try:
                     for step in range(budget):
+                        # Context check before sending to model: every turn the
+                        # full messages list (instructions + history + tool
+                        # results) is tokenized by the model. Stop if we'd
+                        # exceed the budget.
+                        context_chars = sum(len(m.get("content", "")) for m in messages)
+                        if context_chars > context_budget:
+                            yield asdict(AgentEvent(
+                                "context", run_id=run_id,
+                                step=step,
+                                context_chars=context_chars,
+                                context_budget=context_budget,
+                                text=f"Context budget exceeded ({context_chars} chars > {context_budget}), halting agent loop",
+                            ))
+                            break
+
+                        yield asdict(AgentEvent(
+                            "context", run_id=run_id,
+                            step=step,
+                            context_chars=context_chars,
+                            context_budget=context_budget,
+                        ))
+
                         text = await self._infer_fn(messages, specs)
                         # Try to parse tool calls from response
                         from domain.agents._internal.protocol import decode
