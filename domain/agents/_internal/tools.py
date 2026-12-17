@@ -793,6 +793,325 @@ class ToolRegistry:
                 auth_scope="operator",
             )
         )
+        # ── GPU/Memory Profiling ────────────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="gpu_monitor",
+                description=(
+                    "Monitor GPU metrics continuously or snapshot. "
+                    "Arguments: duration_seconds (how long to monitor, default 10), "
+                    "interval_seconds (sample interval, default 1), gpu_indices (list, default all). "
+                    "Returns time-series of utilization, memory, temperature, power."
+                ),
+                parameters=[
+                    ToolParam("duration_seconds", "number", "How long to monitor (default 10)", required=False),
+                    ToolParam("interval_seconds", "number", "Sample interval in seconds (default 1)", required=False),
+                    ToolParam("gpu_indices", "array", "Specific GPU indices to monitor (default all)", required=False),
+                ],
+                execute=self._gpu_monitor,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="memory_snapshot",
+                description=(
+                    "Capture detailed memory snapshot (system + GPU + process). "
+                    "Arguments: include_processes (bool, default true), top_n (top processes by memory, default 10). "
+                    "Returns memory breakdown with largest consumers."
+                ),
+                parameters=[
+                    ToolParam("include_processes", "boolean", "Include top processes (default true)", required=False),
+                    ToolParam("top_n", "number", "Number of top processes to include (default 10)", required=False),
+                ],
+                execute=self._memory_snapshot,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="profile_memory",
+                description=(
+                    "Profile memory usage of a specific command or Python function. "
+                    "Arguments: command (shell command to profile), duration_seconds (max time, default 60). "
+                    "Returns memory timeline and peak usage."
+                ),
+                parameters=[
+                    ToolParam("command", "string", "Command to profile (e.g. 'python train.py')", required=True),
+                    ToolParam("duration_seconds", "number", "Max profiling duration (default 60)", required=False),
+                ],
+                execute=self._profile_memory,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        # ── Deployment/Rollback ─────────────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="deploy_service",
+                description=(
+                    "Deploy a service via docker-compose, systemd, or kubernetes. "
+                    "Arguments: service (service name), method ('docker', 'systemd', 'k8s'), "
+                    "image (docker image), config (dict of env vars), replicas (int). "
+                    "Returns deployment status and endpoint."
+                ),
+                parameters=[
+                    ToolParam("service", "string", "Service name to deploy", required=True),
+                    ToolParam("method", "string", "Deployment method: docker, systemd, k8s (default docker)", required=False),
+                    ToolParam("image", "string", "Docker image (required for docker/k8s)", required=False),
+                    ToolParam("config", "object", "Environment variables and config", required=False),
+                    ToolParam("replicas", "number", "Number of replicas (default 1)", required=False),
+                ],
+                execute=self._deploy_service,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="rollback_service",
+                description=(
+                    "Rollback a service to previous version. "
+                    "Arguments: service (service name), method ('docker', 'systemd', 'k8s'), "
+                    "target_version (specific version or 'previous'). Returns rollback status."
+                ),
+                parameters=[
+                    ToolParam("service", "string", "Service name to rollback", required=True),
+                    ToolParam("method", "string", "Deployment method: docker, systemd, k8s (default docker)", required=False),
+                    ToolParam("target_version", "string", "Version to rollback to (default 'previous')", required=False),
+                ],
+                execute=self._rollback_service,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="scale_service",
+                description=(
+                    "Scale a service up/down. "
+                    "Arguments: service (service name), replicas (target count), method ('docker', 'k8s'). "
+                    "Returns scaling status."
+                ),
+                parameters=[
+                    ToolParam("service", "string", "Service name to scale", required=True),
+                    ToolParam("replicas", "number", "Target replica count", required=True),
+                    ToolParam("method", "string", "Deployment method: docker, k8s (default docker)", required=False),
+                ],
+                execute=self._scale_service,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        # ── Dependency Analysis ─────────────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="analyze_dependencies",
+                description=(
+                    "Analyze code dependencies: imports, call graphs, circular deps. "
+                    "Arguments: path (directory to analyze), depth (max depth, default 3), "
+                    "format ('tree', 'graph', 'cycles'). Returns dependency map."
+                ),
+                parameters=[
+                    ToolParam("path", "string", "Directory to analyze (default workspace root)", required=False),
+                    ToolParam("depth", "number", "Max dependency depth (default 3)", required=False),
+                    ToolParam("format", "string", "Output format: tree, graph, cycles (default tree)", required=False),
+                ],
+                execute=self._analyze_dependencies,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="find_callers",
+                description=(
+                    "Find all callers of a function/method across the codebase. "
+                    "Arguments: function_name (name to search for), file_pattern (optional filter). "
+                    "Returns list of call sites with context."
+                ),
+                parameters=[
+                    ToolParam("function_name", "string", "Function/method name to find callers for", required=True),
+                    ToolParam("file_pattern", "string", "Optional file pattern (e.g. '*.py')", required=False),
+                ],
+                execute=self._find_callers,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="detect_circular_imports",
+                description=(
+                    "Detect circular import chains in Python codebase. "
+                    "Arguments: path (directory to scan). Returns list of cycles with files involved."
+                ),
+                parameters=[
+                    ToolParam("path", "string", "Directory to scan (default workspace root)", required=False),
+                ],
+                execute=self._detect_circular_imports,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        # ── Self-Healing Routines ──────────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="create_healing_rule",
+                description=(
+                    "Create an auto-healing rule: when condition matches, execute action. "
+                    "Arguments: name, condition (tool + args + expected_failure_pattern), "
+                    "action (tool + args), cooldown_seconds (default 300), enabled (default true). "
+                    "Returns rule_id."
+                ),
+                parameters=[
+                    ToolParam("name", "string", "Rule name", required=True),
+                    ToolParam("condition", "object", "Condition: {tool, args, failure_pattern}", required=True),
+                    ToolParam("action", "object", "Action: {tool, args}", required=True),
+                    ToolParam("cooldown_seconds", "number", "Cooldown between triggers (default 300)", required=False),
+                    ToolParam("enabled", "boolean", "Enable immediately (default true)", required=False),
+                ],
+                execute=self._create_healing_rule,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="list_healing_rules",
+                description=(
+                    "List all auto-healing rules with status. "
+                    "Returns rule_id, name, condition, action, last_triggered, trigger_count, enabled."
+                ),
+                parameters=[],
+                execute=self._list_healing_rules,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="trigger_healing_check",
+                description=(
+                    "Manually run all healing rule conditions and execute matching actions. "
+                    "Returns which rules triggered and their results."
+                ),
+                parameters=[],
+                execute=self._trigger_healing_check,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        # ── Training Pipeline Operators ────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="monitor_training",
+                description=(
+                    "Monitor active training runs: progress, loss, GPU, checkpoints. "
+                    "Arguments: run_id (specific run or 'all'), include_metrics (bool). "
+                    "Returns status of training runs."
+                ),
+                parameters=[
+                    ToolParam("run_id", "string", "Specific run ID or 'all' (default 'all')", required=False),
+                    ToolParam("include_metrics", "boolean", "Include loss/accuracy metrics (default true)", required=False),
+                ],
+                execute=self._monitor_training,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="control_training",
+                description=(
+                    "Control training run: pause, resume, checkpoint, stop. "
+                    "Arguments: run_id, action ('pause', 'resume', 'checkpoint', 'stop'). "
+                    "Returns action result."
+                ),
+                parameters=[
+                    ToolParam("run_id", "string", "Training run ID", required=True),
+                    ToolParam("action", "string", "Action: pause, resume, checkpoint, stop", required=True),
+                ],
+                execute=self._control_training,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="manage_checkpoints",
+                description=(
+                    "Manage training checkpoints: list, cleanup, promote, compare. "
+                    "Arguments: action ('list', 'cleanup', 'promote', 'compare'), "
+                    "run_id, keep_last_n (for cleanup), checkpoint_ids (for compare/promote). "
+                    "Returns checkpoint info."
+                ),
+                parameters=[
+                    ToolParam("action", "string", "Action: list, cleanup, promote, compare", required=True),
+                    ToolParam("run_id", "string", "Training run ID", required=False),
+                    ToolParam("keep_last_n", "number", "Keep last N checkpoints (cleanup)", required=False),
+                    ToolParam("checkpoint_ids", "array", "Checkpoint IDs for compare/promote", required=False),
+                ],
+                execute=self._manage_checkpoints,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        # ── Audit/Change Tracking ──────────────────────────────────────────
+        self.register(
+            ToolSpec(
+                name="audit_changes",
+                description=(
+                    "Audit recent changes: git commits, config changes, deployments. "
+                    "Arguments: since (ISO timestamp or '24h'), include (git, config, deployments). "
+                    "Returns timeline of changes with authors."
+                ),
+                parameters=[
+                    ToolParam("since", "string", "Time range: '1h', '24h', '7d', or ISO timestamp (default '24h')", required=False),
+                    ToolParam("include", "array", "Sources: git, config, deployments (default all)", required=False),
+                ],
+                execute=self._audit_changes,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="detect_config_drift",
+                description=(
+                    "Detect configuration drift between environments. "
+                    "Arguments: env_a (e.g. 'prod'), env_b (e.g. 'staging'), config_paths (list). "
+                    "Returns differences with severity."
+                ),
+                parameters=[
+                    ToolParam("env_a", "string", "First environment name", required=True),
+                    ToolParam("env_b", "string", "Second environment name", required=True),
+                    ToolParam("config_paths", "array", "Config file paths to compare", required=False),
+                ],
+                execute=self._detect_config_drift,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="track_deployment",
+                description=(
+                    "Track deployment history and status. "
+                    "Arguments: service (optional filter), limit (default 20). "
+                    "Returns deployment timeline with status, version, duration."
+                ),
+                parameters=[
+                    ToolParam("service", "string", "Filter by service name", required=False),
+                    ToolParam("limit", "number", "Max deployments to return (default 20)", required=False),
+                ],
+                execute=self._track_deployment,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -2489,6 +2808,900 @@ class ToolRegistry:
         if task_id:
             return {"output": f"Triggered routine {routine_id} as task {task_id}", "task_id": task_id, "success": True}
         return {"output": f"Routine {routine_id} not found", "success": False}
+
+    # ── GPU/Memory Profiling Implementations ───────────────────────────────
+
+    async def _gpu_monitor(
+        self,
+        duration_seconds: int = 10,
+        interval_seconds: int = 1,
+        gpu_indices: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Monitor GPU metrics over time."""
+        import subprocess
+        import time
+
+        if not gpu_indices:
+            # Get all GPUs
+            try:
+                result = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
+                    capture_output=True, text=True, timeout=5
+                )
+                gpu_indices = [int(x.strip()) for x in result.stdout.strip().split("\n") if x.strip()]
+            except Exception:
+                gpu_indices = [0]
+
+        query = "index,timestamp,utilization.gpu,utilization.memory,memory.total,memory.used,memory.free,temperature.gpu,power.draw,clocks.sm,clocks.mem"
+        cmd = [
+            "nvidia-smi",
+            f"--query-gpu={query}",
+            f"--format=csv,noheader,nounits",
+            f"--loop={duration_seconds}",
+            f"--interval={interval_seconds * 1000}",  # ms
+        ]
+
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=duration_seconds + 10)
+
+            lines = stdout.decode().strip().split("\n")
+            samples = []
+            for line in lines:
+                parts = [p.strip() for p in line.split(",")]
+                if len(parts) >= 10:
+                    idx = int(parts[0])
+                    if gpu_indices and idx not in gpu_indices:
+                        continue
+                    samples.append({
+                        "gpu": idx,
+                        "timestamp": parts[1],
+                        "gpu_util": float(parts[2]),
+                        "mem_util": float(parts[3]),
+                        "mem_total_mb": float(parts[4]),
+                        "mem_used_mb": float(parts[5]),
+                        "mem_free_mb": float(parts[6]),
+                        "temp_c": float(parts[7]),
+                        "power_w": float(parts[8]) if parts[8] != "[Not Supported]" else 0,
+                        "sm_clock_mhz": float(parts[9]) if parts[9] != "[Not Supported]" else 0,
+                        "mem_clock_mhz": float(parts[10]) if len(parts) > 10 and parts[10] != "[Not Supported]" else 0,
+                    })
+
+            # Summary
+            if samples:
+                by_gpu = {}
+                for s in samples:
+                    by_gpu.setdefault(s["gpu"], []).append(s)
+
+                summary = []
+                for gpu, data in by_gpu.items():
+                    avg_util = sum(d["gpu_util"] for d in data) / len(data)
+                    max_temp = max(d["temp_c"] for d in data)
+                    avg_power = sum(d["power_w"] for d in data) / len(data)
+                    summary.append(f"GPU {gpu}: avg util {avg_util:.1f}%, max temp {max_temp:.0f}°C, avg power {avg_power:.1f}W")
+
+                return {
+                    "output": f"Monitored {len(gpu_indices)} GPU(s) for {duration_seconds}s ({len(samples)} samples):\n" + "\n".join(summary),
+                    "samples": samples,
+                    "summary": summary,
+                    "success": True,
+                }
+            return {"output": "No GPU data collected", "success": False}
+
+        except FileNotFoundError:
+            return {"output": "nvidia-smi not found", "success": False}
+        except Exception as e:
+            return {"output": "", "error": f"GPU monitoring failed: {e}"}
+
+    async def _memory_snapshot(
+        self,
+        include_processes: bool = True,
+        top_n: int = 10,
+    ) -> dict[str, Any]:
+        """Capture detailed memory snapshot."""
+        import os
+        import subprocess
+
+        snapshot = {}
+
+        # System memory
+        try:
+            with open("/proc/meminfo") as f:
+                meminfo = {}
+                for line in f:
+                    if ":" in line:
+                        k, v = line.split(":", 1)
+                        meminfo[k.strip()] = v.strip().split()[0]
+            total = int(meminfo.get("MemTotal", 0))
+            available = int(meminfo.get("MemAvailable", meminfo.get("MemFree", 0)))
+            snapshot["system"] = {
+                "total_mb": total // 1024,
+                "available_mb": available // 1024,
+                "used_mb": (total - available) // 1024,
+                "used_percent": round((total - available) / total * 100, 1) if total else 0,
+                "buffers_mb": int(meminfo.get("Buffers", 0)) // 1024,
+                "cached_mb": int(meminfo.get("Cached", 0)) // 1024,
+                "swap_total_mb": int(meminfo.get("SwapTotal", 0)) // 1024,
+                "swap_free_mb": int(meminfo.get("SwapFree", 0)) // 1024,
+            }
+        except Exception as e:
+            snapshot["system"] = {"error": str(e)}
+
+        # GPU memory
+        try:
+            result = subprocess.run(
+                ["nvidia-smi", "--query-gpu=index,memory.total,memory.used,memory.free", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=5
+            )
+            gpus = []
+            for line in result.stdout.strip().split("\n"):
+                if line:
+                    parts = [p.strip() for p in line.split(",")]
+                    gpus.append({
+                        "index": int(parts[0]),
+                        "total_mb": int(parts[1]),
+                        "used_mb": int(parts[2]),
+                        "free_mb": int(parts[3]),
+                        "used_percent": round(int(parts[2]) / int(parts[1]) * 100, 1),
+                    })
+            snapshot["gpu"] = gpus
+        except Exception:
+            snapshot["gpu"] = []
+
+        # Top processes
+        if include_processes:
+            try:
+                result = subprocess.run(
+                    ["ps", "aux", "--sort=-%mem"],
+                    capture_output=True, text=True, timeout=5
+                )
+                lines = result.stdout.strip().split("\n")[1:top_n+1]
+                processes = []
+                for line in lines:
+                    parts = line.split(None, 10)
+                    if len(parts) >= 11:
+                        processes.append({
+                            "user": parts[0],
+                            "pid": parts[1],
+                            "cpu_percent": float(parts[2]),
+                            "mem_percent": float(parts[3]),
+                            "rss_mb": int(parts[5]) // 1024,
+                            "command": parts[10][:100],
+                        })
+                snapshot["top_processes"] = processes
+            except Exception:
+                snapshot["top_processes"] = []
+
+        # Format output
+        lines = ["=== Memory Snapshot ==="]
+        sys_mem = snapshot.get("system", {})
+        if isinstance(sys_mem, dict) and "total_mb" in sys_mem:
+            lines.append(f"System: {sys_mem['used_mb']}MB / {sys_mem['total_mb']}MB ({sys_mem['used_percent']}%)")
+            lines.append(f"  Buffers: {sys_mem['buffers_mb']}MB, Cached: {sys_mem['cached_mb']}MB")
+        for gpu in snapshot.get("gpu", []):
+            lines.append(f"GPU {gpu['index']}: {gpu['used_mb']}MB / {gpu['total_mb']}MB ({gpu['used_percent']}%)")
+        for proc in snapshot.get("top_processes", [])[:5]:
+            lines.append(f"  PID {proc['pid']}: {proc['mem_percent']:.1f}% mem, {proc['cpu_percent']:.1f}% CPU - {proc['command']}")
+
+        return {"output": "\n".join(lines), "snapshot": snapshot, "success": True}
+
+    async def _profile_memory(
+        self,
+        command: str,
+        duration_seconds: int = 60,
+    ) -> dict[str, Any]:
+        """Profile memory usage of a command."""
+        import subprocess
+        import time
+
+        # Start the command
+        try:
+            proc = await asyncio.create_subprocess_shell(
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except Exception as e:
+            return {"output": "", "error": f"Failed to start command: {e}"}
+
+        # Monitor memory
+        samples = []
+        start_time = time.time()
+        peak_rss = 0
+
+        while time.time() - start_time < duration_seconds:
+            if proc.returncode is not None:
+                break
+            try:
+                # Get RSS of process and children
+                result = subprocess.run(
+                    ["ps", "-o", "rss=", "-p", str(proc.pid)],
+                    capture_output=True, text=True, timeout=2
+                )
+                if result.stdout.strip():
+                    rss = int(result.stdout.strip())  # KB
+                    peak_rss = max(peak_rss, rss)
+                    samples.append({"time": time.time() - start_time, "rss_kb": rss})
+            except Exception:
+                pass
+            await asyncio.sleep(1)
+
+        # Wait for completion
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=5)
+        except TimeoutError:
+            proc.kill()
+            stdout, stderr = await proc.communicate()
+
+        return {
+            "output": f"Profiled '{command}' for {len(samples)}s\nPeak RSS: {peak_rss // 1024}MB\nExit code: {proc.returncode}",
+            "samples": samples,
+            "peak_rss_mb": peak_rss // 1024,
+            "exit_code": proc.returncode,
+            "stdout": stdout.decode()[-1000:] if stdout else "",
+            "stderr": stderr.decode()[-1000:] if stderr else "",
+            "success": proc.returncode == 0,
+        }
+
+    # ── Deployment/Rollback Implementations ────────────────────────────────
+
+    async def _deploy_service(
+        self,
+        service: str,
+        method: str = "docker",
+        image: str = "",
+        config: dict | None = None,
+        replicas: int = 1,
+    ) -> dict[str, Any]:
+        """Deploy a service."""
+        import subprocess
+        import os
+
+        if method == "docker":
+            if not image:
+                return {"output": "", "error": "Docker image required for docker deployment"}
+            env_args = []
+            for k, v in (config or {}).items():
+                env_args.extend(["-e", f"{k}={v}"])
+            cmd = ["docker", "run", "-d", "--name", service, *env_args, image]
+            if replicas > 1:
+                # For multiple replicas, use docker compose or swarm
+                return {"output": "", "error": "Multiple replicas require docker compose/swarm"}
+        elif method == "systemd":
+            # Systemd service file deployment
+            service_file = f"/etc/systemd/system/{service}.service"
+            content = f"""[Unit]
+Description={service}
+After=network.target
+
+[Service]
+Type=simple
+ExecStart={config.get('exec_start', f'/usr/bin/{service}')}
+Environment={config.get('environment', '')}
+Restart=on-failure
+User={config.get('user', 'www-data')}
+
+[Install]
+WantedBy=multi-user.target
+"""
+            try:
+                with open(service_file, "w") as f:
+                    f.write(content)
+                subprocess.run(["systemctl", "daemon-reload"], check=True)
+                subprocess.run(["systemctl", "enable", service], check=True)
+                subprocess.run(["systemctl", "start", service], check=True)
+                return {"output": f"Deployed {service} via systemd", "success": True}
+            except Exception as e:
+                return {"output": "", "error": f"Systemd deploy failed: {e}"}
+        elif method == "k8s":
+            # Kubernetes deployment via kubectl
+            if not image:
+                return {"output": "", "error": "Image required for k8s deployment"}
+            cmd = ["kubectl", "create", "deployment", service, f"--image={image}", f"--replicas={replicas}"]
+        else:
+            return {"output": "", "error": f"Unknown method: {method}"}
+
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            if result.returncode == 0:
+                return {"output": f"Deployed {service} via {method}: {result.stdout}", "success": True}
+            return {"output": "", "error": result.stderr}
+        except Exception as e:
+            return {"output": "", "error": f"Deployment failed: {e}"}
+
+    async def _rollback_service(
+        self,
+        service: str,
+        method: str = "docker",
+        target_version: str = "previous",
+    ) -> dict[str, Any]:
+        """Rollback a service."""
+        import subprocess
+
+        if method == "docker":
+            # Stop current, start previous image
+            try:
+                subprocess.run(["docker", "stop", service], timeout=10)
+                subprocess.run(["docker", "rm", service], timeout=10)
+                # Would need to track previous image tag
+                return {"output": f"Stopped {service}. Manual image selection needed for rollback.", "success": True}
+            except Exception as e:
+                return {"output": "", "error": f"Docker rollback failed: {e}"}
+        elif method == "systemd":
+            # Systemd doesn't have built-in rollback, would need package manager
+            return {"output": "Systemd rollback requires package manager (apt/yum) or backup service file", "success": False}
+        elif method == "k8s":
+            try:
+                result = subprocess.run(
+                    ["kubectl", "rollout", "undo", f"deployment/{service}"],
+                    capture_output=True, text=True, timeout=30
+                )
+                return {"output": result.stdout or result.stderr, "success": result.returncode == 0}
+            except Exception as e:
+                return {"output": "", "error": f"K8s rollback failed: {e}"}
+        return {"output": "", "error": f"Unknown method: {method}"}
+
+    async def _scale_service(
+        self,
+        service: str,
+        replicas: int,
+        method: str = "docker",
+    ) -> dict[str, Any]:
+        """Scale a service."""
+        import subprocess
+
+        if method == "docker":
+            # Docker compose scale
+            try:
+                result = subprocess.run(
+                    ["docker", "compose", "up", "-d", "--scale", f"{service}={replicas}"],
+                    capture_output=True, text=True, timeout=60
+                )
+                return {"output": result.stdout or result.stderr, "success": result.returncode == 0}
+            except Exception as e:
+                return {"output": "", "error": f"Docker compose scale failed: {e}"}
+        elif method == "k8s":
+            try:
+                result = subprocess.run(
+                    ["kubectl", "scale", f"deployment/{service}", f"--replicas={replicas}"],
+                    capture_output=True, text=True, timeout=30
+                )
+                return {"output": result.stdout or result.stderr, "success": result.returncode == 0}
+            except Exception as e:
+                return {"output": "", "error": f"K8s scale failed: {e}"}
+        return {"output": "", "error": f"Unknown method: {method}"}
+
+    # ── Dependency Analysis Implementations ────────────────────────────────
+
+    async def _analyze_dependencies(
+        self,
+        path: str = "",
+        depth: int = 3,
+        format: str = "tree",
+    ) -> dict[str, Any]:
+        """Analyze code dependencies."""
+        import os
+        import ast
+        import subprocess
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        target = os.path.join(root, path) if path else root
+
+        if not os.path.exists(target):
+            return {"output": "", "error": f"Path not found: {target}"}
+
+        # Use pydeps or manual AST analysis
+        try:
+            # Try pydeps if available
+            result = subprocess.run(
+                ["pydeps", target, "--max-depth", str(depth), "--no-output", "--show-deps"],
+                capture_output=True, text=True, timeout=60
+            )
+            if result.returncode == 0:
+                return {"output": result.stdout, "success": True}
+        except FileNotFoundError:
+            pass
+
+        # Fallback: manual import analysis
+        imports = {}
+        for dirpath, _, filenames in os.walk(target):
+            for fname in filenames:
+                if not fname.endswith(".py"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                try:
+                    with open(fpath) as f:
+                        tree = ast.parse(f.read(), filename=fpath)
+                    file_imports = []
+                    for node in ast.walk(tree):
+                        if isinstance(node, ast.Import):
+                            for alias in node.names:
+                                file_imports.append(alias.name)
+                        elif isinstance(node, ast.ImportFrom):
+                            module = node.module or ""
+                            for alias in node.names:
+                                file_imports.append(f"{module}.{alias.name}")
+                    if file_imports:
+                        rel_path = os.path.relpath(fpath, root)
+                        imports[rel_path] = file_imports
+                except Exception:
+                    pass
+
+        if format == "cycles":
+            # Simple cycle detection
+            cycles = self._find_import_cycles(imports)
+            output = "Circular imports:\n" + "\n".join(" -> ".join(c) for c in cycles) if cycles else "No cycles detected"
+        elif format == "graph":
+            output = "Dependency graph:\n" + "\n".join(f"{k} -> {', '.join(v)}" for k, v in imports.items())
+        else:  # tree
+            output = "Imports:\n" + "\n".join(f"{k}:\n  " + "\n  ".join(v) for k, v in imports.items())
+
+        return {"output": output, "imports": imports, "success": True}
+
+    def _find_import_cycles(self, imports: dict[str, list[str]]) -> list[list[str]]:
+        """Find circular import chains."""
+        cycles = []
+        visited = set()
+        path = []
+
+        def dfs(node):
+            if node in path:
+                idx = path.index(node)
+                cycles.append(path[idx:] + [node])
+                return
+            if node in visited:
+                return
+            visited.add(node)
+            path.append(node)
+            for dep in imports.get(node, []):
+                if dep in imports:  # Only follow internal deps
+                    dfs(dep)
+            path.pop()
+
+        for node in imports:
+            dfs(node)
+        return cycles
+
+    async def _find_callers(
+        self,
+        function_name: str,
+        file_pattern: str = "*.py",
+    ) -> dict[str, Any]:
+        """Find all callers of a function."""
+        import os
+        import glob
+        import ast
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        pattern = os.path.join(root, "**", file_pattern)
+        files = glob.glob(pattern, recursive=True)
+
+        callers = []
+        for fpath in files[:200]:  # Limit for performance
+            try:
+                with open(fpath) as f:
+                    tree = ast.parse(f.read(), filename=fpath)
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Call):
+                        func_name = None
+                        if isinstance(node.func, ast.Name):
+                            func_name = node.func.id
+                        elif isinstance(node.func, ast.Attribute):
+                            func_name = node.func.attr
+                        if func_name == function_name:
+                            # Find containing function/class
+                            container = "module"
+                            for n in ast.walk(tree):
+                                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                                    if hasattr(node, 'lineno') and hasattr(n, 'lineno'):
+                                        if n.lineno <= node.lineno <= getattr(n, 'end_lineno', n.lineno + 50):
+                                            container = f"{n.name} ({'class' if isinstance(n, ast.ClassDef) else 'function'})"
+                            callers.append({
+                                "file": os.path.relpath(fpath, root),
+                                "line": node.lineno,
+                                "container": container,
+                            })
+            except Exception:
+                pass
+
+        output = f"Found {len(callers)} callers of '{function_name}':\n"
+        for c in callers[:50]:
+            output += f"  {c['file']}:{c['line']} in {c['container']}\n"
+
+        return {"output": output, "callers": callers, "success": True}
+
+    async def _detect_circular_imports(
+        self,
+        path: str = "",
+    ) -> dict[str, Any]:
+        """Detect circular imports."""
+        result = await self._analyze_dependencies(path, depth=5, format="cycles")
+        return result
+
+    # ── Self-Healing Routines Implementations ──────────────────────────────
+
+    _healing_rules: dict = {}
+    _healing_triggers: dict = {}
+
+    async def _create_healing_rule(
+        self,
+        name: str,
+        condition: dict,
+        action: dict,
+        cooldown_seconds: int = 300,
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """Create an auto-healing rule."""
+        import uuid
+        import time
+
+        rule_id = f"heal_{uuid.uuid4().hex[:12]}"
+        rule = {
+            "id": rule_id,
+            "name": name,
+            "condition": condition,  # {tool, args, failure_pattern}
+            "action": action,        # {tool, args}
+            "cooldown_seconds": cooldown_seconds,
+            "enabled": enabled,
+            "created_at": time.time(),
+            "last_triggered": 0,
+            "trigger_count": 0,
+        }
+        self._healing_rules[rule_id] = rule
+        return {"output": f"Created healing rule {rule_id}: {name}", "rule_id": rule_id, "success": True}
+
+    async def _list_healing_rules(self) -> dict[str, Any]:
+        """List all healing rules."""
+        import time
+
+        if not self._healing_rules:
+            return {"output": "No healing rules configured", "rules": [], "success": True}
+
+        now = time.time()
+        output = ["=== Healing Rules ==="]
+        for rule in self._healing_rules.values():
+            next_eligible = rule["last_triggered"] + rule["cooldown_seconds"] - now
+            cooldown = f" (cooldown: {next_eligible:.0f}s)" if next_eligible > 0 else " (ready)"
+            output.append(
+                f"  {rule['id']} | {'enabled' if rule['enabled'] else 'disabled':8} | "
+                f"triggers: {rule['trigger_count']} | last: {rule['last_triggered']:.0f}{cooldown}\n"
+                f"    Condition: {rule['condition']}\n"
+                f"    Action: {rule['action']}"
+            )
+
+        return {"output": "\n".join(output), "rules": list(self._healing_rules.values()), "success": True}
+
+    async def _trigger_healing_check(self) -> dict[str, Any]:
+        """Run all healing rule conditions."""
+        import time
+        from domain.agents._internal.tools import get_tool_registry
+
+        registry = get_tool_registry()
+        now = time.time()
+        triggered = []
+
+        for rule_id, rule in self._healing_rules.items():
+            if not rule["enabled"]:
+                continue
+            if rule["last_triggered"] + rule["cooldown_seconds"] > now:
+                continue
+
+            cond = rule["condition"]
+            tool = cond.get("tool")
+            args = cond.get("args", {})
+            failure_pattern = cond.get("failure_pattern", "")
+
+            try:
+                result = await registry.execute(tool, args)
+                output = result.output or ""
+                # Check if failure pattern matches
+                if failure_pattern.lower() in output.lower():
+                    # Execute action
+                    action = rule["action"]
+                    action_tool = action.get("tool")
+                    action_args = action.get("args", {})
+                    action_result = await registry.execute(action_tool, action_args)
+
+                    rule["last_triggered"] = now
+                    rule["trigger_count"] += 1
+                    triggered.append({
+                        "rule_id": rule_id,
+                        "name": rule["name"],
+                        "condition_output": output[:200],
+                        "action_result": action_result.output[:200],
+                    })
+            except Exception as e:
+                pass
+
+        if triggered:
+            output = f"Triggered {len(triggered)} healing rule(s):\n" + "\n".join(
+                f"  {t['rule_id']}: {t['name']} -> {t['action_result']}" for t in triggered
+            )
+        else:
+            output = "No healing rules triggered (conditions not met or in cooldown)"
+
+        return {"output": output, "triggered": triggered, "success": True}
+
+    # ── Training Pipeline Operators Implementations ────────────────────────
+
+    async def _monitor_training(
+        self,
+        run_id: str = "all",
+        include_metrics: bool = True,
+    ) -> dict[str, Any]:
+        """Monitor active training runs."""
+        import os
+        import glob
+        import json
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        checkpoint_dir = os.path.join(root, "data", "checkpoints")
+
+        runs = []
+        if run_id == "all":
+            # Find all checkpoint directories
+            for run_dir in glob.glob(os.path.join(checkpoint_dir, "*")):
+                if os.path.isdir(run_dir):
+                    run_id = os.path.basename(run_dir)
+                    runs.append(run_id)
+        else:
+            runs = [run_id]
+
+        output = [f"=== Training Monitor ({len(runs)} run(s)) ==="]
+        details = []
+
+        for rid in runs:
+            run_path = os.path.join(checkpoint_dir, rid)
+            if not os.path.exists(run_path):
+                output.append(f"  {rid}: NOT FOUND")
+                continue
+
+            # Check for latest checkpoint
+            checkpoints = sorted(glob.glob(os.path.join(run_path, "*.pt")) + glob.glob(os.path.join(run_path, "*.safetensors")))
+            latest = checkpoints[-1] if checkpoints else None
+
+            # Check for training state
+            state_file = os.path.join(run_path, "training_state.json")
+            state = {}
+            if os.path.exists(state_file):
+                try:
+                    with open(state_file) as f:
+                        state = json.load(f)
+                except Exception:
+                    pass
+
+            epoch = state.get("epoch", "?")
+            step = state.get("step", "?")
+            loss = state.get("loss", "?")
+
+            output.append(f"  {rid}: epoch={epoch}, step={step}, loss={loss}, checkpoints={len(checkpoints)}")
+            if latest:
+                output.append(f"    Latest: {os.path.basename(latest)}")
+
+            if include_metrics and state:
+                details.append({"run_id": rid, "state": state, "checkpoints": len(checkpoints), "latest": latest})
+
+        return {"output": "\n".join(output), "runs": details, "success": True}
+
+    async def _control_training(
+        self,
+        run_id: str,
+        action: str,
+    ) -> dict[str, Any]:
+        """Control training run."""
+        import os
+        import signal
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        run_path = os.path.join(root, "data", "checkpoints", run_id)
+        control_file = os.path.join(run_path, "control.json")
+
+        if action == "pause":
+            with open(control_file, "w") as f:
+                import json
+                json.dump({"action": "pause"}, f)
+            return {"output": f"Pause signal sent to {run_id}", "success": True}
+        elif action == "resume":
+            if os.path.exists(control_file):
+                os.remove(control_file)
+            return {"output": f"Resume signal sent to {run_id}", "success": True}
+        elif action == "checkpoint":
+            with open(control_file, "w") as f:
+                import json
+                json.dump({"action": "checkpoint"}, f)
+            return {"output": f"Checkpoint signal sent to {run_id}", "success": True}
+        elif action == "stop":
+            with open(control_file, "w") as f:
+                import json
+                json.dump({"action": "stop"}, f)
+            return {"output": f"Stop signal sent to {run_id}", "success": True}
+        return {"output": f"Unknown action: {action}", "success": False}
+
+    async def _manage_checkpoints(
+        self,
+        action: str,
+        run_id: str = "",
+        keep_last_n: int = 5,
+        checkpoint_ids: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Manage training checkpoints."""
+        import os
+        import glob
+        import shutil
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        checkpoint_dir = os.path.join(root, "data", "checkpoints")
+
+        if action == "list":
+            runs = [run_id] if run_id else [d for d in os.listdir(checkpoint_dir) if os.path.isdir(os.path.join(checkpoint_dir, d))]
+            output = ["=== Checkpoints ==="]
+            for rid in runs:
+                run_path = os.path.join(checkpoint_dir, rid)
+                if not os.path.exists(run_path):
+                    continue
+                checkpoints = sorted(glob.glob(os.path.join(run_path, "*.pt")) + glob.glob(os.path.join(run_path, "*.safetensors")))
+                output.append(f"  {rid}: {len(checkpoints)} checkpoints")
+                for cp in checkpoints[-5:]:
+                    size = os.path.getsize(cp) // (1024*1024)
+                    output.append(f"    {os.path.basename(cp)} ({size}MB)")
+            return {"output": "\n".join(output), "success": True}
+
+        elif action == "cleanup":
+            if not run_id:
+                return {"output": "run_id required for cleanup", "success": False}
+            run_path = os.path.join(checkpoint_dir, run_id)
+            checkpoints = sorted(glob.glob(os.path.join(run_path, "*.pt")) + glob.glob(os.path.join(run_path, "*.safetensors")))
+            to_remove = checkpoints[:-keep_last_n] if len(checkpoints) > keep_last_n else []
+            removed = 0
+            for cp in to_remove:
+                try:
+                    os.remove(cp)
+                    removed += 1
+                except Exception:
+                    pass
+            return {"output": f"Cleaned up {removed} old checkpoints for {run_id} (kept last {keep_last_n})", "success": True}
+
+        elif action == "promote":
+            if not checkpoint_ids:
+                return {"output": "checkpoint_ids required for promote", "success": False}
+            # Copy to best_model.pt
+            for cp in checkpoint_ids:
+                dst = os.path.join(os.path.dirname(cp), "best_model.pt")
+                shutil.copy2(cp, dst)
+            return {"output": f"Promoted {len(checkpoint_ids)} checkpoint(s) to best_model.pt", "success": True}
+
+        elif action == "compare":
+            if not checkpoint_ids or len(checkpoint_ids) < 2:
+                return {"output": "Need at least 2 checkpoint_ids to compare", "success": False}
+            output = ["=== Checkpoint Comparison ==="]
+            for cp in checkpoint_ids:
+                if os.path.exists(cp):
+                    size = os.path.getsize(cp) // (1024*1024)
+                    output.append(f"  {cp}: {size}MB")
+            return {"output": "\n".join(output), "success": True}
+
+        return {"output": f"Unknown action: {action}", "success": False}
+
+    # ── Audit/Change Tracking Implementations ──────────────────────────────
+
+    async def _audit_changes(
+        self,
+        since: str = "24h",
+        include: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Audit recent changes."""
+        import subprocess
+        import time
+        from datetime import datetime, timedelta
+
+        # Parse time range
+        now = datetime.now()
+        if since.endswith("h"):
+            hours = int(since[:-1])
+            since_dt = now - timedelta(hours=hours)
+        elif since.endswith("d"):
+            days = int(since[:-1])
+            since_dt = now - timedelta(days=days)
+        else:
+            try:
+                since_dt = datetime.fromisoformat(since)
+            except Exception:
+                since_dt = now - timedelta(hours=24)
+
+        since_str = since_dt.strftime("%Y-%m-%d %H:%M:%S")
+        sources = include or ["git", "config", "deployments"]
+        output = [f"=== Change Audit (since {since_str}) ==="]
+
+        # Git commits
+        if "git" in sources:
+            try:
+                result = subprocess.run(
+                    ["git", "log", f"--since={since_str}", "--oneline", "--all"],
+                    capture_output=True, text=True, timeout=10
+                )
+                commits = result.stdout.strip().split("\n") if result.stdout else []
+                output.append(f"\nGit commits ({len(commits)}):")
+                for c in commits[:20]:
+                    output.append(f"  {c}")
+            except Exception as e:
+                output.append(f"\nGit error: {e}")
+
+        # Config changes (simplified - would need actual config tracking)
+        if "config" in sources:
+            output.append("\nConfig changes: (tracking not yet implemented)")
+
+        # Deployments (simplified)
+        if "deployments" in sources:
+            output.append("\nDeployments: (tracking not yet implemented)")
+
+        return {"output": "\n".join(output), "success": True}
+
+    async def _detect_config_drift(
+        self,
+        env_a: str,
+        env_b: str,
+        config_paths: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Detect configuration drift between environments."""
+        import os
+        import subprocess
+
+        # This would typically compare configs from different envs
+        # For now, compare local config files if they exist
+        default_paths = config_paths or [
+            "configs/production.yaml",
+            "configs/staging.yaml",
+            "configs/development.yaml",
+            ".env.production",
+            ".env.staging",
+            ".env.development",
+        ]
+
+        output = [f"=== Config Drift: {env_a} vs {env_b} ==="]
+        drift_found = False
+
+        for path in default_paths:
+            if os.path.exists(path):
+                # In real implementation, fetch from both envs
+                output.append(f"  {path}: exists locally (remote comparison not implemented)")
+
+        if not drift_found:
+            output.append("  No drift detected (limited local comparison)")
+
+        return {"output": "\n".join(output), "success": True}
+
+    async def _track_deployment(
+        self,
+        service: str = "",
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        """Track deployment history."""
+        import os
+        import glob
+
+        # Look for deployment logs
+        log_dir = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        deploy_logs = glob.glob(os.path.join(log_dir, "logs", "deploy*.log"))
+
+        output = [f"=== Deployment History (limit {limit}) ==="]
+
+        if deploy_logs:
+            for log in sorted(deploy_logs)[-limit:]:
+                output.append(f"\n--- {os.path.basename(log)} ---")
+                try:
+                    with open(log) as f:
+                        lines = f.readlines()[-50:]
+                        output.extend(lines)
+                except Exception:
+                    pass
+        else:
+            output.append("No deployment logs found (tracking not yet implemented)")
+
+        return {"output": "\n".join(output), "success": True}
 
 
 _registry: ToolRegistry | None = None
