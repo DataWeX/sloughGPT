@@ -146,7 +146,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="run_code",
+                name="model.execute",
                 description="Execute Python or shell code safely",
                 parameters=[
                     ToolParam("language", "string", "Code language: python or bash", required=True),
@@ -232,7 +232,7 @@ class ToolRegistry:
         # model-driven, not a pattern table).
         self.register(
             ToolSpec(
-                name="image_gen",
+                name="model.generate_image",
                 description=(
                     "Generate an image from a text description and attach it to the reply. "
                     "Arguments: prompt (required — what to depict), style (optional — "
@@ -857,7 +857,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="scale_service",
+                name="operate.scale",
                 description=(
                     "Scale a service up/down. "
                     "Arguments: service (service name), replicas (target count), method ('docker', 'k8s'). "
@@ -876,7 +876,7 @@ class ToolRegistry:
         # ── Dependency Analysis ─────────────────────────────────────────────
         self.register(
             ToolSpec(
-                name="analyze_dependencies",
+                name="compute.analyze_dependencies",
                 description=(
                     "Analyze code dependencies: imports, call graphs, circular deps. "
                     "Arguments: path (directory to analyze), depth (max depth, default 3), "
@@ -894,7 +894,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="find_callers",
+                name="compute.find_callers",
                 description=(
                     "Find all callers of a function/method across the codebase. "
                     "Arguments: function_name (name to search for), file_pattern (optional filter). "
@@ -911,7 +911,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="detect_circular_imports",
+                name="compute.detect_circular_imports",
                 description=(
                     "Detect circular import chains in Python codebase. "
                     "Arguments: path (directory to scan). Returns list of cycles with files involved."
@@ -927,7 +927,7 @@ class ToolRegistry:
         # ── Self-Healing Routines ──────────────────────────────────────────
         self.register(
             ToolSpec(
-                name="create_healing_rule",
+                name="operate.heal_rule",
                 description=(
                     "Create an auto-healing rule: when condition matches, execute action. "
                     "Arguments: name, condition (tool + args + expected_failure_pattern), "
@@ -948,7 +948,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="list_healing_rules",
+                name="operate.heal_rules",
                 description=(
                     "List all auto-healing rules with status. "
                     "Returns rule_id, name, condition, action, last_triggered, trigger_count, enabled."
@@ -961,7 +961,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="trigger_healing_check",
+                name="operate.heal",
                 description=(
                     "Manually run all healing rule conditions and execute matching actions. "
                     "Returns which rules triggered and their results."
@@ -975,7 +975,7 @@ class ToolRegistry:
         # ── Training Pipeline Operators ────────────────────────────────────
         self.register(
             ToolSpec(
-                name="monitor_training",
+                name="operate.monitor",
                 description=(
                     "Monitor active training runs: progress, loss, GPU, checkpoints. "
                     "Arguments: run_id (specific run or 'all'), include_metrics (bool). "
@@ -992,7 +992,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="control_training",
+                name="compute.control",
                 description=(
                     "Control training run: pause, resume, checkpoint, stop. "
                     "Arguments: run_id, action ('pause', 'resume', 'checkpoint', 'stop'). "
@@ -1009,7 +1009,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="manage_checkpoints",
+                name="compute.checkpoints",
                 description=(
                     "Manage training checkpoints: list, cleanup, promote, compare. "
                     "Arguments: action ('list', 'cleanup', 'promote', 'compare'), "
@@ -1030,7 +1030,7 @@ class ToolRegistry:
         # ── Audit/Change Tracking ──────────────────────────────────────────
         self.register(
             ToolSpec(
-                name="audit_changes",
+                name="operate.audit",
                 description=(
                     "Audit recent changes: git commits, config changes, deployments. "
                     "Arguments: since (ISO timestamp or '24h'), include (git, config, deployments). "
@@ -1047,7 +1047,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="detect_config_drift",
+                name="operate.drift",
                 description=(
                     "Detect configuration drift between environments. "
                     "Arguments: env_a (e.g. 'prod'), env_b (e.g. 'staging'), config_paths (list). "
@@ -1065,7 +1065,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="track_deployment",
+                name="operate.deployments",
                 description=(
                     "Track deployment history and status. "
                     "Arguments: service (optional filter), limit (default 20). "
