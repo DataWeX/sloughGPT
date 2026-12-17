@@ -517,6 +517,108 @@ class ToolRegistry:
                 auth_scope="operator",
             )
         )
+        # ── System diagnostics (operator tier) ─────────────────────────────
+        self.register(
+            ToolSpec(
+                name="system_health",
+                description=(
+                    "Check system health: CPU, memory, disk, GPU, load average. "
+                    "Returns structured metrics for diagnosing resource issues."
+                ),
+                parameters=[
+                    ToolParam("include_gpu", "boolean", "Include GPU info (nvidia-smi), default true", required=False),
+                ],
+                execute=self._system_health,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="read_logs",
+                description=(
+                    "Read recent log files from common locations. "
+                    "Arguments: source (service name: 'api', 'training', 'nginx', 'system', 'docker', or a file path), "
+                    "lines (number of lines, default 100), follow (bool, default false). "
+                    "Returns recent log entries."
+                ),
+                parameters=[
+                    ToolParam("source", "string", "Log source: 'api', 'training', 'nginx', 'system', 'docker', or file path", required=True),
+                    ToolParam("lines", "number", "Number of lines to read (default 100)", required=False),
+                    ToolParam("follow", "boolean", "Follow/tail the log (blocks until timeout)", required=False),
+                ],
+                execute=self._read_logs,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="check_services",
+                description=(
+                    "Check status of key services: API server, database, redis, workers, GPU processes. "
+                    "Returns service status, uptime, and any errors."
+                ),
+                parameters=[
+                    ToolParam("services", "array", "Specific services to check (default: all known)", required=False),
+                ],
+                execute=self._check_services,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="analyze_failure",
+                description=(
+                    "Analyze a test failure, build error, or crash log and suggest fixes. "
+                    "Arguments: error_text (the error/output to analyze), context (optional context like 'pytest', 'build', 'runtime'). "
+                    "Returns likely causes and suggested fixes based on pattern matching."
+                ),
+                parameters=[
+                    ToolParam("error_text", "string", "The error message, traceback, or log output to analyze", required=True),
+                    ToolParam("context", "string", "Context: 'pytest', 'build', 'runtime', 'import', 'memory', 'gpu'", required=False),
+                ],
+                execute=self._analyze_failure,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="process_inspect",
+                description=(
+                    "Inspect running processes: find by name/port, check resource usage, see command lines. "
+                    "Arguments: pattern (process name or port to search for), detail (bool, default false for full cmdline)."
+                ),
+                parameters=[
+                    ToolParam("pattern", "string", "Process name, command substring, or port number to search for", required=True),
+                    ToolParam("detail", "boolean", "Include full command line and environment (default false)", required=False),
+                ],
+                execute=self._process_inspect,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="network_check",
+                description=(
+                    "Check network connectivity: DNS, ports, HTTP endpoints, latency. "
+                    "Arguments: host (target host), port (target port), http_path (optional HTTP path to test). "
+                    "Returns connectivity status and timing."
+                ),
+                parameters=[
+                    ToolParam("host", "string", "Target hostname or IP", required=True),
+                    ToolParam("port", "number", "Target port", required=False),
+                    ToolParam("http_path", "string", "Optional HTTP path for GET request (e.g. '/health')", required=False),
+                    ToolParam("timeout", "number", "Timeout in seconds (default 10)", required=False),
+                ],
+                execute=self._network_check,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -1426,6 +1528,421 @@ class ToolRegistry:
             return {"output": "", "error": f"Command timed out ({timeout}s)"}
         except Exception as e:
             return {"output": "", "error": str(e)}
+
+    # ── System diagnostics implementations ────────────────────────────────
+
+    async def _system_health(self, include_gpu: bool = True) -> dict[str, Any]:
+        """Check system health: CPU, memory, disk, GPU, load average."""
+        import os
+        import subprocess
+
+        health = {}
+
+        # CPU
+        try:
+            with open("/proc/loadavg") as f:
+                load = f.read().strip().split()[:3]
+            health["load_average"] = {"1m": load[0], "5m": load[1], "15m": load[2]}
+        except Exception:
+            health["load_average"] = "unavailable"
+
+        # CPU count
+        try:
+            health["cpu_count"] = os.cpu_count()
+        except Exception:
+            health["cpu_count"] = "unavailable"
+
+        # Memory
+        try:
+            with open("/proc/meminfo") as f:
+                meminfo = {}
+                for line in f:
+                    if ":" in line:
+                        k, v = line.split(":", 1)
+                        meminfo[k.strip()] = v.strip().split()[0]
+            total = int(meminfo.get("MemTotal", 0))
+            available = int(meminfo.get("MemAvailable", meminfo.get("MemFree", 0)))
+            health["memory"] = {
+                "total_mb": total // 1024,
+                "available_mb": available // 1024,
+                "used_mb": (total - available) // 1024,
+                "used_percent": round((total - available) / total * 100, 1) if total else 0,
+            }
+        except Exception:
+            health["memory"] = "unavailable"
+
+        # Disk
+        try:
+            root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+            stat = os.statvfs(root)
+            total = stat.f_blocks * stat.f_frsize
+            free = stat.f_bavail * stat.f_frsize
+            health["disk"] = {
+                "total_gb": round(total / 1e9, 1),
+                "free_gb": round(free / 1e9, 1),
+                "used_percent": round((total - free) / total * 100, 1),
+            }
+        except Exception:
+            health["disk"] = "unavailable"
+
+        # GPU
+        if include_gpu:
+            try:
+                result = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=index,name,memory.total,memory.used,memory.free,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=5
+                )
+                if result.returncode == 0:
+                    gpus = []
+                    for line in result.stdout.strip().split("\n"):
+                        parts = [p.strip() for p in line.split(",")]
+                        gpus.append({
+                            "index": int(parts[0]),
+                            "name": parts[1],
+                            "memory_total_mb": int(parts[2]),
+                            "memory_used_mb": int(parts[3]),
+                            "memory_free_mb": int(parts[4]),
+                            "utilization_percent": int(parts[5]),
+                            "temperature_c": int(parts[6]),
+                        })
+                    health["gpu"] = gpus
+                else:
+                    health["gpu"] = "nvidia-smi failed or no GPU"
+            except FileNotFoundError:
+                health["gpu"] = "nvidia-smi not found"
+            except Exception as e:
+                health["gpu"] = f"error: {e}"
+
+        # Format output
+        lines = ["=== System Health ==="]
+        lines.append(f"Load: {health.get('load_average', 'N/A')}")
+        lines.append(f"CPUs: {health.get('cpu_count', 'N/A')}")
+        mem = health.get("memory", {})
+        if isinstance(mem, dict):
+            lines.append(f"Memory: {mem['used_mb']}MB / {mem['total_mb']}MB ({mem['used_percent']}%)")
+        disk = health.get("disk", {})
+        if isinstance(disk, dict):
+            lines.append(f"Disk: {disk['used_percent']}% used ({disk['free_gb']}GB free of {disk['total_gb']}GB)")
+        gpu = health.get("gpu")
+        if isinstance(gpu, list):
+            for g in gpu:
+                lines.append(f"GPU {g['index']} ({g['name']}): {g['memory_used_mb']}/{g['memory_total_mb']}MB ({g['utilization_percent']}%), {g['temperature_c']}°C")
+        else:
+            lines.append(f"GPU: {gpu}")
+
+        return {"output": "\n".join(lines), "health": health, "success": True}
+
+    async def _read_logs(
+        self,
+        source: str,
+        lines: int = 100,
+        follow: bool = False,
+    ) -> dict[str, Any]:
+        """Read recent log files from common locations."""
+        import os
+        import subprocess
+
+        # Known log sources
+        log_paths = {
+            "api": ["/var/log/sloughgpt/api.log", "/workspace/sloughgpt/logs/api.log", "./logs/api.log"],
+            "training": ["/var/log/sloughgpt/training.log", "/workspace/sloughgpt/logs/training.log", "./logs/training.log"],
+            "nginx": ["/var/log/nginx/access.log", "/var/log/nginx/error.log"],
+            "system": ["/var/log/syslog", "/var/log/messages"],
+            "docker": ["docker"],  # special: use docker logs
+        }
+
+        if source in log_paths:
+            paths = log_paths[source]
+        else:
+            # Treat as file path
+            paths = [source]
+
+        output_lines = []
+        for path in paths:
+            if source == "docker":
+                # docker logs - special handling
+                try:
+                    result = subprocess.run(
+                        ["docker", "logs", "--tail", str(lines), "sloughgpt-api"],
+                        capture_output=True, text=True, timeout=10
+                    )
+                    if result.stdout:
+                        output_lines.append(f"=== docker logs sloughgpt-api ===\n{result.stdout}")
+                    if result.stderr:
+                        output_lines.append(f"=== docker logs sloughgpt-api (stderr) ===\n{result.stderr}")
+                except Exception as e:
+                    output_lines.append(f"docker logs failed: {e}")
+                continue
+
+            if os.path.exists(path):
+                try:
+                    if follow:
+                        # Use tail -f with timeout
+                        proc = await asyncio.create_subprocess_exec(
+                            "tail", "-f", "-n", str(lines), path,
+                            stdout=asyncio.subprocess.PIPE,
+                            stderr=asyncio.subprocess.PIPE,
+                        )
+                        try:
+                            stdout, _ = await asyncio.wait_for(proc.stdout.read(), timeout=10)
+                            output_lines.append(f"=== {path} (follow) ===\n{stdout.decode()}")
+                        except TimeoutError:
+                            proc.terminate()
+                            output_lines.append(f"=== {path} (follow timeout) ===")
+                    else:
+                        result = subprocess.run(
+                            ["tail", "-n", str(lines), path],
+                            capture_output=True, text=True, timeout=5
+                        )
+                        if result.stdout:
+                            output_lines.append(f"=== {path} ===\n{result.stdout}")
+                except Exception as e:
+                    output_lines.append(f"Failed to read {path}: {e}")
+            else:
+                output_lines.append(f"Log not found: {path}")
+
+        if not output_lines:
+            return {"output": f"No logs found for source '{source}'", "success": False}
+
+        return {"output": "\n\n".join(output_lines), "success": True}
+
+    async def _check_services(self, services: list[str] | None = None) -> dict[str, Any]:
+        """Check status of key services."""
+        import subprocess
+        import socket
+
+        default_services = ["api", "redis", "postgres", "nginx", "training_worker"]
+        check_list = services or default_services
+        results = {}
+
+        for svc in check_list:
+            if svc == "api":
+                # Check API port
+                try:
+                    sock = socket.create_connection(("localhost", 8000), timeout=2)
+                    sock.close()
+                    results["api"] = {"status": "up", "port": 8000}
+                except Exception:
+                    results["api"] = {"status": "down", "port": 8000}
+            elif svc == "redis":
+                try:
+                    sock = socket.create_connection(("localhost", 6379), timeout=2)
+                    sock.close()
+                    results["redis"] = {"status": "up", "port": 6379}
+                except Exception:
+                    results["redis"] = {"status": "down", "port": 6379}
+            elif svc == "postgres":
+                try:
+                    sock = socket.create_connection(("localhost", 5432), timeout=2)
+                    sock.close()
+                    results["postgres"] = {"status": "up", "port": 5432}
+                except Exception:
+                    results["postgres"] = {"status": "down", "port": 5432}
+            elif svc == "nginx":
+                try:
+                    sock = socket.create_connection(("localhost", 80), timeout=2)
+                    sock.close()
+                    results["nginx"] = {"status": "up", "port": 80}
+                except Exception:
+                    try:
+                        sock = socket.create_connection(("localhost", 443), timeout=2)
+                        sock.close()
+                        results["nginx"] = {"status": "up", "port": 443}
+                    except Exception:
+                        results["nginx"] = {"status": "down", "ports": [80, 443]}
+            elif svc == "training_worker":
+                # Check for training processes
+                try:
+                    result = subprocess.run(
+                        ["pgrep", "-f", "training"], capture_output=True, text=True
+                    )
+                    pids = result.stdout.strip().split() if result.stdout else []
+                    results["training_worker"] = {"status": "up" if pids else "down", "pids": pids}
+                except Exception:
+                    results["training_worker"] = {"status": "unknown"}
+
+        # Format output
+        lines = ["=== Service Status ==="]
+        for svc, info in results.items():
+            status = info.get("status", "unknown")
+            lines.append(f"{svc}: {status} {info}")
+
+        return {"output": "\n".join(lines), "services": results, "success": True}
+
+    async def _analyze_failure(self, error_text: str, context: str = "") -> dict[str, Any]:
+        """Analyze a failure and suggest fixes."""
+        error_lower = error_text.lower()
+
+        # Pattern database
+        patterns = [
+            # Import errors
+            (["modulenotfounderror", "importerror", "no module named"], "Missing Python package. Run: pip install <package> or add to requirements.txt"),
+            (["cannot import name"], "Import error - check if the symbol exists in the module or if there's a circular import"),
+            # Test failures
+            (["assertionerror", "assert "], "Test assertion failed - check the expected vs actual values in the traceback"),
+            (["fixture.*not found", "fixture.*undefined"], "Pytest fixture not defined - check conftest.py or add @pytest.fixture"),
+            # Memory
+            (["memoryerror", "out of memory", "oom killed", "cuda out of memory"], "Out of memory - reduce batch size, use gradient accumulation, or enable gradient checkpointing"),
+            # GPU
+            (["cuda error", "device-side assert", "illegal memory access"], "CUDA error - check kernel bounds, try CUDA_LAUNCH_BLOCKING=1 for better traceback"),
+            # Timeout
+            (["timeout", "timed out"], "Operation timed out - increase timeout or optimize the operation"),
+            # Permission
+            (["permission denied", "eacces"], "Permission denied - check file/directory permissions or run with appropriate user"),
+            # Connection
+            (["connection refused", "connectex"], "Connection refused - service not running or wrong port/host"),
+            (["dns", "name or service not known"], "DNS resolution failed - check hostname or network"),
+            # Build
+            (["syntaxerror", "invalid syntax"], "Syntax error - check the line indicated in the traceback"),
+            (["indentationerror"], "Indentation error - check whitespace (tabs vs spaces)"),
+            # Module
+            (["no such file or directory", "filenotfounderror"], "File not found - check path exists and is accessible"),
+        ]
+
+        matches = []
+        for keywords, suggestion in patterns:
+            if any(kw in error_lower for kw in keywords):
+                matches.append({"pattern": keywords[0], "suggestion": suggestion})
+
+        # Context-specific hints
+        context_hints = {
+            "pytest": "Run with --tb=short for cleaner traceback, or -x to stop on first failure",
+            "build": "Check Dockerfile/base image, ensure all dependencies are installed",
+            "runtime": "Add logging around the failure point, check input validation",
+            "import": "Verify PYTHONPATH includes the project root, check __init__.py files",
+            "memory": "Monitor with nvidia-smi / htop, consider batch size reduction",
+            "gpu": "Check CUDA version matches driver, try torch.cuda.empty_cache()",
+        }
+
+        output = ["=== Failure Analysis ==="]
+        if matches:
+            output.append("Matched patterns:")
+            for m in matches:
+                output.append(f"  - {m['pattern']}: {m['suggestion']}")
+        else:
+            output.append("No known patterns matched. Full error:")
+            output.append(error_text[:2000])
+
+        if context and context in context_hints:
+            output.append(f"\nContext hint ({context}): {context_hints[context]}")
+
+        return {"output": "\n".join(output), "matches": matches, "context_hint": context_hints.get(context), "success": True}
+
+    async def _process_inspect(self, pattern: str, detail: bool = False) -> dict[str, Any]:
+        """Inspect running processes."""
+        import subprocess
+
+        try:
+            # Try pgrep first
+            result = subprocess.run(
+                ["pgrep", "-af", pattern], capture_output=True, text=True, timeout=5
+            )
+            if result.stdout.strip():
+                lines = result.stdout.strip().split("\n")
+                procs = []
+                for line in lines:
+                    parts = line.split(" ", 1)
+                    pid = parts[0]
+                    cmd = parts[1] if len(parts) > 1 else ""
+                    proc_info = {"pid": pid, "cmd": cmd if detail else cmd[:100]}
+                    # Get memory/CPU if detail
+                    if detail:
+                        try:
+                            ps_result = subprocess.run(
+                                ["ps", "-o", "pid,ppid,%cpu,%mem,rss,vsz,cmd", "-p", pid],
+                                capture_output=True, text=True
+                            )
+                            if ps_result.stdout:
+                                proc_info["ps"] = ps_result.stdout.strip()
+                        except Exception:
+                            pass
+                    procs.append(proc_info)
+                return {"output": f"Found {len(procs)} process(es) matching '{pattern}':\n" + "\n".join(f"  PID {p['pid']}: {p['cmd']}" for p in procs), "processes": procs, "success": True}
+
+            # Try ss for port
+            if pattern.isdigit():
+                result = subprocess.run(
+                    ["ss", "-ltnp", f"sport = :{pattern}"], capture_output=True, text=True, timeout=5
+                )
+                if result.stdout.strip():
+                    return {"output": f"Port {pattern}:\n{result.stdout}", "success": True}
+
+            return {"output": f"No processes found matching '{pattern}'", "success": True}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+    async def _network_check(
+        self,
+        host: str,
+        port: int | None = None,
+        http_path: str = "",
+        timeout: int = 10,
+    ) -> dict[str, Any]:
+        """Check network connectivity."""
+        import socket
+        import time
+        import subprocess
+
+        results = {"host": host, "port": port, "checks": {}}
+
+        # DNS resolution
+        start = time.time()
+        try:
+            ip = socket.gethostbyname(host)
+            results["checks"]["dns"] = {"status": "ok", "ip": ip, "time_ms": round((time.time() - start) * 1000, 1)}
+        except Exception as e:
+            results["checks"]["dns"] = {"status": "failed", "error": str(e)}
+
+        # TCP port
+        if port:
+            start = time.time()
+            try:
+                sock = socket.create_connection((host, port), timeout=timeout)
+                sock.close()
+                results["checks"]["tcp"] = {"status": "ok", "time_ms": round((time.time() - start) * 1000, 1)}
+            except Exception as e:
+                results["checks"]["tcp"] = {"status": "failed", "error": str(e), "time_ms": round((time.time() - start) * 1000, 1)}
+
+        # HTTP
+        if http_path:
+            start = time.time()
+            try:
+                import urllib.request
+                url = f"http://{host}:{port}{http_path}" if port else f"http://{host}{http_path}"
+                req = urllib.request.Request(url, method="GET")
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    results["checks"]["http"] = {
+                        "status": "ok",
+                        "code": resp.status,
+                        "time_ms": round((time.time() - start) * 1000, 1),
+                    }
+            except Exception as e:
+                results["checks"]["http"] = {"status": "failed", "error": str(e), "time_ms": round((time.time() - start) * 1000, 1)}
+
+        # Ping
+        try:
+            result = subprocess.run(
+                ["ping", "-c", "3", "-W", str(timeout), host],
+                capture_output=True, text=True, timeout=timeout + 2
+            )
+            if result.returncode == 0:
+                # Extract avg latency
+                for line in result.stdout.splitlines():
+                    if "avg" in line or "min/avg/max" in line:
+                        results["checks"]["ping"] = {"status": "ok", "output": line.strip()}
+                        break
+            else:
+                results["checks"]["ping"] = {"status": "failed"}
+        except Exception:
+            results["checks"]["ping"] = {"status": "unavailable"}
+
+        # Format output
+        lines = [f"=== Network Check: {host} ==="]
+        for check, info in results["checks"].items():
+            status = info.get("status", "unknown")
+            lines.append(f"  {check}: {status} {info}")
+
+        return {"output": "\n".join(lines), "results": results, "success": True}
 
 
 _registry: ToolRegistry | None = None
