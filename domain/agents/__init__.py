@@ -11,8 +11,6 @@ Public API:
     agentic_stream
     make_approver, make_pending_approver, PendingApprovals, READ_ONLY_AUTO_TOOLS
     (approval policy for requires_approval tools)
-    ModelDomains, get_model_domains, JOB_CLASSES
-    (job-class capability subsets + three domain wrappers)
 """
 
 from __future__ import annotations
@@ -31,7 +29,6 @@ from domain.agents._internal.agents import (
 )
 from domain.agents._internal.system import get_agent_system
 from domain.agents._internal.tools import ToolParam, ToolRegistry, ToolSpec, get_tool_registry
-from domain.agents._internal.model import JOB_CLASSES, ModelDomains, get_model_domains
 
 _LAZY_IMPORTS = {
     # orchestrator + run history (heavier graphs)
