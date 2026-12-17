@@ -328,7 +328,7 @@ class AgentSystem:
             async def _direct_execute(self, request: str) -> dict[str, Any]:
                 """Execute a tool directly from the request text (utility backend).
 
-                Resolves an IntentSpec from IntentRegistry, extracts typed args,
+                Resolves an IntentSpec from INTENTS, extracts typed args,
                 and calls ToolRegistry.execute() once. No reasoning, no model —
                 just dispatch against a typed intent spec.
                 """
