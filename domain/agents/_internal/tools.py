@@ -122,43 +122,11 @@ class ToolRegistry:
             self._register_defaults()
 
     def _register_defaults(self) -> None:
+        # ── Tier a: model-facing (chat) ──────────────────────────────────────
+        # These have pattern regex for auto-trigger; no auth_scope
         self.register(
             ToolSpec(
-                name="calculator",
-                description="Evaluate a mathematical expression",
-                parameters=[
-                    ToolParam(
-                        "expression",
-                        "string",
-                        "The mathematical expression to evaluate, e.g. 2+2 or sqrt(144)",
-                        required=True,
-                    ),
-                ],
-                execute=self._run_calculator,
-                pattern=re.compile(
-                    r"^(?:calculate|calc|math|what is|what's)\s+(.+)$", re.IGNORECASE
-                ),
-            )
-        )
-        self.register(
-            ToolSpec(
-                name="current_time",
-                description="Get the current date and time",
-                parameters=[
-                    ToolParam(
-                        "timezone", "string", "Timezone (optional, default local)", required=False
-                    ),
-                ],
-                execute=self._run_current_time,
-                pattern=re.compile(
-                    r"^(?:time|date|what time|what date|what's the time|current time)\s*$",
-                    re.IGNORECASE,
-                ),
-            )
-        )
-        self.register(
-            ToolSpec(
-                name="web_search",
+                name="model.search",
                 description="Search the web for information",
                 parameters=[
                     ToolParam("query", "string", "What to search for", required=True),
@@ -191,7 +159,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="file_read",
+                name="model.read",
                 description="Read contents of a file",
                 parameters=[
                     ToolParam("path", "string", "File path to read", required=True),
@@ -204,7 +172,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="knowledge_retrieval",
+                name="model.recall",
                 description="Search knowledge base for relevant information",
                 parameters=[
                     ToolParam(
@@ -219,7 +187,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="image_analysis",
+                name="model.analyze_image",
                 description="Analyze an image and describe its contents",
                 parameters=[
                     ToolParam(
@@ -235,7 +203,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="data_analysis",
+                name="model.analyze_data",
                 description="Analyze a dataset and compute statistics",
                 parameters=[
                     ToolParam(
@@ -293,7 +261,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="file_qa",
+                name="model.qa",
                 description=(
                     "Answer a question from a specific file (targeted excerpts); "
                     "omit path to search the knowledge base"
@@ -322,7 +290,7 @@ class ToolRegistry:
         # a tutorial.
         self.register(
             ToolSpec(
-                name="workspace_scaffold",
+                name="compute.scaffold",
                 description=(
                     "Create a project on disk from a template (static site, vite-react "
                     "app, or fastapi service). This WRITES the files — it does not "
@@ -357,16 +325,16 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="workspace_write",
+                name="compute.write",
                 description=(
                     "Write or replace one file inside an existing project created by "
-                    "workspace_scaffold. Path is relative to the project root."
+                    "compute.scaffold. Path is relative to the project root."
                 ),
                 parameters=[
                     ToolParam(
                         "project",
                         "string",
-                        "Project slug returned by workspace_scaffold",
+                        "Project slug returned by compute.scaffold",
                         required=True,
                         aliases=("name", "project_name"),
                     ),
@@ -389,7 +357,7 @@ class ToolRegistry:
         # (a memory hiccup returns a clear message, never raises).
         self.register(
             ToolSpec(
-                name="memory",
+                name="model.memory",
                 description=(
                     "Agent long-term memory — store a fact the user asked you to remember, "
                     "or retrieve what you already know. Arguments: operation ('store' or "
@@ -425,7 +393,7 @@ class ToolRegistry:
         # the chat tool list (the agent opts in via its tool list).
         self.register(
             ToolSpec(
-                name="run_tests",
+                name="compute.test",
                 description=(
                     "Run unit tests via pytest (wraps scripts/run_affected.sh). "
                     "Arguments: paths (optional list of test paths, default=all), "
@@ -446,7 +414,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="run_benchmark",
+                name="compute.benchmark",
                 description=(
                     "Run a benchmark script from scripts/benchmark_*.py. "
                     "Arguments: name (benchmark name without 'benchmark_' prefix, "
@@ -464,7 +432,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="run_lint",
+                name="compute.lint",
                 description=(
                     "Run lint/typecheck on specified files or the whole project. "
                     "Arguments: paths (optional list of file/directory paths), "
@@ -484,7 +452,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="get_test_summary",
+                name="compute.status",
                 description=(
                     "Get a summary of recent test runs from the testmon database or CI artifacts. "
                     "Arguments: limit (max number of runs to summarize). "
@@ -500,7 +468,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="run_command",
+                name="compute.run",
                 description=(
                     "Run an arbitrary shell command in the workspace root. "
                     "Arguments: command (the command to run), timeout (seconds, default 120), "
@@ -520,7 +488,7 @@ class ToolRegistry:
         # ── System diagnostics (operator tier) ─────────────────────────────
         self.register(
             ToolSpec(
-                name="system_health",
+                name="operate.health",
                 description=(
                     "Check system health: CPU, memory, disk, GPU, load average. "
                     "Returns structured metrics for diagnosing resource issues."
@@ -535,7 +503,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="read_logs",
+                name="operate.logs",
                 description=(
                     "Read recent log files from common locations. "
                     "Arguments: source (service name: 'api', 'training', 'nginx', 'system', 'docker', or a file path), "
@@ -554,7 +522,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="check_services",
+                name="operate.services",
                 description=(
                     "Check status of key services: API server, database, redis, workers, GPU processes. "
                     "Returns service status, uptime, and any errors."
@@ -569,7 +537,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="analyze_failure",
+                name="operate.diagnose",
                 description=(
                     "Analyze a test failure, build error, or crash log and suggest fixes. "
                     "Arguments: error_text (the error/output to analyze), context (optional context like 'pytest', 'build', 'runtime'). "
@@ -586,7 +554,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="process_inspect",
+                name="operate.processes",
                 description=(
                     "Inspect running processes: find by name/port, check resource usage, see command lines. "
                     "Arguments: pattern (process name or port to search for), detail (bool, default false for full cmdline)."
@@ -602,7 +570,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="network_check",
+                name="operate.network",
                 description=(
                     "Check network connectivity: DNS, ports, HTTP endpoints, latency. "
                     "Arguments: host (target host), port (target port), http_path (optional HTTP path to test). "
@@ -622,7 +590,7 @@ class ToolRegistry:
         # ── Codebase indexing & search (operator tier) ──────────────────────
         self.register(
             ToolSpec(
-                name="index_codebase",
+                name="model.index",
                 description=(
                     "Index the codebase (or a subdirectory) into the knowledge engine for semantic search. "
                     "Arguments: path (directory to index, default workspace root), extensions (file extensions, default .py,.js,.ts,.md,.json,.yaml,.yml), "
@@ -640,7 +608,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="search_codebase",
+                name="model.search",
                 description=(
                     "Search the indexed codebase semantically. "
                     "Arguments: query (natural language search query), top_k (max results, default 10), "
@@ -658,7 +626,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="get_codebase_context",
+                name="model.context",
                 description=(
                     "Get relevant codebase context for a task/question. Combines search_codebase with file reading "
                     "to provide full file contents for the most relevant matches. "
@@ -678,7 +646,7 @@ class ToolRegistry:
         # ── Worker/task dispatch (operator tier) ────────────────────────────
         self.register(
             ToolSpec(
-                name="dispatch_task",
+                name="compute.dispatch",
                 description=(
                     "Dispatch a task to the background task queue for async execution. "
                     "Arguments: task_type (e.g. 'agent_run', 'custom'), payload (dict), "
@@ -699,7 +667,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="get_task_status",
+                name="compute.status",
                 description=(
                     "Get status of a dispatched task. "
                     "Arguments: task_id. Returns status, progress, result/error, elapsed time."
@@ -714,7 +682,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="list_tasks",
+                name="compute.list",
                 description=(
                     "List tasks in the queue with optional status filter. "
                     "Arguments: status (pending/queued/running/completed/failed/cancelled), limit (default 50)."
@@ -730,7 +698,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="cancel_task",
+                name="compute.cancel",
                 description=(
                     "Cancel a running or queued task. "
                     "Arguments: task_id. Returns success/failure."
@@ -745,7 +713,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="create_routine",
+                name="compute.schedule",
                 description=(
                     "Create a recurring background routine (scheduled agent run). "
                     "Arguments: agent_id, prompt, schedule_seconds (default 300), mode ('agent' or 'orchestrate'), "
@@ -767,7 +735,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="list_routines",
+                name="compute.routines",
                 description=(
                     "List all background routines with their status. "
                     "Returns routine_id, agent_id, prompt, schedule, enabled, last_run, next_due."
@@ -780,7 +748,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="run_routine_now",
+                name="compute.run_routine",
                 description=(
                     "Trigger a routine immediately, bypassing its schedule. "
                     "Arguments: routine_id. Returns task_id."
@@ -796,7 +764,7 @@ class ToolRegistry:
         # ── GPU/Memory Profiling ────────────────────────────────────────────
         self.register(
             ToolSpec(
-                name="gpu_monitor",
+                name="operate.gpu",
                 description=(
                     "Monitor GPU metrics continuously or snapshot. "
                     "Arguments: duration_seconds (how long to monitor, default 10), "
@@ -815,7 +783,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="memory_snapshot",
+                name="operate.memory_snapshot",
                 description=(
                     "Capture detailed memory snapshot (system + GPU + process). "
                     "Arguments: include_processes (bool, default true), top_n (top processes by memory, default 10). "
@@ -832,7 +800,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="profile_memory",
+                name="compute.profile_memory",
                 description=(
                     "Profile memory usage of a specific command or Python function. "
                     "Arguments: command (shell command to profile), duration_seconds (max time, default 60). "
@@ -850,7 +818,7 @@ class ToolRegistry:
         # ── Deployment/Rollback ─────────────────────────────────────────────
         self.register(
             ToolSpec(
-                name="deploy_service",
+                name="operate.deploy",
                 description=(
                     "Deploy a service via docker-compose, systemd, or kubernetes. "
                     "Arguments: service (service name), method ('docker', 'systemd', 'k8s'), "
@@ -871,7 +839,7 @@ class ToolRegistry:
         )
         self.register(
             ToolSpec(
-                name="rollback_service",
+                name="operate.rollback",
                 description=(
                     "Rollback a service to previous version. "
                     "Arguments: service (service name), method ('docker', 'systemd', 'k8s'), "
