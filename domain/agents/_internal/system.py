@@ -294,6 +294,9 @@ class AgentSystem:
             registry = registry.subset(valid_tools)
 
         # Build inference function: real provider first, HTTP fallback, None = core path
+        # make_provider_infer() bridges registered providers (SloNetChatProvider,
+        # NativeTransformerProvider, etc.) to AgentLoop's InferFn seam — async,
+        # returns str, injects tool contract + re-attributes tool results.
         provider_infer = None
         try:
             from domain.agents._internal.provider_infer import make_provider_infer
@@ -301,7 +304,20 @@ class AgentSystem:
         except (LookupError, Exception):
             provider_infer = None
 
-        inference_fn = provider_infer or self._agent._inference_fn
+        # HTTP fallback: _default_inference_fn is sync and returns a dict;
+        # wrap it into the same async InferFn signature (messages, specs) -> str.
+        http_infer = None
+        if self._agent._inference_fn is not None:
+            from domain.agents._internal.provider_infer import render_tool_contract
+
+            async def http_infer(messages, specs):
+                tool_contract = render_tool_contract(specs)
+                prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
+                full_prompt = f"{tool_contract}\n\n{prompt}" if tool_contract else prompt
+                result = await asyncio.to_thread(self._agent._inference_fn, full_prompt)
+                return result.get("text", "") if isinstance(result, dict) else str(result)
+
+        inference_fn = provider_infer or http_infer
         tier = agent_data.get("inference_tier", "main")
         if tier == "fast" and inference_fn is not None:
             inference_fn = _fast_tier_fn(inference_fn)
