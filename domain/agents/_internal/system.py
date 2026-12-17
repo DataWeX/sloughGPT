@@ -371,244 +371,45 @@ class AgentSystem:
                 self._instructions = instructions
                 self._agent_id = agent_id
 
-            # ── Core path: direct tool execution, no model ──
-
-            INTENT_PLANS: dict[str, dict] = {
-                "health": {
-                    "primary": "operate.health",
-                    "fallback": "operate.diagnose",
-                    "fail_keywords": ["down", "error", "failed", "unhealthy", "critical"],
-                },
-                "services": {
-                    "primary": "operate.services",
-                    "fallback": "operate.diagnose",
-                    "fail_keywords": ["down", "error", "failed"],
-                },
-                "test": {
-                    "primary": "compute.test",
-                    "fallback": "operate.diagnose",
-                    "fail_keywords": ["fail", "error", "failed", "no seed"],
-                },
-                "deploy": {
-                    "primary": "operate.deploy",
-                    "fallback": "operate.rollback",
-                    "fail_keywords": ["fail", "error", "failed", "down"],
-                },
-                "diagnose": {
-                    "primary": "operate.diagnose",
-                    "fallback": None,
-                    "fail_keywords": ["error", "failed"],
-                },
-                "search": {
-                    "primary": "model.search",
-                    "fallback": None,
-                    "fail_keywords": ["error", "failed", "no results"],
-                },
-                "recall": {
-                    "primary": "model.recall",
-                    "fallback": None,
-                    "fail_keywords": ["error", "failed", "nothing"],
-                },
-                "qa": {
-                    "primary": "model.qa",
-                    "fallback": None,
-                    "fail_keywords": ["error", "failed", "no answer"],
-                },
-                "context": {
-                    "primary": "model.context",
-                    "fallback": None,
-                    "fail_keywords": ["error", "failed", "no context"],
-                },
-                "scaffold": {
-                    "primary": "compute.scaffold",
-                    "fallback": None,
-                    "fail_keywords": ["fail", "error", "failed"],
-                },
-                "write": {
-                    "primary": "compute.write",
-                    "fallback": None,
-                    "fail_keywords": ["fail", "error", "failed"],
-                },
-                "lint": {
-                    "primary": "compute.lint",
-                    "fallback": None,
-                    "fail_keywords": ["fail", "error", "failed", "lint error"],
-                },
-                "run": {
-                    "primary": "compute.run",
-                    "fallback": None,
-                    "fail_keywords": ["fail", "error", "failed", "command not found"],
-                },
-                "routines": {
-                    "primary": "compute.routines",
-                    "fallback": None,
-                    "fail_keywords": ["fail", "error", "failed"],
-                },
-            }
-
-            def _detect_intent(self, request: str) -> str | None:
-                """Match request text to an intent keyword."""
-                request_lower = request.lower()
-                for keyword in self.INTENT_PLANS:
-                    if keyword in request_lower:
-                        return keyword
-                return None
-
-            def _is_successful(self, intent: str, result: dict) -> bool:
-                """Evaluate whether a tool result satisfies the intent goal."""
-                plan = self.INTENT_PLANS.get(intent, {})
-                fail_keywords = plan.get("fail_keywords", [])
-                output = (result.get("output", "") or "").lower()
-                error = (result.get("error", "") or "").lower()
-                if result.get("error"):
-                    return False
-                for kw in fail_keywords:
-                    if kw in output or kw in error:
-                        return False
-                return True
-
-            async def _agentic_loop(self, request: str) -> dict[str, Any]:
-                """Agentic core loop: perceive goal → select tool → act → observe → iterate.
-
-                No model required. Reasoning is intent-driven: detect the goal,
-                execute the primary tool, observe the result, and if it fails,
-                try the fallback tool. Repeats up to a budget.
-                """
-                import re
-                import json
-
-                tool_specs = self._registry.list_tools()
-                tool_map = {t["name"]: t for t in tool_specs}
-
-                intent = self._detect_intent(request)
-                if not intent:
-                    available = ", ".join(t["name"] for t in tool_specs)
-                    return {
-                        "output": "",
-                        "error": f"No clear intent in request. Available intents: {', '.join(self.INTENT_PLANS.keys())}. Tools: {available}",
-                        "success": False,
-                        "tool": None,
-                        "steps": [],
-                    }
-
-                plan = self.INTENT_PLANS[intent]
-                budget = 5
-                steps: list[dict] = []
-                tried: set[str] = set()
-
-                for step in range(budget):
-                    # ── Reason: pick next tool ─────────────────────────────
-                    tool_name = None
-                    if step == 0:
-                        tool_name = plan["primary"]
-                    else:
-                        # On retry, use fallback if not yet tried
-                        fallback = plan.get("fallback")
-                        if fallback and fallback not in tried:
-                            tool_name = fallback
-
-                    if not tool_name or tool_name in tried:
-                        break
-
-                    tried.add(tool_name)
-
-                    # ── Act: extract args and execute ──────────────────────
-                    args = {}
-                    json_match = re.search(r'\{[^}]+\}', request)
-                    if json_match:
-                        try:
-                            args = json.loads(json_match.group())
-                        except Exception:
-                            pass
-
-                    try:
-                        result = await self._registry.execute(tool_name, args, approve=lambda c: True)
-                    except Exception as e:
-                        result = type('obj', (object,), {'output': '', 'error': str(e)})()
-
-                    step_result = {
-                        "step": step,
-                        "tool": tool_name,
-                        "output": result.output or "",
-                        "error": result.error or None,
-                        "success": result.error is None,
-                    }
-                    steps.append(step_result)
-
-                    # ── Observe: is the goal met? ─────────────────────────
-                    if self._is_successful(intent, step_result):
-                        return {
-                            "output": result.output or "",
-                            "error": None,
-                            "success": True,
-                            "tool": tool_name,
-                            "steps": steps,
-                            "intent": intent,
-                        }
-
-                    # ── If failed and no more options, stop ───────────────
-                    # (fallback already considered above; if we're here, either
-                    #  no fallback exists or it was already tried)
-
-                # Budget exhausted or all options tried without success
-                last = steps[-1] if steps else {}
-                return {
-                    "output": last.get("output", ""),
-                    "error": last.get("error") or "Goal not met within budget",
-                    "success": False,
-                    "tool": last.get("tool"),
-                    "steps": steps,
-                    "intent": intent,
-                }
+            # ── Core path: direct tool execution via typed intents ──
 
             async def _direct_execute(self, request: str) -> dict[str, Any]:
-                """Backward-compatible wrapper: runs the agentic loop and returns a flat result."""
-                loop_result = await self._agentic_loop(request)
-                return {
-                    "output": loop_result.get("output", ""),
-                    "error": loop_result.get("error"),
-                    "success": loop_result.get("success", False),
-                    "tool": loop_result.get("tool", "unknown"),
-                }
+                """Execute a tool directly from the request text (utility backend).
 
-            async def execute(self, request, session_id="", user_id="default"):
-                # Core path: if no model, run agentic loop
-                if self._infer_fn is None:
-                    loop_result = await self._agentic_loop(request)
+                Resolves an IntentSpec from IntentRegistry, extracts typed args,
+                and calls ToolRegistry.execute() once. No reasoning, no model —
+                just dispatch against a typed intent spec.
+                """
+                from domain.agents._internal.intents import default_registry
+
+                spec = default_registry.match(request)
+                if spec is None:
+                    available = ", ".join(s.name for s in default_registry.list())
                     return {
-                        "response": loop_result.get("output", loop_result.get("error", "completed")),
-                        "tools_used": [
-                            {"tool": s["tool"], "result": {
-                                "output": s.get("output", ""),
-                                "error": s.get("error"),
-                                "success": s.get("success", False),
-                            }} for s in loop_result.get("steps", [])
-                        ],
-                        "session_id": session_id,
-                        "intent": loop_result.get("intent"),
+                        "output": "",
+                        "error": f"No matching intent in request. Available intents: {available}",
+                        "success": False,
+                        "tool": None,
                     }
 
-                # Model path: AgentLoop
-                tools_used = []
-                response = ""
-                async for event in self.execute_stream(request, session_id, user_id):
-                    kind = event.get("event")
-                    if kind == "tool_result":
-                        tools_used.append({"tool": event["tool"], "result": event["result"]})
-                    elif kind == "final":
-                        response = event.get("text", "")
-                    elif kind == "error":
-                        raise RuntimeError(event.get("error", "agent run failed"))
-                if not response:
-                    response = "No response generated"
+                tool_name = spec.tools[0]
+                args = spec.extract_args(request)
+
+                try:
+                    result = await self._registry.execute(tool_name, args, approve=lambda c: True)
+                except Exception as e:
+                    result = type('obj', (object,), {'output': '', 'error': str(e)})()
+
                 return {
-                    "response": response,
-                    "tools_used": tools_used,
-                    "session_id": session_id,
+                    "output": result.output or "",
+                    "error": result.error or None,
+                    "success": result.error is None,
+                    "tool": tool_name,
+                    "intent": spec.name,
                 }
 
             async def execute_stream(self, request, session_id="", user_id="default"):
-                # Core path: agentic loop, no model needed
+                # Core path: direct execution, no model needed
                 if self._infer_fn is None:
                     from domain.agents._internal.run_history import get_agent_run_store
 
@@ -623,40 +424,37 @@ class AgentSystem:
 
                     yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
 
-                    loop_result = await self._agentic_loop(request)
+                    result = await self._direct_execute(request)
 
-                    for s in loop_result.get("steps", []):
-                        yield {
-                            "event": "tool_result",
-                            "tool": s["tool"],
-                            "result": {
-                                "output": s.get("output", ""),
-                                "error": s.get("error"),
-                                "success": s.get("success", False),
-                            },
-                            "step": s.get("step", 0),
-                            "run_id": run_id,
-                        }
-
-                    if loop_result.get("error") and not loop_result.get("output"):
-                        yield {"event": "error", "error": loop_result["error"], "run_id": run_id}
+                    if result.get("error") and not result.get("output"):
+                        yield {"event": "error", "error": result["error"], "run_id": run_id}
                     else:
                         yield {
+                            "event": "tool_result",
+                            "tool": result.get("tool", "unknown"),
+                            "result": {
+                                "output": result.get("output", ""),
+                                "error": result.get("error"),
+                                "success": result.get("success", True),
+                            },
+                            "run_id": run_id,
+                        }
+                        yield {
                             "event": "final",
-                            "text": loop_result.get("output", "") or loop_result.get("error", "completed"),
+                            "text": result.get("output", "") or result.get("error", "completed"),
                             "run_id": run_id,
                         }
 
                     if store is not None and run_id is not None:
                         try:
-                            store.complete(run_id, response=loop_result.get("output", ""))
+                            store.complete(run_id, response=result.get("output", ""))
                         except Exception:
                             pass
 
                     yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
                     return
 
-                # Model path: AgentLoop
+                # Model path: AgentLoop (the core agentic path)
                 from domain.agents._internal.run_history import get_agent_run_store
 
                 store = None
@@ -755,6 +553,26 @@ class AgentSystem:
                         except Exception:
                             pass
                 yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
+
+            async def execute(self, request, session_id="", user_id="default"):
+                # Collect from execute_stream (stream is the default path)
+                tools_used = []
+                response = ""
+                async for event in self.execute_stream(request, session_id, user_id):
+                    kind = event.get("event")
+                    if kind == "tool_result":
+                        tools_used.append({"tool": event["tool"], "result": event["result"]})
+                    elif kind == "final":
+                        response = event.get("text", "")
+                    elif kind == "error":
+                        raise RuntimeError(event.get("error", "agent run failed"))
+                if not response:
+                    response = "No response generated"
+                return {
+                    "response": response,
+                    "tools_used": tools_used,
+                    "session_id": session_id,
+                }
 
         return RegistryAgent(loop, infer_fn, registry, agent_data.get("instructions", ""), agent_id)
 
