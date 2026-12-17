@@ -619,6 +619,62 @@ class ToolRegistry:
                 auth_scope="operator",
             )
         )
+        # ── Codebase indexing & search (operator tier) ──────────────────────
+        self.register(
+            ToolSpec(
+                name="index_codebase",
+                description=(
+                    "Index the codebase (or a subdirectory) into the knowledge engine for semantic search. "
+                    "Arguments: path (directory to index, default workspace root), extensions (file extensions, default .py,.js,.ts,.md,.json,.yaml,.yml), "
+                    "force (bool, default false - reindex even if already indexed). Returns indexing stats."
+                ),
+                parameters=[
+                    ToolParam("path", "string", "Directory to index (default: workspace root)", required=False),
+                    ToolParam("extensions", "array", "File extensions to index (default: ['.py', '.js', '.ts', '.md', '.json', '.yaml', '.yml'])", required=False),
+                    ToolParam("force", "boolean", "Force reindex even if already indexed", required=False),
+                ],
+                execute=self._index_codebase,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="search_codebase",
+                description=(
+                    "Search the indexed codebase semantically. "
+                    "Arguments: query (natural language search query), top_k (max results, default 10), "
+                    "filter_ext (optional file extension filter). Returns matching code chunks with file paths."
+                ),
+                parameters=[
+                    ToolParam("query", "string", "What to search for (natural language, e.g. 'agent loop planning')", required=True),
+                    ToolParam("top_k", "number", "Max results to return (default 10)", required=False),
+                    ToolParam("filter_ext", "string", "Filter by file extension (e.g. '.py')", required=False),
+                ],
+                execute=self._search_codebase,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="get_codebase_context",
+                description=(
+                    "Get relevant codebase context for a task/question. Combines search_codebase with file reading "
+                    "to provide full file contents for the most relevant matches. "
+                    "Arguments: query (the task/question), max_files (max files to read fully, default 5), "
+                    "top_k (search results to consider, default 20). Returns context package for LLM consumption."
+                ),
+                parameters=[
+                    ToolParam("query", "string", "Task or question needing codebase context", required=True),
+                    ToolParam("max_files", "number", "Max files to read fully (default 5)", required=False),
+                    ToolParam("top_k", "number", "Search results to consider (default 20)", required=False),
+                ],
+                execute=self._get_codebase_context,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -1943,6 +1999,161 @@ class ToolRegistry:
             lines.append(f"  {check}: {status} {info}")
 
         return {"output": "\n".join(lines), "results": results, "success": True}
+
+    # ── Codebase indexing & search implementations ────────────────────────
+
+    async def _index_codebase(
+        self,
+        path: str = "",
+        extensions: list[str] | None = None,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        """Index the codebase into the knowledge engine."""
+        import os
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        target = os.path.join(root, path) if path else root
+
+        if not os.path.exists(target):
+            return {"output": "", "error": f"Path not found: {target}"}
+
+        default_exts = {".py", ".js", ".ts", ".md", ".json", ".yaml", ".yml"}
+        ext_set = set(extensions) if extensions else default_exts
+
+        try:
+            from domain.knowledge import get_knowledge_engine
+
+            engine = get_knowledge_engine()
+            # Use the internal index_directory method
+            from domain.knowledge._internal.knowledge_ops import FileIndex
+
+            index = FileIndex()
+            result = index.index_directory(target, extensions=ext_set)
+
+            files_idx = result.get("files_indexed", 0)
+            chunks = result.get("chunks_total", 0)
+            by_ext = result.get("by_ext", {})
+
+            output = [
+                f"Indexed {files_idx} files, {chunks} chunks from {target}",
+                f"Extensions: {', '.join(f'{ext}:{count}' for ext, count in sorted(by_ext.items()))}",
+            ]
+
+            return {
+                "output": "\n".join(output),
+                "indexed_files": files_idx,
+                "chunks": chunks,
+                "by_ext": by_ext,
+                "success": True,
+            }
+        except Exception as e:
+            return {"output": "", "error": f"Indexing failed: {e}"}
+
+    async def _search_codebase(
+        self,
+        query: str,
+        top_k: int = 10,
+        filter_ext: str = "",
+    ) -> dict[str, Any]:
+        """Search the indexed codebase semantically."""
+        try:
+            from domain.knowledge import get_knowledge_engine
+
+            engine = get_knowledge_engine()
+            result = engine.query(query, top_k=top_k)
+
+            if not result.success or not result.data:
+                return {"output": f"No results for '{query}'", "results": [], "success": True}
+
+            matches = []
+            for fact in result.data:
+                content = fact.get("content", "")
+                source = fact.get("source") or fact.get("path") or fact.get("url") or ""
+                score = fact.get("score", 0)
+
+                # Filter by extension if requested
+                if filter_ext and not source.endswith(filter_ext):
+                    continue
+
+                matches.append({
+                    "file": source,
+                    "snippet": content[:500],
+                    "score": round(float(score), 4),
+                })
+
+            if not matches:
+                return {"output": f"No results matching extension '{filter_ext}'", "results": [], "success": True}
+
+            output = [f"Found {len(matches)} results for '{query}':"]
+            for i, m in enumerate(matches, 1):
+                output.append(f"  {i}. {m['file']} (score: {m['score']})")
+                output.append(f"     {m['snippet'][:200]}...")
+
+            return {"output": "\n".join(output), "results": matches, "success": True}
+        except Exception as e:
+            return {"output": "", "error": f"Search failed: {e}"}
+
+    async def _get_codebase_context(
+        self,
+        query: str,
+        max_files: int = 5,
+        top_k: int = 20,
+    ) -> dict[str, Any]:
+        """Get full file contents for the most relevant codebase matches."""
+        import os
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+
+        # First search
+        search_result = await self._search_codebase(query, top_k=top_k)
+        if not search_result["success"] or not search_result.get("results"):
+            return {"output": f"No context found for '{query}'", "context": [], "success": True}
+
+        matches = search_result["results"]
+        context = []
+
+        for match in matches[:max_files]:
+            file_path = match["file"]
+            full_path = file_path if os.path.isabs(file_path) else os.path.join(root, file_path)
+
+            try:
+                if os.path.exists(full_path) and os.path.getsize(full_path) < 500_000:
+                    with open(full_path, errors="replace") as f:
+                        content = f.read()
+                    context.append({
+                        "file": file_path,
+                        "content": content,
+                        "score": match["score"],
+                    })
+                else:
+                    context.append({
+                        "file": file_path,
+                        "content": f"[File too large or not found: {full_path}]",
+                        "score": match["score"],
+                    })
+            except Exception as e:
+                context.append({
+                    "file": file_path,
+                    "content": f"[Error reading: {e}]",
+                    "score": match["score"],
+                })
+
+        # Format output
+        output = [f"=== Codebase Context for: {query} ==="]
+        output.append(f"Loaded {len(context)} file(s) fully:\n")
+        for c in context:
+            output.append(f"--- {c['file']} (score: {c['score']}) ---")
+            output.append(c['content'][:3000])
+            if len(c['content']) > 3000:
+                output.append(f"[... truncated, {len(c['content'])} total chars]")
+            output.append("")
+
+        return {
+            "output": "\n".join(output),
+            "context": context,
+            "query": query,
+            "success": True,
+        }
 
 
 _registry: ToolRegistry | None = None
