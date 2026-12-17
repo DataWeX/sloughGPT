@@ -675,6 +675,124 @@ class ToolRegistry:
                 auth_scope="operator",
             )
         )
+        # ── Worker/task dispatch (operator tier) ────────────────────────────
+        self.register(
+            ToolSpec(
+                name="dispatch_task",
+                description=(
+                    "Dispatch a task to the background task queue for async execution. "
+                    "Arguments: task_type (e.g. 'agent_run', 'custom'), payload (dict), "
+                    "priority (LOW/NORMAL/HIGH/CRITICAL), dependencies (list of task_ids), "
+                    "timeout (seconds). Returns task_id for tracking."
+                ),
+                parameters=[
+                    ToolParam("task_type", "string", "Type of task (e.g. 'agent_run', 'diagnostic', 'maintenance')", required=True),
+                    ToolParam("payload", "object", "Task payload (for agent_run: {agent_id, prompt, mode, members, context})", required=True),
+                    ToolParam("priority", "string", "Priority: LOW, NORMAL, HIGH, CRITICAL (default NORMAL)", required=False),
+                    ToolParam("dependencies", "array", "List of task_ids this depends on", required=False),
+                    ToolParam("timeout", "number", "Timeout in seconds (default 300)", required=False),
+                ],
+                execute=self._dispatch_task,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="get_task_status",
+                description=(
+                    "Get status of a dispatched task. "
+                    "Arguments: task_id. Returns status, progress, result/error, elapsed time."
+                ),
+                parameters=[
+                    ToolParam("task_id", "string", "Task ID to check", required=True),
+                ],
+                execute=self._get_task_status,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="list_tasks",
+                description=(
+                    "List tasks in the queue with optional status filter. "
+                    "Arguments: status (pending/queued/running/completed/failed/cancelled), limit (default 50)."
+                ),
+                parameters=[
+                    ToolParam("status", "string", "Filter by status (default: all)", required=False),
+                    ToolParam("limit", "number", "Max tasks to return (default 50)", required=False),
+                ],
+                execute=self._list_tasks,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="cancel_task",
+                description=(
+                    "Cancel a running or queued task. "
+                    "Arguments: task_id. Returns success/failure."
+                ),
+                parameters=[
+                    ToolParam("task_id", "string", "Task ID to cancel", required=True),
+                ],
+                execute=self._cancel_task,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="create_routine",
+                description=(
+                    "Create a recurring background routine (scheduled agent run). "
+                    "Arguments: agent_id, prompt, schedule_seconds (default 300), mode ('agent' or 'orchestrate'), "
+                    "members (agent list for orchestrate), context, enabled (default true). Returns routine_id."
+                ),
+                parameters=[
+                    ToolParam("agent_id", "string", "Agent to run (empty for orchestrate mode)", required=False),
+                    ToolParam("prompt", "string", "Prompt/goal for the routine", required=True),
+                    ToolParam("schedule_seconds", "number", "Interval between runs in seconds (default 300)", required=False),
+                    ToolParam("mode", "string", "Mode: 'agent' (single agent) or 'orchestrate' (multi-agent)", required=False),
+                    ToolParam("members", "array", "Agent IDs for orchestrate mode", required=False),
+                    ToolParam("context", "string", "Additional context for the run", required=False),
+                    ToolParam("enabled", "boolean", "Start enabled (default true)", required=False),
+                ],
+                execute=self._create_routine,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="list_routines",
+                description=(
+                    "List all background routines with their status. "
+                    "Returns routine_id, agent_id, prompt, schedule, enabled, last_run, next_due."
+                ),
+                parameters=[],
+                execute=self._list_routines,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="run_routine_now",
+                description=(
+                    "Trigger a routine immediately, bypassing its schedule. "
+                    "Arguments: routine_id. Returns task_id."
+                ),
+                parameters=[
+                    ToolParam("routine_id", "string", "Routine ID to run now", required=True),
+                ],
+                execute=self._run_routine_now,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -2154,6 +2272,214 @@ class ToolRegistry:
             "query": query,
             "success": True,
         }
+
+    # ── Worker/task dispatch implementations ──────────────────────────────
+
+    async def _dispatch_task(
+        self,
+        task_type: str,
+        payload: dict[str, Any],
+        priority: str = "NORMAL",
+        dependencies: list[str] | None = None,
+        timeout: int = 300,
+    ) -> dict[str, Any]:
+        """Dispatch a task to the background task queue."""
+        from domain.infrastructure._internal.task_queue import get_task_queue, Task, Priority
+
+        queue = get_task_queue()
+        # Ensure queue is started
+        try:
+            await queue.start()
+        except Exception:
+            pass  # already started on another loop
+
+        task = Task(
+            name=f"{task_type}:{payload.get('agent_id', payload.get('prompt', 'task')[:30])}",
+            task_type=task_type,
+            payload=payload,
+            priority=Priority[priority.upper()] if priority.upper() in Priority.__members__ else Priority.NORMAL,
+            dependencies=dependencies or [],
+            timeout=timeout,
+        )
+
+        task_id = await queue.enqueue(task)
+        return {
+            "output": f"Dispatched task {task_id} ({task_type})",
+            "task_id": task_id,
+            "status": "queued",
+            "success": True,
+        }
+
+    async def _get_task_status(self, task_id: str) -> dict[str, Any]:
+        """Get status of a dispatched task."""
+        from domain.infrastructure._internal.task_queue import get_task_queue
+
+        queue = get_task_queue()
+        task = queue.get_task(task_id)
+        if not task:
+            return {"output": f"Task {task_id} not found", "success": False}
+
+        elapsed = task.elapsed
+        output = [
+            f"Task: {task.name}",
+            f"ID: {task.id}",
+            f"Type: {task.task_type}",
+            f"Status: {task.status.value}",
+            f"Priority: {task.priority.name}",
+            f"Progress: {task.progress:.1%}" if task.progress else "Progress: 0%",
+            f"Elapsed: {elapsed:.1f}s" if elapsed else "Elapsed: N/A",
+        ]
+        if task.progress_msg:
+            output.append(f"Message: {task.progress_msg}")
+        if task.result:
+            output.append(f"Result: {task.result}")
+        if task.error:
+            output.append(f"Error: {task.error}")
+
+        return {
+            "output": "\n".join(output),
+            "task_id": task.id,
+            "status": task.status.value,
+            "progress": task.progress,
+            "result": task.result,
+            "error": task.error,
+            "elapsed": elapsed,
+            "success": True,
+        }
+
+    async def _list_tasks(
+        self,
+        status: str = "",
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """List tasks in the queue."""
+        from domain.infrastructure._internal.task_queue import get_task_queue, TaskStatus
+
+        queue = get_task_queue()
+        filter_status = None
+        if status:
+            try:
+                filter_status = TaskStatus[status.upper()]
+            except KeyError:
+                return {"output": f"Invalid status: {status}", "success": False}
+
+        tasks = queue.list_tasks(filter_status)[:limit]
+        if not tasks:
+            return {"output": "No tasks found", "tasks": [], "success": True}
+
+        output = [f"Found {len(tasks)} task(s):"]
+        for t in tasks:
+            elapsed = f"{t.elapsed:.1f}s" if t.elapsed else "N/A"
+            output.append(f"  {t.id} | {t.status.value:10} | {t.priority.name:8} | {t.name[:50]} | {elapsed}")
+
+        return {
+            "output": "\n".join(output),
+            "tasks": [
+                {
+                    "id": t.id,
+                    "name": t.name,
+                    "type": t.task_type,
+                    "status": t.status.value,
+                    "priority": t.priority.name,
+                    "progress": t.progress,
+                    "elapsed": t.elapsed,
+                    "error": t.error,
+                }
+                for t in tasks
+            ],
+            "success": True,
+        }
+
+    async def _cancel_task(self, task_id: str) -> dict[str, Any]:
+        """Cancel a running or queued task."""
+        from domain.infrastructure._internal.task_queue import get_task_queue
+
+        queue = get_task_queue()
+        success = await queue.cancel(task_id)
+        if success:
+            return {"output": f"Cancelled task {task_id}", "success": True}
+        return {"output": f"Task {task_id} not found or not cancellable", "success": False}
+
+    async def _create_routine(
+        self,
+        agent_id: str = "",
+        prompt: str = "",
+        schedule_seconds: float = 300.0,
+        mode: str = "agent",
+        members: list[str] | None = None,
+        context: str = "",
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        """Create a recurring background routine."""
+        import uuid
+        from domain.agents._internal.routines import get_routine_runner, Routine
+
+        runner = get_routine_runner()
+        routine = Routine(
+            id=f"routine_{uuid.uuid4().hex[:12]}",
+            agent_id=agent_id,
+            prompt=prompt,
+            schedule=schedule_seconds,
+            enabled=enabled,
+            mode=mode,
+            members=members or [],
+            context=context,
+        )
+        runner.store.save(routine)
+        return {
+            "output": f"Created routine {routine.id} (mode={mode}, every {schedule_seconds}s)",
+            "routine_id": routine.id,
+            "success": True,
+        }
+
+    async def _list_routines(self) -> dict[str, Any]:
+        """List all background routines."""
+        import time
+        from domain.agents._internal.routines import get_routine_runner
+
+        runner = get_routine_runner()
+        routines = runner.store.list()
+        if not routines:
+            return {"output": "No routines configured", "routines": [], "success": True}
+
+        now = time.time()
+        output = [f"Found {len(routines)} routine(s):"]
+        for r in routines:
+            next_due = r.last_run_at + r.schedule - now if r.last_run_at else 0
+            next_str = f"{next_due:.0f}s" if next_due > 0 else "due now"
+            output.append(
+                f"  {r.id} | {'enabled' if r.enabled else 'disabled':8} | {r.mode:12} | "
+                f"agent={r.agent_id or 'orchestrate'} | every {r.schedule:.0f}s | next: {next_str}"
+            )
+
+        return {
+            "output": "\n".join(output),
+            "routines": [
+                {
+                    "id": r.id,
+                    "agent_id": r.agent_id,
+                    "prompt": r.prompt,
+                    "schedule_seconds": r.schedule,
+                    "enabled": r.enabled,
+                    "mode": r.mode,
+                    "members": r.members,
+                    "last_run_at": r.last_run_at,
+                    "next_due_seconds": max(0, r.last_run_at + r.schedule - now) if r.last_run_at else 0,
+                }
+                for r in routines
+            ],
+            "success": True,
+        }
+
+    async def _run_routine_now(self, routine_id: str) -> dict[str, Any]:
+        """Trigger a routine immediately."""
+        from domain.agents._internal.routines import get_routine_runner
+
+        runner = get_routine_runner()
+        task_id = await runner.run_now(routine_id)
+        if task_id:
+            return {"output": f"Triggered routine {routine_id} as task {task_id}", "task_id": task_id, "success": True}
+        return {"output": f"Routine {routine_id} not found", "success": False}
 
 
 _registry: ToolRegistry | None = None
