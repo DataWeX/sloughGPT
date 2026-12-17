@@ -11,6 +11,7 @@ import os
 from typing import Any
 
 from domain.agents._internal.agents import Agent, AgentConfig, ToolCapability, get_agent
+from domain.agents._internal.specs import AGENTS, match_intent, INTENTS
 from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
 
@@ -30,64 +31,15 @@ _API_BASE = "http://localhost:8000"
 
 
 DEFAULT_AGENTS: dict[str, dict[str, Any]] = {
-    "operator": {
-        "name": "Operator",
-        "description": "Utility and system operations",
-        "instructions": (
-            "You are an operator agent. Your job is to run system health checks, "
-            "tests, deployments, routines, and task queue operations. Use the "
-            "available tools to execute commands and report results clearly. "
-            "Never make up results — always run the actual tools."
-        ),
-        "tools": [
-            "operate.health",
-            "compute.test",
-            "operate.deploy",
-            "compute.routines",
-            "compute.schedule",
-            "compute.run_routine",
-            "compute.dispatch",
-            "compute.list",
-            "compute.cancel",
-            "compute.status",
-            "compute.run",
-        ],
-        "avatar": "O",
-        "inference_tier": "fast",
-    },
-    "engineer": {
-        "name": "Engineer",
-        "description": "Code tasks",
-        "instructions": (
-            "You are an engineer agent. Your job is scaffold workspaces, write "
-            "files, run lint, analyze failures, and search the codebase. Use the "
-            "available tools to execute commands and report results clearly."
-        ),
-        "tools": [
-            "compute.scaffold",
-            "compute.write",
-            "compute.lint",
-            "operate.diagnose",
-            "model.search",
-        ],
-        "avatar": "E",
-    },
-    "researcher": {
-        "name": "Researcher",
-        "description": "Search and analysis",
-        "instructions": (
-            "You are a research assistant. Your job is web search, knowledge "
-            "retrieval, file Q&A, and codebase search. Use the available tools "
-            "to find accurate, well-sourced information."
-        ),
-        "tools": [
-            "model.search",
-            "model.recall",
-            "model.qa",
-            "model.context",
-        ],
-        "avatar": "R",
-    },
+    aid: {
+        "name": spec.name,
+        "description": spec.description,
+        "instructions": spec.instructions,
+        "tools": spec.tools,
+        "avatar": spec.avatar,
+        "inference_tier": spec.inference_tier,
+    }
+    for aid, spec in AGENTS.items()
 }
 
 
@@ -380,11 +332,11 @@ class AgentSystem:
                 and calls ToolRegistry.execute() once. No reasoning, no model —
                 just dispatch against a typed intent spec.
                 """
-                from domain.agents._internal.intents import default_registry
+                from domain.agents._internal.specs import match_intent, INTENTS
 
-                spec = default_registry.match(request)
-                if spec is None:
-                    available = ", ".join(s.name for s in default_registry.list())
+                intent = match_intent(request)
+                if intent is None:
+                    available = ", ".join(i.name for i in INTENTS)
                     return {
                         "output": "",
                         "error": f"No matching intent in request. Available intents: {available}",
@@ -392,8 +344,8 @@ class AgentSystem:
                         "tool": None,
                     }
 
-                tool_name = spec.tools[0]
-                args = spec.extract_args(request)
+                tool_name = intent.tools[0]
+                args = intent.extract_args(request)
 
                 try:
                     result = await self._registry.execute(tool_name, args, approve=lambda c: True)
@@ -405,7 +357,7 @@ class AgentSystem:
                     "error": result.error or None,
                     "success": result.error is None,
                     "tool": tool_name,
-                    "intent": spec.name,
+                    "intent": intent.name,
                 }
 
             async def execute_stream(self, request, session_id="", user_id="default"):
