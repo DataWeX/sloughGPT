@@ -70,6 +70,51 @@ class JsonSerializer[T]:
         return self._cls(data)
 
 
+class TxtSerializer:
+    """Human-readable TXT serializer for flat dict configs.
+
+    Format (key: value per line, lists comma-separated):
+
+        name: Operator
+        description: Utility and system operations
+        tools: operate.health, compute.test, operate.deploy
+        avatar: O
+        inference_tier: fast
+    """
+
+    LIST_FIELDS = {"tools"}
+
+    def serialize(self, obj: dict) -> str:
+        lines: list[str] = []
+        for key, value in obj.items():
+            if key.startswith("_"):
+                continue
+            if isinstance(value, list):
+                lines.append(f"{key}: {', '.join(str(v) for v in value)}")
+            elif value is None:
+                lines.append(f"{key}:")
+            else:
+                lines.append(f"{key}: {value}")
+        return "\n".join(lines) + "\n"
+
+    def deserialize(self, text: str) -> dict:
+        data: dict[str, Any] = {}
+        for line in text.strip().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if ":" not in line:
+                continue
+            key, _, value = line.partition(":")
+            key = key.strip()
+            value = value.strip()
+            if key in self.LIST_FIELDS:
+                data[key] = [v.strip() for v in value.split(",") if v.strip()]
+            else:
+                data[key] = value
+        return data
+
+
 # ── Migrations ──
 
 
@@ -135,7 +180,11 @@ class Repository(Protocol[T]):
 
 
 class FileRepository[T]:
-    """JSON file-backed repository. Each record is one JSON file in a directory."""
+    """File-backed repository. Each record is one file in a directory.
+
+    Defaults to JSON files (``.json``). Set ``text_mode=True`` with a
+    ``.txt`` suffix to store human-readable TXT configs instead.
+    """
 
     def __init__(
         self,
@@ -144,10 +193,12 @@ class FileRepository[T]:
         serializer: Serializer[T] | type | None = None,
         migration_runner: MigrationRunner | None = None,
         key_suffix: str = ".json",
+        text_mode: bool = False,
     ):
         self._directory = Path(directory)
         self._directory.mkdir(parents=True, exist_ok=True)
         self._suffix = key_suffix
+        self._text_mode = text_mode
         self._migrations = migration_runner or MigrationRunner()
         self._serializer = serializer
         self._cache: dict[str, _CacheEntry[T]] = {}
@@ -205,7 +256,10 @@ class FileRepository[T]:
             content = path.read_text()
             if not content.strip():
                 return None
-            data = json.loads(content)
+            if self._text_mode:
+                data = TxtSerializer().deserialize(content)
+            else:
+                data = json.loads(content)
             data = self._migrations.run(data)
             data.pop("_schema_version", None)
             obj = self._resolve_serializer().deserialize(data)
@@ -230,8 +284,12 @@ class FileRepository[T]:
             data = self._resolve_serializer().serialize(obj)
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(path.suffix + ".tmp")
-            with open(tmp, "w") as f:
-                json.dump(data, f, indent=2, default=str)
+            if self._text_mode:
+                text = TxtSerializer().serialize(data)
+                tmp.write_text(text)
+            else:
+                with open(tmp, "w") as f:
+                    json.dump(data, f, indent=2, default=str)
             os.replace(tmp, path)
             self._cache_set(key, obj)
             return True

@@ -21,7 +21,8 @@ AGENTS_DIR = os.path.join(find_repo_root(__file__), "data", "agents")
 _agent_repo = FileRepository[dict](
     directory=AGENTS_DIR,
     serializer=JsonSerializer(dict),
-    key_suffix=".json",
+    key_suffix=".txt",
+    text_mode=True,
 )
 _agent_repo.enable_cache(ttl_seconds=5.0)
 
