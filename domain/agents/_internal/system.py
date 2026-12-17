@@ -68,6 +68,27 @@ DEFAULT_AGENTS: dict[str, dict[str, Any]] = {
         "tools": ["memory", "file_search"],
         "avatar": "A",
     },
+    "operator": {
+        "name": "Operator",
+        "description": "Run tests, benchmarks, lint, and operate on the codebase",
+        "instructions": (
+            "You are an operator agent. Your job is to run tests, benchmarks, linting, "
+            "and other operational tasks on the codebase. Use the available tools to "
+            "execute commands and report results clearly. Never make up results — always "
+            "run the actual tools and report their output. Summarize key findings: "
+            "pass/fail counts, benchmark numbers, lint errors. Be concise."
+        ),
+        "tools": [
+            "run_tests",
+            "run_benchmark",
+            "run_lint",
+            "get_test_summary",
+            "run_command",
+            "memory",
+        ],
+        "avatar": "O",
+        "inference_tier": "fast",
+    },
 }
 
 

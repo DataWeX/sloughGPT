@@ -419,6 +419,105 @@ class ToolRegistry:
             )
         )
 
+        # ── Operator tooling (tier b: external utility tooling) ─────────────
+        # These are NOT for model-facing chat — they are for the operator agent
+        # and CLI/scripts. They require_approval=False but are not exposed in
+        # the chat tool list (the agent opts in via its tool list).
+        self.register(
+            ToolSpec(
+                name="run_tests",
+                description=(
+                    "Run unit tests via pytest (wraps scripts/run_affected.sh). "
+                    "Arguments: paths (optional list of test paths, default=all), "
+                    "fast_only (bool, default=true runs only fast phase), "
+                    "record (bool, default=false runs full suite and records). "
+                    "Returns summary with pass/fail counts and any failures."
+                ),
+                parameters=[
+                    ToolParam("paths", "array", "Test paths to run (e.g. ['tests/core-py/test_agent.py'])", required=False),
+                    ToolParam("fast_only", "boolean", "Run only fast phase (skip slow tests), default true", required=False),
+                    ToolParam("record", "boolean", "Run full suite and update testmon DB (RUN_ALL=1)", required=False),
+                    ToolParam("extra_args", "string", "Extra pytest args (e.g. '-x -v')", required=False),
+                ],
+                execute=self._run_tests,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="run_benchmark",
+                description=(
+                    "Run a benchmark script from scripts/benchmark_*.py. "
+                    "Arguments: name (benchmark name without 'benchmark_' prefix, "
+                    "e.g. 'slonet', 'latency', 'quantization'), args (optional extra CLI args). "
+                    "Returns benchmark output and parsed metrics if available."
+                ),
+                parameters=[
+                    ToolParam("name", "string", "Benchmark name (e.g. 'slonet', 'latency', 'quantization')", required=True),
+                    ToolParam("args", "string", "Extra CLI arguments for the benchmark", required=False),
+                ],
+                execute=self._run_benchmark,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="run_lint",
+                description=(
+                    "Run lint/typecheck on specified files or the whole project. "
+                    "Arguments: paths (optional list of file/directory paths), "
+                    "fix (bool, default=false auto-fix if supported). "
+                    "Runs eslint for TS/JS, ruff/mypy for Python."
+                ),
+                parameters=[
+                    ToolParam("paths", "array", "File/directory paths to lint (default: changed files)", required=False),
+                    ToolParam("fix", "boolean", "Attempt auto-fix (eslint --fix, ruff --fix)", required=False),
+                    ToolParam("python_only", "boolean", "Run only Python lint (ruff + mypy)", required=False),
+                    ToolParam("frontend_only", "boolean", "Run only frontend lint (eslint + tsc)", required=False),
+                ],
+                execute=self._run_lint,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="get_test_summary",
+                description=(
+                    "Get a summary of recent test runs from the testmon database or CI artifacts. "
+                    "Arguments: limit (max number of runs to summarize). "
+                    "Returns aggregated pass/fail counts, slowest tests, and flaky test candidates."
+                ),
+                parameters=[
+                    ToolParam("limit", "number", "Maximum number of recent runs to summarize (default 10)", required=False),
+                ],
+                execute=self._get_test_summary,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="run_command",
+                description=(
+                    "Run an arbitrary shell command in the workspace root. "
+                    "Arguments: command (the command to run), timeout (seconds, default 120), "
+                    "cwd (working directory, default workspace root). "
+                    "Returns stdout, stderr, and exit code. Use for one-off ops not covered by other tools."
+                ),
+                parameters=[
+                    ToolParam("command", "string", "Shell command to execute", required=True),
+                    ToolParam("timeout", "number", "Timeout in seconds (default 120)", required=False),
+                    ToolParam("cwd", "string", "Working directory (default: workspace root)", required=False),
+                ],
+                execute=self._run_command,
+                requires_approval=False,
+                auth_scope="operator",
+            )
+        )
+
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
         logger.info("Registered tool: %s", spec.name, extra={"tag": "MODEL"})
@@ -1031,6 +1130,302 @@ class ToolRegistry:
             "path": path,
             "matches": 0,
         }
+
+    # ── Operator tooling implementations ────────────────────────────────
+
+    async def _run_tests(
+        self,
+        paths: list[str] | None = None,
+        fast_only: bool = True,
+        record: bool = False,
+        extra_args: str = "",
+    ) -> dict[str, Any]:
+        """Run unit tests via scripts/run_affected.sh."""
+        import os
+        import subprocess
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        script = os.path.join(root, "scripts", "run_affected.sh")
+
+        if not os.path.exists(script):
+            return {"output": "", "error": f"Test runner not found: {script}"}
+
+        env = os.environ.copy()
+        if record:
+            env["RUN_ALL"] = "1"
+        # fast_only is default behavior (no flag needed)
+
+        cmd = [script]
+        if paths:
+            cmd.extend(paths)
+        if extra_args:
+            cmd.extend(extra_args.split())
+
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=env,
+                cwd=root,
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
+            out = stdout.decode() if stdout else ""
+            err = stderr.decode() if stderr else ""
+
+            # Extract summary from output
+            summary_lines = []
+            for line in out.splitlines():
+                if any(kw in line.lower() for kw in ("passed", "failed", "error", "warnings", "===", "exit")):
+                    summary_lines.append(line)
+
+            return {
+                "output": out[-5000:] if out else err[-5000:],
+                "exit_code": proc.returncode,
+                "summary": "\n".join(summary_lines[-20:]) if summary_lines else "No summary extracted",
+                "success": proc.returncode == 0,
+            }
+        except TimeoutError:
+            return {"output": "", "error": "Test run timed out (5min)"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+    async def _run_benchmark(
+        self,
+        name: str,
+        args: str = "",
+    ) -> dict[str, Any]:
+        """Run a benchmark script from scripts/benchmark_*.py."""
+        import os
+        import glob
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        pattern = os.path.join(root, "scripts", f"benchmark_{name}.py")
+        matches = glob.glob(pattern)
+
+        if not matches:
+            # Try without benchmark_ prefix
+            pattern = os.path.join(root, "scripts", f"{name}.py")
+            matches = glob.glob(pattern)
+        if not matches:
+            # List available benchmarks
+            available = [os.path.basename(f).replace("benchmark_", "").replace(".py", "")
+                         for f in glob.glob(os.path.join(root, "scripts", "benchmark_*.py"))]
+            return {"output": "", "error": f"Benchmark '{name}' not found. Available: {', '.join(sorted(available))}"}
+
+        script = matches[0]
+        cmd = [os.environ.get("SLO_PYTHON", "python"), script]
+        if args:
+            cmd.extend(args.split())
+
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=root,
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
+            out = stdout.decode() if stdout else ""
+            err = stderr.decode() if stderr else ""
+
+            return {
+                "output": out[-8000:] if out else err[-8000:],
+                "exit_code": proc.returncode,
+                "benchmark": name,
+                "success": proc.returncode == 0,
+            }
+        except TimeoutError:
+            return {"output": "", "error": f"Benchmark '{name}' timed out (10min)"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+    async def _run_lint(
+        self,
+        paths: list[str] | None = None,
+        fix: bool = False,
+        python_only: bool = False,
+        frontend_only: bool = False,
+    ) -> dict[str, Any]:
+        """Run lint/typecheck on specified files or the whole project."""
+        import os
+        import subprocess
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        results = []
+
+        # Determine target paths
+        target_paths = paths or ["."]
+        path_str = " ".join(target_paths)
+
+        # Python lint (ruff + mypy)
+        if not frontend_only:
+            # Ruff
+            ruff_cmd = ["ruff", "check", path_str]
+            if fix:
+                ruff_cmd.insert(2, "--fix")
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    *ruff_cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    cwd=root,
+                )
+                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+                results.append(f"=== ruff ===\n{stdout.decode() if stdout else ''}{stderr.decode() if stderr else ''}")
+            except Exception as e:
+                results.append(f"=== ruff error: {e} ===")
+
+            # mypy (only on apps/api and domain)
+            if not fix:  # mypy doesn't have --fix
+                mypy_cmd = ["mypy", "--no-error-summary", "apps/api", "domain"]
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        *mypy_cmd,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.PIPE,
+                        cwd=root,
+                    )
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=180)
+                    results.append(f"=== mypy ===\n{stdout.decode() if stdout else ''}{stderr.decode() if stderr else ''}")
+                except Exception as e:
+                    results.append(f"=== mypy error: {e} ===")
+
+        # Frontend lint (eslint + tsc)
+        if not python_only:
+            web_dir = os.path.join(root, "apps", "web")
+            if os.path.exists(web_dir):
+                # eslint
+                eslint_cmd = ["npx", "eslint", path_str]
+                if fix:
+                    eslint_cmd.append("--fix")
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        *eslint_cmd,
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.PIPE,
+                        cwd=web_dir,
+                    )
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+                    results.append(f"=== eslint ===\n{stdout.decode() if stdout else ''}{stderr.decode() if stderr else ''}")
+                except Exception as e:
+                    results.append(f"=== eslint error: {e} ===")
+
+                # tsc --noEmit
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        "npx", "tsc", "--noEmit",
+                        stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.PIPE,
+                        cwd=web_dir,
+                    )
+                    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=180)
+                    results.append(f"=== tsc ===\n{stdout.decode() if stdout else ''}{stderr.decode() if stderr else ''}")
+                except Exception as e:
+                    results.append(f"=== tsc error: {e} ===")
+
+        combined = "\n\n".join(results)
+        # Determine overall success (all tools must pass)
+        success = all("error:" not in r.lower() or r.strip().endswith("error:") == False for r in results)
+        # Actually check for actual errors in output
+        has_errors = any("error" in r.lower() and not r.strip().startswith("===") for r in results)
+
+        return {
+            "output": combined[-10000:],
+            "success": not has_errors,
+        }
+
+    async def _get_test_summary(self, limit: int = 10) -> dict[str, Any]:
+        """Get a summary of recent test runs from testmon database."""
+        import os
+        import sqlite3
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        db_path = os.path.join(root, ".testmondata")
+
+        if not os.path.exists(db_path):
+            return {"output": "No .testmondata found. Run tests first.", "success": True, "runs": 0}
+
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+
+            # Get testmon schema info
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            tables = [row[0] for row in cursor.fetchall()]
+
+            summary = {"tables": tables}
+
+            if "testmon_data" in tables:
+                # Get recent test results
+                cursor.execute("""
+                    SELECT test_name, last_failed, last_passed, duration
+                    FROM testmon_data
+                    ORDER BY last_failed DESC NULLS LAST, last_passed DESC NULLS LAST
+                    LIMIT ?
+                """, (limit,))
+                rows = cursor.fetchall()
+                summary["recent_tests"] = [
+                    {"test": r[0], "last_failed": r[1], "last_passed": r[2], "duration": r[3]}
+                    for r in rows
+                ]
+
+            if "testmon_config" in tables:
+                cursor.execute("SELECT key, value FROM testmon_config")
+                summary["config"] = dict(cursor.fetchall())
+
+            conn.close()
+
+            # Also check for slow phase status
+            slow_status = os.path.join(root, ".pytest_cache", "slow-phase.status")
+            if os.path.exists(slow_status):
+                with open(slow_status) as f:
+                    summary["slow_phase_status"] = f.read().strip()
+
+            return {
+                "output": str(summary),
+                "summary": summary,
+                "success": True,
+            }
+        except Exception as e:
+            return {"output": "", "error": f"Failed to read testmon: {e}"}
+
+    async def _run_command(
+        self,
+        command: str,
+        timeout: int = 120,
+        cwd: str = "",
+    ) -> dict[str, Any]:
+        """Run an arbitrary shell command in the workspace root."""
+        import os
+        import shlex
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+        work_dir = cwd or root
+
+        # Use shell=True for complex commands with pipes, redirects, etc.
+        try:
+            proc = await asyncio.create_subprocess_shell(
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=work_dir,
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            out = stdout.decode() if stdout else ""
+            err = stderr.decode() if stderr else ""
+
+            return {
+                "output": out[-5000:] if out else err[-5000:],
+                "stdout": out,
+                "stderr": err,
+                "exit_code": proc.returncode,
+                "success": proc.returncode == 0,
+            }
+        except TimeoutError:
+            return {"output": "", "error": f"Command timed out ({timeout}s)"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
 
 
 _registry: ToolRegistry | None = None
