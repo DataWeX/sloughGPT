@@ -29,86 +29,63 @@ _API_BASE = "http://localhost:8000"
 
 
 DEFAULT_AGENTS: dict[str, dict[str, Any]] = {
-    "general": {
-        "name": "General",
-        "description": "General purpose AI assistant",
-        "instructions": "You are a helpful AI assistant. Answer questions clearly and concisely.",
-        "tools": ["model.memory", "model.search", "model.read", "model.recall"],
-        "avatar": "G",
-    },
-    "coder": {
-        "name": "Coder",
-        "description": "Programming and code execution",
-        "instructions": "You are an expert programmer. Write clean, well-documented code.",
-        "tools": [
-            "model.execute",
-            "model.read",
-            "model.recall",
-            "compute.scaffold",
-            "compute.write",
-            "compute.test",
-            "compute.lint",
-            "operate.diagnose",
-        ],
-        "avatar": "C",
-    },
-    "researcher": {
-        "name": "Researcher",
-        "description": "Web search and information gathering",
-        "instructions": "You are a research assistant. Find accurate and well-sourced information.",
-        "tools": ["model.search", "model.recall", "model.memory"],
-        "avatar": "R",
-    },
-    "writer": {
-        "name": "Writer",
-        "description": "Creative and technical writing",
-        "instructions": "You are a skilled writer. Produce clear, engaging, and well-structured content.",
-        "tools": ["model.memory", "model.search", "model.read"],
-        "avatar": "W",
-    },
-    "analyst": {
-        "name": "Analyst",
-        "description": "Data analysis and structured reasoning",
-        "instructions": "You are a data analyst. Break down complex problems and present findings clearly.",
-        "tools": ["model.memory", "model.read", "model.analyze_data", "model.recall"],
-        "avatar": "A",
-    },
     "operator": {
         "name": "Operator",
-        "description": "Run tests, benchmarks, lint, and operate on the codebase",
+        "description": "Utility and system operations",
         "instructions": (
-            "You are an operator agent. Your job is to run tests, benchmarks, linting, "
-            "and other operational tasks on the codebase. Use the available tools to "
-            "execute commands and report results clearly. Never make up results — always "
-            "run the actual tools and report their output. Summarize key findings: "
-            "pass/fail counts, benchmark numbers, lint errors. Be concise."
+            "You are an operator agent. Your job is to run system health checks, "
+            "tests, deployments, routines, and task queue operations. Use the "
+            "available tools to execute commands and report results clearly. "
+            "Never make up results — always run the actual tools."
         ),
         "tools": [
-            "compute.test",
-            "compute.benchmark",
-            "compute.lint",
-            "compute.status",
-            "compute.run",
             "operate.health",
-            "operate.logs",
-            "operate.services",
-            "operate.diagnose",
-            "operate.processes",
-            "operate.network",
-            "model.index",
-            "model.search",
-            "model.context",
+            "compute.test",
+            "operate.deploy",
+            "compute.routines",
+            "compute.schedule",
+            "compute.run_routine",
             "compute.dispatch",
-            "compute.status",
             "compute.list",
             "compute.cancel",
-            "compute.schedule",
-            "compute.routines",
-            "compute.run_routine",
-            "model.memory",
+            "compute.status",
+            "compute.run",
         ],
         "avatar": "O",
         "inference_tier": "fast",
+    },
+    "engineer": {
+        "name": "Engineer",
+        "description": "Code tasks",
+        "instructions": (
+            "You are an engineer agent. Your job is scaffold workspaces, write "
+            "files, run lint, analyze failures, and search the codebase. Use the "
+            "available tools to execute commands and report results clearly."
+        ),
+        "tools": [
+            "compute.scaffold",
+            "compute.write",
+            "compute.lint",
+            "operate.diagnose",
+            "model.search",
+        ],
+        "avatar": "E",
+    },
+    "researcher": {
+        "name": "Researcher",
+        "description": "Search and analysis",
+        "instructions": (
+            "You are a research assistant. Your job is web search, knowledge "
+            "retrieval, file Q&A, and codebase search. Use the available tools "
+            "to find accurate, well-sourced information."
+        ),
+        "tools": [
+            "model.search",
+            "model.recall",
+            "model.qa",
+            "model.context",
+        ],
+        "avatar": "R",
     },
 }
 
