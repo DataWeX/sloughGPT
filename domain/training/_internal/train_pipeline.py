@@ -50,7 +50,15 @@ from domain.shared._internal.feature_flags import is_enabled
 from domain.slolib._internal.gpu import dispatch_stats, known_backends, removed_backend_reason
 from domain.training._internal import adapter_registry
 from domain.training._internal.adapter_registry import BatchArray
-from domain.training._internal.checkpoint_utils import extract_state_dict, normalize_raw_checkpoint
+from domain.training._internal.checkpoint_utils import ext
+from domain.training._internal.curriculum import AlgorithmicCurriculum
+from domain.training._internal.unified_tokenizer import UnifiedTokenizer
+from domain.training._internal.real_life_adapter import (
+    RealLifeAudioBatchArray,
+    RealLifeCodeBatchArray,
+    RealLifeExeBatchArray,
+    RealLifeImageBatchArray,
+)ract_state_dict, normalize_raw_checkpoint
 from domain.training._internal.experience_adapter import (
     is_experience_source,
     load_experience_text,
@@ -745,6 +753,19 @@ class TrainerConfig:
     # The accepted vocabulary comes from ``gpu.known_backends()`` — one
     # declaration, so this field cannot drift from the seam behind it.
     device: str = "cpu"
+
+    # ── Algorithmic curriculum (Real/Fair/Good Life) ──────────────────
+    # Maps modality name → data directory path. When provided, the trainer
+    # builds per-modality adapters and an AlgorithmicCurriculum that
+    # allocates batch slots based on per-modality loss EMA (battery metaphor).
+    # When None, the legacy single data_path path is used.
+    curriculum_adapters: dict[str, str] | None = None
+    # Curriculum hyperparameters
+    curriculum_min_ratio: float = 0.05
+    curriculum_max_ratio: float = 0.60
+    curriculum_smoothing: float = 0.99
+    curriculum_plateau_window: int = 500
+    curriculum_plateau_threshold: float = 0.001
 
     def __post_init__(self):
         # ``None``/blank come from API payloads that did not set device.
@@ -1446,6 +1467,8 @@ class SloughGPTTrainer:
         owned_tool_weight: float = 0.3,
         owned_memory_weight: float = 0.2,
         strategies: Sequence[StepStrategy] | None = None,
+        # Algorithmic curriculum (Real/Fair/Good Life)
+        curriculum_adapters: dict[str, str] | None = None,
     ):
         # Handle both TrainerConfig and legacy parameters
         if config is not None:
@@ -1483,6 +1506,9 @@ class SloughGPTTrainer:
                 owned_tool_weight=owned_tool_weight,
                 owned_memory_weight=owned_memory_weight,
             )
+
+        if curriculum_adapters is not None:
+            self.config.curriculum_adapters = curriculum_adapters
 
         self.data_path = data_path
         self.soul_name = soul_name or "sloughgpt"
@@ -1591,6 +1617,16 @@ class SloughGPTTrainer:
         self._selfgen_mix_rng = np.random.default_rng(42)
         self._build_selfgen_if_configured()
 
+        # ── Algorithmic curriculum (Real/Fair/Good Life) ──────────────
+        # When curriculum_adapters is configured, the trainer builds per-modality
+        # adapters and an AlgorithmicCurriculum that allocates batch slots based
+        # on per-modality loss EMA (battery metaphor). Bypasses the legacy
+        # single data_path get_batch path.
+        self._curriculum = None
+        self._curriculum_adapters: dict[str, Any] = {}
+        if self.config.curriculum_adapters:
+            self._build_curriculum()
+
         # Compute data quality metrics
         self._data_quality, self._avg_quality = _measure_and_gate(
             self.data,
@@ -1613,6 +1649,7 @@ class SloughGPTTrainer:
         self.global_step = 0
         self.current_epoch = 0
         self.accumulation_step = 0
+        self._curriculum_last_modalities: list[str] | None = None
 
         logger.info(
             "Train: %d, Val: %d",
@@ -1796,6 +1833,24 @@ class SloughGPTTrainer:
             return x.astype(np.int64), y.astype(np.int64)
         if split == "train" and self._feed_sampler is not None:
             x, y = self._feed_sampler.get_batch(self.config.batch_size)
+            return x.astype(np.int64), y.astype(np.int64)
+        # Algorithmic curriculum (Real/Fair/Good Life): per-modality adapters
+        # emit token arrays; trainer splits into x/y like legacy batches.
+        if split == "train" and self._curriculum is not None:
+            sample = self._curriculum.sample_batch(self.config.batch_size)
+            tokens = sample["tokens"]  # (B, T) int64
+            self._curriculum_last_modalities = sample["modality"]
+            block_size = self.config.block_size
+            x = tokens[:, :-1] if tokens.shape[1] > block_size + 1 else tokens[:, :block_size]
+            y = tokens[:, 1:] if tokens.shape[1] > block_size + 1 else tokens[:, 1:block_size + 1]
+            # Truncate/pad to block_size
+            if x.shape[1] > block_size:
+                x = x[:, :block_size]
+                y = y[:, :block_size]
+            elif x.shape[1] < block_size:
+                pad = np.full((x.shape[0], block_size - x.shape[1]), 262146, dtype=np.int64)  # PAD
+                x = np.concatenate([x, pad], axis=1)
+                y = np.concatenate([y, pad], axis=1)
             return x.astype(np.int64), y.astype(np.int64)
         data = self.train_data if split == "train" else self.val_data
         batch_size = self.config.batch_size
@@ -2015,6 +2070,46 @@ class SloughGPTTrainer:
         )
         return obj
 
+    def _build_curriculum(self):
+        """Build per-modality adapters + AlgorithmicCurriculum (Real/Fair/Good Life).
+
+        Adapters emit BatchArray[np.ndarray] where __getitem__ → (T,) int64 in
+        the unified vocabulary. The curriculum allocates batch slots based on
+        per-modality loss EMA — battery metaphor: high loss = drain = more steps,
+        plateau = charge = fewer steps.
+        """
+        adapters: dict[str, Any] = {}
+        tok = UnifiedTokenizer()
+        for modality, data_path in self.config.curriculum_adapters.items():
+            if modality == "image":
+                adapters["image"] = RealLifeImageBatchArray(data_path, tok)
+            elif modality == "audio":
+                adapters["audio"] = RealLifeAudioBatchArray(data_path, tok)
+            elif modality == "code":
+                adapters["code"] = RealLifeCodeBatchArray(data_path, tok)
+            elif modality == "exe":
+                adapters["exe"] = RealLifeExeBatchArray(data_path, tok)
+            else:
+                raise ValueError(
+                    f"Unknown curriculum modality: {modality}. "
+                    f"Expected one of: image, audio, code, exe."
+                )
+
+        self._curriculum_adapters = adapters
+        self._curriculum = AlgorithmicCurriculum(
+            adapters=adapters,
+            min_ratio=self.config.curriculum_min_ratio,
+            max_ratio=self.config.curriculum_max_ratio,
+            smoothing=self.config.curriculum_smoothing,
+            plateau_window=self.config.curriculum_plateau_window,
+            plateau_threshold=self.config.curriculum_plateau_threshold,
+        )
+        logger.info(
+            "Algorithmic curriculum enabled: modalities=%s",
+            ", ".join(adapters.keys()),
+            extra={"tag": "TRAIN"},
+        )
+
     def _get_train_loader(self, num_batches: int = 10):
         """Generate training batches for EWC Fisher estimation."""
         for _ in range(num_batches):
@@ -2105,6 +2200,12 @@ class SloughGPTTrainer:
         if strategy_metrics:
             for k, v in strategy_metrics.items():
                 metrics[k] = v
+
+        # Algorithmic curriculum: update per-modality EMA loss & charge.
+        if self._curriculum is not None and self._curriculum_last_modalities:
+            for modality in set(self._curriculum_last_modalities):
+                self._curriculum.update(raw_loss, modality)
+            self._curriculum_last_modalities = None
 
         if self.accumulation_step >= self.config.gradient_accumulation_steps:
             params = [p for p in model.parameters() if p.grad is not None]

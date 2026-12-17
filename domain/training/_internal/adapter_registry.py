@@ -25,10 +25,28 @@ from dataclasses import dataclass
 from typing import Callable, Protocol, runtime_checkable
 
 #: Closed task set — adapters are per-task, never per-source (ADR-002 §1).
-KNOWN_TASKS = frozenset({"text-pretrain", "tts-espeak", "image-caption", "chat-sft"})
+KNOWN_TASKS = frozenset(
+    {
+        "text-pretrain",
+        "tts-espeak",
+        "image-caption",
+        "chat-sft",
+        "real-life",      # raw sensory → tokens (frozen tokenizers)
+        "fair-life",      # compressed codes → tokens (frozen tokenizers)
+        "good-life",      # reasoning text → tokens (text tokenizer)
+    }
+)
 
 #: Closed record-contract vocabulary — what may flow into an adapter.
-KNOWN_RECORD_CONTRACTS = frozenset({"text-records"})
+KNOWN_RECORD_CONTRACTS = frozenset(
+    {
+        "text-records",        # EXISTS: raw text, JSONL {"text": "..."}
+        "image-records",       # NEW: PNG/JPG files, or JSONL {"image": "path.png"}
+        "code-records",        # NEW: source code files (.py, .js, .rs, ...)
+        "exe-records",         # NEW: binary files (.bin, .exe, .so, .elf)
+        "audio-records",       # NEW: WAV/MP3/FLAC files
+    }
+)
 
 #: Boot list — imported once by :func:`boot`; a broken module fails here,
 #: before anything trains. The trainer's real boot calls this at the spine
@@ -36,6 +54,7 @@ KNOWN_RECORD_CONTRACTS = frozenset({"text-records"})
 BOOT_MODULES = (
     "domain.training._internal.text_pretrain_adapter",
     "domain.training._internal.chat_sft_adapter",
+    "domain.training._internal.real_life_adapter",
 )
 
 _BATCH_ARRAY_SHAPE = ("__len__", "__getitem__", "__iter__")
