@@ -4,6 +4,7 @@ Agent System - CRUD management for agent definitions.
 
 from __future__ import annotations
 
+import asyncio
 import builtins
 import logging
 import os
@@ -328,21 +329,22 @@ class AgentSystem:
 
     def _fresh_agent_with_registry(self, agent_id: str):
         """Build an agent using ToolRegistry (for operator-tier tools not in ToolCapability).
-        
+
         Returns an object with execute/execute_stream methods compatible with Agent.
-        Uses the canonical AgentLoop + ToolRegistry path.
+        Supports two paths:
+        - Model path (infer_fn available): AgentLoop plans tool calls via LLM
+        - Core path (no infer_fn): direct tool execution via ToolRegistry.execute()
         """
         agent_data = self.get(agent_id)
         if agent_data is None:
             return None
-        
+
         from domain.agents._internal.loop import AgentLoop
         from domain.agents._internal.tools import get_tool_registry
-        from domain.agents import make_provider_infer, resolve_provider
-        
+
         # Get all tool names from config
         tool_names = agent_data.get("tools", [])
-        
+
         # Get ToolRegistry and subset to the agent's tools
         registry = get_tool_registry()
         try:
@@ -355,40 +357,124 @@ class AgentSystem:
             if not valid_tools:
                 return None
             registry = registry.subset(valid_tools)
-        
-        # Build inference function
+
+        # Build inference function (optional — core path works without it)
         inference_fn = self._agent._inference_fn
         tier = agent_data.get("inference_tier", "main")
         if tier == "fast" and inference_fn is not None:
             inference_fn = _fast_tier_fn(inference_fn)
-        
-        # Wrap inference_fn to match AgentLoop's InferFn signature
-        async def infer_fn(messages, specs):
-            # Convert messages to prompt
-            prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
-            # Add tool contract
-            from domain.agents._internal.provider_infer import render_tool_contract
-            tool_contract = render_tool_contract(specs)
-            full_prompt = f"{tool_contract}\n\n{prompt}"
-            result = await asyncio.to_thread(inference_fn, full_prompt)
-            return result.get("text", "") if isinstance(result, dict) else str(result)
-        
-        # Create AgentLoop
+
+        # Wrap inference_fn to match AgentLoop's InferFn signature (model path only)
+        # Only create the closure if inference_fn exists; None means core path
+        infer_fn = None
+        if inference_fn is not None:
+            async def infer_fn(messages, specs):
+                prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
+                from domain.agents._internal.provider_infer import render_tool_contract
+                tool_contract = render_tool_contract(specs)
+                full_prompt = f"{tool_contract}\n\n{prompt}"
+                result = await asyncio.to_thread(inference_fn, full_prompt)
+                return result.get("text", "") if isinstance(result, dict) else str(result)
+
         max_iters = 10
         loop = AgentLoop(max_iters=max_iters)
-        
-        import asyncio
+
         class RegistryAgent:
-            """Wrapper that uses AgentLoop + ToolRegistry."""
-            
+            """Agent wrapper: AgentLoop + ToolRegistry with Core fallback.
+
+            When ``infer_fn`` is None, executes tools directly via
+            ToolRegistry.execute() — no model required for core tasks.
+            """
+
             def __init__(self, loop, infer_fn, registry, instructions, agent_id):
                 self._loop = loop
                 self._infer_fn = infer_fn
                 self._registry = registry
                 self._instructions = instructions
                 self._agent_id = agent_id
-            
+
+            # ── Core path: direct tool execution, no model ──────────────────
+
+            async def _direct_execute(self, request: str) -> dict[str, Any]:
+                """Execute a tool directly from the request text without model planning.
+
+                Tries to match a tool name from the request against the subset.
+                Prefers longer/more specific matches (e.g. "operate.health" over "run").
+                Supports both namespaced (e.g. "operate.health") and short names
+                (e.g. "health", "services", "test", "lint").
+                """
+                import re
+                import json
+
+                tool_specs = self._registry.list_tools()
+                tool_map = {t["name"]: t for t in tool_specs}
+
+                # Build candidate matches: (full_name, matched_text, match_length)
+                candidates = []
+
+                request_lower = request.lower()
+
+                for full_name in tool_map:
+                    name_lower = full_name.lower()
+                    # Check if the full tool name appears in the request
+                    if name_lower in request_lower:
+                        candidates.append((full_name, name_lower, len(name_lower)))
+                        continue
+                    # Check short name (last part after dot)
+                    parts = full_name.split(".")
+                    short = parts[-1].lower()
+                    if short in request_lower:
+                        candidates.append((full_name, short, len(short)))
+                        continue
+                    # Check middle part (e.g. "health" in "operate.health")
+                    if len(parts) > 1:
+                        mid = parts[1].lower()
+                        if mid in request_lower:
+                            candidates.append((full_name, mid, len(mid)))
+
+                if not candidates:
+                    available = ", ".join(t["name"] for t in tool_specs)
+                    return {
+                        "output": "",
+                        "error": f"No matching tool found in request. Available: {available}",
+                    }
+
+                # Sort by match length descending (longest match wins), then by name
+                candidates.sort(key=lambda c: (-c[2], c[0]))
+                matched_tool = candidates[0][0]
+
+                # Extract args: try to parse JSON from the request
+                args = {}
+                json_match = re.search(r'\{[^}]+\}', request)
+                if json_match:
+                    try:
+                        args = json.loads(json_match.group())
+                    except Exception:
+                        pass
+
+                try:
+                    result = await self._registry.execute(matched_tool, args, approve=lambda c: True)
+                except Exception as e:
+                    result = type('obj', (object,), {'output': '', 'error': str(e)})()
+
+                return {
+                    "output": result.output or "",
+                    "error": result.error or None,
+                    "success": result.error is None,
+                    "tool": matched_tool,
+                }
+
             async def execute(self, request, session_id="", user_id="default"):
+                # Core path: if no model, try direct execution
+                if self._infer_fn is None:
+                    result = await self._direct_execute(request)
+                    return {
+                        "response": result.get("output", result.get("error", "completed")),
+                        "tools_used": [{"tool": result.get("tool", "unknown"), "result": result}],
+                        "session_id": session_id,
+                    }
+
+                # Model path: AgentLoop
                 tools_used = []
                 response = ""
                 async for event in self.execute_stream(request, session_id, user_id):
@@ -406,10 +492,56 @@ class AgentSystem:
                     "tools_used": tools_used,
                     "session_id": session_id,
                 }
-            
+
             async def execute_stream(self, request, session_id="", user_id="default"):
+                # Core path: direct execution, no model needed
+                if self._infer_fn is None:
+                    from domain.agents._internal.run_history import get_agent_run_store
+
+                    store = None
+                    run_id = None
+                    try:
+                        store = get_agent_run_store()
+                        run_id = store.start(request, session_id)
+                    except Exception as e:
+                        logger.debug("Run persistence unavailable: %s", e, extra={"tag": "AGENT"})
+                        store = None
+
+                    yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
+
+                    result = await self._direct_execute(request)
+
+                    if result.get("error") and not result.get("output"):
+                        yield {"event": "error", "error": result["error"], "run_id": run_id}
+                    else:
+                        yield {
+                            "event": "tool_result",
+                            "tool": result.get("tool", "unknown"),
+                            "result": {
+                                "output": result.get("output", ""),
+                                "error": result.get("error"),
+                                "success": result.get("success", True),
+                            },
+                            "run_id": run_id,
+                        }
+                        yield {
+                            "event": "final",
+                            "text": result.get("output", "") or result.get("error", "completed"),
+                            "run_id": run_id,
+                        }
+
+                    if store is not None and run_id is not None:
+                        try:
+                            store.complete(run_id, response=result.get("output", ""))
+                        except Exception:
+                            pass
+
+                    yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
+                    return
+
+                # Model path: AgentLoop
                 from domain.agents._internal.run_history import get_agent_run_store
-                
+
                 store = None
                 run_id = None
                 try:
@@ -418,22 +550,22 @@ class AgentSystem:
                 except Exception as e:
                     logger.debug("Run persistence unavailable: %s", e, extra={"tag": "AGENT"})
                     store = None
-                
+
                 yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
-                
+
                 messages = []
                 if self._instructions:
                     messages.append({"role": "system", "content": self._instructions})
                 messages.append({"role": "user", "content": request})
-                
+
                 specs = [self._registry.get(t["name"]) for t in self._registry.list_tools()]
                 specs = [s for s in specs if s is not None]
-                
+
                 observations = []
                 tool_results = []
                 final_text = ""
                 budget = max(1, 10)
-                
+
                 try:
                     for step in range(budget):
                         text = await self._infer_fn(messages, specs)
@@ -445,13 +577,13 @@ class AgentSystem:
                         except Exception as e:
                             yield {"event": "error", "error": str(e), "run_id": run_id}
                             return
-                        
+
                         if not calls:
                             final_text = residual or text
                             break
-                        
+
                         messages.append({"role": "assistant", "content": text})
-                        
+
                         for call in calls:
                             yield {
                                 "event": "tool_start",
@@ -464,17 +596,17 @@ class AgentSystem:
                                 result = await self._registry.execute(call.name, call.args, approve=lambda c: True)
                             except Exception as e:
                                 result = type('obj', (object,), {'output': '', 'error': str(e)})()
-                            
+
                             summary = result.output if result.output else (result.error or "completed")
                             observations.append({"tool": call.name, "args": call.args, "summary": summary})
                             tool_results.append({"tool": call.name, "result": {"output": result.output, "error": result.error, "success": result.error is None}})
-                            
+
                             if store is not None and run_id is not None:
                                 try:
                                     store.append_log(run_id, f"step {step}: {call.name} -> {summary[:180]}")
                                 except Exception:
                                     pass
-                            
+
                             yield {
                                 "event": "tool_result",
                                 "tool": call.name,
@@ -482,13 +614,13 @@ class AgentSystem:
                                 "step": step,
                                 "run_id": run_id,
                             }
-                            
+
                             messages.append({
                                 "role": "tool",
                                 "name": call.name,
                                 "content": result.output or result.error or "",
                             })
-                    
+
                     final_text = final_text or "Task completed"
                     yield {"event": "final", "text": final_text, "run_id": run_id}
                 except Exception as e:
@@ -506,7 +638,7 @@ class AgentSystem:
                         except Exception:
                             pass
                 yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
-        
+
         return RegistryAgent(loop, infer_fn, registry, agent_data.get("instructions", ""), agent_id)
 
     def _uses_registry_tools(self, agent_id: str) -> bool:
