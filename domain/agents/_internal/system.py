@@ -12,7 +12,7 @@ from typing import Any
 
 from domain.agents._internal.agents import Agent, AgentConfig, ToolCapability, get_agent
 from domain.agents._internal.specs import (
-    AGENTS, match_intent, INTENTS, AgentEvent,
+    AGENTS, match_intent, INTENTS, AgentEvent, SessionContext,
 )
 from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
@@ -433,10 +433,10 @@ class AgentSystem:
 
                 yield asdict(AgentEvent("run_start", run_id=run_id, session_id=session_id))
 
-                messages = []
-                if self._instructions:
-                    messages.append({"role": "system", "content": self._instructions})
-                messages.append({"role": "user", "content": request})
+                # Per-session context: manages what the model sees each turn
+                # based on session state, not a growing per-turn list.
+                context = SessionContext(session_id=session_id)
+                instructions = self._instructions or ""
 
                 specs = [self._registry.get(t["name"]) for t in self._registry.list_tools()]
                 specs = [s for s in specs if s is not None]
@@ -445,31 +445,32 @@ class AgentSystem:
                 tool_results = []
                 final_text = ""
                 budget = max(1, 10)
-                context_budget = 8000  # chars — rough token proxy (~4 chars/token)
 
                 try:
                     for step in range(budget):
-                        # Context check before sending to model: every turn the
-                        # full messages list (instructions + history + tool
-                        # results) is tokenized by the model. Stop if we'd
-                        # exceed the budget.
-                        context_chars = sum(len(m.get("content", "")) for m in messages)
-                        if context_chars > context_budget:
-                            yield asdict(AgentEvent(
-                                "context", run_id=run_id,
-                                step=step,
-                                context_chars=context_chars,
-                                context_budget=context_budget,
-                                text=f"Context budget exceeded ({context_chars} chars > {context_budget}), halting agent loop",
-                            ))
-                            break
+                        # Build message list from session context within budget.
+                        # Context is compressed per session state — old turns are
+                        # summarized, recent turns kept verbatim — instead of
+                        # sending the full history every turn.
+                        messages = context.messages(instructions, request)
+                        context_chars = context.context_chars(instructions, request)
 
                         yield asdict(AgentEvent(
                             "context", run_id=run_id,
                             step=step,
                             context_chars=context_chars,
-                            context_budget=context_budget,
+                            context_budget=context.max_chars,
                         ))
+
+                        if context_chars > context.max_chars:
+                            yield asdict(AgentEvent(
+                                "context", run_id=run_id,
+                                step=step,
+                                context_chars=context_chars,
+                                context_budget=context.max_chars,
+                                text=f"Context budget exceeded ({context_chars} chars > {context.max_chars}), halting agent loop",
+                            ))
+                            break
 
                         text = await self._infer_fn(messages, specs)
                         # Try to parse tool calls from response
@@ -486,6 +487,7 @@ class AgentSystem:
                             break
 
                         messages.append({"role": "assistant", "content": text})
+                        context.add_turn("assistant", text, step=step)
 
                         for call in calls:
                             yield asdict(AgentEvent(
@@ -514,11 +516,15 @@ class AgentSystem:
                                 step=step,
                             ))
 
-                            messages.append({
-                                "role": "tool",
-                                "name": call.name,
-                                "content": result.output or result.error or "",
-                            })
+                            tool_msg = {"role": "tool", "name": call.name,
+                                        "content": result.output or result.error or ""}
+                            messages.append(tool_msg)
+                            context.add_turn("tool", tool_msg["content"], name=call.name, step=step)
+
+                        # Compress session context after each turn: old turns
+                        # become summaries, keeping budget under control for
+                        # the next model call.
+                        context.compress()
 
                     final_text = final_text or "Task completed"
                     yield asdict(AgentEvent("final", run_id=run_id, text=final_text))

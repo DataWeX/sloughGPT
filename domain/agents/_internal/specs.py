@@ -97,6 +97,136 @@ class AgentEvent:
     context_budget: int | None = None  # max chars before model path halts
 
 
+# ── Per-session context management ───────────────────────────────────────
+
+@dataclass
+class SessionContext:
+    """Manages model context for one session across multiple turns.
+
+    Instead of sending the full conversation history to the model every turn
+    (which grows unboundedly and is all tokenized), SessionContext maintains
+    per-session state and selects what to send each turn within a char budget
+    (rough token proxy, ~4 chars/token). Older turns are compressed into
+    summaries; the most recent turns are kept verbatim.
+
+    Always kept verbatim:
+        - system instructions
+        - current user request
+        - most recent tool results (within budget)
+    """
+    session_id: str
+    max_chars: int = 8000
+    reserve_chars: int = 1500  # headroom for model's response + new tool results
+
+    # Full session history (not sent directly, source for compression)
+    turns: list[dict] = field(default_factory=list)   # {role, content, name, step}
+    summaries: list[str] = field(default_factory=list)  # compressed summaries of old turns
+
+    def chars(self, text: str) -> int:
+        return len(text)
+
+    def add_turn(self, role: str, content: str, name: str | None = None, step: int | None = None) -> None:
+        """Append a turn to session history."""
+        self.turns.append({
+            "role": role,
+            "content": content,
+            "name": name,
+            "step": step,
+        })
+
+    def summarize_turn(self, turn: dict) -> str:
+        """Compress a single turn into a short summary string."""
+        role = turn["role"]
+        content = turn["content"] or ""
+        name = turn.get("name")
+        if role == "tool":
+            # Tool result: keep tool name + first 120 chars of output
+            truncated = content[:120] + ("…" if len(content) > 120 else "")
+            return f"tool {name or '?'}: {truncated}"
+        if role == "assistant":
+            # Assistant turn: keep first 200 chars of reasoning
+            truncated = content[:200] + ("…" if len(content) > 200 else "")
+            return f"assistant: {truncated}"
+        if role == "user":
+            return f"user: {content[:200]}"
+        return f"{role}: {content[:100]}"
+
+    def compress(self) -> None:
+        """Compress turns older than the most recent 3 into summaries.
+
+        Keeps verbatim: system instructions, user request, last 3 turns.
+        Everything older becomes a one-line summary.
+        """
+        if len(self.turns) <= 3:
+            return
+        # Separate system/instruction turns (never compress)
+        non_compressible = [t for t in self.turns if t["role"] == "system"]
+        compressible = [t for t in self.turns if t["role"] != "system"]
+
+        if len(compressible) <= 3:
+            return
+
+        # Summarize all but the last 3 compressible turns
+        to_summarize = compressible[:-3]
+        kept = compressible[-3:]
+
+        summary_parts = [self.summarize_turn(t) for t in to_summarize]
+        if summary_parts:
+            self.summaries.append(" | ".join(summary_parts))
+
+        self.turns = non_compressible + kept
+
+    def messages(self, instructions: str, user_request: str) -> list[dict]:
+        """Build the message list to send to the model this turn.
+
+        Selects from session state within max_chars budget:
+            1. system instructions (always)
+            2. user request (always)
+            3. recent summaries (compressed old context)
+            4. recent verbatim turns (newest first, until budget)
+        """
+        msgs: list[dict] = []
+
+        # 1. System instructions (always first)
+        if instructions:
+            msgs.append({"role": "system", "content": instructions})
+
+        # 2. Current user request
+        msgs.append({"role": "user", "content": user_request})
+
+        used = sum(len(m.get("content", "")) for m in msgs)
+        budget = self.max_chars - self.reserve_chars
+
+        # 3. Summaries (oldest first, newest last — most recent context closest to model)
+        summary_texts = list(self.summaries)
+        summary_texts.reverse()
+        for summary in summary_texts:
+            if used + len(summary) + 40 > budget:  # +40 for role wrapper overhead
+                break
+            msgs.append({"role": "system", "content": f"[context] {summary}"})
+            used += len(summary) + 40
+
+        # 4. Recent verbatim turns (newest first)
+        for turn in reversed(self.turns):
+            content = turn.get("content", "")
+            role = turn["role"]
+            name = turn.get("name")
+            entry: dict = {"role": role, "content": content}
+            if name:
+                entry["name"] = name
+            entry_len = len(content) + 40
+            if used + entry_len > budget:
+                continue  # skip this turn, try older ones (they're smaller)
+            msgs.append(entry)
+            used += entry_len
+
+        return msgs
+
+    def context_chars(self, instructions: str, user_request: str) -> int:
+        """Estimate chars that would be sent to the model this turn."""
+        return sum(len(m.get("content", "")) for m in self.messages(instructions, user_request))
+
+
 # ── Default specs ──────────────────────────────────────────────────────
 
 # Tools (subset of ToolRegistry — the ones agents can call)
