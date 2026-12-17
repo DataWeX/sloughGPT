@@ -2173,30 +2173,39 @@ class ToolRegistry:
         top_k: int = 10,
         filter_ext: str = "",
     ) -> dict[str, Any]:
-        """Search the indexed codebase semantically."""
+        """Search the indexed codebase semantically using FileIndex."""
+        import os
+
+        root = os.environ.get("WORKSPACE_ROOT", "/workspace/sloughgpt")
+
         try:
-            from domain.knowledge import get_knowledge_engine
+            from domain.knowledge._internal.knowledge_ops import FileIndex
 
-            engine = get_knowledge_engine()
-            result = engine.query(query, top_k=top_k)
+            index = FileIndex()
+            # We need to re-index since FileIndex is in-memory
+            # For efficiency, we index the whole workspace (or a reasonable subset)
+            extensions = None
+            if filter_ext:
+                extensions = {filter_ext}
+            # Index the workspace - this is fast for small dirs, slow for large
+            # In production, we'd persist the index
+            index.index_directory(root, extensions=extensions)
 
-            if not result.success or not result.data:
+            results = index.search(query, top_k=top_k)
+
+            if not results:
                 return {"output": f"No results for '{query}'", "results": [], "success": True}
 
             matches = []
-            for fact in result.data:
-                content = fact.get("content", "")
-                source = fact.get("source") or fact.get("path") or fact.get("url") or ""
-                score = fact.get("score", 0)
-
+            for r in results:
+                source = r.get("path", "?")
                 # Filter by extension if requested
                 if filter_ext and not source.endswith(filter_ext):
                     continue
-
                 matches.append({
                     "file": source,
-                    "snippet": content[:500],
-                    "score": round(float(score), 4),
+                    "snippet": r.get("snippet", "")[:500],
+                    "score": round(float(r.get("score", 0)), 4),
                 })
 
             if not matches:

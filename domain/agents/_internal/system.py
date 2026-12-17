@@ -182,12 +182,17 @@ class AgentSystem:
         code (e.g. a tool that was never a real capability, like the old
         ``terminal`` on coder) is reconciled here so an agent definition never
         silently ships fewer tools than it declares. User edits to *valid*
-        tools and other fields are preserved — only non-capability tool names
-        are pruned.
+        tools and other fields are preserved — only truly invalid tool names
+        are pruned (not in ToolCapability AND not in ToolRegistry).
         """
         from domain.agents._internal.agents import ToolCapability
+        from domain.agents._internal.tools import get_tool_registry
 
-        known = {c.value for c in ToolCapability}
+        known_caps = {c.value for c in ToolCapability}
+        registry = get_tool_registry()
+        known_registry = {t["name"] for t in registry.list_tools()}
+        known = known_caps | known_registry  # Both tier a and tier b tools are valid
+
         for aid, data in DEFAULT_AGENTS.items():
             stored = _agent_repo.get(aid)
             if stored is None:
@@ -199,7 +204,7 @@ class AgentSystem:
                 cleaned = dict(stored)
                 cleaned["tools"] = [t for t in declared if t in known]
                 logger.warning(
-                    "Reconciled built-in agent %s: dropped non-capability tools %s",
+                    "Reconciled built-in agent %s: dropped unknown tools %s",
                     aid,
                     ", ".join(bad),
                     extra={"tag": "AGENT"},
@@ -317,11 +322,207 @@ class AgentSystem:
             inference_fn = _fast_tier_fn(inference_fn)
         return Agent(config=config, inference_fn=inference_fn)
 
+    def _fresh_agent_with_registry(self, agent_id: str):
+        """Build an agent using ToolRegistry (for operator-tier tools not in ToolCapability).
+        
+        Returns an object with execute/execute_stream methods compatible with Agent.
+        Uses the canonical AgentLoop + ToolRegistry path.
+        """
+        agent_data = self.get(agent_id)
+        if agent_data is None:
+            return None
+        
+        from domain.agents._internal.loop import AgentLoop
+        from domain.agents._internal.tools import get_tool_registry
+        from domain.agents import make_provider_infer, resolve_provider
+        
+        # Get all tool names from config
+        tool_names = agent_data.get("tools", [])
+        
+        # Get ToolRegistry and subset to the agent's tools
+        registry = get_tool_registry()
+        try:
+            registry = registry.subset(tool_names)
+        except ValueError as e:
+            logger.warning("Agent %s has unknown tools: %s", agent_id, e)
+            # Filter to only known tools
+            known_tools = {t["name"] for t in registry.list_tools()}
+            valid_tools = [t for t in tool_names if t in known_tools]
+            if not valid_tools:
+                return None
+            registry = registry.subset(valid_tools)
+        
+        # Build inference function
+        inference_fn = self._agent._inference_fn
+        tier = agent_data.get("inference_tier", "main")
+        if tier == "fast" and inference_fn is not None:
+            inference_fn = _fast_tier_fn(inference_fn)
+        
+        # Wrap inference_fn to match AgentLoop's InferFn signature
+        async def infer_fn(messages, specs):
+            # Convert messages to prompt
+            prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
+            # Add tool contract
+            from domain.agents._internal.provider_infer import render_tool_contract
+            tool_contract = render_tool_contract(specs)
+            full_prompt = f"{tool_contract}\n\n{prompt}"
+            result = await asyncio.to_thread(inference_fn, full_prompt)
+            return result.get("text", "") if isinstance(result, dict) else str(result)
+        
+        # Create AgentLoop
+        max_iters = 10
+        loop = AgentLoop(max_iters=max_iters)
+        
+        import asyncio
+        class RegistryAgent:
+            """Wrapper that uses AgentLoop + ToolRegistry."""
+            
+            def __init__(self, loop, infer_fn, registry, instructions, agent_id):
+                self._loop = loop
+                self._infer_fn = infer_fn
+                self._registry = registry
+                self._instructions = instructions
+                self._agent_id = agent_id
+            
+            async def execute(self, request, session_id="", user_id="default"):
+                tools_used = []
+                response = ""
+                async for event in self.execute_stream(request, session_id, user_id):
+                    kind = event.get("event")
+                    if kind == "tool_result":
+                        tools_used.append({"tool": event["tool"], "result": event["result"]})
+                    elif kind == "final":
+                        response = event.get("text", "")
+                    elif kind == "error":
+                        raise RuntimeError(event.get("error", "agent run failed"))
+                if not response:
+                    response = "No response generated"
+                return {
+                    "response": response,
+                    "tools_used": tools_used,
+                    "session_id": session_id,
+                }
+            
+            async def execute_stream(self, request, session_id="", user_id="default"):
+                from domain.agents._internal.run_history import get_agent_run_store
+                
+                store = None
+                run_id = None
+                try:
+                    store = get_agent_run_store()
+                    run_id = store.start(request, session_id)
+                except Exception as e:
+                    logger.debug("Run persistence unavailable: %s", e, extra={"tag": "AGENT"})
+                    store = None
+                
+                yield {"event": "run_start", "run_id": run_id, "session_id": session_id}
+                
+                messages = []
+                if self._instructions:
+                    messages.append({"role": "system", "content": self._instructions})
+                messages.append({"role": "user", "content": request})
+                
+                specs = [self._registry.get(t["name"]) for t in self._registry.list_tools()]
+                specs = [s for s in specs if s is not None]
+                
+                observations = []
+                tool_results = []
+                final_text = ""
+                budget = max(1, 10)
+                
+                try:
+                    for step in range(budget):
+                        text = await self._infer_fn(messages, specs)
+                        # Try to parse tool calls from response
+                        from domain.agents._internal.protocol import decode, ToolCall
+                        tool_names = {s.name for s in specs}
+                        try:
+                            calls, residual = decode(text, tool_names=tool_names)
+                        except Exception as e:
+                            yield {"event": "error", "error": str(e), "run_id": run_id}
+                            return
+                        
+                        if not calls:
+                            final_text = residual or text
+                            break
+                        
+                        messages.append({"role": "assistant", "content": text})
+                        
+                        for call in calls:
+                            yield {
+                                "event": "tool_start",
+                                "tool": call.name,
+                                "args": call.args,
+                                "step": step,
+                                "run_id": run_id,
+                            }
+                            try:
+                                result = await self._registry.execute(call.name, call.args, approve=lambda c: True)
+                            except Exception as e:
+                                result = type('obj', (object,), {'output': '', 'error': str(e)})()
+                            
+                            summary = result.output if result.output else (result.error or "completed")
+                            observations.append({"tool": call.name, "args": call.args, "summary": summary})
+                            tool_results.append({"tool": call.name, "result": {"output": result.output, "error": result.error, "success": result.error is None}})
+                            
+                            if store is not None and run_id is not None:
+                                try:
+                                    store.append_log(run_id, f"step {step}: {call.name} -> {summary[:180]}")
+                                except Exception:
+                                    pass
+                            
+                            yield {
+                                "event": "tool_result",
+                                "tool": call.name,
+                                "result": {"output": result.output, "error": result.error, "success": result.error is None},
+                                "step": step,
+                                "run_id": run_id,
+                            }
+                            
+                            messages.append({
+                                "role": "tool",
+                                "name": call.name,
+                                "content": result.output or result.error or "",
+                            })
+                    
+                    final_text = final_text or "Task completed"
+                    yield {"event": "final", "text": final_text, "run_id": run_id}
+                except Exception as e:
+                    if store is not None and run_id is not None:
+                        try:
+                            store.fail(run_id, str(e))
+                        except Exception:
+                            pass
+                    yield {"event": "error", "error": str(e), "run_id": run_id}
+                    raise
+                else:
+                    if store is not None and run_id is not None:
+                        try:
+                            store.complete(run_id, response=final_text)
+                        except Exception:
+                            pass
+                yield {"event": "run_end", "run_id": run_id, "session_id": session_id}
+        
+        return RegistryAgent(loop, infer_fn, registry, agent_data.get("instructions", ""), agent_id)
+
+    def _uses_registry_tools(self, agent_id: str) -> bool:
+        """Check if agent has tools only available in ToolRegistry (not ToolCapability)."""
+        agent_data = self.get(agent_id)
+        if agent_data is None:
+            return False
+        tool_names = set(agent_data.get("tools", []))
+        known = {c.value for c in ToolCapability}
+        # If any tool is not in ToolCapability, use registry path
+        return any(t not in known for t in tool_names)
+
     async def execute(
         self, agent_id: str, request: str, session_id: str = "", user_id: str = "default"
     ) -> dict:
         """Execute an agent on a user request."""
-        fresh_agent = self._fresh_agent(agent_id)
+        if self._uses_registry_tools(agent_id):
+            fresh_agent = self._fresh_agent_with_registry(agent_id)
+        else:
+            fresh_agent = self._fresh_agent(agent_id)
         if fresh_agent is None:
             return {"error": f"Agent '{agent_id}' not found", "success": False}
         return await fresh_agent.execute(request, session_id, user_id)
@@ -330,7 +531,10 @@ class AgentSystem:
         self, agent_id: str, request: str, session_id: str = "", user_id: str = "default"
     ):
         """Yield run events for one agent execution (same loop, SSE view)."""
-        fresh_agent = self._fresh_agent(agent_id)
+        if self._uses_registry_tools(agent_id):
+            fresh_agent = self._fresh_agent_with_registry(agent_id)
+        else:
+            fresh_agent = self._fresh_agent(agent_id)
         if fresh_agent is None:
             yield {"event": "error", "error": f"Agent '{agent_id}' not found"}
             return
