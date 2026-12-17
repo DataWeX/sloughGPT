@@ -12,7 +12,7 @@ from typing import Any
 
 from domain.agents._internal.agents import Agent, AgentConfig, ToolCapability, get_agent
 from domain.agents._internal.specs import (
-    AGENTS, match_intent, INTENTS, AgentEvent, SessionContext,
+    AGENTS, match_intent, INTENTS, AgentEvent,
 )
 from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
@@ -264,8 +264,11 @@ class AgentSystem:
 
         Returns an object with execute/execute_stream methods compatible with Agent.
         Supports two paths:
-        - Model path (infer_fn available): AgentLoop plans tool calls via LLM
-        - Core path (no infer_fn): direct tool execution via ToolRegistry.execute()
+        - Model path (provider available): AgentLoop.run() with make_provider_infer()
+          — real provider infrastructure (SloNetChatProvider, NativeTransformerProvider,
+          etc.) drives agentic tool-calling.
+        - Core path (no provider): direct tool execution via ToolRegistry.execute()
+          — utility backend, no model required.
         """
         agent_data = self.get(agent_id)
         if agent_data is None:
@@ -290,23 +293,24 @@ class AgentSystem:
                 return None
             registry = registry.subset(valid_tools)
 
-        # Build inference function (optional — core path works without it)
-        inference_fn = self._agent._inference_fn
+        # Build inference function: real provider first, HTTP fallback, None = core path
+        provider_infer = None
+        try:
+            from domain.agents._internal.provider_infer import make_provider_infer
+            provider_infer = make_provider_infer()
+        except (LookupError, Exception):
+            provider_infer = None
+
+        inference_fn = provider_infer or self._agent._inference_fn
         tier = agent_data.get("inference_tier", "main")
         if tier == "fast" and inference_fn is not None:
             inference_fn = _fast_tier_fn(inference_fn)
 
-        # Wrap inference_fn to match AgentLoop's InferFn signature (model path only)
-        # Only create the closure if inference_fn exists; None means core path
+        # Only create the loop wrapper if inference exists; None means core path
         infer_fn = None
         if inference_fn is not None:
             async def infer_fn(messages, specs):
-                prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
-                from domain.agents._internal.provider_infer import render_tool_contract
-                tool_contract = render_tool_contract(specs)
-                full_prompt = f"{tool_contract}\n\n{prompt}"
-                result = await asyncio.to_thread(inference_fn, full_prompt)
-                return result.get("text", "") if isinstance(result, dict) else str(result)
+                return await inference_fn(messages, specs)
 
         max_iters = 10
         loop = AgentLoop(max_iters=max_iters)
@@ -316,6 +320,8 @@ class AgentSystem:
 
             When ``infer_fn`` is None, executes tools directly via
             ToolRegistry.execute() — no model required for core tasks.
+            When ``infer_fn`` is set, delegates to AgentLoop.run() with
+            make_provider_infer() — real provider drives agentic tool-calling.
             """
 
             def __init__(self, loop, infer_fn, registry, instructions, agent_id):
@@ -373,6 +379,50 @@ class AgentSystem:
                     "intent": intent.name,
                 }
 
+            def _event_to_dict(self, ev, session_id: str) -> dict[str, Any]:
+                """Convert AgentLoop Event to the event dict shape used by execute()."""
+                kind = ev.kind
+                p = ev.payload
+                if kind == "plan":
+                    return {"event": "run_start", "session_id": session_id, "run_id": None}
+                if kind == "tool_call":
+                    return {
+                        "event": "tool_start",
+                        "tool": p.get("name"),
+                        "args": p.get("args"),
+                        "step": p.get("iteration"),
+                        "run_id": None,
+                        "session_id": session_id,
+                    }
+                if kind == "tool_result":
+                    return {
+                        "event": "tool_result",
+                        "tool": p.get("name"),
+                        "result": {
+                            "output": p.get("output", ""),
+                            "error": p.get("error"),
+                            "success": p.get("success", True),
+                        },
+                        "step": p.get("iteration"),
+                        "run_id": None,
+                        "session_id": session_id,
+                    }
+                if kind == "final":
+                    return {
+                        "event": "final",
+                        "text": p.get("text", ""),
+                        "run_id": None,
+                        "session_id": session_id,
+                    }
+                if kind == "error":
+                    return {
+                        "event": "error",
+                        "error": p.get("message", str(p)),
+                        "run_id": None,
+                        "session_id": session_id,
+                    }
+                return {"event": kind, "payload": p, "run_id": None, "session_id": session_id}
+
             async def execute_stream(self, request, session_id="", user_id="default"):
                 # Core path: direct execution, no model needed
                 if self._infer_fn is None:
@@ -418,7 +468,7 @@ class AgentSystem:
                     yield asdict(AgentEvent("run_end", run_id=run_id, session_id=session_id))
                     return
 
-                # Model path: AgentLoop (the core agentic path)
+                # Model path: AgentLoop.run() with real provider-backed infer_fn
                 from domain.agents._internal.run_history import get_agent_run_store
                 from dataclasses import asdict
 
@@ -433,101 +483,35 @@ class AgentSystem:
 
                 yield asdict(AgentEvent("run_start", run_id=run_id, session_id=session_id))
 
-                # Per-session context: manages what the model sees each turn
-                # based on session state, not a growing per-turn list.
-                context = SessionContext(session_id=session_id)
-                instructions = self._instructions or ""
-
-                specs = [self._registry.get(t["name"]) for t in self._registry.list_tools()]
-                specs = [s for s in specs if s is not None]
-
-                observations = []
-                tool_results = []
-                final_text = ""
-                budget = max(1, 10)
-
                 try:
-                    for step in range(budget):
-                        # Build message list from session context within budget.
-                        # Context is compressed per session state — old turns are
-                        # summarized, recent turns kept verbatim — instead of
-                        # sending the full history every turn.
-                        messages = context.messages(instructions, request)
-                        context_chars = context.context_chars(instructions, request)
+                    async for ev in self._loop.run(
+                        task=request,
+                        infer=self._infer_fn,
+                        tools=self._registry,
+                        system_prompt=self._instructions,
+                        approve=lambda c: True,
+                    ):
+                        event = self._event_to_dict(ev, session_id)
+                        event["run_id"] = run_id
+                        yield event
 
-                        yield asdict(AgentEvent(
-                            "context", run_id=run_id,
-                            step=step,
-                            context_chars=context_chars,
-                            context_budget=context.max_chars,
-                        ))
-
-                        if context_chars > context.max_chars:
-                            yield asdict(AgentEvent(
-                                "context", run_id=run_id,
-                                step=step,
-                                context_chars=context_chars,
-                                context_budget=context.max_chars,
-                                text=f"Context budget exceeded ({context_chars} chars > {context.max_chars}), halting agent loop",
-                            ))
-                            break
-
-                        text = await self._infer_fn(messages, specs)
-                        # Try to parse tool calls from response
-                        from domain.agents._internal.protocol import decode
-                        tool_names = {s.name for s in specs}
-                        try:
-                            calls, residual = decode(text, tool_names=tool_names)
-                        except Exception as e:
-                            yield asdict(AgentEvent("error", run_id=run_id, error=str(e)))
-                            return
-
-                        if not calls:
-                            final_text = residual or text
-                            break
-
-                        messages.append({"role": "assistant", "content": text})
-                        context.add_turn("assistant", text, step=step)
-
-                        for call in calls:
-                            yield asdict(AgentEvent(
-                                "tool_start", run_id=run_id,
-                                tool=call.name, args=call.args, step=step,
-                            ))
+                        # Persist tool results to run store
+                        if store is not None and run_id is not None and ev.kind == "tool_result":
                             try:
-                                result = await self._registry.execute(call.name, call.args, approve=lambda c: True)
-                            except Exception as e:
-                                result = type('obj', (object,), {'output': '', 'error': str(e)})()
+                                store.append_log(
+                                    run_id,
+                                    f"step {ev.payload.get('iteration', 0)}: "
+                                    f"{ev.payload.get('name')} -> "
+                                    f"{(ev.payload.get('output') or '')[:180]}",
+                                )
+                            except Exception:
+                                pass
 
-                            summary = result.output if result.output else (result.error or "completed")
-                            observations.append({"tool": call.name, "args": call.args, "summary": summary})
-                            tool_results.append({"tool": call.name, "result": {"output": result.output, "error": result.error, "success": result.error is None}})
-
-                            if store is not None and run_id is not None:
-                                try:
-                                    store.append_log(run_id, f"step {step}: {call.name} -> {summary[:180]}")
-                                except Exception:
-                                    pass
-
-                            yield asdict(AgentEvent(
-                                "tool_result", run_id=run_id,
-                                tool=call.name,
-                                result={"output": result.output, "error": result.error, "success": result.error is None},
-                                step=step,
-                            ))
-
-                            tool_msg = {"role": "tool", "name": call.name,
-                                        "content": result.output or result.error or ""}
-                            messages.append(tool_msg)
-                            context.add_turn("tool", tool_msg["content"], name=call.name, step=step)
-
-                        # Compress session context after each turn: old turns
-                        # become summaries, keeping budget under control for
-                        # the next model call.
-                        context.compress()
-
-                    final_text = final_text or "Task completed"
-                    yield asdict(AgentEvent("final", run_id=run_id, text=final_text))
+                    if store is not None and run_id is not None:
+                        try:
+                            store.complete(run_id, response="")
+                        except Exception:
+                            pass
                 except Exception as e:
                     if store is not None and run_id is not None:
                         try:
@@ -536,12 +520,6 @@ class AgentSystem:
                             pass
                     yield asdict(AgentEvent("error", run_id=run_id, error=str(e)))
                     raise
-                else:
-                    if store is not None and run_id is not None:
-                        try:
-                            store.complete(run_id, response=final_text)
-                        except Exception:
-                            pass
                 yield asdict(AgentEvent("run_end", run_id=run_id, session_id=session_id))
 
             async def execute(self, request, session_id="", user_id="default"):
