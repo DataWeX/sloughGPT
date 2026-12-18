@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from domain.core._internal.mole import run_watch
 from domain.infrastructure._internal.state_capture import (
     StackState,
     StateCapture,
@@ -323,6 +324,73 @@ class TestSystemFindingFilter:
         assert state.system["findings_count"] == 2
         checks = {f["check"] for f in state.system["findings"]}
         assert checks == {"system.thermal", "journey.checkout"}
+
+
+# ──────────────────────────────────────────────────────────────────
+# Integration: Mole watch records state snapshots
+# ──────────────────────────────────────────────────────────────────
+
+
+class TestWatchStateCaptureIntegration:
+    """Verify Mole watch cadence records state snapshots via StateCapture."""
+
+    def setup_method(self):
+        reset_state_capture()
+
+    def test_watch_records_state_snapshot_on_each_tick(self, tmp_path):
+        """run_watch calls get_state_capture().record() on every successful tick."""
+        from domain.core._internal.mole import MoleReport
+        from domain.core._internal.mole.models import Finding
+        from domain.infrastructure._internal.health_flow import Severity
+
+        report = MoleReport(
+            findings=[
+                Finding(
+                    source="system",
+                    check="system.thermal",
+                    severity=Severity.OK,
+                    score=100.0,
+                    message="Thermal nominal",
+                    component="system",
+                )
+            ]
+        )
+
+        capture = get_state_capture()
+        assert capture.latest() is None
+
+        run_watch(
+            max_ticks=2,
+            journal_path=str(tmp_path / "mole.jsonl"),
+            run=lambda **kwargs: report,
+            sleep=lambda seconds: None,
+            context=lambda: {"loadavg": [0.5, 0.5, 0.5], "cpu_count": 4},
+        )
+
+        # Both ticks recorded a state snapshot (dedupe by ts within the ring buffer)
+        snaps = capture.snapshots()
+        assert len(snaps) == 2
+        assert all(isinstance(s, StackState) for s in snaps)
+        assert capture.latest().ts == snaps[-1].ts
+
+    def test_watch_state_capture_failure_does_not_break_watch(self, tmp_path):
+        """If state capture raises, the watch loop continues unaffected."""
+        from domain.core._internal.mole import MoleReport
+
+        report = MoleReport()
+
+        with patch(
+            "domain.infrastructure._internal.state_capture.get_state_capture",
+            side_effect=RuntimeError("capture down"),
+        ):
+            exit_code = run_watch(
+                max_ticks=2,
+                journal_path=str(tmp_path / "mole.jsonl"),
+                run=lambda **kwargs: report,
+                sleep=lambda seconds: None,
+            )
+
+        assert exit_code == 0  # watch loop survived capture failure
 
 
 # ──────────────────────────────────────────────────────────────────

@@ -329,21 +329,6 @@ def _stack_state_to_pairs(state: StackState) -> list[dict]:
     return pairs
 
 
-def _capture_and_record_state(
-    report: MoleReport | None,
-) -> StackState:
-    """Capture and record the central stack state snapshot.
-
-    Delegates to StateCapture (infrastructure-owned); self-training is only
-    a consumer here. The snapshot is recorded to the ring buffer for any
-    other surface that may want it.
-    """
-    capture = get_state_capture()
-    state = capture.record(report=report)
-    print(f"[self-train] Captured stack state snapshot (ts={state.ts:.0f})")
-    return state
-
-
 def _write_feedback_pairs(pairs: list[dict]) -> None:
     """Append training pairs to data/feedback.jsonl.
 
@@ -395,13 +380,36 @@ def self_train(
         mole: Whether to run Mole probe sweep for health-finding pairs.
     """
     # ── 1. Collect system-wide training data ──
-    report: MoleReport | None = _run_mole_sweep() if mole else None
+    # When mole is disabled, pass an empty MoleReport so state capture does
+    # not re-run the mole sweep inside capture().
+    if mole:
+        report: MoleReport | None = _run_mole_sweep()
+    else:
+        report = MoleReport()
     mole_pairs: list[dict] = _collect_mole_pairs(report) if report else []
 
     # Central stack state snapshot — captured & recorded by infrastructure,
     # consumed here. Always represented regardless of whether Mole ran.
-    state = _capture_and_record_state(report)
-    state_pairs = _stack_state_to_pairs(state)
+    capture = get_state_capture()
+    capture.record(report=report)
+
+    # Also read recent state history accumulated by the Mole watch cadence,
+    # so training incorporates state from multiple points in time rather
+    # than a single instant.
+    recent_states = capture.snapshots(limit=10)
+
+    # Deduplicate by ts (the freshly recorded state is the newest and may
+    # already be present if the watch loop recorded it on the same tick).
+    seen_ts: set[float] = set()
+    unique_states: list[StackState] = []
+    for s in recent_states:
+        if s.ts not in seen_ts:
+            seen_ts.add(s.ts)
+            unique_states.append(s)
+
+    state_pairs: list[dict] = []
+    for s in unique_states:
+        state_pairs.extend(_stack_state_to_pairs(s))
 
     all_pairs = mole_pairs + state_pairs
     if all_pairs:

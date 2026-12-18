@@ -111,6 +111,19 @@ def run_watch(
         ts = time.time()
         try:
             report = run(skip=set(skip), write=True)
+            # Record state capture for the self-training seam — state
+            # snapshots accumulate on each watch tick so training can
+            # read historical state. Lazy import avoids a package/module
+            # cycle (mole/__init__ imports watch at module scope). State
+            # capture failure never breaks the watch loop.
+            try:
+                from domain.infrastructure._internal.state_capture import (
+                    get_state_capture,
+                )
+
+                get_state_capture().record(report=report)
+            except Exception:
+                pass
             fp = fingerprint(report)
             changed = fp != prev
             prev = fp
