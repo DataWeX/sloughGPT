@@ -525,15 +525,22 @@ def _swiglu(h1: Tensor, h3: Tensor) -> Tensor:
 # ---- Matmul (uses existing _matmul logic) ----
 
 def _matmul_flat(a_data, b_data):
+    """Matmul using the same accelerator seam as slonet.py."""
     from domain.slolib._internal.gpu import count_dispatch
-    from domain.training._internal.slonet import _get_accelerator
     out_elems = a_data.shape[-2] * b_data.shape[-1] if a_data.ndim >= 2 else 1
     _use_acc = out_elems >= 16384
     if _use_acc:
-        acc = _get_accelerator()
-        _use_acc = acc is not None and acc.name != "cpu"
+        # Lazy accelerator — same pin logic as slonet
+        try:
+            from domain.training._internal.slonet import _get_accelerator
+            acc = _get_accelerator()
+            _use_acc = acc is not None and acc.name != "cpu"
+        except Exception:
+            _use_acc = False
     if _use_acc:
         try:
+            from domain.training._internal.slonet import _get_accelerator
+            acc = _get_accelerator()
             result = acc.matmul(a_data, b_data)
             count_dispatch("gpu_matmuls")
         except Exception:
