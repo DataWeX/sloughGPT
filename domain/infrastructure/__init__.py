@@ -59,6 +59,7 @@ _LAZY_IMPORTS = {
     # routers/souls.py, …) bypass this entry; AppError is already eager here.
     "get_model_registry": ("._internal.model_registry", "get_model_registry"),
     "get_server_state": ("._internal.server_state", "get_server_state"),
+    "get_state_capture": ("._internal.state_capture", "get_state_capture"),
     # Embeddable core facade (card 20261116_095706) — lazy so importing the
     # barrel for route-surface reads never pulls the instance/lifecycle
     # machinery onto the cold-start path.
@@ -106,6 +107,7 @@ __all__ = [
     # Route-surface reads (card 20261101_140447)
     "get_model_registry",
     "get_server_state",
+    "get_state_capture",
     # Embeddable core facade (card 20261116_095706)
     "SloughInstance",
     "create_instance",

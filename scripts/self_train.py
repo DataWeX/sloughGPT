@@ -4,17 +4,21 @@ Whole-system self-training loop.
 
 Collects training data from every system surface — chat conversations,
 feedback corrections, tool outcomes, Mole health findings, and live
-system/model/training/inference state — then runs SloughGPTTrainer with
-data_path="experience" on the aggregated corpus.
+stack state — then runs SloughGPTTrainer with data_path="experience" on
+the aggregated corpus.
 
-Mole findings (health degradations) become training pairs, not just alerts:
-each Finding is converted to (system_health_description → remediation) and
-written to data/feedback.jsonl, which load_experience_pairs() already reads.
+Mole findings (health degradations) become training pairs, not just
+alerts: each Finding is converted to (system_health_description →
+remediation) and written to data/feedback.jsonl, which
+load_experience_pairs() already reads.
 
-Central stack state — system, model, training, inference, and health — is
-captured as a snapshot and converted into training pairs too, so the model
-learns to recognize a live stack condition and produce its assessment,
-not just react to chat/feedback which are immaterial signal.
+Central stack state is captured and recorded by the StateCapture
+infrastructure (domain.infrastructure._internal.state_capture) — owned by
+infrastructure, read-only by construction. Self-training consumes recorded
+snapshots and converts each surface (model, inference, health, training,
+system) into a (state_description → assessment) training pair, so the
+model learns to recognize live stack conditions rather than reacting only
+to chat/feedback which are immaterial signal.
 
 No fourth loop — uses the single SloughGPTTrainer via the experience seam.
 """
@@ -25,16 +29,17 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(_REPO_ROOT / "packages" / "core-py"))
 
-from domain.core._internal.mole import MoleReport, Finding, run_mole
-from domain.infrastructure._internal.server_state import get_server_state
+from domain.core._internal.mole import Finding, MoleReport, run_mole
+from domain.infrastructure._internal.state_capture import (
+    StackState,
+    get_state_capture,
+)
 from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerConfig
-from domain.training._internal.state import get_state as get_training_state, TrainingState
 
 FEEDBACK_PATH = Path("data/feedback.jsonl")
 
@@ -109,122 +114,18 @@ def _collect_mole_pairs(report: MoleReport) -> list[dict]:
     return pairs
 
 
-def _capture_stack_state(
-    report: MoleReport | None,
-    training_state: TrainingState,
-) -> dict[str, Any]:
-    """Capture a central stack state snapshot across every surface.
+def _stack_state_to_pairs(state: StackState) -> list[dict]:
+    """Convert a recorded StackState snapshot into training pairs.
 
-    Aggregates live state from:
-      - ServerState: model, tokenizer, provider, checkpoint, soul_engine,
-        current_soul, gen_config, torch_available, training_active, and
-        metrics (requests, errors, inferences, tokens/sec, latency,
-        model events, health score).
-      - TrainingState: running flag and training config.
-      - Mole report: system/model health findings (thermal, load, uptime,
-        API health score, traffic, errors, rate violations).
-
-    Returns a flat dict keyed by surface, suitable for pair generation.
-    """
-    state: dict[str, Any] = {}
-
-    # ── ServerState: model / training / inference / health ──
-    try:
-        server_state = get_server_state()
-    except Exception as exc:
-        print(f"[self-train] ServerState unavailable: {exc}")
-        server_state = None
-
-    if server_state is not None:
-        # Model surface
-        model = server_state.model.get()
-        provider = server_state.provider.get()
-        tokenizer = server_state.tokenizer.get()
-        checkpoint = server_state.checkpoint.get()
-        soul_engine = server_state.soul_engine.get()
-        current_soul = server_state.current_soul.get()
-        gen_config = server_state.gen_config.get()
-
-        state["model"] = {
-            "loaded": model is not None,
-            "model_type": getattr(model, "name_or_path", None)
-            or str(server_state.model_type.get() or ""),
-            "provider": getattr(provider, "_device", None)
-            or str(getattr(provider, "name", "") or ""),
-            "checkpoint": checkpoint,
-            "soul_engine": soul_engine is not None,
-            "current_soul": current_soul,
-            "gen_config": gen_config is not None,
-            "torch_available": bool(server_state.torch_available),
-            "training_active": bool(server_state.training_active),
-        }
-
-        # Inference surface
-        state["inference"] = {
-            "inference_count": server_state.inference_count,
-            "total_tokens": server_state.total_tokens,
-            "tokens_per_second": server_state.get_tokens_per_second(),
-            "avg_latency_ms": server_state.get_avg_latency(),
-            "request_count": server_state.request_count,
-            "error_count": server_state.error_count,
-            "uptime_seconds": round(server_state.uptime_seconds, 1),
-            "model_events": server_state.get_model_events(limit=10),
-            "memory_pressure": server_state.get_memory_pressure_stats(),
-        }
-
-        # Health surface (composite diagnostic flow)
-        try:
-            state["health"] = server_state.get_health_score()
-        except Exception as exc:
-            print(f"[self-train] Health score unavailable: {exc}")
-            state["health"] = {
-                "score": 0,
-                "status": "unknown",
-                "summary": f"health score unavailable: {exc}",
-                "diagnoses": [],
-            }
-
-    # ── Training surface ──
-    state["training"] = {
-        "running": bool(getattr(training_state, "running", False)),
-        "config": getattr(training_state, "config", None) or {},
-        "complete_enqueued": bool(getattr(training_state, "complete_enqueued", False)),
-    }
-
-    # ── System surface (from Mole system probe findings) ──
-    system_findings: list[dict] = []
-    if report is not None:
-        for finding in report.findings:
-            if finding.source == "system" or finding.component == "system":
-                system_findings.append(
-                    {
-                        "check": finding.check,
-                        "severity": str(finding.severity),
-                        "score": finding.score,
-                        "message": finding.message,
-                        "detail": finding.detail,
-                    }
-                )
-    state["system"] = {
-        "findings": system_findings,
-        "findings_count": len(system_findings),
-    }
-
-    return state
-
-
-def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
-    """Convert the central stack state snapshot into training pairs.
-
-    Each surface of the stack becomes one (state_description → assessment)
-    pair, so the model learns to recognize live conditions and respond with
-    the appropriate assessment/remediation rather than treating chat/feedback
-    as the only signal.
+    Each stack surface becomes one (state_description → assessment) pair,
+    so the model learns to recognize live conditions and respond with the
+    appropriate assessment/remediation rather than treating chat/feedback as
+    the only signal.
     """
     pairs: list[dict] = []
 
     # ── Model surface pair ──
-    model = state.get("model", {})
+    model = state.model or {}
     loaded = bool(model.get("loaded"))
     model_type = model.get("model_type") or "unknown"
     provider = model.get("provider") or "unknown"
@@ -236,13 +137,14 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     )
     if loaded and not training_active:
         corrected = (
-            "Model is loaded and ready for inference on the declared provider. "
-            "No training is active; serve requests normally."
+            "Model is loaded and ready for inference on the declared "
+            "provider. No training is active; serve requests normally."
         )
     elif loaded and training_active:
         corrected = (
             "Model is loaded but training is active. Serve from the current "
-            "weights and expect checkpoints to arrive at the training interval."
+            "weights and expect checkpoints to arrive at the training "
+            "interval."
         )
     else:
         corrected = (
@@ -260,7 +162,7 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     )
 
     # ── Inference surface pair ──
-    inf = state.get("inference", {})
+    inf = state.inference or {}
     inf_count = inf.get("inference_count", 0)
     tps = inf.get("tokens_per_second", 0.0)
     avg_lat = inf.get("avg_latency_ms", 0.0)
@@ -273,7 +175,7 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
         f"{err_count} errors, {tps} tok/s, {avg_lat:.0f}ms avg latency, "
         f"up {uptime}s."
     )
-    if err_count > 0 and req_count > 0 and err_count / req_count > 0.1:
+    if req_count > 0 and err_count / req_count > 0.1:
         corrected = (
             "Error rate is elevated — investigate failing paths before "
             "increasing load; reduce concurrency and inspect error history."
@@ -285,8 +187,8 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
         )
     elif inf_count == 0:
         corrected = (
-            "No inferences yet — the stack is idle or warming up; "
-            "serve traffic to populate inference state."
+            "No inferences yet — the stack is idle or warming up; serve "
+            "traffic to populate inference state."
         )
     else:
         corrected = (
@@ -304,7 +206,7 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     )
 
     # ── Health surface pair ──
-    health = state.get("health", {}) or {}
+    health = state.health or {}
     score = health.get("score", 0)
     status = str(health.get("status", "unknown"))
     summary = health.get("summary", "") or ""
@@ -313,7 +215,10 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     worst_diag = ""
     if diagnoses:
         sev_order = {"critical": 0, "warn": 1, "info": 2, "ok": 3}
-        worst = min(diagnoses, key=lambda d: sev_order.get(str(d.get("severity", "ok")), 3))
+        worst = min(
+            diagnoses,
+            key=lambda d: sev_order.get(str(d.get("severity", "ok")), 3),
+        )
         worst_diag = f" — {worst.get('check', '')}: {worst.get('message', '')}"
 
     user_msg = (
@@ -322,12 +227,13 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     if status == "unhealthy" or score < 50:
         corrected = (
             "System is unhealthy — address the worst diagnosis before "
-            "training; reduce load, restart degraded components, and re-probe."
+            "training; reduce load, restart degraded components, and "
+            "re-probe."
         )
     elif status == "degraded" or score < 80:
         corrected = (
-            "System is degraded — monitor warnings and schedule remediation "
-            "before the next training run."
+            "System is degraded — monitor warnings and schedule "
+            "remediation before the next training run."
         )
     else:
         corrected = (
@@ -345,7 +251,7 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     )
 
     # ── Training surface pair ──
-    training = state.get("training", {}) or {}
+    training = state.training or {}
     running = bool(training.get("running"))
     config = training.get("config") or {}
 
@@ -375,14 +281,17 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
         }
     )
 
-    # ── System surface pair (from Mole system probe findings) ──
-    system = state.get("system", {}) or {}
+    # ── System surface pair (from Mole system-probe findings) ──
+    system = state.system or {}
     sys_findings = system.get("findings", []) or []
 
     if sys_findings:
         parts = []
         for f in sys_findings:
-            parts.append(f"{f['check']} is {f['severity']} (score {f['score']:.0f}): {f['message']}")
+            parts.append(
+                f"{f['check']} is {f['severity']} "
+                f"(score {f['score']:.0f}): {f['message']}"
+            )
         detail = "; ".join(parts)
         user_msg = f"System state: {len(sys_findings)} probe findings — {detail}."
         sevs = [f["severity"] for f in sys_findings]
@@ -404,8 +313,8 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     else:
         user_msg = "System state: no Mole system probe findings available."
         corrected = (
-            "No system probe data — run Mole to observe thermal, load, and "
-            "uptime before relying on system state."
+            "No system probe data — run Mole to observe thermal, load, "
+            "and uptime before relying on system state."
         )
 
     pairs.append(
@@ -418,6 +327,21 @@ def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
     )
 
     return pairs
+
+
+def _capture_and_record_state(
+    report: MoleReport | None,
+) -> StackState:
+    """Capture and record the central stack state snapshot.
+
+    Delegates to StateCapture (infrastructure-owned); self-training is only
+    a consumer here. The snapshot is recorded to the ring buffer for any
+    other surface that may want it.
+    """
+    capture = get_state_capture()
+    state = capture.record(report=report)
+    print(f"[self-train] Captured stack state snapshot (ts={state.ts:.0f})")
+    return state
 
 
 def _write_feedback_pairs(pairs: list[dict]) -> None:
@@ -474,11 +398,10 @@ def self_train(
     report: MoleReport | None = _run_mole_sweep() if mole else None
     mole_pairs: list[dict] = _collect_mole_pairs(report) if report else []
 
-    # Central stack state snapshot — captured regardless of whether Mole ran,
-    # so model/training/inference/health state is always represented.
-    training_state = get_training_state()
-    state = _capture_stack_state(report, training_state)
-    state_pairs = _state_snapshot_to_pairs(state)
+    # Central stack state snapshot — captured & recorded by infrastructure,
+    # consumed here. Always represented regardless of whether Mole ran.
+    state = _capture_and_record_state(report)
+    state_pairs = _stack_state_to_pairs(state)
 
     all_pairs = mole_pairs + state_pairs
     if all_pairs:
