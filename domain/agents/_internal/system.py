@@ -319,7 +319,15 @@ class AgentSystem:
 
         inference_fn = provider_infer or http_infer
         tier = agent_data.get("inference_tier", "main")
-        if tier == "fast" and inference_fn is not None:
+        # _fast_tier_fn wraps the old sync (prompt, max_tokens) -> dict
+        # signature. provider_infer and http_infer use the InferFn seam
+        # (messages, specs) -> str — incompatible with _fast_tier_fn.
+        # Only apply fast-tier caching to the old sync inference fn.
+        if (
+            tier == "fast"
+            and inference_fn is not None
+            and not asyncio.iscoroutinefunction(inference_fn)
+        ):
             inference_fn = _fast_tier_fn(inference_fn)
 
         # Only create the loop wrapper if inference exists; None means core path
