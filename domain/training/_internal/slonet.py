@@ -18,6 +18,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from enum import IntEnum
 from pathlib import Path
 from typing import Any
 
@@ -412,6 +413,335 @@ def _accel_op(op_name: str, *args, threshold: int = _ACCEL_THRESHOLD):
 
 
 # =============================================================================
+# OPCODE STRUCTURE (cherry-picked from flat-graph work)
+# =============================================================================
+# OpCode enum + Tensor._opcode / Tensor._op_aux fields carry opcode metadata
+# on each op-produced tensor. This is a structural annotation only —
+# Tensor.backward() continues to use _backward_fn closures unchanged.
+# _opcode_backward is a standalone utility for external consumers that want
+# opcode-based backward; it is NOT called by backward().
+
+
+class OpCode(IntEnum):
+    ADD = 0
+    SUB = 1
+    MUL = 2
+    DIV = 3
+    NEG = 4
+    MATMUL = 5
+    TRANSPOSE = 6
+    RESHAPE = 7
+    SUM = 8
+    MEAN = 9
+    SILU = 10
+    GELU = 11
+    RMS_NORM = 12
+    LAYER_NORM = 13
+    SOFTMAX = 14
+    LOG_SOFTMAX = 15
+    CROSS_ENTROPY = 16
+    SLICE = 17
+    REPEAT = 18
+    CLAMP = 19
+    POW = 20
+    SWIGLU = 21
+    SIGMOID = 22
+    TANH = 23
+    RELU = 24
+    MAX = 25
+
+
+def _opcode_backward(op: OpCode, out: Tensor, grad: np.ndarray, aux: Any) -> None:
+    """Backward computed from OpCode metadata — no closures, no reference cycles.
+
+    Standalone utility. Children are read from ``out._children``; aux carries
+    any extra data the op needs (shapes, precomputed derivatives, etc.).
+    Gradients are accumulated directly into ``child.grad`` (a Tensor).
+
+    NOTE: Tensor.backward() does NOT call this. It keeps using _backward_fn.
+    This function is for external consumers that want opcode-based backward.
+    """
+    children = out._children or ()
+    if op == OpCode.ADD:
+        a, b = children
+        _a_shape, _b_shape = aux
+        if a.requires_grad:
+            ga = _broadcast_back(grad, _a_shape)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+        if b.requires_grad:
+            gb = _broadcast_back(grad, _b_shape)
+            if b.grad is None:
+                b.grad = Tensor(gb, _copy=False)
+            else:
+                b.grad.data += gb
+    elif op == OpCode.MUL:
+        a, b = children
+        _a_shape, _b_shape = aux
+        if a.requires_grad:
+            ga = _broadcast_back(grad * b.data, _a_shape)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+        if b.requires_grad:
+            gb = _broadcast_back(grad * a.data, _b_shape)
+            if b.grad is None:
+                b.grad = Tensor(gb, _copy=False)
+            else:
+                b.grad.data += gb
+    elif op == OpCode.MATMUL:
+        a, b = children
+        _a_shape, _b_shape, _a_ndim, _b_ndim = aux
+        if a.requires_grad:
+            if _a_ndim == 1 and _b_ndim >= 3:
+                ga = (grad[:, np.newaxis, :] * b.data).sum(axis=(0, 2))
+            elif _b_ndim >= 2:
+                ga = grad @ np.swapaxes(b.data, -2, -1)
+            else:
+                ga = grad * b.data
+            if ga.shape != _a_shape:
+                ga = ga.reshape(_a_shape)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+        if b.requires_grad:
+            if _a_ndim == 1:
+                if _b_ndim == 1:
+                    gb = a.data * grad
+                elif _b_ndim == 2:
+                    gb = a.data[:, np.newaxis] * grad[np.newaxis, :]
+                else:
+                    gb = a.data[np.newaxis, :, np.newaxis] * grad[:, np.newaxis, :]
+            elif _b_ndim == 1:
+                gb = np.matmul(a.data.reshape(-1, _a_shape[-1]).T, grad.ravel())
+            elif _a_ndim >= 2 and _b_ndim >= 3:
+                gb = np.matmul(np.swapaxes(a.data, -2, -1), grad)
+            else:
+                a_flat = a.data.reshape(-1, _a_shape[-1])
+                g_flat = grad.reshape(-1, _b_shape[-1])
+                gb = np.matmul(a_flat.T, g_flat)
+            if gb.shape != _b_shape:
+                gb = gb.reshape(_b_shape)
+            if b.grad is None:
+                b.grad = Tensor(gb, _copy=False)
+            else:
+                b.grad.data += gb
+    elif op == OpCode.NEG:
+        a = children[0]
+        if a.requires_grad:
+            if a.grad is None:
+                a.grad = Tensor(-grad, _copy=False)
+            else:
+                a.grad.data -= grad
+    elif op == OpCode.POW:
+        a = children[0]
+        p = aux
+        if a.requires_grad:
+            ga = p * (a.data ** (p - 1)) * grad
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+    elif op == OpCode.TRANSPOSE:
+        a = children[0]
+        _ndim = aux
+        if a.requires_grad:
+            tg = (
+                grad.T
+                if _ndim == 2
+                else np.transpose(grad, list(range(_ndim - 2)) + [_ndim - 1, _ndim - 2])
+            )
+            if a.grad is None:
+                a.grad = Tensor(tg, _copy=False)
+            else:
+                a.grad.data += tg
+    elif op == OpCode.RESHAPE:
+        a = children[0]
+        if a.requires_grad:
+            ga = grad.reshape(a.shape)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+    elif op == OpCode.SLICE:
+        a = children[0]
+        key = aux
+        if a.requires_grad:
+            full = np.zeros(a.shape, dtype=np.float32)
+            if _basic_index(key):
+                full[key] += grad
+            else:
+                np.add.at(full, key, grad)
+            if a.grad is None:
+                a.grad = Tensor(full, _copy=False)
+            else:
+                a.grad.data += full
+    elif op == OpCode.SUM:
+        a = children[0]
+        if a.requires_grad:
+            ga = np.full_like(a.data, grad)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+    elif op == OpCode.MEAN:
+        a = children[0]
+        n = aux
+        if a.requires_grad:
+            ga = np.full_like(a.data, grad / n)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+    elif op == OpCode.MAX:
+        a = children[0]
+        if a.requires_grad:
+            mask = a.data == a.data.max()
+            ga = np.where(mask, grad, 0.0)
+            if a.grad is None:
+                a.grad = Tensor(ga, _copy=False)
+            else:
+                a.grad.data += ga
+    elif op == OpCode.SIGMOID:
+        a = children[0]
+        s = aux
+        if a.requires_grad:
+            gs = s * (1 - s) * grad
+            if a.grad is None:
+                a.grad = Tensor(gs, _copy=False)
+            else:
+                a.grad.data += gs
+    elif op == OpCode.TANH:
+        a = children[0]
+        t = aux
+        if a.requires_grad:
+            gt = (1 - t * t) * grad
+            if a.grad is None:
+                a.grad = Tensor(gt, _copy=False)
+            else:
+                a.grad.data += gt
+    elif op == OpCode.RELU:
+        a = children[0]
+        if a.requires_grad:
+            gr = np.where(a.data > 0, grad, 0.0)
+            if a.grad is None:
+                a.grad = Tensor(gr, _copy=False)
+            else:
+                a.grad.data += gr
+    elif op == OpCode.SILU:
+        a = children[0]
+        s, d = aux
+        if a.requires_grad:
+            d_silu = s + d * s * (1 - s)
+            grad_val = d_silu * grad
+            if a.grad is None:
+                a.grad = Tensor(grad_val, _copy=False)
+            else:
+                a.grad.data += grad_val
+    elif op == OpCode.GELU:
+        a = children[0]
+        d_gelu = aux
+        if a.requires_grad:
+            grad_val = d_gelu * grad
+            if a.grad is None:
+                a.grad = Tensor(grad_val, _copy=False)
+            else:
+                a.grad.data += grad_val
+    elif op == OpCode.SOFTMAX:
+        if aux is not None:
+            s, dim = aux
+            a = children[0]
+            if a.requires_grad:
+                sg = np.sum(s * grad, axis=dim, keepdims=True)
+                gx = s * (grad - sg)
+                if a.grad is None:
+                    a.grad = Tensor(gx, _copy=False)
+                else:
+                    a.grad.data += gx
+    elif op == OpCode.CROSS_ENTROPY:
+        logits = children[0]
+        _probs, n, t, ndim, orig_shape = aux
+        if logits.requires_grad:
+            probs = _probs.copy()
+            probs[np.arange(n), t] -= 1
+            probs /= n
+            if ndim > 2:
+                grad_val = probs.reshape(orig_shape) * grad
+            else:
+                grad_val = probs * grad
+            if logits.grad is None:
+                logits.grad = Tensor(grad_val, _copy=False)
+            else:
+                logits.grad.data += grad_val
+    elif op == OpCode.LAYER_NORM:
+        x, weight, bias = children
+        normed, var, eps, d_ndim = aux
+        sum_axes = tuple(range(grad.ndim - 1))
+        norm_axis = -1 if d_ndim > 2 else 1
+        if x.requires_grad:
+            g_hat = grad * weight.data / np.sqrt(var + eps)
+            gx = (
+                g_hat
+                - g_hat.mean(axis=norm_axis, keepdims=True)
+                - normed * (g_hat * normed).mean(axis=norm_axis, keepdims=True)
+            )
+            if x.grad is None:
+                x.grad = Tensor(gx, _copy=False)
+            else:
+                x.grad.data += gx
+        if weight.requires_grad:
+            gw = (grad * normed).sum(axis=sum_axes)
+            if weight.grad is None:
+                weight.grad = Tensor(gw, _copy=False)
+            else:
+                weight.grad.data += gw
+        if bias.requires_grad:
+            gb = grad.sum(axis=sum_axes)
+            if bias.grad is None:
+                bias.grad = Tensor(gb, _copy=False)
+            else:
+                bias.grad.data += gb
+    elif op == OpCode.RMS_NORM:
+        x, weight = children
+        x_normed, rms, eps, d_ndim = aux
+        _N = x.data.shape[-1]
+        _w_data = weight.data.copy()
+        sum_axes = tuple(range(grad.ndim - 1))
+        if x.requires_grad:
+            g_yw = grad * _w_data
+            gx = g_yw / rms - x.data * (g_yw * x.data).sum(axis=-1, keepdims=True) / (_N * rms**3)
+            if x.grad is None:
+                x.grad = Tensor(gx, _copy=False)
+            else:
+                x.grad.data += gx
+        if weight.requires_grad:
+            gw = (grad * x_normed).sum(axis=sum_axes)
+            if weight.grad is None:
+                weight.grad = Tensor(gw, _copy=False)
+            else:
+                weight.grad.data += gw
+    elif op == OpCode.SWIGLU:
+        a, b = children
+        if a.requires_grad:
+            sig = 1.0 / (1.0 + np.exp(-a.data))
+            d_swiglu = sig * (1.0 + a.data * (1.0 - sig))
+            if a.grad is None:
+                a.grad = Tensor(grad * d_swiglu, _copy=False)
+            else:
+                a.grad.data += grad * d_swiglu
+        if b.requires_grad:
+            sig = 1.0 / (1.0 + np.exp(-a.data))
+            if b.grad is None:
+                b.grad = Tensor(grad * sig, _copy=False)
+            else:
+                b.grad.data += grad * sig
+
+
+# =============================================================================
 # CORE TENSOR
 # =============================================================================
 
@@ -469,6 +799,8 @@ class Tensor:
             self._children = _children
         self._backward_fn: Callable | None = None
         self._forward_fn: Callable | None = None  # (tangents...) -> output tangent
+        self._opcode: OpCode | None = None
+        self._op_aux: Any = None
         self.shape = self.data.shape
         self.id = Tensor._id_counter
         Tensor._id_counter += 1
@@ -956,6 +1288,8 @@ def _add(a, b):
                 b.grad.data += gb
 
     out._backward_fn = bk
+    out._opcode = OpCode.ADD
+    out._op_aux = (_a_shape, _b_shape)
 
     def fwd(t_a, t_b):
         t_a = np.zeros_like(a.data) if t_a is None else _broadcast_forward(t_a, _out_shape)
@@ -982,6 +1316,8 @@ def _neg(a):
                 a.grad.data -= g
 
     out._backward_fn = bk
+    out._opcode = OpCode.NEG
+    out._op_aux = None
 
     def fwd(t_a):
         if t_a is None:
@@ -1022,6 +1358,8 @@ def _mul(a, b):
                 b.grad.data += gb
 
     out._backward_fn = bk
+    out._opcode = OpCode.MUL
+    out._op_aux = (_a_shape, _b_shape)
 
     def fwd(t_a, t_b):
         t_a = np.zeros_like(a.data) if t_a is None else t_a
@@ -1049,6 +1387,8 @@ def _pow(a, p):
                 a.grad.data += ga
 
     out._backward_fn = bk
+    out._opcode = OpCode.POW
+    out._op_aux = p
 
     def fwd(t_a, _=None):
         if t_a is None:
@@ -1151,6 +1491,8 @@ def _matmul(a, b):
                     b.grad.data += gb
 
     out._backward_fn = bk
+    out._opcode = OpCode.MATMUL
+    out._op_aux = (_a_shape, _b_shape, a_data.ndim, b_data.ndim)
 
     def fwd(t_a, t_b):
         t_a = np.zeros_like(a_data) if t_a is None else t_a
@@ -1178,6 +1520,8 @@ def _transpose(a):
                 a.grad.data += tg
 
     out._backward_fn = bk
+    out._opcode = OpCode.TRANSPOSE
+    out._op_aux = _ndim
 
     def fwd(t_a):
         if t_a is None:
@@ -1204,6 +1548,8 @@ def _reshape(a, s):
                 a.grad.data += ga
 
     out._backward_fn = bk
+    out._opcode = OpCode.RESHAPE
+    out._op_aux = s
 
     def fwd(t_a):
         if t_a is None:
@@ -1248,6 +1594,8 @@ def _slice(a, key):
                 a.grad.data += full
 
     out._backward_fn = bk
+    out._opcode = OpCode.SLICE
+    out._op_aux = key
 
     out_shape = out.shape
 
@@ -1277,6 +1625,8 @@ def _sum(a):
                 a.grad.data += ga
 
     out._backward_fn = bk
+    out._opcode = OpCode.SUM
+    out._op_aux = None
 
     def fwd(t_a):
         if t_a is None:
@@ -1305,6 +1655,8 @@ def _mean(a):
                 a.grad.data += ga
 
     out._backward_fn = bk
+    out._opcode = OpCode.MEAN
+    out._op_aux = n
 
     def fwd(t_a):
         if t_a is None:
@@ -1328,6 +1680,8 @@ def _max(a):
                 a.grad.data += ga
 
     out._backward_fn = bk
+    out._opcode = OpCode.MAX
+    out._op_aux = None
 
     def fwd(t_a):
         if t_a is None:
@@ -1420,6 +1774,8 @@ def sigmoid(x):
                 x.grad.data += gs
 
     out._backward_fn = bk
+    out._opcode = OpCode.SIGMOID
+    out._op_aux = s
 
     def fwd(t_x):
         if t_x is None:
@@ -1443,6 +1799,8 @@ def tanh(x):
                 x.grad.data += gt
 
     out._backward_fn = bk
+    out._opcode = OpCode.TANH
+    out._op_aux = t
 
     def fwd(t_x):
         if t_x is None:
@@ -1470,6 +1828,8 @@ def relu(x):
                 x.grad.data += gr
 
     out._backward_fn = bk
+    out._opcode = OpCode.RELU
+    out._op_aux = None
 
     out_shape, out_dtype = out.shape, out.data.dtype
 
@@ -1535,6 +1895,8 @@ def gelu(x):
                     x.grad.data += grad_val
 
         out._backward_fn = bk
+        out._opcode = OpCode.GELU
+        out._op_aux = d_gelu
 
         out_shape, out_dtype = out.shape, out.data.dtype
 
@@ -1576,6 +1938,8 @@ def silu(x):
                     x.grad.data += grad_val
 
         out._backward_fn = bk
+        out._opcode = OpCode.SILU
+        out._op_aux = (s, d)
 
         out_shape, out_dtype = out.shape, out.data.dtype
 
@@ -1598,6 +1962,8 @@ def softmax(x, dim=-1):
                 result = acc.softmax(x.data, axis=dim)
                 out = Tensor(result, requires_grad=x.requires_grad, _children=(x,), _copy=False)
                 out._backward_fn = lambda g: None
+                out._opcode = OpCode.SOFTMAX
+                out._op_aux = None
                 return out
             except Exception as e:
                 logger.debug("GPU softmax failed, falling back to CPU: %s", e)
@@ -1637,6 +2003,8 @@ def cross_entropy(logits, targets):
             logits.grad.data += grad_val
 
     out._backward_fn = bk
+    out._opcode = OpCode.CROSS_ENTROPY
+    out._op_aux = (_probs, n, t, ndim, orig_shape)
 
     def fwd(t_logits, _=None):
         if t_logits is None:
@@ -3953,6 +4321,8 @@ def _softmax(x: Tensor, dim: int = -1) -> Tensor:
                 x.grad.data += gx
 
     out._backward_fn = bk
+    out._opcode = OpCode.SOFTMAX
+    out._op_aux = (s, dim)
 
     def fwd(t_x):
         if t_x is None:
@@ -4014,6 +4384,8 @@ def _layernorm(x: Tensor, weight: Tensor, bias: Tensor, eps: float = 1e-5) -> Te
                 bias.grad.data += gb
 
     out._backward_fn = bk
+    out._opcode = OpCode.LAYER_NORM
+    out._op_aux = (normed, var, eps, d.ndim)
 
     def fwd(t_x, t_w, t_b):
         t_x = np.zeros_like(d) if t_x is None else t_x
@@ -4074,6 +4446,8 @@ def _rmsnorm(x: Tensor, weight: Tensor, eps: float = 1e-5) -> Tensor:
                     x.grad.data += gx
 
         out._backward_fn = bk
+        out._opcode = OpCode.RMS_NORM
+        out._op_aux = (x_normed, rms, eps, d.ndim)
 
         def fwd(t_x, t_w):
             t_x = np.zeros_like(d) if t_x is None else t_x
