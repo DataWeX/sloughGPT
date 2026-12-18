@@ -391,40 +391,52 @@ INTENTS: list[IntentSpec] = [
     ),
 ]
 
-# Agents (2 types — capability subsets)
+# Agents (3 types — capability subsets)
 AGENTS: dict[str, AgentSpec] = {
-    "operator": AgentSpec(
-        name="Operator",
-        description="Utility and system operations",
+    "general": AgentSpec(
+        name="General",
+        description="General purpose assistant",
         tools=[
-            "operate.health", "compute.test", "operate.deploy",
-            "compute.routines", "compute.schedule", "compute.run_routine",
-            "compute.dispatch", "compute.list", "compute.cancel",
-            "compute.status", "compute.run",
+            "operate.health", "compute.test",
         ],
-        avatar="O",
+        avatar="G",
         inference_tier="fast",
         instructions=(
-            "You are an operator agent. Your job is to run system health checks, "
-            "tests, deployments, routines, and task queue operations. Use the "
-            "available tools to execute commands and report results clearly. "
-            "Never make up results — always run the actual tools."
+            "You are a general assistant. Your job is to help with everyday "
+            "tasks — run system health checks, run tests, and answer questions. "
+            "Use the available tools to execute commands and report results "
+            "clearly. Never make up results — always run the actual tools."
         ),
     ),
-    "engineer": AgentSpec(
-        name="Engineer",
+    "coder": AgentSpec(
+        name="Coder",
         description="Code tasks and knowledge work",
         tools=[
             "compute.scaffold", "compute.write", "compute.lint",
             "operate.diagnose", "model.search",
             "model.recall", "model.qa", "model.context",
         ],
-        avatar="E",
+        avatar="C",
         instructions=(
-            "You are an engineer agent. Your job is scaffold workspaces, write "
+            "You are a coder agent. Your job is scaffold workspaces, write "
             "files, run lint, analyze failures, search the codebase, and answer "
             "file Q&A. Use the available tools to execute commands and report "
             "results clearly. Never make up results — always run the actual tools."
+        ),
+    ),
+    "researcher": AgentSpec(
+        name="Researcher",
+        description="Search and analysis",
+        tools=[
+            "model.search", "model.recall", "model.qa", "model.context",
+        ],
+        avatar="R",
+        inference_tier="main",
+        instructions=(
+            "You are a researcher agent. Your job is web search, knowledge "
+            "retrieval, file Q&A, and codebase context. Use the available tools "
+            "to find accurate, well-sourced information. Never make up results "
+            "— always run the actual tools."
         ),
     ),
 }
