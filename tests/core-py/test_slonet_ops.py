@@ -11,6 +11,7 @@ from domain.training._internal.slonet import (
     _apply_temperature,
     _apply_top_k,
     _apply_top_p,
+    _opcode_backward,
     concatenate,
     cpu,
     cross_entropy,
@@ -50,7 +51,7 @@ class TestRelu:
         t = Tensor(np.array([-1.0, 2.0, -3.0]), requires_grad=True)
         out = relu(t)
         out.grad = Tensor(np.array([1.0, 1.0, 1.0]))
-        out._backward_fn(out.grad.data)
+        _opcode_backward(out._opcode, out, out.grad.data, out._op_aux)
         assert t.grad.data.tolist() == [0.0, 1.0, 0.0]
 
 
@@ -74,7 +75,7 @@ class TestGelu:
         t = Tensor(np.array([0.5]), requires_grad=True)
         out = gelu(t)
         out.grad = Tensor(np.array([1.0]))
-        out._backward_fn(out.grad.data)
+        _opcode_backward(out._opcode, out, out.grad.data, out._op_aux)
         assert t.grad is not None
 
 
@@ -97,7 +98,7 @@ class TestSilu:
         t = Tensor(np.array([1.0]), requires_grad=True)
         out = silu(t)
         out.grad = Tensor(np.array([1.0]))
-        out._backward_fn(out.grad.data)
+        _opcode_backward(out._opcode, out, out.grad.data, out._op_aux)
         assert t.grad is not None
 
 
@@ -135,7 +136,7 @@ class TestCrossEntropy:
         logits = Tensor(np.array([[1.0, 2.0, 3.0]]), requires_grad=True)
         targets = Tensor(np.array([2]))
         out = cross_entropy(logits, targets)
-        out._backward_fn(np.array(1.0))
+        _opcode_backward(out._opcode, out, np.array(1.0), out._op_aux)
         assert logits.grad is not None
 
     def test_3d_logits(self):

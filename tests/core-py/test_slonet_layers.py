@@ -17,6 +17,7 @@ from domain.training._internal.slonet import (
     SloMaxPool2D,
     SloRMSNorm,
     Tensor,
+    _opcode_backward,
     no_grad,
 )
 
@@ -335,6 +336,6 @@ class TestIntegration:
         x = Tensor(np.ones((1, 10)), requires_grad=True)
         out = layer(x)
         out.grad = Tensor(np.ones((1, 5)))
-        out._backward_fn(out.grad.data)
+        _opcode_backward(out._opcode, out, out.grad.data, out._op_aux)
         # Weight grad is set by the matmul backward, not the linear backward
         assert out.shape == (1, 5)
