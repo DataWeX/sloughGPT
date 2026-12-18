@@ -1,0 +1,56 @@
+{
+  "pages": [
+    {
+      "type": "Page",
+      "title": "Settings",
+      "subtitle": "Manage your preferences",
+      "sections": [
+        {
+          "type": "Section",
+          "title": "Appearance",
+          "children": [
+            {
+              "type": "KpiGrid",
+              "columns": 3,
+              "cards": [
+                { "type": "StatCard", "label": "Theme", "value": "Noir Violet" },
+                { "type": "StatCard", "label": "Mode", "value": "Dark" },
+                { "type": "StatCard", "label": "Accent", "value": "Primary" }
+              ]
+            },
+            {
+              "type": "Row",
+              "gap": 3,
+              "children": [
+                { "type": "Text", "content": "Theme", "size": { "kind": "scale", "step": "base" }, "tone": "foreground" },
+                { "type": "Button", "label": "Change", "variant": "ghost" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Section",
+          "title": "Status",
+          "children": [
+            {
+              "type": "Row",
+              "gap": 2,
+              "children": [
+                { "type": "StatusDot", "tone": "success", "pulse": true, "label": "Online" },
+                { "type": "Text", "content": "All systems operational", "tone": "muted" }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "FoldSection",
+          "heading": "Advanced",
+          "children": [
+            { "type": "Text", "content": "Developer options are collapsed by default.", "tone": "muted" },
+            { "type": "Button", "label": "Reset", "variant": "destructive" }
+          ]
+        }
+      ]
+    }
+  ]
+}
