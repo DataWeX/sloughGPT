@@ -1,0 +1,111 @@
+```mermaid
+flowchart TB
+    subgraph "User"
+        U[Alex / Maya / Jon / Sam]
+    end
+
+    subgraph "Frontend (apps/web)"
+        W1[React + Vite + HMR]
+        W2[http-client.ts]
+        W3[strui primitives<br/>StatusDot, StatCard, KpiGrid<br/>FoldSection, SectionHeader]
+        W4[DESIGN_SYSTEM.md tokens<br/>--chart-1..5, --palette-*, --aura-*]
+        W5[Page Rule: ~20 pages<br/>journey-cited only]
+    end
+
+    subgraph "Transport"
+        T1[HTTP/SSE via http-client.ts]
+        T2[No raw fetch]
+        T3[Interceptors, retry, circuit breaker]
+    end
+
+    subgraph "API Layer (apps/api/server)"
+        A1[FastAPI + uvicorn]
+        A2[Routers: chat, training, models<br/>datasets, souls, knowledge, tools]
+        A3[Descriptors → routes<br/>create_router(spec, route, handler)]
+        A4[Engine facades only<br/>no _internal imports]
+    end
+
+    subgraph "Async Seam"
+        S1[engine_seam.run_on_engine]
+        S2[asyncio.Future + call_soon_threadsafe]
+        S3[Cancellation via threading.Event]
+        S4[Timeout + result/exception delivery]
+    end
+
+    subgraph "Sync Core (pugqeep)"
+        C1[Engine]
+        C2[Tree = ThreadPoolExecutor]
+        C3[Process = unit of work]
+        C4[Stem = callback]
+        C5[CREATED → READY → RUNNING → COMPLETED]
+        C6[No asyncio import]
+    end
+
+    subgraph "Domain: Training"
+        D1[SloughGPTTrainer]
+        D2[TrainerConfig: vocab, layers, heads,<br/>batch, epochs, lr, device]
+        D3[LoRA + EWC + Owned Objective]
+        D4[Self-gen flywheel]
+        D5[.soul checkpoints<br/>weights + vocab + state]
+        D6[on_progress SSE: loss, steps/sec,<br/>grad norm, dispatch stats]
+    end
+
+    subgraph "Domain: Inference"
+        I1[ChatEngine protocol]
+        I2[SloNetChatProvider]
+        I3[Token-by-token streaming]
+        I4[KV cache + stop sequences]
+        I5[Context windowing: SYSTEM pinned,<br/>newest turn pinned, drop middle]
+        I6[Prefill cap: SLO_PREFILL_MAX_TOKENS]
+    end
+
+    subgraph "Domain: Model (SloNet)"
+        M1[Tensor autograd<br/>_children, _backward_fn, _forward_fn]
+        M2[_accel_op: CPU by policy]
+        M3[Matmul ≥16384 → GPU]
+        M4[SwiGLU: AVX2 C → numba → numpy]
+        M5[GELU derivative cached]
+        M6[GC parked, collect every 50 steps<br/>or 2GB RSS growth]
+        M7[Thread-local RNG]
+    end
+
+    subgraph "Domain: Consciousness"
+        CO1[ConsciousnessEngine]
+        CO2[SelfModel + QualiaEngine]
+        CO3[MetaCognition + NarrativeGenerator]
+        CO4[OFF by default, tail-placed]
+    end
+
+    subgraph "Contracts"
+        CT1[ToolSpec descriptor<br/>{name, params, result,<br/>auth_scope, idempotent, version}]
+        CT2[scripts/gen_ts_contracts.py<br/>→ contracts.gen.ts]
+        CT3[test_ts_contracts.py gates freshness]
+        CT4[CLI help + OpenAPI from same]
+    end
+
+    subgraph "Artifacts"
+        AR1[.soul / .sou / .slo<br/>weights + vocab + state]
+        AR2[dataset_signature: blake2b256]
+        AR3[parent_version_id: lineage graph]
+        AR4[Slim optimizer sidecar<br/>hash-pinned state_ref]
+    end
+
+    %% Connections
+    U --> W1
+    W1 --> W2
+    W2 --> T1
+    T1 --> A1
+    A1 --> A3
+    A3 --> S1
+    S1 --> C1
+    C1 --> C2
+    C2 --> D1
+    C2 --> I1
+    D1 --> M1
+    I2 --> M1
+    CO1 --> M1
+    CT1 --> CT2
+    CT2 --> W2
+    D1 --> AR1
+    I2 --> AR1
+```
