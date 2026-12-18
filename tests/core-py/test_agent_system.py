@@ -45,11 +45,9 @@ def sys(tmp_path, monkeypatch):
 
 class TestDefaultAgents:
     def test_default_agents_structure(self):
-        assert "general" in DEFAULT_AGENTS
-        assert "coder" in DEFAULT_AGENTS
+        assert "operator" in DEFAULT_AGENTS
+        assert "engineer" in DEFAULT_AGENTS
         assert "researcher" in DEFAULT_AGENTS
-        assert "writer" in DEFAULT_AGENTS
-        assert "analyst" in DEFAULT_AGENTS
 
     def test_default_agent_has_required_fields(self):
         for aid, data in DEFAULT_AGENTS.items():
@@ -138,9 +136,9 @@ class TestDefaultsLoading:
             assert default_id in ids
 
     def test_defaults_not_overwritten(self, sys):
-        sys.create("general", "Custom General", "Overridden")
-        result = sys.get("general")
-        assert result["name"] == "Custom General"
+        sys.create("operator", "Custom Operator", "Overridden")
+        result = sys.get("operator")
+        assert result["name"] == "Custom Operator"
 
 
 # ── Inference function ────────────────────────────────────────────────────

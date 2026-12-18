@@ -31,17 +31,25 @@ class TestAgentSystem:
     def test_builtin_agents_declare_only_valid_capabilities(self):
         """Formalization gate (card 20261204_001052): a built-in agent must never
         declare a tool that silently vanishes at load. 'memory' is now a real
-        capability; 'terminal' was never one and is gone from coder."""
-        from domain.agents._internal.agents import ToolCapability
+        capability; 'terminal' was never one and is gone from coder.
 
-        known = {c.value for c in ToolCapability}
+        Agents may declare ToolCapability tools (core path) or ToolRegistry
+        tools (model path) — both are valid and handled by _uses_registry_tools.
+        """
+        from domain.agents._internal.agents import ToolCapability
+        from domain.agents._internal.tools import get_tool_registry
+
+        known_caps = {c.value for c in ToolCapability}
+        known_registry = {t["name"] for t in get_tool_registry().list_tools()}
+        known = known_caps | known_registry
+
         sys = AgentSystem()
         for agent in sys.list():
             tools = agent.get("tools", [])
             bad = [t for t in tools if t not in known]
             assert not bad, (
-                f"agent '{agent.get('id')}' declares non-capability tools "
-                f"{bad} — they are silently dropped at load"
+                f"agent '{agent.get('id')}' declares unknown tools "
+                f"{bad} — not in ToolCapability or ToolRegistry"
             )
 
     def test_get_existing(self):
