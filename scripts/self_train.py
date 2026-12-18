@@ -4,16 +4,17 @@ Whole-system self-training loop.
 
 Collects training data from every system surface — chat conversations,
 feedback corrections, tool outcomes, Mole health findings, and live
-system/model/training state — then runs SloughGPTTrainer with
+system/model/training/inference state — then runs SloughGPTTrainer with
 data_path="experience" on the aggregated corpus.
 
 Mole findings (health degradations) become training pairs, not just alerts:
 each Finding is converted to (system_health_description → remediation) and
 written to data/feedback.jsonl, which load_experience_pairs() already reads.
 
-State snapshots (system health + training process state) become training
-pairs too, so the model learns to recognize a live condition and produce its
-assessment, not just react to chat/feedback which are immaterial signal.
+Central stack state — system, model, training, inference, and health — is
+captured as a snapshot and converted into training pairs too, so the model
+learns to recognize a live stack condition and produce its assessment,
+not just react to chat/feedback which are immaterial signal.
 
 No fourth loop — uses the single SloughGPTTrainer via the experience seam.
 """
@@ -30,24 +31,25 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
 sys.path.insert(0, str(_REPO_ROOT / "packages" / "core-py"))
 
-from domain.core._internal.mole import MoleReport, run_mole
+from domain.core._internal.mole import MoleReport, Finding, run_mole
+from domain.infrastructure._internal.server_state import get_server_state
 from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerConfig
-from domain.training._internal.state import get_state, TrainingState
+from domain.training._internal.state import get_state as get_training_state, TrainingState
 
 FEEDBACK_PATH = Path("data/feedback.jsonl")
 
 
-def _mole_finding_to_pair(finding: dict) -> dict | None:
+def _mole_finding_to_pair(finding: Finding) -> dict | None:
     """Convert a Mole Finding into a (user_msg, assistant_msg) training pair.
 
     Health degradations become training examples: the model learns to
     recognize a degraded component and produce its remediation.
     """
-    severity = str(finding.get("severity", "warn")).lower()
-    component = finding.get("component", "system")
-    check = finding.get("check", "unknown")
-    message = finding.get("message", "")
-    detail = finding.get("detail", "")
+    severity = str(finding.severity).lower()
+    component = finding.component or "system"
+    check = finding.check or "unknown"
+    message = finding.message or ""
+    detail = finding.detail or ""
 
     # Rating: critical findings are highest-value training signal
     rating = {"critical": 5, "warn": 3, "ok": 1, "info": 1}.get(severity, 3)
@@ -57,8 +59,6 @@ def _mole_finding_to_pair(finding: dict) -> dict | None:
         f"(score toward 100). {message}"
     ).strip()
 
-    # Use the detail as the corrected response if available; otherwise derive
-    # a remediation from severity.
     if detail:
         corrected_response = detail.strip()
     elif severity == "critical":
@@ -101,17 +101,7 @@ def _collect_mole_pairs(report: MoleReport) -> list[dict]:
     """Convert a Mole report's findings into training pairs."""
     pairs: list[dict] = []
     for finding in report.findings:
-        pair = _mole_finding_to_pair(
-            {
-                "source": finding.source,
-                "check": finding.check,
-                "severity": str(finding.severity),
-                "score": finding.score,
-                "message": finding.message,
-                "detail": finding.detail,
-                "component": finding.component,
-            }
-        )
+        pair = _mole_finding_to_pair(finding)
         if pair:
             pairs.append(pair)
 
@@ -119,68 +109,246 @@ def _collect_mole_pairs(report: MoleReport) -> list[dict]:
     return pairs
 
 
-def _state_snapshot_to_pairs(
+def _capture_stack_state(
     report: MoleReport | None,
     training_state: TrainingState,
-) -> list[dict]:
-    """Convert system/model/training state snapshots into training pairs.
+) -> dict[str, Any]:
+    """Capture a central stack state snapshot across every surface.
 
-    States — not just findings — become training signal: the model learns to
-    recognize a live system/training condition and produce its assessment.
-    Each pair is written to the feedback corpus so SloughGPTTrainer picks it
-    up via load_experience_pairs().
+    Aggregates live state from:
+      - ServerState: model, tokenizer, provider, checkpoint, soul_engine,
+        current_soul, gen_config, torch_available, training_active, and
+        metrics (requests, errors, inferences, tokens/sec, latency,
+        model events, health score).
+      - TrainingState: running flag and training config.
+      - Mole report: system/model health findings (thermal, load, uptime,
+        API health score, traffic, errors, rate violations).
 
-    Covers:
-      - overall system/model health from the Mole report (severity, finding
-        breakdown, which probes are observing/failing)
-      - the training process state (running flag + config summary)
+    Returns a flat dict keyed by surface, suitable for pair generation.
+    """
+    state: dict[str, Any] = {}
+
+    # ── ServerState: model / training / inference / health ──
+    try:
+        server_state = get_server_state()
+    except Exception as exc:
+        print(f"[self-train] ServerState unavailable: {exc}")
+        server_state = None
+
+    if server_state is not None:
+        # Model surface
+        model = server_state.model.get()
+        provider = server_state.provider.get()
+        tokenizer = server_state.tokenizer.get()
+        checkpoint = server_state.checkpoint.get()
+        soul_engine = server_state.soul_engine.get()
+        current_soul = server_state.current_soul.get()
+        gen_config = server_state.gen_config.get()
+
+        state["model"] = {
+            "loaded": model is not None,
+            "model_type": getattr(model, "name_or_path", None)
+            or str(server_state.model_type.get() or ""),
+            "provider": getattr(provider, "_device", None)
+            or str(getattr(provider, "name", "") or ""),
+            "checkpoint": checkpoint,
+            "soul_engine": soul_engine is not None,
+            "current_soul": current_soul,
+            "gen_config": gen_config is not None,
+            "torch_available": bool(server_state.torch_available),
+            "training_active": bool(server_state.training_active),
+        }
+
+        # Inference surface
+        state["inference"] = {
+            "inference_count": server_state.inference_count,
+            "total_tokens": server_state.total_tokens,
+            "tokens_per_second": server_state.get_tokens_per_second(),
+            "avg_latency_ms": server_state.get_avg_latency(),
+            "request_count": server_state.request_count,
+            "error_count": server_state.error_count,
+            "uptime_seconds": round(server_state.uptime_seconds, 1),
+            "model_events": server_state.get_model_events(limit=10),
+            "memory_pressure": server_state.get_memory_pressure_stats(),
+        }
+
+        # Health surface (composite diagnostic flow)
+        try:
+            state["health"] = server_state.get_health_score()
+        except Exception as exc:
+            print(f"[self-train] Health score unavailable: {exc}")
+            state["health"] = {
+                "score": 0,
+                "status": "unknown",
+                "summary": f"health score unavailable: {exc}",
+                "diagnoses": [],
+            }
+
+    # ── Training surface ──
+    state["training"] = {
+        "running": bool(getattr(training_state, "running", False)),
+        "config": getattr(training_state, "config", None) or {},
+        "complete_enqueued": bool(getattr(training_state, "complete_enqueued", False)),
+    }
+
+    # ── System surface (from Mole system probe findings) ──
+    system_findings: list[dict] = []
+    if report is not None:
+        for finding in report.findings:
+            if finding.source == "system" or finding.component == "system":
+                system_findings.append(
+                    {
+                        "check": finding.check,
+                        "severity": str(finding.severity),
+                        "score": finding.score,
+                        "message": finding.message,
+                        "detail": finding.detail,
+                    }
+                )
+    state["system"] = {
+        "findings": system_findings,
+        "findings_count": len(system_findings),
+    }
+
+    return state
+
+
+def _state_snapshot_to_pairs(state: dict[str, Any]) -> list[dict]:
+    """Convert the central stack state snapshot into training pairs.
+
+    Each surface of the stack becomes one (state_description → assessment)
+    pair, so the model learns to recognize live conditions and respond with
+    the appropriate assessment/remediation rather than treating chat/feedback
+    as the only signal.
     """
     pairs: list[dict] = []
 
-    # ── 1. Overall system/model health state ──
-    if report is not None:
-        summary = report.summary
-        by_sev = summary.get("by_severity", {})
-        overall = str(report.overall)
-        ok_probes = [p["name"] for p in (report.probes or []) if p.get("ok")]
-        bad_probes = [p["name"] for p in (report.probes or []) if not p.get("ok")]
+    # ── Model surface pair ──
+    model = state.get("model", {})
+    loaded = bool(model.get("loaded"))
+    model_type = model.get("model_type") or "unknown"
+    provider = model.get("provider") or "unknown"
+    training_active = bool(model.get("training_active"))
 
-        user_msg = (
-            f"System state: overall={overall}, findings={summary.get('total', 0)} "
-            f"(critical={by_sev.get('critical', 0)}, warn={by_sev.get('warn', 0)}, "
-            f"info={by_sev.get('info', 0)}, ok={by_sev.get('ok', 0)}). "
-            f"Observing: {', '.join(ok_probes) if ok_probes else 'none'}."
+    user_msg = (
+        f"Model state: loaded={loaded}, model_type={model_type}, "
+        f"provider={provider}, training_active={training_active}."
+    )
+    if loaded and not training_active:
+        corrected = (
+            "Model is loaded and ready for inference on the declared provider. "
+            "No training is active; serve requests normally."
         )
-        if bad_probes:
-            user_msg += f" Probes failing: {', '.join(bad_probes)}."
-
-        if overall == "critical":
-            corrected = (
-                "System is unhealthy — address critical findings before training; "
-                "reduce load, restart degraded components, and re-probe."
-            )
-        elif overall == "warn":
-            corrected = (
-                "System is degraded — monitor warnings and schedule remediation "
-                "before the next training run."
-            )
-        else:
-            corrected = (
-                "System state nominal — proceed with training on owned experience."
-            )
-
-        pairs.append(
-            {
-                "user_message": user_msg,
-                "corrected_response": corrected,
-                "rating": 5,
-                "source": "state",
-            }
+    elif loaded and training_active:
+        corrected = (
+            "Model is loaded but training is active. Serve from the current "
+            "weights and expect checkpoints to arrive at the training interval."
+        )
+    else:
+        corrected = (
+            "No model is loaded. Load a checkpoint or run training before "
+            "serving inference requests."
         )
 
-    # ── 2. Training process state ──
-    running = bool(getattr(training_state, "running", False))
-    config = getattr(training_state, "config", None) or {}
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Inference surface pair ──
+    inf = state.get("inference", {})
+    inf_count = inf.get("inference_count", 0)
+    tps = inf.get("tokens_per_second", 0.0)
+    avg_lat = inf.get("avg_latency_ms", 0.0)
+    req_count = inf.get("request_count", 0)
+    err_count = inf.get("error_count", 0)
+    uptime = inf.get("uptime_seconds", 0.0)
+
+    user_msg = (
+        f"Inference state: {inf_count} inferences, {req_count} requests, "
+        f"{err_count} errors, {tps} tok/s, {avg_lat:.0f}ms avg latency, "
+        f"up {uptime}s."
+    )
+    if err_count > 0 and req_count > 0 and err_count / req_count > 0.1:
+        corrected = (
+            "Error rate is elevated — investigate failing paths before "
+            "increasing load; reduce concurrency and inspect error history."
+        )
+    elif tps == 0 and inf_count > 0:
+        corrected = (
+            "Inferences recorded but no decode throughput — likely all "
+            "prompt-cache hits; no generation work is being performed."
+        )
+    elif inf_count == 0:
+        corrected = (
+            "No inferences yet — the stack is idle or warming up; "
+            "serve traffic to populate inference state."
+        )
+    else:
+        corrected = (
+            f"Inference nominal — {tps} tok/s at {avg_lat:.0f}ms avg "
+            f"latency over {inf_count} generations."
+        )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Health surface pair ──
+    health = state.get("health", {}) or {}
+    score = health.get("score", 0)
+    status = str(health.get("status", "unknown"))
+    summary = health.get("summary", "") or ""
+    diagnoses = health.get("diagnoses", []) or []
+
+    worst_diag = ""
+    if diagnoses:
+        sev_order = {"critical": 0, "warn": 1, "info": 2, "ok": 3}
+        worst = min(diagnoses, key=lambda d: sev_order.get(str(d.get("severity", "ok")), 3))
+        worst_diag = f" — {worst.get('check', '')}: {worst.get('message', '')}"
+
+    user_msg = (
+        f"Health state: score={score}, status={status}.{worst_diag}"
+    ).strip()
+    if status == "unhealthy" or score < 50:
+        corrected = (
+            "System is unhealthy — address the worst diagnosis before "
+            "training; reduce load, restart degraded components, and re-probe."
+        )
+    elif status == "degraded" or score < 80:
+        corrected = (
+            "System is degraded — monitor warnings and schedule remediation "
+            "before the next training run."
+        )
+    else:
+        corrected = (
+            f"System health nominal — {summary} Proceed with training on "
+            "owned experience."
+        )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Training surface pair ──
+    training = state.get("training", {}) or {}
+    running = bool(training.get("running"))
+    config = training.get("config") or {}
+
     user_msg = (
         f"Training state: running={running}, "
         f"config={{vocab_size={config.get('vocab_size', '?')}, "
@@ -198,6 +366,48 @@ def _state_snapshot_to_pairs(
         f"block_size={config.get('block_size', '?')}. "
         "Monitor loss and progress; checkpoint at the configured interval."
     )
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── System surface pair (from Mole system probe findings) ──
+    system = state.get("system", {}) or {}
+    sys_findings = system.get("findings", []) or []
+
+    if sys_findings:
+        parts = []
+        for f in sys_findings:
+            parts.append(f"{f['check']} is {f['severity']} (score {f['score']:.0f}): {f['message']}")
+        detail = "; ".join(parts)
+        user_msg = f"System state: {len(sys_findings)} probe findings — {detail}."
+        sevs = [f["severity"] for f in sys_findings]
+        if "critical" in sevs:
+            corrected = (
+                "System has critical findings — thermal, load, or uptime "
+                "issues require immediate attention before training."
+            )
+        elif "warn" in sevs:
+            corrected = (
+                "System has warnings — monitor thermal/load/uptime and "
+                "schedule remediation before they become critical."
+            )
+        else:
+            corrected = (
+                "System probe findings are nominal — thermal, load, and "
+                "uptime are within acceptable bounds."
+            )
+    else:
+        user_msg = "System state: no Mole system probe findings available."
+        corrected = (
+            "No system probe data — run Mole to observe thermal, load, and "
+            "uptime before relying on system state."
+        )
+
     pairs.append(
         {
             "user_message": user_msg,
@@ -246,7 +456,7 @@ def self_train(
 ):
     """Whole-system self-training.
 
-    Aggregates chat + feedback + Mole findings + system/model/training state
+    Aggregates chat + feedback + Mole findings + central stack state
     snapshots into data/feedback.jsonl, then runs SloughGPTTrainer with
     data_path="experience".
 
@@ -264,10 +474,11 @@ def self_train(
     report: MoleReport | None = _run_mole_sweep() if mole else None
     mole_pairs: list[dict] = _collect_mole_pairs(report) if report else []
 
-    # State snapshots (system health + training process state) — captured
-    # regardless of whether Mole ran, so training state is always represented.
-    training_state = get_state()
-    state_pairs = _state_snapshot_to_pairs(report, training_state)
+    # Central stack state snapshot — captured regardless of whether Mole ran,
+    # so model/training/inference/health state is always represented.
+    training_state = get_training_state()
+    state = _capture_stack_state(report, training_state)
+    state_pairs = _state_snapshot_to_pairs(state)
 
     all_pairs = mole_pairs + state_pairs
     if all_pairs:
