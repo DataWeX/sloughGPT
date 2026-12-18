@@ -391,7 +391,7 @@ INTENTS: list[IntentSpec] = [
     ),
 ]
 
-# Agents (3 types — capability subsets)
+# Agents (2 types — capability subsets)
 AGENTS: dict[str, AgentSpec] = {
     "operator": AgentSpec(
         name="Operator",
@@ -413,29 +413,18 @@ AGENTS: dict[str, AgentSpec] = {
     ),
     "engineer": AgentSpec(
         name="Engineer",
-        description="Code tasks",
+        description="Code tasks and knowledge work",
         tools=[
             "compute.scaffold", "compute.write", "compute.lint",
             "operate.diagnose", "model.search",
+            "model.recall", "model.qa", "model.context",
         ],
         avatar="E",
         instructions=(
             "You are an engineer agent. Your job is scaffold workspaces, write "
-            "files, run lint, analyze failures, and search the codebase. Use the "
-            "available tools to execute commands and report results clearly."
-        ),
-    ),
-    "researcher": AgentSpec(
-        name="Researcher",
-        description="Search and analysis",
-        tools=[
-            "model.search", "model.recall", "model.qa", "model.context",
-        ],
-        avatar="R",
-        instructions=(
-            "You are a research assistant. Your job is web search, knowledge "
-            "retrieval, file Q&A, and codebase search. Use the available tools "
-            "to find accurate, well-sourced information."
+            "files, run lint, analyze failures, search the codebase, and answer "
+            "file Q&A. Use the available tools to execute commands and report "
+            "results clearly. Never make up results — always run the actual tools."
         ),
     ),
 }

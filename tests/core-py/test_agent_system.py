@@ -47,7 +47,6 @@ class TestDefaultAgents:
     def test_default_agents_structure(self):
         assert "operator" in DEFAULT_AGENTS
         assert "engineer" in DEFAULT_AGENTS
-        assert "researcher" in DEFAULT_AGENTS
 
     def test_default_agent_has_required_fields(self):
         for aid, data in DEFAULT_AGENTS.items():
