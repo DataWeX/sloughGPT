@@ -23,7 +23,17 @@ from domain.cognition._internal.preagent.health import (
     write_observations,
 )
 from domain.cognition._internal.preagent.catering import CateringPlan, cater_from_mole
-from domain.cognition._internal.preagent.ops import OpSpec, registry
+from domain.cognition._internal.preagent.ops import (
+    OpSpec,
+    PendingOp,
+    registry,
+)
+from domain.cognition._internal.preagent.train_feedback import (
+    DEFAULT_FEEDBACK_PATH,
+    count_pairs,
+    feedback_path_exists,
+    write_corrected_pair,
+)
 
 __all__ = [
     "Intent",
@@ -38,5 +48,10 @@ __all__ = [
     "CateringPlan",
     "cater_from_mole",
     "OpSpec",
+    "PendingOp",
     "registry",
+    "write_corrected_pair",
+    "count_pairs",
+    "feedback_path_exists",
+    "DEFAULT_FEEDBACK_PATH",
 ]
