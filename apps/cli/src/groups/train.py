@@ -232,7 +232,8 @@ def register(cli):
     @click.option("--max-tokens", default=50, type=int, help="Max tokens per generation")
     @click.option("--seed", default="Hello", help="Starting text")
     @click.option("--forever", is_flag=True, help="Run until Ctrl+C")
-    def train_self(steps, model, temperature, max_tokens, seed, forever):
+    @click.option("--self-no-mole", is_flag=True, help="Skip Mole probe sweep (train on chat + feedback + state only)")
+    def train_self(steps, model, temperature, max_tokens, seed, forever, self_no_mole):
         from commands.train import _cmd_self_train
 
         args = _ns(
@@ -242,6 +243,7 @@ def register(cli):
             max_tokens=max_tokens,
             seed=seed,
             forever=forever,
+            self_no_mole=self_no_mole,
         )
         _cmd_self_train(args)
 

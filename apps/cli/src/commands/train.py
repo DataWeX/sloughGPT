@@ -782,8 +782,11 @@ def _cmd_self_train(args):
     temperature = getattr(args, "temperature", 0.8)
     max_tokens = getattr(args, "self_max_tokens", None) or getattr(args, "max_tokens", 50)
     seed = getattr(args, "self_seed", None) or getattr(args, "seed", "Hello")
+    no_mole = getattr(args, "self_no_mole", False)
 
     cmd = [sys.executable, str(script)]
+    if no_mole:
+        cmd.append("--no-mole")
     if forever:
         cmd.append("--forever")
     else:
