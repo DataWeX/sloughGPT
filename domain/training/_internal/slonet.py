@@ -993,7 +993,9 @@ class Tensor:
         for node in reversed(topo):
             g = node.grad.data if node.grad is not None else np.ones_like(node.data)
             node.grad = Tensor(g, _copy=False)
-            if node._backward_fn:
+            if node._opcode is not None:
+                _opcode_backward(node._opcode, node, g, node._op_aux)
+            elif node._backward_fn:
                 node._backward_fn(g)
 
     def forward_grad(self, tangents: dict = None) -> dict:
