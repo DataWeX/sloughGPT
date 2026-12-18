@@ -18,6 +18,8 @@ class OpType(str, Enum):
     APPLY = "apply"
     TRAIN = "train"
     ROLLBACK = "rollback"
+    HEALTH = "health"
+    CATER = "cater"
 
 
 @dataclass(frozen=True)
@@ -139,4 +141,16 @@ registry.register("rollback", OpSpec(
     auth_scope="self_loop:write",
     requires_approval=True,
     idempotent=False,
+))
+registry.register("health", OpSpec(
+    op_type=OpType.HEALTH,
+    auth_scope="self_loop:read",
+    requires_approval=False,
+    idempotent=True,
+))
+registry.register("cater", OpSpec(
+    op_type=OpType.CATER,
+    auth_scope="self_loop:suggest",
+    requires_approval=False,
+    idempotent=True,
 ))

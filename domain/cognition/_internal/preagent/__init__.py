@@ -15,6 +15,14 @@ from domain.cognition._internal.preagent.intent import Intent
 from domain.cognition._internal.preagent.replay import ReplayBuffer
 from domain.cognition._internal.preagent.evaluate import evaluate
 from domain.cognition._internal.preagent.suggest import suggest
+from domain.cognition._internal.preagent.health import (
+    HealthObservation,
+    observe_all,
+    observe_mole,
+    observe_local,
+    write_observations,
+)
+from domain.cognition._internal.preagent.catering import CateringPlan, cater_from_mole
 from domain.cognition._internal.preagent.ops import OpSpec, registry
 
 __all__ = [
@@ -22,6 +30,13 @@ __all__ = [
     "ReplayBuffer",
     "evaluate",
     "suggest",
+    "HealthObservation",
+    "observe_all",
+    "observe_mole",
+    "observe_local",
+    "write_observations",
+    "CateringPlan",
+    "cater_from_mole",
     "OpSpec",
     "registry",
 ]
