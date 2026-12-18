@@ -54,6 +54,5 @@ ROUTER_MODULES: list[str] = [
     "world_render",
     "runtime_config",
     "planner",
-    "self_loop",
 ]
 # fmt: on

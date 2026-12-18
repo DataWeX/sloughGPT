@@ -1108,93 +1108,7 @@ def build_parser() -> argparse.ArgumentParser:
     gui_p.add_argument("--no-open", action="store_true", help="Do not open a browser")
     gui_p.add_argument("--sync", action="store_true", help="Sync notes to board on start")
 
-    # Self-loop — approve Preagent op candidates
-    self_loop = sub.add_parser(
-        "self-loop",
-        help="Approve Preagent self-loop ops (apply/train/rollback require human)",
-        description=(
-            "Approve a pending Preagent op by id. Only ops requiring approval "
-            "(apply, train, rollback) can be approved here; observe/evaluate/"
-            "suggest/health/cater run auto."
-        ),
-    )
-    self_loop_sub = self_loop.add_subparsers(dest="subcommand")
-    p = self_loop_sub.add_parser(
-        "approve",
-        help="Approve a pending self-loop op",
-        description="Mark a Preagent op as approved by a human principal.",
-    )
-    p.add_argument("op_id", help="Op id to approve (from `grib self-loop list` or Mole report)")
-    p.add_argument(
-        "--principal",
-        default=None,
-        help="Human principal name (default: $USER or 'human')",
-    )
-    p = self_loop_sub.add_parser(
-        "list",
-        help="List pending self-loop ops",
-        description="Show pending ops awaiting human approval.",
-    )
-
     return parser
-
-
-# ── Self-loop ops (Preagent approval) ──────────────────────────────────────
-
-def _self_loop_approve(args: argparse.Namespace) -> int:
-    """Approve a pending Preagent op by id via the API."""
-    import os
-
-    principal = args.principal or os.environ.get("USER") or "human"
-    op_id = args.op_id
-
-    try:
-        import urllib.error
-        import urllib.request
-        import json as _json
-
-        url = f"http://localhost:8000/self-loop/ops/{op_id}/approve"
-        body = _json.dumps({"principal": principal}).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            if 200 <= resp.status < 300:
-                print(f"self-loop: approved {op_id} by {principal}")
-                return 0
-            print(f"self-loop: approve failed (HTTP {resp.status})")
-            return 1
-    except urllib.error.HTTPError as exc:
-        print(f"self-loop: approve failed (HTTP {exc.code}): {exc.read().decode()[:200]}")
-        return 1
-    except (urllib.error.URLError, OSError) as exc:
-        print(f"self-loop: cannot reach API at http://localhost:8000: {exc}")
-        return 1
-
-
-def _self_loop_list(args: argparse.Namespace) -> int:
-    """List pending self-loop ops via the API."""
-    try:
-        import urllib.request
-        import json as _json
-
-        with urllib.request.urlopen("http://localhost:8000/self-loop/ops", timeout=10) as resp:
-            data = _json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, OSError) as exc:
-        print(f"self-loop: cannot reach API at http://localhost:8000: {exc}")
-        return 1
-
-    ops = data.get("ops", [])
-    if not ops:
-        print("no pending self-loop ops")
-        return 0
-    for op in ops:
-        status = "approved" if op.get("approved") else "pending"
-        print(f"  {op.get('op_id','-')}  [{status}]  {op.get('op_type','-')}  {op.get('module','-')}")
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1268,8 +1182,6 @@ def main(argv: list[str] | None = None) -> int:
         ("claim", "list"): _claim_list,
         ("claim", "release"): _claim_release,
         ("gui", None): _gui,
-        ("self-loop", "approve"): _self_loop_approve,
-        ("self-loop", "list"): _self_loop_list,
     }
 
     handler = dispatch.get((cmd, sub))

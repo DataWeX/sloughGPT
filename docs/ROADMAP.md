@@ -166,14 +166,6 @@ Definition of done — all four, each closing with a card ID + landed sha:
 - **Session recording desktop tier** — window/region capture (X11 window
   pick / Wayland portal), AT-SPI or vision-derived boxes, audio track.
 
-### Later — Preagent — self-loop agent
-
-- **Preagent core** — `domain/self_loop/` surface: `Intent` descriptors, `.txt` replay buffer, `evaluate()` against external verifiers, `suggest()` patch candidates, `ops.py` permission registry. First seam: `domain/agents/` tool execution.
-- **Human-gated apply/train** — `grib self-loop approve <op-id>` and `POST /self-loop/ops/{id}/approve`; audit trail with op id, principal, timestamp, diff hash.
-- **Train feedback** — approved corrected pairs into `SloughGPTTrainer` via existing `selfgen_*` seam (no fourth loop; scatter gate enforced).
-- **Model family storage** — content-addressable model variants by `integrity_hash` (tensors + config + code descriptor), enabling family spawning. Follow-up surface.
-- **Mole as plugin** — consumed by Preagent, suggest-only, not the agent itself.
-
 ### Deferred (potential Rust)
 
 | Item                         | When                                                               | Why Rust                                        |
