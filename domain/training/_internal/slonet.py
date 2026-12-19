@@ -17,7 +17,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -4419,6 +4419,74 @@ class _SoulTransformerBlockSoulLib(SloLayer):
         return {"layer": "SloTransformerBlock", "hidden": self.hidden, "n_heads": self.n_heads}
 
 
+@dataclass
+class SloNetConfig:
+    """Typed reconstruction descriptor for a :class:`SloNet` (architecture, not weights).
+
+    The load-bearing part of what used to live in the overloaded ``metadata`` bag:
+    everything needed to rebuild the architecture from a checkpoint, kept separate
+    from soul identity (``soul_name``/``soul_traits``/``system_prompt``) and
+    training state (``_step``/``_created_at``/``lstm_dropout``).
+
+    Modeled on HF ``PreTrainedConfig``: a typed config object separate from the
+    ``state_dict`` weights. ``from_dict`` coerces legacy key aliases at the read
+    boundary so old checkpoints keep loading.
+    """
+
+    model_type: str = "slonet"
+    vocab_size: int = 256
+    n_embed: int = 384
+    n_layer: int = 6
+    n_head: int = 4
+    num_attention_heads: int | None = None  # kv heads (GQA); None == n_head
+    block_size: int = 32
+    max_seq_len: int = 2048
+    dropout: float = 0.1
+    use_rope: bool = True
+    tie_weights: bool = True
+    intermediate_size: int | None = None  # None -> n_embed * 4
+    activation: str = "gelu"
+    norm_type: str = "rms_norm"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {f.name: getattr(self, f.name) for f in fields(self)}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any] | None) -> "SloNetConfig":
+        """Coerce a raw dict (legacy aliases accepted) into a :class:`SloNetConfig`.
+
+        Unknown keys are dropped so a checkpoint carrying training-state or
+        soul-identity fields under ``metadata`` never breaks the rebuild.
+        """
+        if not d:
+            return cls()
+        alias_map = {
+            "vocab_size": "vocab_size",
+            "n_embed": "n_embed",
+            "hidden_size": "n_embed",
+            "n_layer": "n_layer",
+            "num_hidden_layers": "n_layer",
+            "n_head": "n_head",
+            "num_attention_heads": "num_attention_heads",
+            "n_kv_head": "num_attention_heads",
+            "block_size": "block_size",
+            "max_seq_len": "max_seq_len",
+            "dropout": "dropout",
+            "use_rope": "use_rope",
+            "tie_weights": "tie_weights",
+            "intermediate_size": "intermediate_size",
+            "model_type": "model_type",
+            "activation": "activation",
+            "norm_type": "norm_type",
+        }
+        kwargs: dict[str, Any] = {}
+        for k, v in d.items():
+            target = alias_map.get(k)
+            if target is not None and target not in kwargs:
+                kwargs[target] = v
+        return cls(**kwargs)
+
+
 # =============================================================================
 # SOUL NET MODEL
 # =============================================================================
@@ -4432,7 +4500,7 @@ class SloNet:
         soul_traits=None,
         system_prompt="",
         lineage="slonet",
-        metadata=None,
+        config=None,
     ):
         self.layers = layers or []
         self.soul_name = soul_name
@@ -4445,12 +4513,23 @@ class SloNet:
         }
         self.system_prompt = system_prompt
         self.lineage = lineage
-        self.metadata = metadata or {}
+        self.config = SloNetConfig.from_dict(config)
+        self.lstm_dropout: float = 0.0
         self._step = 0
         self._created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ")
         self._sd: dict[str, np.ndarray] = {}
         self._user_adapters: dict[str, SloAdapterLayer] = {}
         self._active_user_id: str | None = None
+
+    @property
+    def metadata(self) -> dict[str, Any]:
+        """Backward-compat read-only view of the reconstruction descriptor.
+
+        Prefer ``self.config`` (typed) for new code; this exists so existing
+        consumers of ``net.metadata`` keep working while the serialized
+        ``"metadata"`` key stays stable for old ``.soul`` files.
+        """
+        return self.config.to_dict()
 
     def set_active_user(self, user_id: str | None) -> None:
         """Set the active user for per-user adapter application."""
@@ -4551,7 +4630,7 @@ class SloNet:
         """
         self._sd = sd
         self.layers = []
-        md = self.metadata or {}
+        md = self.config.to_dict()
 
         def _shape(key: str, idx: int = 0):
             w = sd.get(key)
@@ -4696,7 +4775,7 @@ class SloNet:
 
     def _forward_state_dict(self, x: Tensor) -> Tensor:
         sd = self._sd
-        md = self.metadata or {}
+        md = self.config.to_dict()
         vocab = sd["tok_emb.weight"].shape[0]
         hidden = sd["tok_emb.weight"].shape[1]
 
@@ -5415,7 +5494,7 @@ def export_to_sou(
         "lineage": net.lineage,
         "system_prompt": net.system_prompt,
         "soul_signature": net.soul_signature(),
-        "metadata": net.metadata,
+        "metadata": net.config.to_dict(),
         "created_at": net._created_at,
         "step": net._step,
     }
@@ -5607,7 +5686,8 @@ def import_from_sou(path: str) -> SloNet:
             soul_traits=meta.get("soul_traits", {}),
         )
         net.system_prompt = system_prompt
-        net.metadata = md
+        net.config = SloNetConfig.from_dict(md)
+        net.lstm_dropout = float(md.get("lstm_dropout", 0.0))
         net._created_at = meta.get("created_at", time.strftime("%Y-%m-%dT%H:%M:%SZ"))
         net._step = meta.get("step", 0)
         if weights:
@@ -5619,7 +5699,7 @@ def import_from_sou(path: str) -> SloNet:
         soul_traits=meta.get("soul_traits", {}),
         system_prompt=system_prompt,
         lineage=lineage,
-        metadata=meta,
+        config=md,
     )
 
     if weights and any(k.startswith("tok_emb.") for k in weights.keys()):
@@ -5660,7 +5740,7 @@ def _rebuild_net_from_params(net: SloNet, weights: dict[str, Any]) -> None:
     if hidden_dim <= 0:
         return
 
-    dropout = float(net.metadata.get("lstm_dropout", 0.0))
+    dropout = float(net.lstm_dropout)
     lstm = SloLSTM(vocab, embed_dim, hidden_dim, num_layers=num_layers, dropout=dropout)
     lstm.embedding.weight.data[:] = arrays[i]
     i += 1
@@ -6030,7 +6110,7 @@ class SloTransformer(SloNet):
             or {"warmth": 0.5, "creativity": 0.5, "curiosity": 0.5, "confidence": 0.5},
             system_prompt="",
             lineage="soultransformer",
-            metadata={
+            config={
                 "vocab_size": vocab_size,
                 "n_embed": n_embed,
                 "n_layer": n_layer,

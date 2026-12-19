@@ -646,7 +646,7 @@ def save_soul(
         and hasattr(model, "metadata")
         and isinstance(model.metadata, dict)
     ):
-        soul_profile.metadata = dict(model.metadata)
+        soul_profile.metadata = dict(model.config.to_dict())
     if not soul_profile.lineage and hasattr(model, "lineage"):
         soul_profile.lineage = model.lineage
 

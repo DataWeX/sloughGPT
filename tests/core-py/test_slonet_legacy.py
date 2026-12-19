@@ -2503,7 +2503,7 @@ class TestImportFromSouVariants:
         assert "tok_emb.weight" in net._sd
 
     def test_rebuild_hidden_dim_nonpositive(self):
-        net = SloNet(soul_name="x", metadata={})
+        net = SloNet(soul_name="x", config={})
         weights = {
             "w0": np.ones((4, 4), dtype=np.float32),
             "w1": np.ones((4, 4), dtype=np.float32),

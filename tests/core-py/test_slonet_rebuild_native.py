@@ -57,7 +57,7 @@ class TestRebuildNativeDims:
         model, sd = _native_source()
         ff_dim = sd["blocks.0.ff.w1.weight"].shape[0]  # truth from the weights
 
-        net = SloNet(soul_name="native-rebuild", metadata={})
+        net = SloNet(soul_name="native-rebuild", config={})
         net._rebuild_from_state_dict(sd)
         blocks = _blocks(net)
 
@@ -70,7 +70,7 @@ class TestRebuildNativeDims:
         _, sd = _native_source()
         net = SloNet(
             soul_name="native-rebuild",
-            metadata={
+            config={
                 "n_embed": 64,
                 "n_head": 4,
                 "n_kv_head": 2,
@@ -88,7 +88,7 @@ class TestRebuildNativeDims:
     def test_tok_emb_is_the_hidden_source_without_metadata(self):
         """tok_emb is (vocab, hidden) by definition — never a 384 fallback."""
         _, sd = _native_source()
-        net = SloNet(soul_name="native-rebuild", metadata={})
+        net = SloNet(soul_name="native-rebuild", config={})
         net._rebuild_from_state_dict(sd)
 
         assert net._get_weight("tok_emb.weight").shape[1] == 64
@@ -99,7 +99,7 @@ class TestForwardNativeStateDict:
     def test_forward_serves_native_keys(self):
         """The native family must forward — it used to TypeError at the norm."""
         _, sd = _native_source()
-        net = SloNet(soul_name="native-forward", metadata={})
+        net = SloNet(soul_name="native-forward", config={})
         net._rebuild_from_state_dict(sd)
 
         out = net.forward(Tensor(np.array([[1, 2]], dtype=np.int64)))
@@ -114,7 +114,7 @@ class TestForwardNativeStateDict:
         folding the sequence axis (even N: garbled attention; odd N: crash).
         """
         _, sd = _native_source()
-        net = SloNet(soul_name="native-forward", metadata={})
+        net = SloNet(soul_name="native-forward", config={})
         net._rebuild_from_state_dict(sd)
 
         for n in (1, 2, 3, 4, 7):
@@ -125,7 +125,7 @@ class TestForwardNativeStateDict:
     def test_layernorm_receives_real_never_none_weights(self):
         """White-box: the norm spy must see attn_norm/ff_norm, not None."""
         _, sd = _native_source()
-        net = SloNet(soul_name="native-forward", metadata={})
+        net = SloNet(soul_name="native-forward", config={})
         net._rebuild_from_state_dict(sd)
 
         received: list[np.ndarray | None] = []
