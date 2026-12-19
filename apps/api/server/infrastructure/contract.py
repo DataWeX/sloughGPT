@@ -102,7 +102,7 @@ class RouteSpec:
     input: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass
 class RouteCapability:
     """Transport-layer capability descriptor — HTTP concerns only.
 
