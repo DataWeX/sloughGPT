@@ -34,6 +34,7 @@ from schemas.models import LoadModelRequest, ModelInfo, ModelStatus
 
 from config import ServerConfig
 from domain.infrastructure import AppError
+from domain.infrastructure.file_registry import get_file_registry
 
 logger = logging.getLogger(__name__)
 
@@ -671,9 +672,7 @@ class ModelsRouter:
         except Exception as e:
             classify_and_raise(e, source="models.download_start")
 
-    async def _run_download(
-        self, model_id: str, total_bytes_hint: int, uid: str = "", ws_id: str = ""
-    ):
+    async def _run_download(self, model_id: str, total_bytes_hint: int, uid: str = "", ws_id: str = ""):
         """Background task that runs the actual download."""
         import time as _time
 
@@ -681,7 +680,6 @@ class ModelsRouter:
 
         from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
         from domain.infrastructure.download_manager import get_download_manager
-        from domain.infrastructure.file_registry import get_file_registry
 
         mgr = get_download_manager()
         cm_op: str | None = None

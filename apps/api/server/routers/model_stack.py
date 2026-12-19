@@ -104,9 +104,7 @@ class ModelStackRouter:
             classify_and_raise(e, source="model_stack.set_base")
 
     @endpoint("model_stack.push_layer")
-    async def push_layer(
-        self, payload: dict, auth_user: dict = Depends(require_auth_if_enabled)
-    ) -> dict:
+    async def push_layer(self, payload: dict) -> dict:
         """Push a knowledge/dataset/cache layer. Body: {kind, name, path, workspace_id}."""
         try:
             # A missing required body field is a validation failure (422), not
@@ -141,24 +139,6 @@ class ModelStackRouter:
                 kind=kind, name=name, path=path, workspace_id=payload.get("workspace_id", "")
             )
             stack.push(layer)
-            # Register the layer in the per-workspace file registry
-            try:
-                uid = str(auth_user.get("sub", "") or "")
-                ws_id = payload.get("workspace_id", "")
-                if uid and path.exists():
-                    fr_kind = "data" if kind in ("knowledge", "dataset") else "external"
-                    get_file_registry().register(
-                        kind=fr_kind,
-                        path=path,
-                        user_id=uid,
-                        workspace_id=ws_id,
-                        name=name,
-                        source="stack",
-                        tags=[kind],
-                        meta={"stack_kind": kind, "workspace_id": ws_id},
-                    )
-            except Exception as e:  # noqa: BLE001 — registry must never break push
-                logger.debug("FileRegistry layer registration skipped: %s", e)
             return success_response(data=stack.to_dict())
         except Exception as e:
             classify_and_raise(e, source="model_stack.push_layer")
