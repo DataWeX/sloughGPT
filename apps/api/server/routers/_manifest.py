@@ -21,6 +21,7 @@ ROUTER_MODULES: list[str] = [
     "files",
     "inference",
     "kb",
+    "knowledge",
     "llm_v1",
     "memory",
     "meta_weights",
