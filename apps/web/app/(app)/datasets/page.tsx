@@ -15,7 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@sloughgpt/strui'
-import { Card, CardContent, EmptyCard, cn, Spinner } from '@sloughgpt/strui'
+import { Card, CardContent, EmptyCard, cn, PageGrid, Spinner } from '@sloughgpt/strui'
 import { Button } from '@sloughgpt/strui'
 import { Input } from '@sloughgpt/strui'
 import { Skeleton } from '@sloughgpt/strui'
@@ -181,7 +181,7 @@ export default function DatasetsPage() {
           }
         />
       ) : (
-        <div className="grid gap-2 max-h-[60vh] overflow-y-auto overscroll-contain">
+        <PageGrid columns={2} gap="2">
           {filtered.map((ds) => (
             <div key={ds.id}>
               <Card
@@ -302,7 +302,7 @@ export default function DatasetsPage() {
               )}
             </div>
           ))}
-        </div>
+        </PageGrid>
       )}
 
       {/* Segregated system/adapter/media entries — reachable, never

@@ -20,6 +20,10 @@ interface PageContainerProps {
   toolbar?: ReactNode
   /** Max width of centered column. Default: max-w-4xl (896px). */
   maxWidth?: MaxWidth
+  /** When true, drops the mx-auto + max-width centering so content spans
+   *  the full page width. For dashboards, grids, kanban and other
+   *  edge-to-edge layouts. */
+  fullWidth?: boolean
   /** Additional classes on the outer sl-page wrapper. */
   className?: string
   /** Content classes applied to the inner content stack. */
@@ -93,7 +97,11 @@ export function PageContainer({
   emptyAction,
   children,
 }: PageContainerProps) {
-  const innerClass = cn('mx-auto w-full', maxWidth)
+  const innerClass = cn(
+    'w-full',
+    fullWidth ? 'max-w-none' : maxWidth,
+    !fullWidth && 'mx-auto',
+  )
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (loading) {

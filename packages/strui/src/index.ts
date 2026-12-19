@@ -342,6 +342,16 @@ export {
 export { MetricsCard, type MetricsCardProps } from './components/composed/metrics-card'
 export { ChipGroup, type ChipGroupProps } from './components/composed/chip-group'
 
+// === Page layout (grid + sections) ===
+export {
+  PageGrid,
+  type PageGridProps,
+} from './components/composed/page-grid'
+export {
+  PageSection,
+  type PageSectionProps,
+} from './components/composed/page-section'
+
 // === AI components (non-overlapping) ===
 export { MessageBubble, type MessageBubbleProps } from './components/ai/message-bubble'
 export { ChatThread, type ChatThreadProps } from './components/ai/chat-thread'
