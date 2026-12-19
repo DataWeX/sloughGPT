@@ -292,7 +292,7 @@ lines `data: {json}` with no `event:` name, framed per the SSE envelope:
 
 Sync client method groups:
 
-- **Health & system** — `health`, `liveness`, `readiness`, `detailed_health`, `info`, `get_system_metrics`, `get_system_info`, `get_system_disk`, `metrics`, `metrics_prometheus`
+- **Health & system** — `health`, `liveness`, `readiness`, `detailed_health`, `health_summary`, `health_stream`, `info`, `get_system_metrics`, `get_system_info`, `get_system_disk`, `metrics`, `metrics_prometheus`
 - **Generation** — `generate`, `generate_stream`, `chat`, `chat_stream`, `quick_generate`, `quick_chat`
 - **Models** — `list_models`, `load_model`, `unload_model`, `get_current_model`, `list_hf_models`
 - **Sessions** — `create_session`, `list_sessions`, `get_session`, `delete_session`, `save_session_context`, `get_session_messages`
@@ -322,7 +322,7 @@ auto-train checkpoints, security keys, and the model registry.
 ## TypeScript SDK (`packages/sdk-ts/typescript-sdk`)
 
 `SloughGPTClient` — 82 async methods mirroring the Python sync client, including
-`generateStream`/`chatStream` (SSE), `getSecurityKeys`, and the four registry
+`generateStream`/`chatStream` (SSE), `healthSummary`/`healthStream`, `getSecurityKeys`, and the four registry
 methods (`listRegistryModels`, `getRegistryModel`, `getRegistryBest`,
 `getRegistryStats`). Primary target for the React Native app (`apps/mobile`).
 Also exports `useSloughGPT` (React hook) and an `index.ts` barrel.

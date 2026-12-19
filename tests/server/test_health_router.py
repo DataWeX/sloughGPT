@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from infrastructure.exception_handlers import register_all_handlers
 
 from apps.api.server.routers.health import router
+from domain.infrastructure._internal.state_capture import State
 
 SERVER_DIR = str(Path(__file__).resolve().parents[2] / "apps/api/server")
 if SERVER_DIR not in sys.path:
@@ -165,6 +166,39 @@ class TestDetailedHealth:
         resp = client.get("/health/detailed")
         body = resp.json()["data"]
         assert body["training_pool"]["active"] == 1
+
+    @patch("apps.api.server.routers.health.get_health_controller")
+    @patch("domain.infrastructure.get_state_capture")
+    def test_detailed_includes_unified_state(self, mock_get_capture, mock_get_ctrl, client):
+        """GET /health/detailed exposes the unified stack ``state`` object."""
+        ctrl = MagicMock()
+        ctrl.get_detailed_health.return_value = _make_detailed()
+        mock_get_ctrl.return_value = ctrl
+
+        state = State(
+            ts=1000.0,
+            server={},
+            training={},
+            turbo={},
+            metacognitive={},
+            soul={},
+            shell={},
+            kv_cache={},
+            qualia={},
+            config={},
+            entity_repos={},
+            sequence={},
+            system={},
+        )
+        mock_cap = MagicMock()
+        mock_cap.capture.return_value = state
+        mock_get_capture.return_value = mock_cap
+
+        resp = client.get("/health/detailed")
+        assert resp.status_code == 200
+        body = resp.json()["data"]
+        assert "state" in body
+        assert body["state"]["ts"] == 1000.0
 
 
 class TestStartupProgress:
