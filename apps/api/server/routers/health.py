@@ -198,10 +198,24 @@ class HealthRouter:
         Returns:
             Envelope with ``system``, ``gpu``, ``registry``,
             ``health_score``, ``health_history``, ``memory_history``,
-            ``recent_errors``, and all basic health fields.
+            ``recent_errors``, all basic health fields, and unified
+            stack ``state`` (read-only, degradable).
         """
         ctrl = get_health_controller()
-        return success_response(data=await asyncio.to_thread(ctrl.get_detailed_health))
+        data = await asyncio.to_thread(ctrl.get_detailed_health)
+
+        # Unified stack state — every surface (server, training, turbo,
+        # metacognitive, soul, shell, kv_cache, qualia, config, entity repos,
+        # sequence, system), owned by infrastructure and read-only. Additive
+        # and degradable: a capture failure never breaks detailed.
+        try:
+            from domain.infrastructure import get_state_capture
+
+            data["state"] = asdict(get_state_capture().capture(run_mole=False))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.debug("Unified state capture unavailable for /health/detailed: %s", exc)
+
+        return success_response(data=data)
 
     @endpoint("health.startup_progress")
     async def startup_progress(self) -> dict:

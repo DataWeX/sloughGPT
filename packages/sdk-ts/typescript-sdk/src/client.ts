@@ -271,6 +271,57 @@ export class SloughGPTClient {
     return this.unwrap(data) as Record<string, unknown>;
   }
 
+  async healthSummary(): Promise<Record<string, unknown>> {
+    const data = await this.request<unknown>('GET', '/health/summary');
+    return this.unwrap(data) as Record<string, unknown>;
+  }
+
+  async *healthStream(): AsyncGenerator<Record<string, unknown>, void, unknown> {
+    const url = `${this.baseUrl}/health/stream`;
+    this.log('info', 'Streaming health events');
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: this.headers,
+    });
+
+    if (!response.ok) {
+      throw new SloughGPTError(`HTTP ${response.status}`, response.status);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) throw new SloughGPTError('No response body');
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (line.startsWith('data:')) {
+          const payload = line.slice(5).trim();
+          if (payload && payload !== '[DONE]') {
+            let envelope: Record<string, unknown>;
+            try {
+              envelope = JSON.parse(payload);
+            } catch {
+              continue;
+            }
+            if (envelope && typeof envelope === 'object') {
+              yield envelope as Record<string, unknown>;
+            }
+          }
+        }
+      }
+    }
+  }
+
   async info(): Promise<SystemInfo> {
     const data = await this.request<unknown>('GET', '/info');
     const raw = (this.unwrap(data) as Record<string, unknown>) ?? {};

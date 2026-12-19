@@ -175,6 +175,35 @@ class SloughGPTClient:
         response = self._request("GET", "/health/detailed")
         return _unwrap_response(response.json())
 
+    def health_summary(self) -> dict[str, Any]:
+        """Get condensed health score and key metrics (``GET /health/summary``).
+
+        Lighter than :meth:`detailed_health`; designed for status bars.
+        Includes the unified stack ``state`` when capture succeeds.
+        """
+        response = self._request("GET", "/health/summary")
+        return _unwrap_response(response.json())
+
+    def health_stream(self) -> Iterator[dict[str, Any]]:
+        """Stream health snapshots as SSE (``GET /health/stream``).
+
+        Yields each health snapshot dict as it arrives from the server.
+        Includes the unified stack ``state`` when capture succeeds.
+        """
+        response = self._request("GET", "/health/stream", stream=True)
+        for line in response.iter_lines(decode_unicode=True):
+            if not line:
+                continue
+            if line.startswith("data:"):
+                raw = line[5:].strip()
+                if raw and raw != "[DONE]":
+                    try:
+                        obj = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(obj, dict):
+                        yield obj
+
     def info(self) -> SystemInfo:
         """Get detailed system information."""
         response = self._request("GET", "/info")
