@@ -17,6 +17,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Query
 from infrastructure.auth import require_auth_if_enabled
+from pydantic import BaseModel, Field, field_validator
 from schemas.common import classify_and_raise, endpoint, raise_error, success_response
 
 from domain.knowledge import (
@@ -25,7 +26,7 @@ from domain.knowledge import (
     get_knowledge_graph,
 )
 
-from ._shared import require_fields, require_valid, user_id_from_auth
+from ._shared import user_id_from_auth
 
 logger = logging.getLogger("slo.knowledge.router")
 
@@ -37,6 +38,82 @@ def _get_graph():
     if _graph is None:
         _graph = get_knowledge_graph()
     return _graph
+
+
+# ── Request / response models ──────────────────────────────────────────
+
+
+class AddNodeRequest(BaseModel):
+    node_type: str = Field(..., description=f"Node type: {', '.join(NODE_TYPES)}")
+    name: str = Field(..., min_length=1, max_length=255, description="Node name")
+    workspace_id: str = Field(..., min_length=1, description="Workspace ID")
+    label: str | None = Field(None, max_length=255, description="Display label")
+    meta: dict = Field(default_factory=dict, description="Arbitrary metadata")
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("node_type")
+    @classmethod
+    def _validate_node_type(cls, v: str) -> str:
+        if v not in NODE_TYPES:
+            raise ValueError(f"Unknown node type: {v}")
+        return v
+
+
+class RemoveNodeRequest(BaseModel):
+    node_id: str = Field(..., min_length=1)
+    workspace_id: str = Field(..., min_length=1)
+
+
+class AddEdgeRequest(BaseModel):
+    source_id: str = Field(..., min_length=1)
+    target_id: str = Field(..., min_length=1)
+    edge_type: str = Field(..., description=f"Edge type: {', '.join(EDGE_TYPES)}")
+    workspace_id: str = Field(..., min_length=1)
+    meta: dict = Field(default_factory=dict)
+
+    @field_validator("edge_type")
+    @classmethod
+    def _validate_edge_type(cls, v: str) -> str:
+        if v not in EDGE_TYPES:
+            raise ValueError(f"Unknown edge type: {v}")
+        return v
+
+
+class ListNodesQuery(BaseModel):
+    workspace_id: str = Field(..., min_length=1)
+    node_type: str | None = Field(None, description=f"Filter by node type: {', '.join(NODE_TYPES)}")
+    query: str | None = Field(None, description="Substring match on name or label")
+    limit: int = Field(50, ge=1, le=500, description="Max records to return")
+    offset: int = Field(0, ge=0, description="Records to skip")
+
+    @field_validator("node_type")
+    @classmethod
+    def _validate_node_type(cls, v: str | None) -> str | None:
+        if v is not None and v not in NODE_TYPES:
+            raise ValueError(f"Unknown node type: {v}")
+        return v
+
+
+class ListEdgesQuery(BaseModel):
+    workspace_id: str = Field(..., min_length=1)
+    edge_type: str | None = Field(None, description=f"Filter by edge type: {', '.join(EDGE_TYPES)}")
+    source_id: str | None = Field(None, description="Filter by source node_id")
+    target_id: str | None = Field(None, description="Filter by target node_id")
+    limit: int = Field(50, ge=1, le=500, description="Max records to return")
+    offset: int = Field(0, ge=0, description="Records to skip")
+
+    @field_validator("edge_type")
+    @classmethod
+    def _validate_edge_type(cls, v: str | None) -> str | None:
+        if v is not None and v not in EDGE_TYPES:
+            raise ValueError(f"Unknown edge type: {v}")
+        return v
+
+
+class ImportDatagramRequest(BaseModel):
+    datagram_path: str = Field(..., min_length=1, description="Path to datagram JSON")
+    workspace_id: str = Field(..., min_length=1, description="Workspace ID")
+    user_id: str | None = Field(None, min_length=1, description="User ID")
 
 
 class KnowledgeRouter:
@@ -77,18 +154,27 @@ class KnowledgeRouter:
     @endpoint("knowledge.list_nodes")
     async def list_nodes(
         self,
-        workspace_id: str = Query(..., description="Workspace"),
-        node_type: str | None = Query(None, description=f"Filter by node type: {', '.join(NODE_TYPES)}"),
-        query: str | None = Query(None, description="Substring match on name or label"),
+        params: ListNodesQuery,
         auth_user: dict = Depends(require_auth_if_enabled),
     ) -> dict:
         try:
             user_id_from_auth(auth_user)
             graph = _get_graph()
-            nodes = graph.list_nodes(workspace_id, node_type=node_type, query=query)
+            nodes = graph.list_nodes(
+                params.workspace_id, node_type=params.node_type, query=params.query
+            )
+            # Pagination
+            total = len(nodes)
+            page = nodes[params.offset : params.offset + params.limit]
             return success_response(
-                data=[n.to_dict() for n in nodes],
-                meta={"total": len(nodes), "workspace_id": workspace_id},
+                data=[n.to_dict() for n in page],
+                meta={
+                    "total": total,
+                    "returned": len(page),
+                    "offset": params.offset,
+                    "limit": params.limit,
+                    "workspace_id": params.workspace_id,
+                },
             )
         except Exception as e:
             classify_and_raise(e, source="knowledge.list_nodes")
@@ -96,30 +182,22 @@ class KnowledgeRouter:
     @endpoint("knowledge.add_node")
     async def add_node(
         self,
-        payload: dict,
+        body: AddNodeRequest,
         auth_user: dict = Depends(require_auth_if_enabled),
     ) -> dict:
-        """Add a node.
-
-        Body: {node_type, name, workspace_id, user_id?, label?, meta?, tags?}
-        """
+        """Add a node."""
         try:
             user_id = user_id_from_auth(auth_user)
-            require_fields(payload, ["node_type", "name", "workspace_id"])
-            node_type = payload.get("node_type")
-            name = payload.get("name")
-            workspace_id = payload.get("workspace_id")
-            require_valid(node_type, list(NODE_TYPES), "node_type")
 
             graph = _get_graph()
             node = graph.add_node(
-                node_type=node_type,
-                name=name,
-                workspace_id=workspace_id,
+                node_type=body.node_type,
+                name=body.name,
+                workspace_id=body.workspace_id,
                 user_id=user_id,
-                label=payload.get("label"),
-                meta=payload.get("meta") or {},
-                tags=payload.get("tags") or [],
+                label=body.label,
+                meta=body.meta,
+                tags=body.tags,
             )
             return success_response(data=node.to_dict())
         except Exception as e:
@@ -147,24 +225,30 @@ class KnowledgeRouter:
     @endpoint("knowledge.list_edges")
     async def list_edges(
         self,
-        workspace_id: str = Query(..., description="Workspace"),
-        edge_type: str | None = Query(None, description=f"Filter by edge type: {', '.join(EDGE_TYPES)}"),
-        source_id: str | None = Query(None, description="Filter by source node_id"),
-        target_id: str | None = Query(None, description="Filter by target node_id"),
+        params: ListEdgesQuery,
         auth_user: dict = Depends(require_auth_if_enabled),
     ) -> dict:
         try:
             user_id_from_auth(auth_user)
             graph = _get_graph()
             edges = graph.list_edges(
-                workspace_id,
-                edge_type=edge_type,
-                source_id=source_id,
-                target_id=target_id,
+                params.workspace_id,
+                edge_type=params.edge_type,
+                source_id=params.source_id,
+                target_id=params.target_id,
             )
+            # Pagination
+            total = len(edges)
+            page = edges[params.offset : params.offset + params.limit]
             return success_response(
-                data=[e.to_dict() for e in edges],
-                meta={"total": len(edges), "workspace_id": workspace_id},
+                data=[e.to_dict() for e in page],
+                meta={
+                    "total": total,
+                    "returned": len(page),
+                    "offset": params.offset,
+                    "limit": params.limit,
+                    "workspace_id": params.workspace_id,
+                },
             )
         except Exception as e:
             classify_and_raise(e, source="knowledge.list_edges")
@@ -172,29 +256,20 @@ class KnowledgeRouter:
     @endpoint("knowledge.add_edge")
     async def add_edge(
         self,
-        payload: dict,
+        body: AddEdgeRequest,
         auth_user: dict = Depends(require_auth_if_enabled),
     ) -> dict:
-        """Add an edge.
-
-        Body: {source_id, target_id, edge_type, workspace_id, meta?}
-        """
+        """Add an edge."""
         try:
             user_id_from_auth(auth_user)
-            require_fields(payload, ["source_id", "target_id", "edge_type", "workspace_id"])
-            source_id = payload.get("source_id")
-            target_id = payload.get("target_id")
-            edge_type = payload.get("edge_type")
-            workspace_id = payload.get("workspace_id")
-            require_valid(edge_type, list(EDGE_TYPES), "edge_type")
 
             graph = _get_graph()
             edge = graph.add_edge(
-                source_id=source_id,
-                target_id=target_id,
-                edge_type=edge_type,
-                workspace_id=workspace_id,
-                meta=payload.get("meta") or {},
+                source_id=body.source_id,
+                target_id=body.target_id,
+                edge_type=body.edge_type,
+                workspace_id=body.workspace_id,
+                meta=body.meta,
             )
             return success_response(data=edge.to_dict())
         except Exception as e:
@@ -245,27 +320,21 @@ class KnowledgeRouter:
     @endpoint("knowledge.import_datagram")
     async def import_datagram(
         self,
-        payload: dict,
+        body: ImportDatagramRequest,
         auth_user: dict = Depends(require_auth_if_enabled),
     ) -> dict:
-        """Import a codebase datagram JSON into this workspace's graph.
-
-        Body: {datagram_path, workspace_id, user_id?}
-        """
+        """Import a codebase datagram JSON into this workspace's graph."""
         try:
             user_id = user_id_from_auth(auth_user)
-            require_fields(payload, ["datagram_path", "workspace_id"])
-            datagram_path = payload.get("datagram_path")
-            workspace_id = payload.get("workspace_id")
 
             graph = _get_graph()
             counts = graph.import_datagram(
-                datagram_path,
-                workspace_id=workspace_id,
-                user_id=user_id,
+                body.datagram_path,
+                workspace_id=body.workspace_id,
+                user_id=body.user_id or user_id,
             )
             return success_response(
-                data={"imported": counts, "workspace_id": workspace_id},
+                data={"imported": counts, "workspace_id": body.workspace_id},
             )
         except Exception as e:
             classify_and_raise(e, source="knowledge.import_datagram")
