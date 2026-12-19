@@ -133,7 +133,7 @@ class TestFlatParamRebuild:
             [SloEmbedding(12, 8, "embed"), SloLSTM(12, 8, 4, num_layers=num_layers, dropout=0.0)],
             soul_name="flat",
             lineage="legacy",
-            metadata={},
+            config={},
         )
 
     def test_roundtrip_single_layer(self, tmp_path):

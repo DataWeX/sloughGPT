@@ -69,6 +69,7 @@ Rules specific to this repo:
 4. **Don't shadow builtins** (`id`, `type`, `list`, `dict`, `str`, `json`). Add a trailing underscore if unavoidable (`id_`), never rename the builtin.
 5. **Predicates read as questions:** `is_ready`, `has_state`, `should_resume`.
 6. **Collections are plural or named for contents** (`experience_pairs`, `checkpoint_paths`); a single object keeps a singular name (`net`, `model`, `state`).
+7. **Update references when you change code.** If you rename, remove, or re-type an attribute, method, or parameter, every caller and test that touches it must be updated in the same change. A half-updated tree (old attribute still imported, new attribute never written) is rubbish — green CI requires every reference to point at the same contract.
 
 Example of the role split (guidance only — not a change to `SloNet` without a separate decision):
 

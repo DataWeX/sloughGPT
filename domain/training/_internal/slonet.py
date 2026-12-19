@@ -4452,7 +4452,7 @@ class SloNetConfig:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any] | None) -> "SloNetConfig":
+    def from_dict(cls, d: dict[str, Any] | None) -> SloNetConfig:
         """Coerce a raw dict (legacy aliases accepted) into a :class:`SloNetConfig`.
 
         Unknown keys are dropped so a checkpoint carrying training-state or
@@ -4487,6 +4487,9 @@ class SloNetConfig:
         return cls(**kwargs)
 
 
+_CONFIG_KEYS = {f.name for f in fields(SloNetConfig)}
+
+
 # =============================================================================
 # SOUL NET MODEL
 # =============================================================================
@@ -4515,6 +4518,7 @@ class SloNet:
         self.lineage = lineage
         self.config = SloNetConfig.from_dict(config)
         self.lstm_dropout: float = 0.0
+        self._metadata_extras: dict[str, Any] = {}
         self._step = 0
         self._created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ")
         self._sd: dict[str, np.ndarray] = {}
@@ -4523,13 +4527,17 @@ class SloNet:
 
     @property
     def metadata(self) -> dict[str, Any]:
-        """Backward-compat read-only view of the reconstruction descriptor.
+        """Merged reconstruction view: typed config first, then extra fields.
 
-        Prefer ``self.config`` (typed) for new code; this exists so existing
-        consumers of ``net.metadata`` keep working while the serialized
-        ``"metadata"`` key stays stable for old ``.soul`` files.
+        Keeps ``net.metadata`` working for every existing consumer
+        (``chat_trainer`` resume, ``distill_gpt2``, ``slo_format`` save,
+        tests) while the load-bearing architecture lives in the typed
+        ``self.config``. Extra keys (``stoi``, ``itos``, ``epoch``,
+        ``step``, ``training_state`` …) are stored in ``_metadata_extras``
+        and surfaced here so the serialized ``"metadata"`` key stays a
+        superset of the config — old ``.soul`` files keep loading.
         """
-        return self.config.to_dict()
+        return {**self.config.to_dict(), **self._metadata_extras}
 
     def set_active_user(self, user_id: str | None) -> None:
         """Set the active user for per-user adapter application."""
@@ -4646,12 +4654,15 @@ class SloNet:
         block_keys = [k for k in sd if k.startswith("blocks.")]
         num_blocks = len({k.split(".")[1] for k in block_keys})
 
-        # Hidden dim: metadata -> tok_emb (vocab, hidden) by definition ->
-        # either norm probe (native or legacy) -> documented fallback.
+        # Hidden dim: tok_emb (vocab, hidden) by definition is the source of
+        # truth — probe it first, then fall back to config, norm probes, and
+        # the documented 384 default. Config values can't outrank the weights
+        # themselves, or an empty config (defaults) would silently override a
+        # real 64-dim embedding with 384.
         hidden_dim = (
-            md.get("n_embed")
+            _shape("tok_emb.weight", 1)
+            or md.get("n_embed")
             or md.get("hidden_size")
-            or _shape("tok_emb.weight", 1)
             or _shape("blocks.0.attn_norm.weight")
             or _shape("blocks.0.norm1.weight")
             or 384
@@ -5494,7 +5505,7 @@ def export_to_sou(
         "lineage": net.lineage,
         "system_prompt": net.system_prompt,
         "soul_signature": net.soul_signature(),
-        "metadata": net.config.to_dict(),
+        "metadata": net.metadata,
         "created_at": net._created_at,
         "step": net._step,
     }
@@ -5687,6 +5698,7 @@ def import_from_sou(path: str) -> SloNet:
         )
         net.system_prompt = system_prompt
         net.config = SloNetConfig.from_dict(md)
+        net._metadata_extras = {k: v for k, v in md.items() if k not in _CONFIG_KEYS}
         net.lstm_dropout = float(md.get("lstm_dropout", 0.0))
         net._created_at = meta.get("created_at", time.strftime("%Y-%m-%dT%H:%M:%SZ"))
         net._step = meta.get("step", 0)
@@ -5699,8 +5711,9 @@ def import_from_sou(path: str) -> SloNet:
         soul_traits=meta.get("soul_traits", {}),
         system_prompt=system_prompt,
         lineage=lineage,
-        config=md,
+        config=meta,
     )
+    net._metadata_extras = {k: v for k, v in meta.items() if k not in _CONFIG_KEYS}
 
     if weights and any(k.startswith("tok_emb.") for k in weights.keys()):
         net._rebuild_from_state_dict(weights)

@@ -95,7 +95,7 @@ def _native_fingerprint(model: SloTransformer) -> ArchConfig:
         "hidden_size": md["n_embed"],
         "num_hidden_layers": md["n_layer"],
         "num_attention_heads": md["n_head"],
-        "num_key_value_heads": md["n_kv_head"],
+        "num_key_value_heads": md["num_attention_heads"],
         "rms_norm_eps": eps,
         "rope_theta": ROPE_BASE,
     }
