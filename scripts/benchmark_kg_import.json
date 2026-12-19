@@ -1,0 +1,78 @@
+[
+  {
+    "ts": "2026-12-19T13:49:53+00:00",
+    "git": "6f4882d6d",
+    "datagram": "/artifacts/codebase_datagram.json",
+    "workspace": "ws1",
+    "user": "u1",
+    "repeat": 3,
+    "rows": [
+      {
+        "row": "floor",
+        "wall_s": 15.8522,
+        "nodes": 21548,
+        "edges": 2309,
+        "nodes_per_sec": 1359.3,
+        "edges_per_sec": 145.7,
+        "peak_mem_mib": 100.68
+      },
+      {
+        "row": "reimport",
+        "wall_s": 15.1382,
+        "nodes": 21548,
+        "edges": 2309,
+        "nodes_per_sec": 1423.4,
+        "edges_per_sec": 152.5,
+        "peak_mem_mib": 92.07
+      },
+      {
+        "row": "restart_load",
+        "wall_s": 0.0,
+        "nodes": 0,
+        "edges": 0,
+        "nodes_per_sec": 0.0,
+        "edges_per_sec": 0.0,
+        "peak_mem_mib": 0.0
+      }
+    ],
+    "checks_ok": true
+  },
+  {
+    "ts": "2026-12-19T13:52:57+00:00",
+    "git": "6f4882d6d",
+    "datagram": "/artifacts/codebase_datagram.json",
+    "workspace": "ws1",
+    "user": "u1",
+    "repeat": 3,
+    "rows": [
+      {
+        "row": "floor",
+        "wall_s": 15.5162,
+        "nodes": 21548,
+        "edges": 2309,
+        "nodes_per_sec": 1388.7,
+        "edges_per_sec": 148.8,
+        "peak_mem_mib": 100.7
+      },
+      {
+        "row": "reimport",
+        "wall_s": 14.8602,
+        "nodes": 21548,
+        "edges": 2309,
+        "nodes_per_sec": 1450.0,
+        "edges_per_sec": 155.4,
+        "peak_mem_mib": 92.07
+      },
+      {
+        "row": "restart_load",
+        "wall_s": 0.0094,
+        "nodes": 21548,
+        "edges": 2309,
+        "nodes_per_sec": 0.0,
+        "edges_per_sec": 0.0,
+        "peak_mem_mib": 0.0
+      }
+    ],
+    "checks_ok": true
+  }
+]
