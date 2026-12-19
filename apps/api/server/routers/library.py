@@ -1,18 +1,19 @@
-"""FileRegistry API — per-user/workspace tracking of all files.
+"""Library API — per-user/workspace tracking of all files.
 
-Single source of truth for file references across users/workspaces.
-The registry is a catalog of references — it never moves or owns files.
+User-facing name for the FileRegistry domain core. Alex's "My Files" surface:
+a catalog of file references across users/workspaces. The registry never moves
+or owns files.
 
 Routes:
-  GET    /file-registry              list files in a workspace
-  POST   /file-registry/register     register a file
-  GET    /file-registry/{file_id}    get a file record
-  DELETE /file-registry/{file_id}    remove a file reference
-  POST   /file-registry/share        share a file with another workspace
-  GET    /file-registry/stats        per-workspace counts and bytes
-  GET    /file-registry/verify       verify existence of tracked files
-  POST   /file-registry/scan         scan filesystem and register findings
-  POST   /file-registry/sync-catalog sync cataloged models into workspace
+  GET    /library              list files in a workspace
+  POST   /library/register     register a file
+  GET    /library/{file_id}    get a file record
+  DELETE /library/{file_id}    remove a file reference
+  POST   /library/share        share a file with another workspace
+  GET    /library/stats        per-workspace counts and bytes
+  GET    /library/verify       verify existence of tracked files
+  POST   /library/scan         scan filesystem and register findings
+  POST   /library/sync-catalog sync cataloged models into workspace
 """
 
 import logging
@@ -31,7 +32,7 @@ from domain.infrastructure.file_registry import (
 
 from ._shared import user_id_from_auth
 
-logger = logging.getLogger("slo.file_registry.router")
+logger = logging.getLogger("slo.library.router")
 
 _registry: FileRegistry | None = None
 
@@ -128,9 +129,9 @@ class SyncCatalogRequest(BaseModel):
     workspace_id: str = Field(..., min_length=1)
 
 
-class FileRegistryRouter:
+class LibraryRouter:
     def __init__(self):
-        self.router = APIRouter(prefix="/file-registry", tags=["file-registry"])
+        self.router = APIRouter(prefix="/library", tags=["library"])
         self._register_routes()
 
     def _register_routes(self):
@@ -146,7 +147,7 @@ class FileRegistryRouter:
 
     # ── List ──────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.list")
+    @endpoint("library.list")
     async def list_files(
         self,
         params: ListFilesQuery,
@@ -180,11 +181,11 @@ class FileRegistryRouter:
                 },
             )
         except Exception as e:
-            classify_and_raise(e, source="file_registry.list")
+            classify_and_raise(e, source="library.list")
 
     # ── Register ──────────────────────────────────────────────────────
 
-    @endpoint("file_registry.register")
+    @endpoint("library.register")
     async def register_file(
         self,
         body: RegisterRequest,
@@ -209,11 +210,11 @@ class FileRegistryRouter:
             )
             return success_response(data=record.to_dict())
         except Exception as e:
-            classify_and_raise(e, source="file_registry.register")
+            classify_and_raise(e, source="library.register")
 
     # ── Get ───────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.get_file")
+    @endpoint("library.get_file")
     async def get_file(
         self,
         file_id: str,
@@ -228,11 +229,11 @@ class FileRegistryRouter:
                 raise_error("File not found", "E_NOT_FOUND", status_code=404)
             return success_response(data=record.to_dict())
         except Exception as e:
-            classify_and_raise(e, source="file_registry.get_file")
+            classify_and_raise(e, source="library.get_file")
 
     # ── Remove ────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.remove_file")
+    @endpoint("library.remove_file")
     async def remove_file(
         self,
         file_id: str,
@@ -251,11 +252,11 @@ class FileRegistryRouter:
                 )
             return success_response(data={"removed": True})
         except Exception as e:
-            classify_and_raise(e, source="file_registry.remove_file")
+            classify_and_raise(e, source="library.remove_file")
 
     # ── Share ─────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.share_file")
+    @endpoint("library.share_file")
     async def share_file(
         self,
         body: ShareRequest,
@@ -280,11 +281,11 @@ class FileRegistryRouter:
                 data={"shared": True, "to_workspace_id": body.to_workspace_id}
             )
         except Exception as e:
-            classify_and_raise(e, source="file_registry.share_file")
+            classify_and_raise(e, source="library.share_file")
 
     # ── Stats ─────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.stats")
+    @endpoint("library.stats")
     async def stats(
         self,
         workspace_id: str = Query(..., description="Workspace"),
@@ -295,11 +296,11 @@ class FileRegistryRouter:
             registry = _get_registry()
             return success_response(data=registry.stats(workspace_id))
         except Exception as e:
-            classify_and_raise(e, source="file_registry.stats")
+            classify_and_raise(e, source="library.stats")
 
     # ── Verify ────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.verify")
+    @endpoint("library.verify")
     async def verify(
         self,
         workspace_id: str = Query(..., description="Workspace"),
@@ -311,11 +312,11 @@ class FileRegistryRouter:
             registry = _get_registry()
             return success_response(data=registry.verify(workspace_id, kind=kind))
         except Exception as e:
-            classify_and_raise(e, source="file_registry.verify")
+            classify_and_raise(e, source="library.verify")
 
     # ── Scan ────────────────────────────────────────────────────────
 
-    @endpoint("file_registry.scan")
+    @endpoint("library.scan")
     async def scan(
         self,
         body: ScanRequest,
@@ -340,11 +341,11 @@ class FileRegistryRouter:
                 }
             )
         except Exception as e:
-            classify_and_raise(e, source="file_registry.scan")
+            classify_and_raise(e, source="library.scan")
 
     # ── Sync from catalog ─────────────────────────────────────────────
 
-    @endpoint("file_registry.sync_catalog")
+    @endpoint("library.sync_catalog")
     async def sync_catalog(
         self,
         body: SyncCatalogRequest,
@@ -366,7 +367,7 @@ class FileRegistryRouter:
                 }
             )
         except Exception as e:
-            classify_and_raise(e, source="file_registry.sync_catalog")
+            classify_and_raise(e, source="library.sync_catalog")
 
 
-router = FileRegistryRouter().router
+router = LibraryRouter().router

@@ -1,16 +1,16 @@
 """Knowledge Graph API — Obsidian-style graph over code entities + user notes.
 
 Routes:
-  GET    /knowledge/graph              full graph view (nodes + edges) for a workspace
-  GET    /knowledge/nodes              list nodes (filterable by type/query)
-  GET    /knowledge/edges              list edges (filterable by type/source/target)
-  GET    /knowledge/backlinks          nodes that reference a given node
-  GET    /knowledge/references         nodes that a given node references
-  POST   /knowledge/nodes              add a node
-  POST   /knowledge/edges              add an edge
-  DELETE /knowledge/nodes/{node_id}    remove a node and its edges
-  POST   /knowledge/import-datagram    import codebase datagram into workspace graph
-  GET    /knowledge/stats              counts per node/edge type for a workspace
+  GET    /knowledge-graph/graph              full graph view (nodes + edges) for a workspace
+  GET    /knowledge-graph/nodes              list nodes (filterable by type/query)
+  GET    /knowledge-graph/edges              list edges (filterable by type/source/target)
+  GET    /knowledge-graph/backlinks          nodes that reference a given node
+  GET    /knowledge-graph/references         nodes that a given node references
+  POST   /knowledge-graph/nodes              add a node
+  POST   /knowledge-graph/edges              add an edge
+  DELETE /knowledge-graph/nodes/{node_id}    remove a node and its edges
+  POST   /knowledge-graph/import-datagram    import codebase datagram into workspace graph
+  GET    /knowledge-graph/stats              counts per node/edge type for a workspace
 """
 
 import logging
@@ -118,7 +118,7 @@ class ImportDatagramRequest(BaseModel):
 
 class KnowledgeRouter:
     def __init__(self):
-        self.router = APIRouter(prefix="/knowledge", tags=["knowledge"])
+        self.router = APIRouter(prefix="/knowledge-graph", tags=["knowledge-graph"])
         self._register_routes()
 
     def _register_routes(self):
@@ -135,7 +135,7 @@ class KnowledgeRouter:
 
     # ── Graph view ────────────────────────────────────────────────────
 
-    @endpoint("knowledge.graph_view")
+    @endpoint("knowledge_graph.graph_view")
     async def graph_view(
         self,
         workspace_id: str = Query(..., description="Workspace to view the graph for"),
@@ -147,11 +147,11 @@ class KnowledgeRouter:
             graph = _get_graph()
             return success_response(data=graph.graph_view(workspace_id))
         except Exception as e:
-            classify_and_raise(e, source="knowledge.graph_view")
+            classify_and_raise(e, source="knowledge_graph.graph_view")
 
     # ── Nodes ─────────────────────────────────────────────────────────
 
-    @endpoint("knowledge.list_nodes")
+    @endpoint("knowledge_graph.list_nodes")
     async def list_nodes(
         self,
         params: ListNodesQuery,
@@ -177,9 +177,9 @@ class KnowledgeRouter:
                 },
             )
         except Exception as e:
-            classify_and_raise(e, source="knowledge.list_nodes")
+            classify_and_raise(e, source="knowledge_graph.list_nodes")
 
-    @endpoint("knowledge.add_node")
+    @endpoint("knowledge_graph.add_node")
     async def add_node(
         self,
         body: AddNodeRequest,
@@ -201,9 +201,9 @@ class KnowledgeRouter:
             )
             return success_response(data=node.to_dict())
         except Exception as e:
-            classify_and_raise(e, source="knowledge.add_node")
+            classify_and_raise(e, source="knowledge_graph.add_node")
 
-    @endpoint("knowledge.remove_node")
+    @endpoint("knowledge_graph.remove_node")
     async def remove_node(
         self,
         node_id: str,
@@ -218,11 +218,11 @@ class KnowledgeRouter:
                 raise_error("Node not found in this workspace", "E_NOT_FOUND", status_code=404)
             return success_response(data={"removed": True, "node_id": node_id})
         except Exception as e:
-            classify_and_raise(e, source="knowledge.remove_node")
+            classify_and_raise(e, source="knowledge_graph.remove_node")
 
     # ── Edges ─────────────────────────────────────────────────────────
 
-    @endpoint("knowledge.list_edges")
+    @endpoint("knowledge_graph.list_edges")
     async def list_edges(
         self,
         params: ListEdgesQuery,
@@ -251,9 +251,9 @@ class KnowledgeRouter:
                 },
             )
         except Exception as e:
-            classify_and_raise(e, source="knowledge.list_edges")
+            classify_and_raise(e, source="knowledge_graph.list_edges")
 
-    @endpoint("knowledge.add_edge")
+    @endpoint("knowledge_graph.add_edge")
     async def add_edge(
         self,
         body: AddEdgeRequest,
@@ -273,11 +273,11 @@ class KnowledgeRouter:
             )
             return success_response(data=edge.to_dict())
         except Exception as e:
-            classify_and_raise(e, source="knowledge.add_edge")
+            classify_and_raise(e, source="knowledge_graph.add_edge")
 
     # ── Backlinks / References ────────────────────────────────────────
 
-    @endpoint("knowledge.backlinks")
+    @endpoint("knowledge_graph.backlinks")
     async def backlinks(
         self,
         node_id: str = Query(..., description="Node to find backlinks for"),
@@ -294,9 +294,9 @@ class KnowledgeRouter:
                 meta={"total": len(nodes), "node_id": node_id},
             )
         except Exception as e:
-            classify_and_raise(e, source="knowledge.backlinks")
+            classify_and_raise(e, source="knowledge_graph.backlinks")
 
-    @endpoint("knowledge.references")
+    @endpoint("knowledge_graph.references")
     async def references(
         self,
         node_id: str = Query(..., description="Node to find references for"),
@@ -313,11 +313,11 @@ class KnowledgeRouter:
                 meta={"total": len(nodes), "node_id": node_id},
             )
         except Exception as e:
-            classify_and_raise(e, source="knowledge.references")
+            classify_and_raise(e, source="knowledge_graph.references")
 
     # ── Import datagram ───────────────────────────────────────────────
 
-    @endpoint("knowledge.import_datagram")
+    @endpoint("knowledge_graph.import_datagram")
     async def import_datagram(
         self,
         body: ImportDatagramRequest,
@@ -337,11 +337,11 @@ class KnowledgeRouter:
                 data={"imported": counts, "workspace_id": body.workspace_id},
             )
         except Exception as e:
-            classify_and_raise(e, source="knowledge.import_datagram")
+            classify_and_raise(e, source="knowledge_graph.import_datagram")
 
     # ── Stats ─────────────────────────────────────────────────────────
 
-    @endpoint("knowledge.stats")
+    @endpoint("knowledge_graph.stats")
     async def stats(
         self,
         workspace_id: str = Query(..., description="Workspace"),
@@ -352,7 +352,7 @@ class KnowledgeRouter:
             graph = _get_graph()
             return success_response(data=graph.stats(workspace_id))
         except Exception as e:
-            classify_and_raise(e, source="knowledge.stats")
+            classify_and_raise(e, source="knowledge_graph.stats")
 
 
 router = KnowledgeRouter().router

@@ -179,6 +179,62 @@ def flow_embeddings() -> Flow:
     )
 
 
+def flow_files() -> Flow:
+    def build():
+        return [
+            s_goto("/knowledge", verify="Knowledge"),
+            s_wait("Bring your files"),
+            s_click("Import"),
+            s_any_text(("Imported", "Ready to train")),
+        ]
+
+    return Flow(
+        "16-files",
+        "My Files / Bring your files",
+        "/knowledge",
+        "## Navigation & Layout (Plain English)",
+        build,
+        features=("## Navigation & Layout (Plain English)",),
+        impl=(
+            "apps/api/server/routers/library.py",
+            "apps/web/app/(app)/files/page.tsx",
+            "domain/infrastructure/_internal/file_registry.py",
+        ),
+        tests=(
+            "tests/domain/infrastructure/test_file_registry.py",
+            "apps/web/app/(app)/files/page.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
+def flow_knowledge_graph() -> Flow:
+    def build():
+        return [
+            s_goto("/knowledge", verify="Knowledge"),
+            s_wait("Manage facts the AI remembers"),
+        ]
+
+    return Flow(
+        "17-knowledge-graph",
+        "Knowledge Graph / Code Map",
+        "/knowledge",
+        "### Knowledge Embedder — ux/embeddings",
+        build,
+        features=("### Knowledge Embedder — ux/embeddings",),
+        impl=(
+            "apps/api/server/routers/knowledge.py",
+            "apps/web/app/(app)/knowledge/page.tsx",
+            "domain/knowledge/_internal/knowledge_graph.py",
+        ),
+        tests=(
+            "tests/domain/knowledge/test_knowledge_graph.py",
+            "apps/web/app/(app)/knowledge/page.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
@@ -186,6 +242,8 @@ FLOWS: list[Flow] = [
     flow_training(),
     flow_agents_loop(),
     flow_embeddings(),
+    flow_files(),
+    flow_knowledge_graph(),
 ]
 
 _BY_ID = {f.id: f for f in FLOWS}

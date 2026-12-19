@@ -27,7 +27,7 @@ ROUTER_MODULES: list[str] = [
     "meta_weights",
     "mobile",
     "model_stack",
-    "file_registry",
+    "library",
     "models",
     "mole",
     "multimodal",

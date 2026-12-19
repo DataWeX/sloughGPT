@@ -1,13 +1,13 @@
-"""CLI consumer for FileRegistry — terminal surface.
+"""CLI consumer for the Library (FileRegistry domain core) — terminal surface.
 
 Calls the domain layer directly (in-process, no HTTP).
 
 Usage:
-  python scripts/file_registry_cli.py register --kind upload --path /tmp/file.txt --workspace ws1 --user u1
-  python scripts/file_registry_cli.py list --workspace ws1
-  python scripts/file_registry_cli.py stats --workspace ws1
-  python scripts/file_registry_cli.py verify --workspace ws1
-  python scripts/file_registry_cli.py sync-catalog --workspace ws1 --user u1
+  python scripts/library_cli.py register --kind upload --path /tmp/file.txt --workspace ws1 --user u1
+  python scripts/library_cli.py list --workspace ws1
+  python scripts/library_cli.py stats --workspace ws1
+  python scripts/library_cli.py verify --workspace ws1
+  python scripts/library_cli.py sync-catalog --workspace ws1 --user u1
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def cmd_sync_catalog(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="FileRegistry CLI")
+    parser = argparse.ArgumentParser(description="Library CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_register = sub.add_parser("register", help="Register a file")
