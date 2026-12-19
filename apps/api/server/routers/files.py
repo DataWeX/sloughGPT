@@ -39,6 +39,7 @@ from domain.multimodal import (
 from domain.multimodal import (
     save_image as _domain_save_image,
 )
+from domain.infrastructure.file_registry import get_file_registry
 
 logger = logging.getLogger("slo.routers.files")
 
@@ -409,6 +410,27 @@ class FilesRouter:
         safe_audit_log(
             "file.upload", resource=fid, detail=f"filename={file.filename}, size={len(contents)}"
         )
+        # Register the upload in the per-workspace FileRegistry
+        try:
+            uid = str(auth_user.get("sub", "") or "")
+            ws_id = str(auth_user.get("workspace_id", "") or "")
+            if uid:
+                get_file_registry().register(
+                    kind="upload",
+                    path=file_path,
+                    user_id=uid,
+                    workspace_id=ws_id,
+                    name=file.filename,
+                    source="upload",
+                    tags=tag_list,
+                    meta={
+                        "file_id": fid,
+                        "extension": ext,
+                        "size_bytes": len(contents),
+                    },
+                )
+        except Exception as e:  # noqa: BLE001 — registry must never break uploads
+            logger.debug("FileRegistry upload registration skipped: %s", e)
         return UploadResponse(
             id=fid,
             filename=file.filename,

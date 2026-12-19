@@ -479,6 +479,68 @@ class FileRegistry:
                     logger.debug("FileRegistry register skipped for %s: %s", path, exc)
         return registered
 
+    def sync_from_catalog(
+        self,
+        workspace_id: str,
+        *,
+        user_id: str,
+    ) -> list[FileRecord]:
+        """Sync cataloged models from ModelCatalog into this workspace's FileRegistry.
+
+        Reads all entries from :mod:`domain.infrastructure.model_catalog` and
+        registers each model's on-disk path as kind ``model``, source ``catalog``.
+        Skips entries whose path is already registered or doesn't exist on disk.
+        """
+        try:
+            from domain.infrastructure.model_catalog import get_model_catalog
+
+            catalog = get_model_catalog()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("ModelCatalog unavailable for sync: %s", exc)
+            return []
+
+        existing_paths = {
+            r.path for r in self._workspaces.get(workspace_id, {}).values()
+        }
+
+        registered: list[FileRecord] = []
+        try:
+            entries = catalog.list_all()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("ModelCatalog list_all failed: %s", exc)
+            return []
+
+        for entry in entries:
+            path = entry.get("path") or entry.get("model_id")
+            if not path or path in existing_paths:
+                continue
+            fp = Path(path)
+            if not fp.exists():
+                continue
+            try:
+                record = self.register(
+                    kind="model",
+                    path=fp,
+                    user_id=user_id,
+                    workspace_id=workspace_id,
+                    name=entry.get("model_id") or fp.name,
+                    source="catalog",
+                    tags=list(entry.get("tags") or []),
+                    meta={
+                        "catalog_model_id": entry.get("model_id"),
+                        "source": entry.get("source"),
+                        "format": entry.get("format"),
+                        "parameters": entry.get("parameters", 0),
+                        "status": entry.get("status"),
+                    },
+                    fingerprint=True,
+                )
+                existing_paths.add(path)
+                registered.append(record)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("FileRegistry catalog sync skipped for %s: %s", path, exc)
+        return registered
+
 
 # ── Module-level singleton ─────────────────────────────────────────────
 

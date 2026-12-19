@@ -60,6 +60,7 @@ class FileRegistryRouter:
         self.router.add_api_route("/stats", self.stats, methods=["GET"])
         self.router.add_api_route("/verify", self.verify, methods=["GET"])
         self.router.add_api_route("/scan", self.scan, methods=["POST"])
+        self.router.add_api_route("/sync-catalog", self.sync_catalog, methods=["POST"])
 
     # ── List ──────────────────────────────────────────────────────────
 
@@ -265,6 +266,37 @@ class FileRegistryRouter:
             )
         except Exception as e:
             classify_and_raise(e, source="file_registry.scan")
+
+    # ── Sync catalog ──────────────────────────────────────────────────
+
+    @endpoint("file_registry.sync_catalog")
+    async def sync_catalog(
+        self,
+        payload: dict | None = None,
+        auth_user: dict = Depends(require_auth_if_enabled),
+    ) -> dict:
+        """Sync cataloged models from ModelCatalog into this workspace's FileRegistry.
+
+        Body: {workspace_id}
+        """
+        try:
+            user_id = _user_id(auth_user)
+            payload = payload or {}
+            workspace_id = payload.get("workspace_id")
+            if not workspace_id:
+                raise_error("Missing required field: workspace_id", "E_VALIDATION", status_code=422, details={"missing": ["workspace_id"]})
+
+            registry = _get_registry()
+            registered = registry.sync_from_catalog(workspace_id, user_id=user_id)
+            return success_response(
+                data={
+                    "registered": [r.to_dict() for r in registered],
+                    "total": len(registered),
+                    "workspace_id": workspace_id,
+                }
+            )
+        except Exception as e:
+            classify_and_raise(e, source="file_registry.sync_catalog")
 
 
 router = FileRegistryRouter().router

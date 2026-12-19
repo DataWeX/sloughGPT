@@ -658,7 +658,9 @@ class ModelsRouter:
                     data={"model_id": req.model_id}, message="already_downloading"
                 )
 
-            asyncio.create_task(self._run_download(req.model_id, req.total_bytes_hint))
+            uid = str(auth_user.get("sub", "") or "")
+            ws_id = str(auth_user.get("workspace_id", "") or "")
+            asyncio.create_task(self._run_download(req.model_id, req.total_bytes_hint, uid, ws_id))
             safe_audit_log(
                 "model.download",
                 resource=req.model_id,
@@ -669,7 +671,9 @@ class ModelsRouter:
         except Exception as e:
             classify_and_raise(e, source="models.download_start")
 
-    async def _run_download(self, model_id: str, total_bytes_hint: int):
+    async def _run_download(
+        self, model_id: str, total_bytes_hint: int, uid: str = "", ws_id: str = ""
+    ):
         """Background task that runs the actual download."""
         import time as _time
 
@@ -677,6 +681,7 @@ class ModelsRouter:
 
         from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
         from domain.infrastructure.download_manager import get_download_manager
+        from domain.infrastructure.file_registry import get_file_registry
 
         mgr = get_download_manager()
         cm_op: str | None = None
@@ -702,6 +707,30 @@ class ModelsRouter:
             _download_elapsed_ms = (_time.monotonic() - _download_t0) * 1000
 
             if result.get("status") == "complete":
+                # Register the downloaded model in the per-workspace FileRegistry
+                try:
+                    if uid:
+                        cache_dir = (
+                            Path(
+                                os.environ.get(
+                                    "SLO_CACHE_DIR",
+                                    Path.home() / ".cache" / "sloughgpt",
+                                )
+                            )
+                            / model_id
+                        )
+                        if cache_dir.exists():
+                            get_file_registry().register(
+                                kind="external",
+                                path=cache_dir,
+                                user_id=uid,
+                                workspace_id=ws_id,
+                                name=model_id,
+                                source="external",
+                                meta={"model_id": model_id, "downloaded_at": _time.time()},
+                            )
+                except Exception as e:  # noqa: BLE001 — registry must never break downloads
+                    logger.debug("FileRegistry download registration skipped: %s", e)
                 safe_audit_log(
                     "model.download.complete",
                     resource=model_id,
