@@ -59,7 +59,7 @@ both shells at the same endpoints, never by giving one shell a private path.
 
 | Group        | Endpoints                                                                                                      | Purpose                               |
 | ------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Health       | `/health`, `/health/live`, `/health/ready`, `/health/detailed`, `/health/startup-progress`, `/health/services` | liveness/readiness, phase progress    |
+| Health       | `/health`, `/health/live`, `/health/ready`, `/health/detailed`, `/health/summary`, `/health/stream`, `/health/startup-progress`, `/health/services` | liveness/readiness, phase progress; `summary` and `stream` also carry the unified stack `state` object    |
 | System state | `/system/metrics`, `/system/info`, `/system/disk`, `/system/lifecycle`, `/system/inference-pool`               | server state read-model               |
 | Streaming    | `/system/stream` (SSE output), `/chat` (SSE chat), `/errors/stream`, `/training/stream`                         | live state + generation               |
 | Feeds        | `/training/feed`, `/training/feeds`, `/training/live-stream` (SSE)                                             | live training corpus + arrival stream |
@@ -73,6 +73,49 @@ both shells at the same endpoints, never by giving one shell a private path.
 exposed to clients **only** through the read-model endpoints above; fields are
 `AtomicRef` (`.get()`/`.set()`, one writer). Do not add a new state mutation
 endpoint without a matching read-model consumer.
+
+### Unified stack state (`StateCapture`)
+
+`domain/infrastructure/_internal/state_capture.py` owns **one unified `State` object**
+that captures a point-in-time snapshot of every stack surface — server/model/inference
+health, training, turbo, metacognitive, soul, shell, KV cache, qualia, config, entity
+repositories, sequence, and system — into a single frozen dataclass with 13 fields.
+
+`StateCapture` is a singleton with a ring buffer (max 50 snapshots). `capture()` reads
+every surface independently; each surface degrades to `{}` if its source is unavailable,
+so one dead surface never breaks capture. `record()` appends to the ring buffer;
+`snapshots(limit=10)` returns recent history; `latest()` returns the newest.
+
+Capture is **read-only by construction** — it observes and records, never mutates the
+stack it observes. For app read endpoints (`/health/summary`, `/health/stream`),
+`capture(run_mole=False)` skips the Mole probe sweep entirely so a health poll never
+triggers a network probe. Mole runs only inside `self_train.py` and inside Mole's own
+watch cadence (`run_watch` records a `State` snapshot per tick).
+
+Access via the `domain.infrastructure` facade:
+
+```python
+from domain.infrastructure import get_state_capture
+
+capture = get_state_capture()
+state = capture.capture(run_mole=False)   # one-off snapshot, no Mole sweep
+capture.record()                          # capture + append to ring buffer
+states = capture.snapshots(limit=10)      # recent history, oldest first
+```
+
+The `State` object is exposed to clients through:
+
+- **`GET /health/summary`** — includes `"state": <full State dict>` alongside score,
+  status, and diagnoses. Additive and degradable: a capture failure never breaks the
+  summary.
+- **`GET /health/stream`** (SSE) — each snapshot envelope includes `"state"`.
+  Built by `_build_health_snapshot` in `routers/health.py`.
+
+Self-training (`scripts/self_train.py`) consumes the same `StateCapture`: it records a
+snapshot, reads `snapshots(limit=10)` (deduped by `ts`), and converts each of the 13
+surfaces into `(state_description → assessment)` training pairs, merged with Mole
+finding pairs, written to `data/feedback.jsonl`, then `SloughGPTTrainer(data_path="experience")`.
+One loop, no fourth loop — infra owns capture; training is only a consumer.
 
 ### SSE frame schema
 

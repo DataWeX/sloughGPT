@@ -21,8 +21,14 @@ Registered pre-lifespan in `main.py` for startup/load balancer probes.
 | `GET`  | `/health/startup-progress` | Startup phase progress.                       |
 | `GET`  | `/health/debug`            | Debug health info.                            |
 | `GET`  | `/health/model`            | Model-specific health.                        |
-| `GET`  | `/health/summary`          | Aggregated health summary.                    |
-| `GET`  | `/health/stream`           | SSE health stream.                            |
+| `GET`  | `/health/summary`          | Aggregated health summary. Includes `"state"` — the unified stack state object from `StateCapture` (all 13 surfaces: server, training, turbo, metacognitive, soul, shell, kv_cache, qualia, config, entity repos, sequence, system). Read-only; capture failure never breaks the response. |
+| `GET`  | `/health/stream`           | SSE health stream. Each snapshot envelope includes `"state"` (same unified `State` object). |
+
+> **`"state"` field:** Both `/health/summary` and `/health/stream` carry the unified
+> stack `state` object owned by `domain.infrastructure._internal.state_capture`.
+> Capture is read-only and degrades per-surface to `{}` — an unavailable source never
+> breaks the health response. `capture(run_mole=False)` is used so health polls never
+> trigger a Mole network probe sweep.
 
 ## Status Router (`/`)
 
