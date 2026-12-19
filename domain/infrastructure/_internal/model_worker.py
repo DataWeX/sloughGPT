@@ -52,6 +52,28 @@ from .constants import DEFAULT_GENERATE_TIMEOUT, DEFAULT_STARTUP_TIMEOUT
 
 logger = logging.getLogger("slo.infrastructure.model_worker")
 
+# ── Global worker registry (Mole observes every worker in the stack) ─────
+_workers: dict[str, ModelWorkerProcess] = {}
+_workers_lock = threading.Lock()
+
+
+def register_worker(worker: ModelWorkerProcess) -> None:
+    """Register a started ModelWorkerProcess so Mole can observe it."""
+    with _workers_lock:
+        _workers[worker.worker_id] = worker
+
+
+def deregister_worker(worker_id: str) -> None:
+    """Deregister a stopped ModelWorkerProcess."""
+    with _workers_lock:
+        _workers.pop(worker_id, None)
+
+
+def get_all_workers() -> list[ModelWorkerProcess]:
+    """Return all registered ModelWorkerProcesses (a snapshot)."""
+    with _workers_lock:
+        return list(_workers.values())
+
 _STOP_MARKERS = ("<|im_end|>", "<|endoftext|>", "<|im_start|>")
 
 
