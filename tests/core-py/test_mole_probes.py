@@ -893,7 +893,7 @@ class TestReportSerialization:
 class TestRunMole:
     def test_all_skipped_is_clean_and_never_touches_network(self):
         report = run_mole(
-            skip={"gates", "benchmarks", "http", "sse", "journey", "system"},
+            skip={"gates", "benchmarks", "http", "sse", "journey", "system", "training"},
             preflight=False,
             write=False,
         )
@@ -906,6 +906,7 @@ class TestRunMole:
             "sse",
             "journey",
             "system",
+            "training",
         }
         assert all(p["ok"] is None and p["error"] == "skipped" for p in report.probes)
 
@@ -914,6 +915,7 @@ class TestRunMole:
 
         assert [p["name"] for p in PROBES] == [
             "system",
+            "training",
             "gates",
             "benchmarks",
             "http",
@@ -925,9 +927,162 @@ class TestRunMole:
         path = tmp_path / "sub" / "findings.json"
         monkeypatch.setenv("SLO_DOCTOR_REPORT", str(path))
         run_mole(
-            skip={"gates", "benchmarks", "http", "sse", "journey", "system"},
+            skip={"gates", "benchmarks", "http", "sse", "journey", "system", "training"},
             preflight=False,
         )
         data = json.loads(path.read_text(encoding="utf-8"))
         assert data["overall"] == "ok"
         assert data["targets"]["web"] == "http://localhost:5173"
+
+
+# ──────────────────────────────────────────────────────────────────
+# Training probe
+# ──────────────────────────────────────────────────────────────────
+
+
+class _FakeAlert:
+    def __init__(self, alert_type, severity, message, epoch=None, step=None, value=None):
+        self.alert_type = type("AT", (), {"value": alert_type})()
+        self.severity = type("S", (), {"value": severity})()
+        self.message = message
+        self.epoch = epoch
+        self.step = step
+        self.value = value
+
+
+class _FakeMonitor:
+    def __init__(self, alerts=(), status=None):
+        self._alerts = list(alerts)
+        self._status = status or {
+            "total_alerts": 0,
+            "total_metrics": 0,
+            "alerts_by_severity": {
+                "critical": 0,
+                "error": 0,
+                "warning": 0,
+                "info": 0,
+            },
+            "alerts_by_type": {},
+        }
+
+    def get_alerts(self, limit=50):
+        return self._alerts[:limit]
+
+    def get_status(self):
+        return dict(self._status)
+
+
+class _FakeJob:
+    def __init__(self, status):
+        self.status = status
+
+
+class _FakeExecutor:
+    def __init__(self, jobs=(), job_count=None, active=0, max_workers=2):
+        self._jobs = [{"status": j} for j in jobs]
+        self._job_count = job_count if job_count is not None else len(jobs)
+        self._active = active
+        self._max_workers = max_workers
+
+    def list_jobs(self):
+        return list(self._jobs)
+
+    @property
+    def job_count(self):
+        return self._job_count
+
+    def active_count(self):
+        return self._active
+
+    @property
+    def max_workers(self):
+        return self._max_workers
+
+
+class TestTrainingProbe:
+    def _run(self, monkeypatch, monitor=None, executor=None):
+        from domain.core._internal.mole.probes import training as training_probe
+
+        if monitor is not None:
+            monkeypatch.setattr(
+                "domain.training._internal.monitor.get_training_monitor",
+                lambda: monitor,
+            )
+        if executor is not None:
+            monkeypatch.setattr(
+                "domain.training._internal.executor.get_training_executor",
+                lambda: executor,
+            )
+        return training_probe.run_probe()
+
+    def test_no_alerts_no_jobs_is_ok(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            monitor=_FakeMonitor(),
+            executor=_FakeExecutor(jobs=()),
+        )
+        assert report.ok is True
+        assert report.name == "training"
+        checks = {f.check for f in report.findings}
+        assert "training.alerts.none" in checks
+        assert "training.executor" in checks
+        assert worst(report.findings) == Severity.OK
+
+    def test_critical_alert(self, monkeypatch):
+        alert = _FakeAlert("loss_divergence", "critical", "Loss diverging")
+        status = {
+            "total_alerts": 1,
+            "total_metrics": 10,
+            "alerts_by_severity": {"critical": 1, "error": 0, "warning": 0, "info": 0},
+            "alerts_by_type": {},
+        }
+        report = self._run(
+            monkeypatch,
+            monitor=_FakeMonitor(alerts=[alert], status=status),
+            executor=_FakeExecutor(jobs=()),
+        )
+        assert any(
+            f.check == "training.alerts.critical" and f.severity == Severity.CRITICAL
+            for f in report.findings
+        )
+        assert worst(report.findings) == Severity.CRITICAL
+
+    def test_failed_job_is_critical(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            monitor=_FakeMonitor(),
+            executor=_FakeExecutor(jobs=("failed", "failed")),
+        )
+        assert any(
+            f.check == "training.jobs.failed" and f.severity == Severity.CRITICAL
+            for f in report.findings
+        )
+        assert worst(report.findings) == Severity.CRITICAL
+
+    def test_saturated_executor_warns(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            monitor=_FakeMonitor(),
+            executor=_FakeExecutor(jobs=("running", "running"), active=2, max_workers=2),
+        )
+        saturated = [f for f in report.findings if f.check == "training.executor.saturated"]
+        assert len(saturated) == 1
+        assert saturated[0].severity == Severity.WARN
+
+    def test_monitor_unavailable_degrades_to_info(self, monkeypatch):
+        import domain.training._internal.monitor as monitor_mod
+
+        monkeypatch.setattr(
+            monitor_mod,
+            "get_training_monitor",
+            lambda: (_ for _ in ()).throw(ImportError("no monitor")),
+        )
+        report = self._run(
+            monkeypatch,
+            monitor=None,
+            executor=_FakeExecutor(jobs=()),
+        )
+        unavailable = [f for f in report.findings if f.check == "training.monitor.unavailable"]
+        assert len(unavailable) == 1
+        assert unavailable[0].severity == Severity.INFO
+        assert report.ok is True
