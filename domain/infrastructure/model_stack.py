@@ -18,6 +18,9 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# Default stack file — one per machine, workspace-scoped layers inside.
+STACK_PATH = Path.home() / ".cache" / "sloughgpt" / "model-stack.json"
+
 
 @dataclass(frozen=True)
 class ModelBase:
@@ -55,11 +58,22 @@ class ModelStack:
         # inference uses base + layers via context, never mutates base file
     """
 
-    def __init__(self, base: ModelBase) -> None:
+    def __init__(self, base: ModelBase, auto_save_path: Path | None = None) -> None:
         self.base = base
         self.base.ensure_readonly()
         self._layers: list[StackLayer] = []
         self._by_name: dict[str, StackLayer] = {}
+        self._auto_save_path = auto_save_path
+        if self._auto_save_path is not None:
+            self._persist()
+
+    def _persist(self) -> None:
+        if self._auto_save_path is None:
+            return
+        try:
+            self.save(self._auto_save_path)
+        except Exception as e:
+            logger.debug("ModelStack auto-save %s: %s", self._auto_save_path, e)
 
     # ── Layers ────────────────────────────────────────────────────────
     def push(self, layer: StackLayer) -> None:
