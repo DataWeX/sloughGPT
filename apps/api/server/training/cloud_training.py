@@ -11,10 +11,10 @@ from typing import ClassVar
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import classify_and_raise, endpoint, safe_audit_log, success_response
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 logger = logging.getLogger("slo.training.cloud_training")
 
@@ -42,7 +42,7 @@ class CloudTrainingRouter:
         # query-carried (the hand-built twin's plain defaults + tests' ?params).
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.cloud_training.list_jobs",
                     description="List recent cloud training jobs.",
                     parameters=[ToolParam("limit", "integer", "", False)],
@@ -62,7 +62,7 @@ class CloudTrainingRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.cloud_training.submit",
                     description="Submit a cloud training job.",
                     parameters=[
@@ -86,7 +86,7 @@ class CloudTrainingRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.cloud_training.job_status",
                     description="Get status of a cloud training job.",
                     parameters=[ToolParam("job_id", "string", "", True)],
@@ -106,7 +106,7 @@ class CloudTrainingRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.cloud_training.cancel",
                     description="Cancel a cloud training job.",
                     parameters=[ToolParam("job_id", "string", "", True)],

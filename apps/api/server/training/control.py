@@ -12,9 +12,8 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
-from domain.agents import ToolSpec
 
 from .controller import get_training_controller
 from .jobs import training_jobs
@@ -164,7 +163,7 @@ async def is_training_running():
 # One ToolSpec per capability; the module router keeps the tags the hand-built
 # decorators rode, so the served tag list stays byte-identical.
 
-SPEC_STATUS = ToolSpec(
+SPEC_STATUS = RouteCapability(
     name="training.control.status",
     description="Get comprehensive training system status.",
     parameters=[],
@@ -172,7 +171,7 @@ SPEC_STATUS = ToolSpec(
     version="1",
 )
 
-SPEC_START = ToolSpec(
+SPEC_START = RouteCapability(
     name="training.control.start",
     description="Request to start training.",
     parameters=[],
@@ -180,7 +179,7 @@ SPEC_START = ToolSpec(
     version="1",
 )
 
-SPEC_PAUSE = ToolSpec(
+SPEC_PAUSE = RouteCapability(
     name="training.control.pause",
     description="Pause current training.",
     parameters=[],
@@ -188,7 +187,7 @@ SPEC_PAUSE = ToolSpec(
     version="1",
 )
 
-SPEC_RESUME = ToolSpec(
+SPEC_RESUME = RouteCapability(
     name="training.control.resume",
     description="Resume paused training.",
     parameters=[],
@@ -196,7 +195,7 @@ SPEC_RESUME = ToolSpec(
     version="1",
 )
 
-SPEC_STOP = ToolSpec(
+SPEC_STOP = RouteCapability(
     name="training.control.stop",
     description="Stop current training.",
     parameters=[],
@@ -204,7 +203,7 @@ SPEC_STOP = ToolSpec(
     version="1",
 )
 
-SPEC_RESET = ToolSpec(
+SPEC_RESET = RouteCapability(
     name="training.control.reset",
     description="Reset training controller to idle state.",
     parameters=[],
@@ -212,7 +211,7 @@ SPEC_RESET = ToolSpec(
     version="1",
 )
 
-SPEC_IS_RUNNING = ToolSpec(
+SPEC_IS_RUNNING = RouteCapability(
     name="training.control.is_running",
     description="Quick check if training is currently running.",
     parameters=[],

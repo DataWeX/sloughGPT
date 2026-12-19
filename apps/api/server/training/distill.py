@@ -17,10 +17,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from schemas.common import raise_error
 
-from domain.agents import ToolSpec
 from domain.shared import find_repo_root
 from domain.training import get_training_executor
 

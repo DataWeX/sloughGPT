@@ -12,9 +12,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
-from domain.agents import ToolSpec
 from domain.shared import find_repo_root
 
 from .jobs import training_jobs
@@ -97,7 +96,7 @@ async def list_builds():
     return {"builds": builds}
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="training.builds.list",
     description="List all training builds (checkpoints + fine-tuned models + LoRA adapters).",
     parameters=[],
