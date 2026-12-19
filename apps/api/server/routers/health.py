@@ -873,6 +873,19 @@ class HealthRouter:
         detailed = ctrl.get_detailed_health()
         hs = detailed.get("health_score", {})
         sp = detailed.get("startup_progress", {}) or {}
+
+        # Unified stack state — every surface (server, training, turbo,
+        # metacognitive, soul, shell, kv_cache, qualia, config, entity repos,
+        # sequence, system), owned by infrastructure and read-only. Additive
+        # and degradable: a capture failure never breaks the stream.
+        try:
+            from domain.infrastructure import get_state_capture
+
+            state_snapshot = asdict(get_state_capture().capture(run_mole=False))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.debug("Unified state capture unavailable for health stream: %s", exc)
+            state_snapshot = {}
+
         return {
             "stream": "health",
             "phase": "HEALTH",
@@ -926,6 +939,10 @@ class HealthRouter:
                 "rate_violations": detailed.get("rate_violations", []),
                 "path_latencies": detailed.get("path_latencies", []),
                 "recent_errors": detailed.get("recent_errors", []),
+                # Unified stack state — every surface (server, training, turbo,
+                # metacognitive, soul, shell, kv_cache, qualia, config, entity repos,
+                # sequence, system), owned by infrastructure and read-only.
+                "state": state_snapshot,
             },
             "meta": {"ts": time.time()},
             "message": hs.get("summary", ""),
