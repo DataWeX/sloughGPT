@@ -291,20 +291,18 @@ describe('useTrainingPolling', () => {
   })
 
   describe('stream-aware cadence + immediate tick', () => {
-    it('demotes the running cadence 3s → 15s while the stream is live', async () => {
+    it('does not REST-poll while the stream is live — SSE carries state', async () => {
       mockStreamLive = true
       mockGetJob.mockResolvedValue({ status: 'running', progress: 50 })
       const { result } = renderHook(() => useTrainingPolling())
 
       result.current.startStandardPoll('job1')
-      await vi.advanceTimersByTimeAsync(3000) // initial fetch is always 3s
-      expect(mockGetJob).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(3000)
+      // No initial REST fetch — stream carries state
+      expect(mockGetJob).not.toHaveBeenCalled()
 
-      await vi.advanceTimersByTimeAsync(12000) // t=15s: demoted, not due yet
-      expect(mockGetJob).toHaveBeenCalledTimes(1)
-
-      await vi.advanceTimersByTimeAsync(3000) // t=18s: demoted interval lands
-      expect(mockGetJob).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(mockGetJob).not.toHaveBeenCalled()
     })
 
     it('keeps the 3s cadence when no stream is live', async () => {
