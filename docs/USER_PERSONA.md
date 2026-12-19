@@ -5,9 +5,9 @@ command must serve at least one named persona below — or it is cut.
 
 Primary: **Alex**. Secondary: **Maya**. Tertiary: **Jon**. Quaternary: **Sam**.
 
-A page with no persona citation is a nav-orphan and is ratcheted away
-(`docs/PRODUCT_ENGINEERING.md` Page Rule). An operator surface (`role:
-'operator'`) must carry a Maya or Jon task from this file.
+A page with no persona citation is a nav-orphan (`docs/PRODUCT_ENGINEERING.md`
+Page Rule). Operator surfaces (`role: 'operator'`) must carry a Maya or Jon
+task from this file.
 
 ---
 
@@ -15,51 +15,37 @@ A page with no persona citation is a nav-orphan and is ratcheted away
 
 Non-technical owner. The model is *theirs*, not a layer stack.
 
-**What they want:** a personal AI trained on their own data (notes, journal,
-hobby forums) that sounds like them; simple workflows: pick data → click train →
-use it; to understand what's happening without a PhD. One-click training —
-defaults work for 90% of cases.
+**Wants:** personal AI trained on their own data; pick data → click train →
+use it; understand it without a PhD. One-click training (defaults work 90% of
+cases).
 
-**What they don't want:** to learn KL divergence / LoRA rank / GRPO; 15-parameter
-forms; jargon in the UI ("RLHF", "nucleus sampling", "gradient accumulation");
-to feel stupid using their own tool; model names, token counts, session IDs,
-or `E_PROMPT_TOO_LONG`-style error codes.
+**Doesn't want:** KL divergence / LoRA rank / GRPO; 15-parameter forms; jargon
+in the UI ("RLHF", "nucleus sampling", "gradient accumulation"); model names,
+token counts, session IDs, `E_PROMPT_TOO_LONG` error codes.
 
-**How they interact:** 80% chat, 10% check if training worked, 10% tweak
-settings when curious. Read a tooltip or two, never documentation. Want to _see_
-results (loss went down, personality changed) not numbers.
+**Interacts:** 80% chat, 10% check training, 10% tweak settings. Reads a
+tooltip or two, never documentation. Wants to _see_ results (loss went down,
+personality changed), not numbers.
 
-**UX principles:**
-1. **One-click training.** Defaults work; no form required to start.
-2. **Jargon-free UI.** Never say "LoRA"/"GRPO"/"KL coefficient" — say
-   "training quality"/"personality strength"/"learning style".
-3. **Progressive disclosure.** Show results first (did it learn?); loss chart +
-   expert settings behind a toggle.
-4. **Plain language.** "Training complete! Your AI now knows Shakespeare" not
-   "Fine-tune job hf_job_3 completed".
-5. **Visual, not numerical.** Loss chart down-arrow = good; bare number
-   "1.2345" = meaningless.
-6. **Transparency on demand.** Alex can dig into settings if curious, but
-   shouldn't have to.
+**UX principles:** one-click defaults; jargon-free UI ("training quality" not
+"LoRA rank"); progressive disclosure (results first, expert settings behind a
+toggle); plain language; visual not numerical (down-arrow loss chart, not
+"1.2345"); transparency on demand.
 
-**Anti-patterns:** "New chat" reset as a primary action; model-name or
-parameter sliders on chat; hard error codes; README required to use training.
+**Anti-patterns:** "New chat" reset as primary action; model-name or parameter
+sliders on chat; hard error codes; README required to train.
 
-**Success:** "I trained an AI on my notes and it talks like me." "It took 3
-clicks to train."
-**Failure:** "I don't know what half these settings do." "I had to read a
-README to understand the training page."
+**Success:** "I trained an AI on my notes and it talks like me." "3 clicks to
+train." **Failure:** "I don't know what half these settings do."
 
-**Decision gate:** if a feature can't be explained to Alex in one sentence
-without an acronym, it doesn't ship on Alex's surface. Ship via Maya's API or
-cut it.
+**Decision gate:** if it can't be explained to Alex in one sentence without an
+acronym, it doesn't ship on Alex's surface. Ship via Maya's API or cut it.
 
 **Built surface:** `0-home` → `app/(app)/page.tsx`; Feature #1 chat →
 `app/(app)/chat/page.tsx`; Feature #12 train → `app/(app)/training/page.tsx`
 (`TrainingPipeline` Data→Configure→Train→Results, `DataStep`, `ConfigureStep`,
 `TrainStep`, `ResultsStep`); `TrainingModeChoice` (dataset/text/quick/chats,
-one Start only); `LossChart` (d3, down-arrow = good). UX_FLOWS Feature #12
-"should NOT see" list is enforced here.
+one Start only); `LossChart` (d3, down-arrow = good).
 
 **Not yet built:** before/after comparison (flow 12 step 7); mobile "+ Context"
 pinned note (flow 1); voice transcript saved in history (flow 7).
@@ -71,48 +57,35 @@ pinned note (flow 1); voice transcript saved in history (flow 7).
 Codes daily (TS/Python), ships AI features in apps, runs evals in CI,
 self-hosts models.
 
-**What they want:** a programmable model platform (APIs + SDK: Chat/Train/
-Datasets/Models/Souls/Knowledge/Tools/Benchmark — not clicks); a weighted,
-programmable bench (`config/bench_weights.yaml`) as a CI gate; model +
-tokenizer + contract versioned as one unit; `benchmark/score` and
-`model-stack` programmable.
+**Wants:** programmable model platform (APIs + SDK: Chat/Train/Datasets/
+Models/Souls/Knowledge/Tools/Benchmark — not clicks); weighted programmable
+bench (`config/bench_weights.yaml`) as CI gate; model + tokenizer + contract
+versioned as one unit; `benchmark/score` + `model-stack` programmable.
 
-**What they don't want:** a black-box chat UI hiding metrics/logs/model files;
-magic that deletes the model when a dataset is removed; `data/` vs `.cache`
-duality.
+**Doesn't want:** black-box chat UI hiding metrics/logs/model files; magic
+deleting the model when a dataset is removed; `data/` vs `.cache` duality.
 
-**How they interact:** 40% API/SDK, 30% eval/bench, 20% train, 10% chat
-sanity-check. Expects CCGT (Cognitive + Core + Gateway + Training) on every
-feature.
+**Interacts:** 40% API/SDK, 30% eval/bench, 20% train, 10% chat sanity-check.
+Expects CCGT (Cognitive + Core + Gateway + Training) on every feature.
 
-**UX principles:**
-1. **Everything is an endpoint.** No capability exists only in the UI.
-2. **Contracts versioned.** Model + tokenizer + contract ship as one unit.
-3. **Benches are gates.** `bench score > 80` blocks CI; weighted formula
-   editable.
-4. **No magic deletion.** Stacking datasets never deletes `.soul`.
+**UX principles:** everything is an endpoint; contracts versioned (model +
+tokenizer + contract ship together); benches are gates (`bench score > 80`
+blocks CI); no magic deletion (stacking datasets never deletes `.soul`).
 
 **Anti-patterns:** click-only features with no API equivalent; unversioned /
 uncomparable checkpoints; bare perplexity as bench output.
 
-**Success:** "I init the model once, stack 5 knowledge stores, train, bench
-87.5, ship — model file untouched." "I can gate CI on `bench score > 80`."
-**Failure:** "I have to re-download the model after adding a dataset."
-"Benchmark is just a perplexity number."
-
 **Decision gate:** if Maya can't script it, it's not a platform feature. Surface
 via API/SDK first, UI second.
 
-**Built surface:** `apps/api/server/routers/workspaces.py`; `app/(app)/workspace/
-page.tsx` (Sam's 5-tab surface); `app/(app)/datasets/page.tsx` +
-`dataset/[id]/page.tsx`; `app/(app)/models/page.tsx`, `app/(app)/souls/
-page.tsx`; `app/(app)/benchmark/page.tsx` (hidden deep-link, no Alex sidebar
-entry; headless `POST /benchmark/score`); `app/(app)/tokenizer/page.tsx`,
-`app/(app)/adapters/page.tsx`.
+**Built surface:** `routers/workspaces.py`; `app/(app)/workspace/page.tsx`;
+`app/(app)/datasets/page.tsx` + `dataset/[id]/page.tsx`; `app/(app)/models/
+page.tsx`; `app/(app)/souls/page.tsx`; `app/(app)/benchmark/page.tsx` (hidden
+deep-link, no Alex sidebar entry; headless `POST /benchmark/score`); `app/(app)/
+tokenizer/page.tsx`; `app/(app)/adapters/page.tsx`.
 
 **Not yet built:** ModelStack wired as a real consumer (card `66bf07ef` —
-metadata plane, zero production callers, `ModelStack.save/load` unused);
-`benchmark/score` programmable (`model-stack` not a real config/CLI override).
+metadata plane, zero production callers); `benchmark/score` programmable.
 
 ---
 
@@ -121,35 +94,25 @@ metadata plane, zero production callers, `ModelStack.save/load` unused);
 Platform/infra engineer. Runs own GPU box or shared cluster, builds model
 destination + repo + infra for himself on shared hardware.
 
-**What they want:** a model destination & repo they control (push/pull `.soul`/
-`.slnc`, version on their infra); infra they build themselves on shared
-hardware; no vendor-locked store decimating `.soul` on cache clear; single
-`Just-Cache` they can `rsync` — no `data/` vs `.cache` duality.
+**Wants:** model destination & repo they control (push/pull `.soul`/`.slnc`,
+version on their infra); infra they build themselves on shared hardware; no
+vendor-locked store decimating `.soul` on cache clear; single `Just-Cache`
+they can `rsync`.
 
-**What they don't want:** vendor-locked store decimating `.soul`; UI hiding
-model path / registry / executor logs; `data/` vs `.cache` split to reconcile.
+**Doesn't want:** vendor-locked store decimating `.soul`; UI hiding model path
+/ registry / executor logs; `data/` vs `.cache` split.
 
-**How they interact:** 50% infra/repo (`registry`, `model-stack`, `executor`,
+**Interacts:** 50% infra/repo (`registry`, `model-stack`, `executor`,
 `cache_tags`), 30% train/bench, 20% API. Lives in `domain/infrastructure` +
 `apps/api/server/routers/system.py` + `training/executor`. Expects CCGT — infra
 is a domain, not plumbing.
 
-**UX principles:**
-1. **Infra is a domain.** System views expose executor + inference + cache,
-   not hidden plumbing.
-2. **Model file is sacred.** Copy-on-write; `data/` deletes never touch `.soul`.
-3. **Everything observable.** Model path, registry, executor logs visible.
-4. **Single cache.** `Just-Cache` rsync-able; no dual `data/` vs `.cache`.
+**UX principles:** infra is a domain (system views expose executor + inference
++ cache); model file is sacred (copy-on-write; `data/` deletes never touch
+`.soul`); everything observable; single cache (`Just-Cache` rsync-able).
 
 **Anti-patterns:** cache clear deleting `.soul`; model path hidden behind
-abstraction with no escape hatch; `data/` vs `.cache` split.
-
-**Success:** "I built `models/jon-llama.soul`, set destination
-`~/.cache/sloughgpt/models`, stacked 3 caches, train still sees model."
-"My shared hardware shows `executor` + `inference` + `cache` in one `system`
-view."
-**Failure:** "Adding a dataset deleted my model file." "I can't `scp` my model
-repo off the box."
+abstraction with no escape hatch; `data/` vs `.cache` split to reconcile.
 
 **Decision gate:** if it touches model storage, cache, or executor, Jon's
 invariants (no magic delete, single cache, observable system view) are
@@ -170,50 +133,39 @@ isolation (`training/executor` not gating); Just-Cache single source of truth.
 Owns one team deployment — accountable for seats, spend, audit trail. Not a
 builder (Maya/Jon), not a trainer.
 
-**What they want:** one tenant, many workspaces; seats/roles changeable without
-a deploy (owner / admin / member / viewer); spend visible per member /
-workspace / period with a real limit; an audit trail (who invited whom, who
-changed a permission, who pulled a dataset); shared data — team-wide datasets,
-not silos.
+**Wants:** one tenant, many workspaces; seats/roles changeable without a deploy
+(owner / admin / member / viewer); spend visible per member / workspace /
+period with a real limit; an audit trail (who invited whom, who changed a
+permission, who pulled a dataset); shared data — team-wide datasets, not silos.
 
-**What they don't want:** individual silos; admin surface only as CLI flag or
-JSON endpoint; inviting someone without seeing whether they accepted; usage
-number they can't reconcile with a bill.
+**Doesn't want:** individual silos; admin surface only as CLI flag or JSON
+endpoint; inviting someone without seeing whether they accepted; usage number
+they can't reconcile with a bill.
 
-**How they interact:** 50% members & permissions, 30% usage/cost review, 20%
-audit. Lives in `/workspace` (five tabs: `?tab=members|data|usage|settings`) —
-web, not CLI. Does not train models personally.
+**Interacts:** 50% members & permissions, 30% usage/cost review, 20% audit.
+Lives in `/workspace` (five tabs: `?tab=members|data|usage|settings`) — web,
+not CLI. Does not train models personally.
 
-**UX principles:**
-1. **Web-first admin.** No CLI-only or JSON-only admin surfaces.
-2. **Reconcilable numbers.** Usage on the overview matches usage on the usage
-   page.
-3. **One-click offboarding.** Remove a member and their keys in one place.
-4. **Invite visibility.** Can see whether an invitee accepted.
+**UX principles:** web-first admin (no CLI-only / JSON-only admin surfaces);
+reconcilable numbers (overview matches usage page); one-click offboarding;
+invite visibility.
 
 **Anti-patterns:** admin actions only via CLI flag / raw JSON; usage numbers
 that disagree between pages; siloed personal files invisible to the team.
-
-**Success:** "I invited three people, gave one admin, and saw each accept."
-"I told the team what we spent this month without opening a database."
-"Someone left; I removed them and their keys in one place."
-**Failure:** "I had to SSH in to change a role." "Usage on the overview
-disagrees with usage on the usage page."
 
 **Decision gate:** if an admin action requires SSH, a CLI flag, or a raw JSON
 call, it's not done for Sam. Web UI first.
 
 **Built surface:** `app/(app)/workspace/page.tsx` — one page, five tabs
-(`?tab=members|data|usage|settings`), since card `20261201_102959`
-(`06b10ae2c`). Tab is URL state; every section is a link; retired routes 307
-into their tab. Backing contracts: `routers/workspaces.py`, `auth/_internal/
-rbac.py`, `routers/users.py`, `routers/datasets.py` + `kb.py`, `domain/billing`
-`TokenBillingService`, `routers/settings.py` + `tokens.py`.
+(`?tab=members|data|usage|settings`), card `20261201_102959` (`06b10ae2c`).
+Tab is URL state; every section is a link; retired routes 307 into their tab.
+Backing: `routers/workspaces.py`, `auth/_internal/rbac.py`, `routers/users.py`,
+`routers/datasets.py` + `kb.py`, `domain/billing` `TokenBillingService`,
+`routers/settings.py` + `tokens.py`.
 
 **Not yet built:** self-serve signup / invite acceptance, SSO, billing/invoice
-page, role-scoped audit export (gaps named at card `20261201_102959` line 166;
-each needs its own card); usage & cost page wired to a real `TokenBillingService`
-number.
+page, role-scoped audit export (gaps named at card `20261201_102959` line 166);
+usage & cost page wired to a real `TokenBillingService` number.
 
 ---
 
@@ -267,5 +219,5 @@ expert-only; ❌ Hidden = never shown to this persona.
 5. **Benchmark has no Alex sidebar entry.** Hidden deep-link + headless API for
    Maya/Jon CI gating only.
 6. **Surface reality check.** Before citing a persona, confirm the route +
-   component + router exist. The "Built surface" / "Not yet built" sections are
-   the source of truth — gaps are intentional, not oversights.
+   component + router exist. "Built surface" / "Not yet built" are the source of
+   truth — gaps are intentional, not oversights.
