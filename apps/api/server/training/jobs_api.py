@@ -18,11 +18,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from pydantic import BaseModel, Field
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.training import get_training_executor
 
 from .jobs import training_jobs
@@ -368,7 +368,7 @@ async def export_feedback_pairs(request: ExportTextRequest):
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_LIST = ToolSpec(
+SPEC_LIST = RouteCapability(
     name="training.jobs.list",
     description=(
         "List all tracked training jobs with plain-language status.\n"
@@ -382,7 +382,7 @@ SPEC_LIST = ToolSpec(
     version="1",
 )
 
-SPEC_GET = ToolSpec(
+SPEC_GET = RouteCapability(
     name="training.jobs.get",
     description="Get one training job by id with plain-language status.",
     parameters=[ToolParam("job_id", "string", "", True)],
@@ -390,7 +390,7 @@ SPEC_GET = ToolSpec(
     version="1",
 )
 
-SPEC_STOP = ToolSpec(
+SPEC_STOP = RouteCapability(
     name="training.jobs.stop",
     description="Stop a specific training job by id.",
     parameters=[ToolParam("job_id", "string", "", True)],
@@ -398,7 +398,7 @@ SPEC_STOP = ToolSpec(
     version="1",
 )
 
-SPEC_SUMMARY = ToolSpec(
+SPEC_SUMMARY = RouteCapability(
     name="training.jobs.summary",
     description="Plain-language summary of a training job.",
     parameters=[ToolParam("job_id", "string", "", True)],
@@ -406,7 +406,7 @@ SPEC_SUMMARY = ToolSpec(
     version="1",
 )
 
-SPEC_DELETE = ToolSpec(
+SPEC_DELETE = RouteCapability(
     name="training.jobs.delete",
     description="Delete a training job and optionally its checkpoint files.",
     parameters=[ToolParam("job_id", "string", "", True)],
@@ -415,7 +415,7 @@ SPEC_DELETE = ToolSpec(
     version="1",
 )
 
-SPEC_PURGE = ToolSpec(
+SPEC_PURGE = RouteCapability(
     name="training.jobs.purge",
     description="Remove all terminal training jobs from the in-memory tracker.",
     parameters=[
@@ -426,7 +426,7 @@ SPEC_PURGE = ToolSpec(
     version="1",
 )
 
-SPEC_EXPORT = ToolSpec(
+SPEC_EXPORT = RouteCapability(
     name="training.jobs.export",
     description="Export a completed training job's checkpoint file.",
     parameters=[ToolParam("job_id", "string", "", True)],
@@ -434,7 +434,7 @@ SPEC_EXPORT = ToolSpec(
     version="1",
 )
 
-SPEC_EXPORT_TEXT = ToolSpec(
+SPEC_EXPORT_TEXT = RouteCapability(
     name="training.jobs.export_text",
     description="Export feedback conversation pairs with a minimum quality threshold.",
     parameters=params_from_model(ExportTextRequest),

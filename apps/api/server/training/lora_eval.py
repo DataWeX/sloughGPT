@@ -10,7 +10,7 @@ from typing import ClassVar
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import (
     classify_and_raise,
     endpoint,
@@ -19,7 +19,7 @@ from schemas.common import (
     success_response,
 )
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 _VALID_ADAPTER_PATH = re.compile(r"^[\w\-/]+\.npz$")
 _ADAPTER_BASE = Path("data/user_adapters").resolve()
@@ -47,7 +47,7 @@ class LoraEvalRouter:
         # envelope=False: handlers keep their success_response wraps.
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.lora_eval.run",
                     description=(
                         "Run LoRA quality evaluation — baseline vs with-adapter comparison.\n"
@@ -84,7 +84,7 @@ class LoraEvalRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.lora_eval.history",
                     description=(
                         "Retrieve recent evaluation history.\n"
@@ -115,7 +115,7 @@ class LoraEvalRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.lora_eval.aggregate",
                     description=(
                         "Trigger aggregation of top-k best user adapters.\n"

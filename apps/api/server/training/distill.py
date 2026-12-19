@@ -482,7 +482,7 @@ async def start_distillation(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_DISTILL = ToolSpec(
+SPEC_DISTILL = RouteCapability(
     name="training.distill.start",
     description="Knowledge distillation: teach a compact SloNet LSTM student from a teacher HF model.",
     parameters=params_from_model(DistillStartRequest),

@@ -22,10 +22,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.shared import find_repo_root
 
 logger = logging.getLogger("slo")
@@ -262,7 +262,7 @@ async def training_feeds(
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_FEED_READ = ToolSpec(
+SPEC_FEED_READ = RouteCapability(
     name="training.feeds.read",
     description=(
         "Read records from a training feed past an offset cursor.\n"
@@ -285,7 +285,7 @@ SPEC_FEED_READ = ToolSpec(
     version="1",
 )
 
-SPEC_FEEDS_LIST = ToolSpec(
+SPEC_FEEDS_LIST = RouteCapability(
     name="training.feeds.list",
     description="List available training feed sources with record totals.",
     parameters=[],

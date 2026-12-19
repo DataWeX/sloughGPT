@@ -32,10 +32,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from starlette.responses import StreamingResponse
 
-from domain.agents import ToolSpec
 
 from .feeds import list_feed_sources
 from .jobs import training_jobs
@@ -188,7 +187,7 @@ async def training_live_stream(
 
 # ── Descriptor projection: one contract for the stream (card 20261104_151036) ──
 
-SPEC_LIVE_STREAM = ToolSpec(
+SPEC_LIVE_STREAM = RouteCapability(
     name="training.live_stream",
     description=inspect.cleandoc(training_live_stream.__doc__ or ""),
     parameters=[],

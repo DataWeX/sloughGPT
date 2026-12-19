@@ -13,7 +13,7 @@ from typing import ClassVar
 import state as server_state
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from pydantic import BaseModel, Field
 from schemas.common import (
     classify_and_raise,
@@ -23,7 +23,6 @@ from schemas.common import (
     success_response,
 )
 
-from domain.agents import ToolSpec
 from domain.infrastructure import AppError
 
 logger = logging.getLogger("slo.api.self_train")
@@ -67,7 +66,7 @@ class SelfTrainRouter:
         # wire bytes are unchanged by the projection.
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.self_train.start",
                     description=(
                         "Start self-training in a subprocess.\n\n"
@@ -93,7 +92,7 @@ class SelfTrainRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.self_train.stop",
                     description="Stop the running self-training subprocess.",
                     parameters=[],
@@ -113,7 +112,7 @@ class SelfTrainRouter:
         )
         self.router.include_router(
             create_router(
-                ToolSpec(
+                RouteCapability(
                     name="training.self_train.status",
                     description="Check the current status of the self-training subprocess.",
                     parameters=[],

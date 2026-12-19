@@ -18,10 +18,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from schemas.common import raise_error
 
-from domain.agents import ToolSpec
 from domain.infrastructure.file_registry import get_file_registry
 from domain.training import get_training_executor
 
@@ -601,7 +600,7 @@ async def start_training(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_START = ToolSpec(
+SPEC_START = RouteCapability(
     name="training.start",
     description="Start a tracked training job (web UI).",
     parameters=params_from_model(TrainingRequest),

@@ -28,10 +28,10 @@ import time
 from typing import Any
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.training import get_training_executor
 
 from .helpers import _finish_job, _sloughgpt_trainer_kwds
@@ -174,7 +174,7 @@ async def train_resolve(body) -> dict[str, Any]:
 # reserves the param name ``request`` for raw-Request injection, so its
 # hand-built declaration stays — baseline entry retained.
 
-SPEC_LEGACY_RESOLVE = ToolSpec(
+SPEC_LEGACY_RESOLVE = RouteCapability(
     name="training.legacy.resolve",
     description="Resolve ``data_path`` and checkpoint stem (dry run; no training).",
     parameters=[ToolParam("body", "string", "", True)],

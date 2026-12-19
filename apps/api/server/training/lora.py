@@ -21,10 +21,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from schemas.common import raise_error
 
-from domain.agents import ToolSpec
 from domain.shared import find_repo_root
 from domain.training import get_training_executor
 
@@ -432,7 +431,7 @@ async def unload_adapter():
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_LORA_FINETUNE = ToolSpec(
+SPEC_LORA_FINETUNE = RouteCapability(
     name="training.lora.finetune",
     description="LoRA fine-tuning on .slnc models using SloNet numpy autograd (no PyTorch).",
     parameters=params_from_model(LoraFinetuneRequest),
@@ -441,7 +440,7 @@ SPEC_LORA_FINETUNE = ToolSpec(
     version="1",
 )
 
-SPEC_LOAD_ADAPTER = ToolSpec(
+SPEC_LOAD_ADAPTER = RouteCapability(
     name="training.lora.load_adapter",
     description="Load a LoRA adapter into the currently running model for inference.",
     parameters=params_from_model(LoadAdapterRequest),
@@ -449,7 +448,7 @@ SPEC_LOAD_ADAPTER = ToolSpec(
     version="1",
 )
 
-SPEC_UNLOAD_ADAPTER = ToolSpec(
+SPEC_UNLOAD_ADAPTER = RouteCapability(
     name="training.lora.unload_adapter",
     description="Unload the active LoRA adapter, reverting to base weights.",
     parameters=[],

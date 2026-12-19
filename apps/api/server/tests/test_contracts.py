@@ -32,7 +32,8 @@ from infrastructure.exception_handlers import register_app_error_handler
 from pydantic import BaseModel, Field
 from routers.contracts import SPEC as CONTRACTS_SPEC
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
+from infrastructure.contract import RouteCapability
 
 ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS_DIR = ROOT / "scripts"
@@ -62,13 +63,11 @@ def _spec(
     idempotent: bool = True,
     auth_scope: str = "public",
     params: list[ToolParam] | None = None,
-    execute=_read_echo,
-) -> ToolSpec:
-    return ToolSpec(
+) -> RouteCapability:
+    return RouteCapability(
         name=name,
         description=f"Test capability {name}",
         parameters=params or [],
-        execute=execute,
         auth_scope=auth_scope,
         idempotent=idempotent,
         version="1",
@@ -85,7 +84,7 @@ def _app_for(*routers, auth_user=None) -> FastAPI:
     return app
 
 
-def _serve(spec: ToolSpec, route: RouteSpec, handler, *, prefix: str = "/t", auth_user=None):
+def _serve(spec: RouteCapability, route: RouteSpec, handler, *, prefix: str = "/t", auth_user=None):
     """Build a throwaway app backed by its own registry (never the global one)."""
     registry = ContractRegistry()
     router = create_router(spec, route, handler, prefix=prefix, registry=registry)
@@ -221,7 +220,7 @@ def test_single_route_requires_a_handler():
 # ── read projection: envelope, coercion, contract validation ───────────
 
 
-def _read_spec(name: str, auth_scope: str = "public") -> ToolSpec:
+def _read_spec(name: str, auth_scope: str = "public") -> RouteCapability:
     return _spec(
         name,
         auth_scope=auth_scope,
@@ -272,12 +271,11 @@ def test_parameters_outside_the_contract_are_ignored():
 # ── write projection: generated body model from the same descriptor ────
 
 
-def _write_spec(name: str, auth_scope: str = "public") -> ToolSpec:
+def _write_spec(name: str, auth_scope: str = "public") -> RouteCapability:
     return _spec(
         name,
         idempotent=False,
         auth_scope=auth_scope,
-        execute=_write_echo,
         params=[
             ToolParam("text", "string", "The text to write", required=True),
             ToolParam("count", "integer", "Repeat count"),
@@ -312,7 +310,7 @@ def test_action_projects_to_post_only():
 
 
 def test_handler_failure_is_classified_into_the_error_envelope():
-    app, _ = _serve(_spec("t.boom", execute=_boom), RouteSpec(path=""), _boom)
+    app, _ = _serve(_spec("t.boom"), RouteSpec(path=""), _boom)
     resp = TestClient(app).get("/t")
     assert resp.status_code == 400
     body = resp.json()

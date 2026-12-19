@@ -18,11 +18,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from pydantic import BaseModel, Field
 from schemas.common import raise_error
 
-from domain.agents import ToolSpec
 from domain.shared import find_repo_root
 from domain.training import get_training_executor
 
@@ -266,7 +265,7 @@ async def train_from_feedback(
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_FROM_FEEDBACK = ToolSpec(
+SPEC_FROM_FEEDBACK = RouteCapability(
     name="training.feedback.from_feedback",
     description="Train a model from collected feedback data.",
     parameters=params_from_model(FromFeedbackRequest),

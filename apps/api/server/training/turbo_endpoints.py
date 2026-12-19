@@ -17,10 +17,9 @@ import logging
 import threading
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from schemas.common import classify_and_raise, raise_error, safe_audit_log, success_response
 
-from domain.agents import ToolSpec
 from domain.infrastructure.engine_seam import run_on_engine
 
 from .schemas import FromSessionsRequest, TurboStartRequest
@@ -219,7 +218,7 @@ async def start_turbo_training_unified(req: TurboStartRequest):
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_TURBO_STATUS = ToolSpec(
+SPEC_TURBO_STATUS = RouteCapability(
     name="training.turbo.status",
     description="",
     parameters=[],
@@ -227,7 +226,7 @@ SPEC_TURBO_STATUS = ToolSpec(
     version="1",
 )
 
-SPEC_FROM_SESSIONS = ToolSpec(
+SPEC_FROM_SESSIONS = RouteCapability(
     name="training.turbo.from_sessions",
     description="Start from-sessions training.",
     parameters=params_from_model(FromSessionsRequest),
@@ -235,7 +234,7 @@ SPEC_FROM_SESSIONS = ToolSpec(
     version="1",
 )
 
-SPEC_TURBO_START = ToolSpec(
+SPEC_TURBO_START = RouteCapability(
     name="training.turbo.start",
     description="Start turbo training.",
     parameters=params_from_model(TurboStartRequest),
