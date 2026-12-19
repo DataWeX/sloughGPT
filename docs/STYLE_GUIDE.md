@@ -133,14 +133,76 @@ import numpy as np
 
 ## 4. Types
 
-- Annotate **all** public functions, methods, classes, and dataclass fields. Private helpers: annotate too (match the file's existing density).
-- Prefer builtin generics in annotations: `list[str]`, `dict[str, Any]`, `tuple[int, ...]`. Abstract collections from `collections.abc`: `Callable`, `Sequence`, `Iterable`.
-- `typing.Dict`/`typing.List` still appear in legacy modules — match the file you're editing; don't churn unrelated files just to modernize.
-- `X | None` pipe unions appear in some modules; they work in annotations with `from __future__ import annotations` on 3.9+, but avoid them in runtime expressions (isinstance, type alias assignments) if the code must run on 3.9 (declared support: `requires-python = ">=3.9"`).
-- `Any` only at boundaries (JSON, dynamic config, untyped third-party); never as a default for a missing domain type.
-- Dataclasses: required fields first, defaults last; mutable defaults via `default_factory`; `frozen=True` for immutable value objects.
-- Never write a bare `# type: ignore` — use error codes (`# type: ignore[assignment,misc]`) or restructure so no ignore is needed.
-- `mypy` is configured (`python_version = "3.12"`, `warn_return_any = true`, `ignore_missing_imports = true`) but CI runs it with `|| true` — a soft gate. Run it on touched paths locally when available; `ruff check`/`ruff format` are the hard gates.
+Python typing is **static, optional, and gradual**. The runtime ignores annotations entirely — they are `__annotations__` metadata consumed by type checkers (`mypy`, `pyright`), not enforced at runtime. You never `isinstance`-guard every argument based on its annotation; annotations document the contract, the checker verifies it statically.
+
+### 4.1 Builtin generics over `typing` generics (3.9+)
+
+Prefer builtin generics in annotations: `list[str]`, `dict[str, Any]`, `tuple[int, ...]`. `typing.Dict`/`typing.List` still appear in legacy 3.8-era modules — match the file you're editing; don't churn unrelated files just to modernize.
+
+```python
+# Good
+def load_pairs(path: str) -> list[tuple[str, str]]:
+    ...
+
+# Legacy style — match the file, don't churn
+def load_pairs(path: str) -> List[Tuple[str, str]]:
+    ...
+```
+
+### 4.2 `from __future__ import annotations` (PEP 563)
+
+Mandatory first import after the module docstring in every `domain/` file (enforced by `tests/test_code_hygiene.py`). It makes all annotations strings (lazy evaluation), which:
+- enables forward references (`def next(self) -> "Node"` inside `class Node`);
+- lets `X | None` annotations parse on 3.9+ (PEP 604 pipe unions work annotation-only).
+
+Pipe unions still fail in **runtime** expressions on <3.10 (`isinstance(x, int | str)` crashes). On 3.9, use `Optional[X]` / `Union[X, Y]` in runtime positions; `X | None` is fine in annotation positions behind `from __future__ import annotations`.
+
+### 4.3 `Optional[X]` vs `X | None`
+
+- Annotations: `Optional[X]` or `X | None` — both fine behind `from __future__ import annotations`. Match the file's existing density.
+- Runtime `isinstance` / `issubclass` / `cast` targets: `Optional[X]` only on 3.9; `X | None` works at runtime on 3.10+.
+- `requires-python = ">=3.9"` — declare support honestly; don't use runtime pipe unions.
+
+### 4.4 `Any` at boundaries only
+
+`Any` only at edges: JSON payloads, dynamic config, untyped third-party libraries. Never as a default for a missing domain type. If you reach for `Any`, ask whether a `TypedDict`, `dataclass`, or `Protocol` describes the shape better.
+
+### 4.5 Structured data: dataclasses + TypedDict
+
+- `@dataclass` for model/config objects: required fields first, defaults last; mutable defaults via `field(default_factory=...)`; `frozen=True` for immutable value objects.
+- `TypedDict` for fixed-shape dicts (API request/response bodies, JSON envelopes).
+
+```python
+@dataclass(frozen=True)
+class SloNetConfig:
+    model_type: str = "slonet"
+    n_embed: int = 384
+    n_layer: int = 6
+
+class TrainingRequest(TypedDict, total=False):
+    dataset: str
+    epochs: int
+    resume: bool
+```
+
+### 4.6 Protocols for structural subtyping
+
+`typing.Protocol` (PEP 544) — duck typing with static verification. Use when multiple unrelated classes satisfy a caller's interface (e.g. a `ModelLoader` with `load(path)`).
+
+```python
+class SupportsLoad(Protocol):
+    def load(self, path: str) -> Any: ...
+
+def train(loader: SupportsLoad, data: str) -> None: ...
+```
+
+### 4.7 `# type: ignore` with error codes
+
+Never bare `# type: ignore`. Use error-coded ignores (`# type: ignore[assignment,misc]`) so the suppression is scoped and reviewable; restructure code to remove the need where possible. `mypy` runs with `--ignore-missing-imports` and `warn_return_any = true`, but CI executes `mypy ... || true` — a soft gate. Hard gates are `ruff check` + `ruff format`.
+
+### 4.8 Stubs for untyped libraries
+
+Third-party packages without annotations need `types-<pkg>` stubs or a local `stubs/` directory so they type-check. Don't suppress whole modules with `# type: ignore` at the top of a file.
 
 ---
 
@@ -186,6 +248,50 @@ Precedent in this tree: domain code raises specific stdlib exceptions — `Value
 - Log with lazy `%s`-style formatting: `logger.info("Processing %s", request.id)` — f-string logger calls are rejected by `test_code_hygiene.py::test_no_fstring_logger_calls`.
 - Include context (ids, keys, paths) in error messages; never secrets or raw prompt text.
 - Module logger: `logging.getLogger(__name__)` (dominant convention in `domain/`).
+
+### 6.1 App errors (HTTP/API layer)
+
+The API layer uses the error taxonomy in `domain/infrastructure/_internal/errors.py` — a single source of truth for all application errors. Every error is an `AppError` subclass carrying:
+
+| Attribute | Purpose |
+|-----------|---------|
+| `code` | Machine-readable `E_UPPER_CASE` identifier (e.g. `E_NOT_FOUND`) |
+| `message` | Developer-facing detail, never shown to users |
+| `user_message` | End-user friendly string (what the HTTP body shows) |
+| `recoverable` | Whether the client can safely retry |
+| `http_status` | HTTP status for the response |
+| `details` | Debug payload, stripped in production responses |
+| `cause` | Original exception, for chaining (`raise ... from e`) |
+| `source` | Where it originated (e.g. `"router.chat"`) |
+
+HTTP response shape:
+```json
+{"error": "<user_message>", "code": "<E_CODE>", "details": {...}}
+```
+
+Rules for building app errors well:
+
+1. **Raise by code, not by ad-hoc message.** Use `raise_error(message, "E_CODE")` from `schemas.common` so every error is registered in `ERROR_REGISTRY` with a consistent code, status, and user message. Never invent a one-off code inline.
+2. **Match code to situation.** `E_NOT_FOUND` (404) for missing resources, `E_BAD_REQUEST`/`E_VAL_REQUEST` (400/422) for invalid input, `E_AUTH_MISSING`/`E_AUTH_FORBIDDEN` (401/403) for auth, `E_RATE_LIMITED` (429) for pressure, `E_MODEL_OOM`/`E_MODEL_TIMEOUT` (503) for model failures, `E_CONFIG` (500) for misconfiguration.
+3. **Mark recoverable honestly.** Transient errors (timeout, OOM, rate limit, network) get `recoverable=True` so clients can retry. Permanent errors (bad input, not found, config) get `recoverable=False`.
+4. **Never leak internals.** `details` and `message` are stripped from production HTTP bodies; only `user_message` and `code` reach the client. Never put secrets, raw prompts, or stack traces in `details`.
+5. **Wrap raw exceptions at the boundary.** Domain/library code raises stdlib exceptions; the API seam wraps them with `classify_and_raise(exc, source="router")` so an unexpected `OSError` becomes a registered `E_INTERNAL` instead of leaking a 500 with a raw traceback.
+6. **Don't swallow silently.** Every `except` either re-raises, wraps via `classify_and_raise`, or handles with a comment explaining why the error is expected and safe to ignore.
+7. **SSE-safe.** `AppError.to_sse()` produces a clean dict (code, user_message, recoverable, http_status) with no stack traces — use it for streaming error frames.
+
+Example:
+
+```python
+from schemas.common import raise_error
+
+if not dataset_path.exists():
+    raise_error(f"Dataset not found: {dataset_path}", "E_NOT_FOUND", status_code=404)
+
+try:
+    result = engine.generate(prompt)
+except OSError as exc:
+    classify_and_raise(exc, source="router.generate")
+```
 
 ---
 
