@@ -99,6 +99,28 @@ class TestStart:
         assert "--forever" in cmd
         _cleanup()
 
+    def test_start_with_no_mole(self):
+        client = get_test_client()
+        mock_proc = MagicMock()
+        mock_proc.pid = 12345
+        with patch("subprocess.Popen", return_value=mock_proc) as mock_popen:
+            resp = client.post("/self-train/start", json={"no_mole": True})
+        assert resp.status_code == 200
+        cmd = mock_popen.call_args[0][0]
+        assert "--no-mole" in cmd
+        _cleanup()
+
+    def test_start_without_no_mole_defaults_to_flag_absent(self):
+        client = get_test_client()
+        mock_proc = MagicMock()
+        mock_proc.pid = 12345
+        with patch("subprocess.Popen", return_value=mock_proc) as mock_popen:
+            resp = client.post("/self-train/start")
+        assert resp.status_code == 200
+        cmd = mock_popen.call_args[0][0]
+        assert "--no-mole" not in cmd
+        _cleanup()
+
     def test_temperature_out_of_range(self):
         client = get_test_client()
         resp = client.post("/self-train/start", json={"temperature": 3.0})

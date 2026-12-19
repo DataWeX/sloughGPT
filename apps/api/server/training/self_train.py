@@ -41,6 +41,9 @@ class SelfTrainRequest(BaseModel):
     model: str | None = Field(default=None, max_length=128)
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     forever: bool = False
+    no_mole: bool = Field(
+        default=False, description="Skip Mole probe sweep (train on chat + feedback + state only)"
+    )
 
 
 class SelfTrainRouter:
@@ -168,14 +171,17 @@ class SelfTrainRouter:
                 cmd.extend(["--temperature", str(req.temperature)])
             if req and req.forever:
                 cmd.append("--forever")
+            if req and req.no_mole:
+                cmd.append("--no-mole")
             proc = await asyncio.to_thread(
                 subprocess.Popen, cmd, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT
             )
             server_state._self_train_proc = proc
             logger.info(
-                "Self-training started (pid=%d, model=%s)",
+                "Self-training started (pid=%d, model=%s, no_mole=%s)",
                 proc.pid,
                 req.model if req and req.model else "default",
+                bool(req and req.no_mole),
             )
             safe_audit_log(
                 "self_train.start",
@@ -183,6 +189,7 @@ class SelfTrainRouter:
                 detail=f"pid={proc.pid}",
                 temperature=req.temperature if req and req.temperature is not None else None,
                 forever=bool(req and req.forever),
+                no_mole=bool(req and req.no_mole),
             )
             return success_response(data={"status": "started", "pid": proc.pid})
         except AppError as e:
