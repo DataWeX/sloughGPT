@@ -165,31 +165,78 @@ The API has a unified error taxonomy in
 | `cause` | Original exception for chaining |
 | `source` | Where the error originated (e.g. `"router.chat"`) |
 
-`ErrorCode` is a `StrEnum` with ~40 canonical codes
-(`E_INTERNAL`, `E_NOT_FOUND`, `E_AUTH_MISSING`, `E_MODEL_OOM`, `E_RATE_LIMITED`,
-`E_TIMEOUT`, etc.). `ERROR_REGISTRY` maps each code to
-`(class_name, http_status, recoverable, default_user_message)`.
+`ErrorCode` is a `StrEnum` with **36 canonical codes**. `ERROR_REGISTRY` maps
+each code to `(class_name, http_status, recoverable, default_user_message)`.
+The mapping is authoritative — below is every entry, generated from the registry
+at documentation time, so the table never drifts from `ERROR_REGISTRY`.
 
-Common subclasses:
+### Error codes (36)
 
-| Class | Code | Status | Recoverable | User message |
-|-------|------|--------|-------------|--------------|
-| `AppError` | `E_INTERNAL` | 500 | No | Something went wrong. |
-| `ModelError` | `E_MODEL_ERROR` | 503 | No | Model encountered an error. |
-| `ModelOOMError` | `E_MODEL_OOM` | 503 | Yes | Model ran out of memory. |
-| `ModelTimeoutError` | `E_MODEL_TIMEOUT` | 503 | Yes | Model timed out. |
-| `ValidationError` | `E_BAD_REQUEST` | 400 | No | Invalid request. |
-| `NotFoundError` | `E_NOT_FOUND` | 404 | No | The requested resource was not found. |
-| `AuthError` | `E_AUTH_MISSING` | 401 | No | Authentication failed. |
-| `ConflictError` | `E_CONFLICT` | 409 | Yes | Resource is busy or conflicting. |
-| `TimeoutAppError` | `E_TIMEOUT` | 408 | Yes | The request timed out. |
-| `RecoverableError` | `E_RECOVERABLE` | 503 | Yes | A temporary error occurred. Please try again. |
-| `PromptTooLongError` | `E_PROMPT_TOO_LONG` | 413 | Yes | Prompt is too long for the configured prefill limit. |
-| `ResourceExhaustedError` | `E_RATE_LIMITED` | 429 | Yes | Too many requests. Please slow down. |
-| `FatalError` | `E_FATAL` | 500 | No | A critical error occurred. Please restart the server. |
-| `ConfigError` | `E_CONFIG` | 500 | No | Server configuration error. |
-| `TaskError` | `E_TASK_ERROR` | 500 | Yes | A background task failed. |
-| `NotImplementedAppError` | `E_NOT_IMPLEMENTED` | 501 | No | This feature is not yet implemented. |
+Grouped by the `ErrorCode` enum's own categories. `Recoverable` = whether the
+operation can be retried.
+
+| Code | Class | Status | Recoverable | User message |
+|------|-------|--------|-------------|--------------|
+| `E_INTERNAL` | `AppError` | 500 | No | Something went wrong. |
+| `E_UNHANDLED` | `AppError` | 500 | No | An unexpected error occurred. |
+| `E_DOMAIN` | `AppError` | 400 | No | Domain error. |
+| `E_RECOVERABLE` | `RecoverableError` | 503 | Yes | A temporary error occurred. Please try again. |
+| `E_FATAL` | `FatalError` | 500 | No | A critical error occurred. Please restart the server. |
+| `E_BAD_REQUEST` | `ValidationError` | 400 | No | Invalid request. |
+| `E_VAL_REQUEST` | `ValidationError` | 422 | No | Request validation failed. |
+| `E_VAL_FIELD` | `ValidationError` | 422 | No | Field validation failed. |
+| `E_NOT_IMPLEMENTED` | `NotImplementedAppError` | 501 | No | This feature is not yet implemented. |
+| `E_PROMPT_TOO_LONG` | `PromptTooLongError` | 413 | Yes | Prompt is too long for the configured prefill limit. Shorten the conversation or start a new one. |
+| `E_AUTH_MISSING` | `AuthError` | 401 | No | Authentication failed. |
+| `E_AUTH_FORBIDDEN` | `AuthError` | 403 | No | You do not have permission. |
+| `E_NOT_FOUND` | `NotFoundError` | 404 | No | The requested resource was not found. |
+| `E_CONFLICT` | `ConflictError` | 409 | Yes | Resource is busy or in a conflicting state. |
+| `E_INFRA_BUSY` | `ConflictError` | 409 | Yes | Service is busy. |
+| `E_RATE_LIMITED` | `ResourceExhaustedError` | 429 | Yes | Too many requests. Please slow down. |
+| `E_INFRA_RATE_LIMIT` | `ResourceExhaustedError` | 429 | Yes | Rate limit exceeded. |
+| `E_MEMORY_PRESSURE` | `AppError` | 503 | Yes | Server is low on memory. |
+| `E_INFRA_STARTUP` | `ConfigError` | 503 | No | Service is starting up. |
+| `E_INFRA_REGISTRY` | `ConfigError` | 503 | No | Model registry unavailable. |
+| `E_INFRA_TIMEOUT` | `TimeoutAppError` | 408 | Yes | Request timed out. |
+| `E_INFRA_GENERATION` | `ModelError` | 503 | Yes | Generation failed. |
+| `E_TIMEOUT` | `TimeoutAppError` | 408 | Yes | Operation timed out. |
+| `E_MODEL_ERROR` | `ModelError` | 503 | No | Model encountered an error. |
+| `E_MODEL_OOM` | `ModelOOMError` | 503 | Yes | Model ran out of memory. Try a smaller model or reduce batch size. |
+| `E_MODEL_TIMEOUT` | `ModelTimeoutError` | 503 | Yes | Model generation timed out. Please try again. |
+| `E_MODEL_LOADING` | `AppError` | 503 | Yes | Model is still loading. |
+| `E_TASK_ERROR` | `TaskError` | 500 | Yes | A background task failed. |
+| `E_STATE_IDLE` | `ConflictError` | 409 | No | No active training session. |
+| `E_CANCEL_FAILED` | `ConflictError` | 409 | No | Failed to cancel the operation. |
+| `E_CONFIG` | `ConfigError` | 500 | No | Server configuration error. |
+| `E_ENV_MISSING` | `ConfigError` | 500 | No | Required environment not available. |
+| `E_CONFIG_DRIFT` | `ConflictError` | 412 | Yes | This page and the server disagree about the active configuration, so nothing was sent. Reload the page to continue. |
+| `E_NETWORK` | `RecoverableError` | 503 | Yes | Network connection failed. |
+| `E_SHELL_SECURITY` | `AuthError` | 403 | No | Shell command blocked by security policy. |
+| `E_UNKNOWN_COLLECTION` | `NotFoundError` | 404 | No | Unknown collection or store. |
+
+### Concrete error classes (16)
+
+The 15 registered in `_ERROR_CLASSES` plus `PromptTooLongError`, which is
+defined in the module and mapped into the registry but not in that dict.
+
+| Class | Base | Primary code | Status | Recoverable | Notes |
+|-------|------|--------------|--------|-------------|-------|
+| `AppError` | — | `E_INTERNAL` | 500 | No | Base for all app errors |
+| `RecoverableError` | `AppError` | `E_RECOVERABLE` | 503 | Yes | Transient; used for `E_NETWORK` |
+| `FatalError` | `AppError` | `E_FATAL` | 500 | No | Non-recoverable; needs restart |
+| `ValidationError` | `AppError` | `E_BAD_REQUEST` | 400 | No | 422 for `E_VAL_REQUEST`/`E_VAL_FIELD` |
+| `ConfigError` | `AppError` | `E_CONFIG` | 500 | No | 503 for infra startup/registry |
+| `ModelError` | `AppError` | `E_MODEL_ERROR` | 503 | No | Base for model/OOM/timeout |
+| `ModelOOMError` | `ModelError` | `E_MODEL_OOM` | 503 | Yes |  |
+| `ModelTimeoutError` | `ModelError` | `E_MODEL_TIMEOUT` | 503 | Yes |  |
+| `TaskError` | `AppError` | `E_TASK_ERROR` | 500 | Yes |  |
+| `ResourceExhaustedError` | `AppError` | `E_RATE_LIMITED` | 429 | Yes | Also `E_INFRA_RATE_LIMIT` |
+| `NotFoundError` | `AppError` | `E_NOT_FOUND` | 404 | No | Also `E_UNKNOWN_COLLECTION` |
+| `AuthError` | `AppError` | `E_AUTH_MISSING` | 401 | No | 403 for `E_AUTH_FORBIDDEN` / `E_SHELL_SECURITY` |
+| `ConflictError` | `AppError` | `E_CONFLICT` | 409 | Yes | Also `E_INFRA_BUSY`, `E_STATE_IDLE`, `E_CANCEL_FAILED` (non-recoverable), `E_CONFIG_DRIFT` (412) |
+| `TimeoutAppError` | `AppError` | `E_TIMEOUT` | 408 | Yes | Also `E_INFRA_TIMEOUT` |
+| `NotImplementedAppError` | `AppError` | `E_NOT_IMPLEMENTED` | 501 | No |  |
+| `PromptTooLongError` | `AppError` | `E_PROMPT_TOO_LONG` | 413 | Yes | Raise-before-prefill; shorten or start new conversation |
 
 HTTP error responses use `error_response()` from `schemas.common` — the single
 source of truth for error body shape:
@@ -208,8 +255,16 @@ This is **flat** — not wrapped in the `status`/`data` success envelope.
 exceptions into the best matching `AppError` subclass. `to_sse()` produces an
 SSE-compatible dict without stack traces or details.
 
-Error taxonomy (core-stable): `E_INFRA_STARTUP` (503), `E_NOT_FOUND` (404),
-`E_DOMAIN` (422/400), `E_AUTH` (401/403).
+**Classification hints** in `classify_exception()`: `TimeoutError` + model
+keywords → `ModelTimeoutError`, else `TimeoutAppError`; `MemoryError` →
+`ModelOOMError`; connection errors → `RecoverableError` (`E_NETWORK`);
+`FileNotFoundError`/`KeyError` → `NotFoundError`; `PermissionError` →
+`AuthError`; `ValueError` → `ValidationError`; `RuntimeError` with "already in
+progress" → `ConflictError`, else generic `AppError`.
+
+**Core-stable codes** (depend on set): `E_INFRA_STARTUP` (503), `E_NOT_FOUND`
+(404), `E_DOMAIN` (400), `E_AUTH_MISSING` (401), `E_AUTH_FORBIDDEN` (403),
+`E_MODEL_OOM` (503), `E_RATE_LIMITED` (429), `E_TIMEOUT` (408).
 
 ---
 
