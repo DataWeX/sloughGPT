@@ -30,12 +30,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from domain.infrastructure._internal.artifact_registry import _fingerprint as _artifact_fingerprint
+from domain.infrastructure._internal.artifact_registry import list_artifacts as artifact_list
 from domain.shared import utc_now_iso
-
-from domain.infrastructure._internal.artifact_registry import (
-    _fingerprint as _artifact_fingerprint,
-    list_artifacts as artifact_list,
-)
 
 logger = logging.getLogger("slo.file_registry")
 
@@ -54,7 +51,7 @@ FILE_KINDS = (
     "data",       # data stores from the codebase
 )
 
-SOURCE_KINDS = ("upload", "external", "stack", "output", "shared", "local")
+SOURCE_KINDS = ("upload", "external", "stack", "output", "shared", "local", "catalog")
 
 
 # ── Record ─────────────────────────────────────────────────────────────
@@ -98,7 +95,7 @@ class FileRecord:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "FileRecord":
+    def from_dict(cls, data: dict[str, Any]) -> FileRecord:
         return cls(
             file_id=str(data.get("file_id", "")),
             kind=str(data.get("kind", "")),
@@ -134,6 +131,12 @@ class FileRegistry:
         self._workspaces: dict[str, dict[str, FileRecord]] = {}  # workspace_id -> {file_id: record}
         self._by_id: dict[str, FileRecord] = {}  # file_id -> record (global index)
         self._root.mkdir(parents=True, exist_ok=True)
+        # Load all persisted workspaces on startup
+        for ws_file in self._root.glob("*.json"):
+            ws_id = ws_file.stem
+            self._workspaces[ws_id] = self._load_workspace(ws_id)
+            for record in self._workspaces[ws_id].values():
+                self._by_id[record.file_id] = record
 
     # ── internal ──────────────────────────────────────────────────────
 
@@ -146,7 +149,11 @@ class FileRegistry:
             return {}
         try:
             data = json.loads(path.read_text())
-            return {r.file_id: FileRecord.from_dict(r) for r in data.get("files", [])}
+            records: dict[str, FileRecord] = {}
+            for r in data.get("files", []):
+                rec = FileRecord.from_dict(r)
+                records[rec.file_id] = rec
+            return records
         except Exception as exc:  # noqa: BLE001 — never crash on corrupt store
             logger.warning("FileRegistry load %s: %s", path, exc)
             return {}
@@ -559,7 +566,13 @@ def get_file_registry(registry_root: Path | None = None) -> FileRegistry:
 
 
 def reset_file_registry() -> None:
-    """Reset the singleton (for testing)."""
+    """Reset the singleton and clear persisted workspace files (for testing)."""
     global _registry
     with _registry_lock:
+        # Clear persisted workspace JSON files regardless of singleton state
+        for ws_file in FILE_REGISTRY_ROOT.glob("*.json"):
+            ws_file.unlink(missing_ok=True)
+        if _registry is not None:
+            _registry._workspaces.clear()
+            _registry._by_id.clear()
         _registry = None

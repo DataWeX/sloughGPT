@@ -94,7 +94,7 @@ class KGNode:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "KGNode":
+    def from_dict(cls, data: dict[str, Any]) -> KGNode:
         return cls(
             node_id=str(data.get("node_id", "")),
             node_type=str(data.get("node_type", "")),
@@ -133,7 +133,7 @@ class KGEdge:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "KGEdge":
+    def from_dict(cls, data: dict[str, Any]) -> KGEdge:
         return cls(
             edge_id=str(data.get("edge_id", "")),
             source_id=str(data.get("source_id", "")),
@@ -161,6 +161,13 @@ class KnowledgeGraph:
         self._nodes: dict[str, KGNode] = {}  # node_id -> node
         self._edges: dict[str, KGEdge] = {}  # edge_id -> edge
         self._root.mkdir(parents=True, exist_ok=True)
+        # Batch state
+        self._batch_depth = 0
+        self._dirty_workspaces: set[str] = set()
+        # Load all persisted workspaces on startup
+        for ws_file in self._root.glob("*.json"):
+            ws_id = ws_file.stem
+            self._load_workspace(ws_id)
 
     # ── internal ──────────────────────────────────────────────────────
 
@@ -201,6 +208,27 @@ class KnowledgeGraph:
         except Exception as exc:  # noqa: BLE001 — persistence must never break writes
             logger.debug("KnowledgeGraph save %s: %s", path, exc)
 
+    # ── batch mode ─────────────────────────────────────────────────────
+
+    def _begin_batch(self) -> None:
+        """Defer per-operation disk saves until :meth:`_end_batch`."""
+        self._batch_depth += 1
+
+    def _end_batch(self) -> None:
+        """Flush pending disk saves for all dirty workspaces."""
+        self._batch_depth = max(0, self._batch_depth - 1)
+        if self._batch_depth == 0:
+            for ws_id in self._dirty_workspaces:
+                self._save_workspace(ws_id)
+            self._dirty_workspaces.clear()
+
+    def _maybe_save(self, workspace_id: str) -> None:
+        """Save immediately, or defer to batch end if in batch mode."""
+        if self._batch_depth > 0:
+            self._dirty_workspaces.add(workspace_id)
+        else:
+            self._save_workspace(workspace_id)
+
     def _new_id(self, prefix: str) -> str:
         return f"{prefix}:{uuid.uuid4().hex[:8]}"
 
@@ -233,7 +261,7 @@ class KnowledgeGraph:
                 if tags:
                     node.tags = sorted(set(node.tags + tags))
                 node.updated_at = utc_now_iso()
-                self._save_workspace(workspace_id)
+                self._maybe_save(workspace_id)
                 return node
 
         node = KGNode(
@@ -248,7 +276,7 @@ class KnowledgeGraph:
         )
         with self._lock:
             self._nodes[node.node_id] = node
-            self._save_workspace(workspace_id)
+            self._maybe_save(workspace_id)
         logger.info(
             "KnowledgeGraph: added %s node '%s' in workspace %s", node_type, name, workspace_id
         )
@@ -281,7 +309,7 @@ class KnowledgeGraph:
             ):
                 if meta:
                     edge.meta.update(meta)
-                self._save_workspace(workspace_id)
+                self._maybe_save(workspace_id)
                 return edge
 
         edge = KGEdge(
@@ -294,8 +322,58 @@ class KnowledgeGraph:
         )
         with self._lock:
             self._edges[edge.edge_id] = edge
-            self._save_workspace(workspace_id)
+            self._maybe_save(workspace_id)
         return edge
+
+    def try_add_node(
+        self,
+        node_type: str,
+        name: str,
+        *,
+        workspace_id: str,
+        user_id: str,
+        label: str | None = None,
+        meta: dict[str, Any] | None = None,
+        tags: list[str] | None = None,
+    ) -> KGNode | None:
+        """Best-effort add_node. Never raises."""
+        try:
+            return self.add_node(
+                node_type=node_type,
+                name=name,
+                workspace_id=workspace_id,
+                user_id=user_id,
+                label=label,
+                meta=meta,
+                tags=tags,
+            )
+        except Exception as exc:  # noqa: BLE001 — node add must never break write paths
+            logger.debug("KnowledgeGraph node add skipped (%s %s): %s", node_type, name, exc)
+            return None
+
+    def try_add_edge(
+        self,
+        source_id: str,
+        target_id: str,
+        edge_type: str,
+        *,
+        workspace_id: str,
+        meta: dict[str, Any] | None = None,
+    ) -> KGEdge | None:
+        """Best-effort add_edge. Never raises."""
+        try:
+            return self.add_edge(
+                source_id=source_id,
+                target_id=target_id,
+                edge_type=edge_type,
+                workspace_id=workspace_id,
+                meta=meta,
+            )
+        except Exception as exc:  # noqa: BLE001 — edge add must never break write paths
+            logger.debug(
+                "KnowledgeGraph edge add skipped (%s -> %s): %s", source_id, target_id, exc
+            )
+            return None
 
     def get_node(self, node_id: str, workspace_id: str | None = None) -> KGNode | None:
         with self._lock:
@@ -393,7 +471,7 @@ class KnowledgeGraph:
             for eid in to_remove:
                 del self._edges[eid]
             del self._nodes[node_id]
-            self._save_workspace(workspace_id)
+            self._maybe_save(workspace_id)
             return True
 
     def stats(self, workspace_id: str) -> dict[str, Any]:
@@ -443,112 +521,116 @@ class KnowledgeGraph:
         data = json.loads(path.read_text(encoding="utf-8"))
         py_modules = data.get("python", {})
 
-        counts: dict[str, int] = {"module": 0, "class": 0, "function": 0, "endpoint": 0, "edge": 0}
-        node_id_by_key: dict[str, str] = {}  # "module:path" or "class:mod.Name" -> node_id
+        self._begin_batch()
+        try:
+            counts: dict[str, int] = {"module": 0, "class": 0, "function": 0, "endpoint": 0, "edge": 0}
+            node_id_by_key: dict[str, str] = {}  # "module:path" or "class:mod.Name" -> node_id
 
-        for mod_name, mod_record in py_modules.items():
-            mod_file = mod_record.get("file", "")
-            mod_node = self.add_node(
-                NODE_MODULE,
-                mod_name,
-                workspace_id=workspace_id,
-                user_id=user_id,
-                label=mod_name,
-                meta={"file": mod_file, "kind": "python_module"},
-            )
-            node_id_by_key[f"module:{mod_name}"] = mod_node.node_id
-            counts["module"] += 1
-
-            # Classes
-            for cls in mod_record.get("classes", []):
-                cls_node = self.add_node(
-                    NODE_CLASS,
-                    cls["name"],
+            for mod_name, mod_record in py_modules.items():
+                mod_file = mod_record.get("file", "")
+                mod_node = self.add_node(
+                    NODE_MODULE,
+                    mod_name,
                     workspace_id=workspace_id,
                     user_id=user_id,
-                    label=cls["name"],
-                    meta={
-                        "module": mod_name,
-                        "bases": cls.get("bases", []),
-                        "decorators": cls.get("decorators", []),
-                    },
+                    label=mod_name,
+                    meta={"file": mod_file, "kind": "python_module"},
                 )
-                node_id_by_key[f"class:{mod_name}.{cls['name']}"] = cls_node.node_id
-                counts["class"] += 1
-                # extends edges
-                for base in cls.get("bases", []):
-                    base_key = f"class:{mod_name}.{base}"
-                    if base_key in node_id_by_key:
+                node_id_by_key[f"module:{mod_name}"] = mod_node.node_id
+                counts["module"] += 1
+
+                # Classes
+                for cls in mod_record.get("classes", []):
+                    cls_node = self.add_node(
+                        NODE_CLASS,
+                        cls["name"],
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        label=cls["name"],
+                        meta={
+                            "module": mod_name,
+                            "bases": cls.get("bases", []),
+                            "decorators": cls.get("decorators", []),
+                        },
+                    )
+                    node_id_by_key[f"class:{mod_name}.{cls['name']}"] = cls_node.node_id
+                    counts["class"] += 1
+                    # extends edges
+                    for base in cls.get("bases", []):
+                        base_key = f"class:{mod_name}.{base}"
+                        if base_key in node_id_by_key:
+                            self.add_edge(
+                                cls_node.node_id,
+                                node_id_by_key[base_key],
+                                EDGE_EXTENDS,
+                                workspace_id=workspace_id,
+                                meta={"from": "datagram_inheritance"},
+                            )
+                            counts["edge"] += 1
+
+                # Functions (top-level)
+                for fn in mod_record.get("functions", []):
+                    fn_node = self.add_node(
+                        NODE_FUNCTION,
+                        fn["name"],
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        label=fn["name"],
+                        meta={
+                            "module": mod_name,
+                            "args": fn.get("args", []),
+                            "decorators": fn.get("decorators", []),
+                            "async": fn.get("async", False),
+                        },
+                    )
+                    node_id_by_key[f"function:{mod_name}.{fn['name']}"] = fn_node.node_id
+                    counts["function"] += 1
+
+                # Endpoints (@endpoint decorators on class methods)
+                for ep in mod_record.get("endpoints", []):
+                    ep_node = self.add_node(
+                        NODE_ENDPOINT,
+                        ep["method"],
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        label=ep["method"],
+                        meta={
+                            "class": ep.get("class"),
+                            "module": mod_name,
+                            "source": ep.get("source", ""),
+                        },
+                    )
+                    node_id_by_key[f"endpoint:{mod_name}.{ep['method']}"] = ep_node.node_id
+                    counts["endpoint"] += 1
+                    # Edge from class to endpoint
+                    cls_key = f"class:{mod_name}.{ep.get('class', '')}"
+                    if cls_key in node_id_by_key:
                         self.add_edge(
-                            cls_node.node_id,
-                            node_id_by_key[base_key],
-                            EDGE_EXTENDS,
+                            node_id_by_key[cls_key],
+                            ep_node.node_id,
+                            EDGE_REFERENCES,
                             workspace_id=workspace_id,
-                            meta={"from": "datagram_inheritance"},
+                            meta={"from": "datagram_endpoint"},
                         )
                         counts["edge"] += 1
 
-            # Functions (top-level)
-            for fn in mod_record.get("functions", []):
-                fn_node = self.add_node(
-                    NODE_FUNCTION,
-                    fn["name"],
-                    workspace_id=workspace_id,
-                    user_id=user_id,
-                    label=fn["name"],
-                    meta={
-                        "module": mod_name,
-                        "args": fn.get("args", []),
-                        "decorators": fn.get("decorators", []),
-                        "async": fn.get("async", False),
-                    },
-                )
-                node_id_by_key[f"function:{mod_name}.{fn['name']}"] = fn_node.node_id
-                counts["function"] += 1
+                # Import edges: module -> imported modules
+                for imp in mod_record.get("imports", []):
+                    imp_module = imp.get("module", "")
+                    imp_key = f"module:{imp_module}"
+                    if imp_key in node_id_by_key:
+                        self.add_edge(
+                            mod_node.node_id,
+                            node_id_by_key[imp_key],
+                            EDGE_IMPORTS,
+                            workspace_id=workspace_id,
+                            meta={"names": imp.get("names", [])},
+                        )
+                        counts["edge"] += 1
 
-            # Endpoints (@endpoint decorators on class methods)
-            for ep in mod_record.get("endpoints", []):
-                ep_node = self.add_node(
-                    NODE_ENDPOINT,
-                    ep["method"],
-                    workspace_id=workspace_id,
-                    user_id=user_id,
-                    label=ep["method"],
-                    meta={
-                        "class": ep.get("class"),
-                        "module": mod_name,
-                        "source": ep.get("source", ""),
-                    },
-                )
-                node_id_by_key[f"endpoint:{mod_name}.{ep['method']}"] = ep_node.node_id
-                counts["endpoint"] += 1
-                # Edge from class to endpoint
-                cls_key = f"class:{mod_name}.{ep.get('class', '')}"
-                if cls_key in node_id_by_key:
-                    self.add_edge(
-                        node_id_by_key[cls_key],
-                        ep_node.node_id,
-                        EDGE_REFERENCES,
-                        workspace_id=workspace_id,
-                        meta={"from": "datagram_endpoint"},
-                    )
-                    counts["edge"] += 1
-
-            # Import edges: module -> imported modules
-            for imp in mod_record.get("imports", []):
-                imp_module = imp.get("module", "")
-                imp_key = f"module:{imp_module}"
-                if imp_key in node_id_by_key:
-                    self.add_edge(
-                        mod_node.node_id,
-                        node_id_by_key[imp_key],
-                        EDGE_IMPORTS,
-                        workspace_id=workspace_id,
-                        meta={"names": imp.get("names", [])},
-                    )
-                    counts["edge"] += 1
-
-        return counts
+            return counts
+        finally:
+            self._end_batch()
 
 
 # ── Module-level singleton ─────────────────────────────────────────────
@@ -568,7 +650,13 @@ def get_knowledge_graph(graph_root: Path | None = None) -> KnowledgeGraph:
 
 
 def reset_knowledge_graph() -> None:
-    """Reset the singleton (for testing)."""
+    """Reset the singleton and clear persisted workspace files (for testing)."""
     global _graph
     with _graph_lock:
+        # Clear persisted workspace JSON files regardless of singleton state
+        for ws_file in KNOWLEDGE_GRAPH_ROOT.glob("*.json"):
+            ws_file.unlink(missing_ok=True)
+        if _graph is not None:
+            _graph._nodes.clear()
+            _graph._edges.clear()
         _graph = None
