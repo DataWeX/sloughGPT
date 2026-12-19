@@ -135,15 +135,18 @@ class LibraryRouter:
         self._register_routes()
 
     def _register_routes(self):
+        # Static routes MUST be registered before the parameterized /{file_id}
+        # route, otherwise GET /library/stats (etc.) is captured by get_file
+        # with file_id="stats" and returns 404 "File not found".
         self.router.add_api_route("", self.list_files, methods=["GET"])
         self.router.add_api_route("/register", self.register_file, methods=["POST"])
-        self.router.add_api_route("/{file_id}", self.get_file, methods=["GET"])
-        self.router.add_api_route("/{file_id}", self.remove_file, methods=["DELETE"])
         self.router.add_api_route("/share", self.share_file, methods=["POST"])
         self.router.add_api_route("/stats", self.stats, methods=["GET"])
         self.router.add_api_route("/verify", self.verify, methods=["GET"])
         self.router.add_api_route("/scan", self.scan, methods=["POST"])
         self.router.add_api_route("/sync-catalog", self.sync_catalog, methods=["POST"])
+        self.router.add_api_route("/{file_id}", self.get_file, methods=["GET"])
+        self.router.add_api_route("/{file_id}", self.remove_file, methods=["DELETE"])
 
     # ── List ──────────────────────────────────────────────────────────
 
