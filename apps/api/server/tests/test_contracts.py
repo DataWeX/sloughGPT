@@ -889,7 +889,7 @@ async def _purge(status: str | None = None):
 def test_query_input_write_reads_the_query_and_ignores_the_body():
     """POST .../purge?status=... — today's working caller wire, preserved."""
     app, _ = _serve(
-        _spec("t.purge"),
+        _spec("t.purge", params=[ToolParam("status", "string", "s")]),
         RouteSpec(path="/purge", method="POST", input="query"),
         _purge,
     )
