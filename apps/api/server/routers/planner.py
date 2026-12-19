@@ -254,6 +254,9 @@ async def sync_notes() -> dict[str, Any]:
 # no-op, so today's behaviour is unchanged; when it is on, the web client
 # already sends the bearer token through ``http-client``.
 
+BOARD_GET = RouteCapability(
+    name="planner.board.get",
+    description="Read the planner board (columns + cards) from the journal store.",
     parameters=[],
     auth_scope="public",
     idempotent=True,
