@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
 from schemas.common import classify_and_raise, endpoint, raise_error, success_response
 
+from domain.infrastructure.file_registry import get_file_registry
 from domain.infrastructure.model_stack import (
     ModelBase,
     ModelStack,
@@ -82,12 +83,30 @@ class ModelStackRouter:
                     _stack.push(l)
                 except Exception:
                     pass
+            # Register the base model in the per-workspace file registry
+            try:
+                uid = str(auth_user.get("sub", "") or "")
+                ws_id = payload.get("workspace_id", "")
+                if uid and path.exists():
+                    get_file_registry().register(
+                        kind="model",
+                        path=path,
+                        user_id=uid,
+                        workspace_id=ws_id,
+                        name=model_id,
+                        source="stack",
+                        meta={"model_id": model_id, "sha256": payload.get("sha256")},
+                    )
+            except Exception as e:  # noqa: BLE001 — registry must never break base set
+                logger.debug("FileRegistry base registration skipped: %s", e)
             return success_response(data=_stack.to_dict())
         except Exception as e:
             classify_and_raise(e, source="model_stack.set_base")
 
     @endpoint("model_stack.push_layer")
-    async def push_layer(self, payload: dict) -> dict:
+    async def push_layer(
+        self, payload: dict, auth_user: dict = Depends(require_auth_if_enabled)
+    ) -> dict:
         """Push a knowledge/dataset/cache layer. Body: {kind, name, path, workspace_id}."""
         try:
             # A missing required body field is a validation failure (422), not
@@ -122,6 +141,24 @@ class ModelStackRouter:
                 kind=kind, name=name, path=path, workspace_id=payload.get("workspace_id", "")
             )
             stack.push(layer)
+            # Register the layer in the per-workspace file registry
+            try:
+                uid = str(auth_user.get("sub", "") or "")
+                ws_id = payload.get("workspace_id", "")
+                if uid and path.exists():
+                    fr_kind = "data" if kind in ("knowledge", "dataset") else "external"
+                    get_file_registry().register(
+                        kind=fr_kind,
+                        path=path,
+                        user_id=uid,
+                        workspace_id=ws_id,
+                        name=name,
+                        source="stack",
+                        tags=[kind],
+                        meta={"stack_kind": kind, "workspace_id": ws_id},
+                    )
+            except Exception as e:  # noqa: BLE001 — registry must never break push
+                logger.debug("FileRegistry layer registration skipped: %s", e)
             return success_response(data=stack.to_dict())
         except Exception as e:
             classify_and_raise(e, source="model_stack.push_layer")

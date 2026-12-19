@@ -22,6 +22,7 @@ from infrastructure.contract import RouteSpec, create_router, params_from_model
 from schemas.common import raise_error
 
 from domain.agents import ToolSpec
+from domain.infrastructure.file_registry import get_file_registry
 from domain.training import get_training_executor
 
 from .controller import get_training_controller
@@ -490,6 +491,29 @@ async def start_training(
                 get_training_controller().reset()
                 return
             trainer.save(f"models/{safe_stem}_trained.soul")
+            # Register the trained model output in the per-workspace file registry
+            try:
+                job = training_jobs.get(jid, {})
+                uid = job.get("user_id", "")
+                ws_id = job.get("workspace_id", "")
+                out_path = Path(f"models/{safe_stem}_trained.soul")
+                if uid and out_path.exists():
+                    get_file_registry().register(
+                        kind="output",
+                        path=out_path,
+                        user_id=uid,
+                        workspace_id=ws_id,
+                        name=f"{safe_stem}_trained.soul",
+                        source="output",
+                        meta={
+                            "job_id": jid,
+                            "model": request.model,
+                            "dataset": request.dataset.strip() if request.dataset else out_stem,
+                            "loss": training_jobs[jid].get("loss"),
+                        },
+                    )
+            except Exception as e:  # noqa: BLE001 — registry must never break training
+                logger.debug("FileRegistry output registration skipped: %s", e)
             _finish_job(jid, "completed")
             training_jobs[jid]["progress"] = 100
             training_jobs[jid]["current_epoch"] = int(req_snapshot.get("epochs") or 3)
