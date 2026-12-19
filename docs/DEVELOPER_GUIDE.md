@@ -131,7 +131,7 @@ git commit -m "feat: add your feature description"
 
 ### Python Code Style
 
-We follow [PEP 8](https://pep8.org/) and project-specific conventions:
+We follow [PEP 8](https://pep8.org/) and project-specific conventions — see **docs/STYLE_GUIDE.md** for the complete, agent-facing rules (naming, formatting, imports, types, docstrings, errors, pre-push checklist).
 
 ```python
 # Import order

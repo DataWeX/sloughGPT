@@ -106,5 +106,6 @@ generated from it and guarded by `packages/strui/src/tokens/tokens.test.ts`.
 | ----------------------- | ------------------- |
 | **README.md**           | Docs overview       |
 | **OPENCODE_SKILLS.md**  | Skill definitions   |
+| **STYLE_GUIDE.md**      | Python code style (PEP 8-based: naming, formatting, imports, types, docstrings, errors) |
 | **REFACTOR_PROMPT.md**  | Refactoring prompt  |
 | **REFACTOR_SUMMARY.md** | Refactoring summary |
