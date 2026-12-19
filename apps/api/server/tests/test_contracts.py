@@ -414,7 +414,6 @@ def test_route_with_nothing_to_validate_publishes_no_422():
     ``{"200"}`` and so must the projection.
     """
     app, _ = _serve(
-        _spec("t.idle", idempotent=False, execute=_idle),
         RouteSpec(path="/idle", method="POST"),
         _idle,
     )
@@ -426,7 +425,6 @@ def test_route_with_nothing_to_validate_publishes_no_422():
 
 def test_paramless_read_publishes_no_422():
     """A GET with nothing to validate serves 200 alone (builds parity)."""
-    app, _ = _serve(_spec("t.ping", execute=_ping), RouteSpec(path="/ping"), _ping)
     op = app.openapi()["paths"]["/t/ping"]["get"]
     assert sorted(op["responses"]) == ["200"]
     assert not op.get("parameters")
@@ -711,7 +709,6 @@ def test_path_param_flows_to_the_handler():
         _spec(
             "t.path.read",
             params=[ToolParam("job_id", "string", "id"), ToolParam("limit", "integer", "n")],
-            execute=_job_read,
         ),
         RouteSpec(path="/jobs/{job_id}"),
         _job_read,
@@ -724,7 +721,6 @@ def test_path_param_flows_to_the_handler():
 def test_path_param_is_not_required_from_the_query():
     """The URL template binds it — a missing query twin must not 422."""
     app, _ = _serve(
-        _spec("t.path.only", params=[ToolParam("job_id", "string", "id")], execute=_job_read),
         RouteSpec(path="/jobs/{job_id}"),
         _job_read,
     )
@@ -735,7 +731,6 @@ def test_path_param_is_not_required_from_the_query():
 
 def test_path_params_are_published_as_path_parameters():
     app, _ = _serve(
-        _spec("t.path.openapi", params=[ToolParam("job_id", "string", "id")], execute=_job_read),
         RouteSpec(path="/jobs/{job_id}"),
         _job_read,
     )
@@ -761,7 +756,6 @@ def test_envelope_facet_serves_the_raw_wire():
         return {"builds": [1, 2]}
 
     app, _ = _serve(
-        _spec("t.raw", execute=_raw),
         RouteSpec(path="/raw", envelope=False),
         _raw,
     )
@@ -781,7 +775,6 @@ def test_envelope_facet_passes_streaming_responses_through():
         return StreamingResponse(_gen(), media_type="text/event-stream")
 
     app, _ = _serve(
-        _spec("t.sse", execute=_stream),
         RouteSpec(path="/stream", envelope=False),
         _stream,
     )
@@ -801,7 +794,6 @@ def test_auth_user_is_forwarded_to_handlers_that_declare_it():
             "t.who",
             params=[ToolParam("job_id", "string", "id")],
             auth_scope="authenticated",
-            execute=_who,
         ),
         RouteSpec(path="/jobs/{job_id}"),
         _who,
@@ -816,7 +808,6 @@ def test_auth_user_handler_on_a_public_scope_fails_at_boot():
     """No scope → no token enforcement → auth_user could never arrive."""
     with pytest.raises(ValueError, match="auth_user"):
         create_router(
-            _spec("t.who.public", params=[ToolParam("job_id", "string", "id")], execute=_who),
             RouteSpec(path="/jobs/{job_id}"),
             _who,
             registry=ContractRegistry(),
@@ -840,7 +831,6 @@ def test_model_style_body_passes_the_validated_instance():
             params=[ToolParam("epochs", "integer", "e"), ToolParam("name", "string", "n")],
             idempotent=False,
             auth_scope="authenticated",
-            execute=_start,
         ),
         RouteSpec(path="/start", method="POST"),
         _start,
@@ -858,7 +848,6 @@ def test_model_style_body_passes_the_validated_instance():
 def test_model_style_body_on_a_query_route_fails_at_boot():
     with pytest.raises(ValueError, match="body validator"):
         create_router(
-            _spec("t.start.bad", idempotent=False, auth_scope="authenticated", execute=_start),
             RouteSpec(path="/start", method="POST", input="query"),
             _start,
             registry=ContractRegistry(),
@@ -872,7 +861,6 @@ async def _pause():
 def test_write_route_without_body_params_accepts_an_absent_body():
     """Hand-built no-arg POSTs never required a body; Body(...) would 422 them."""
     app, _ = _serve(
-        _spec("t.pause", idempotent=False, execute=_pause),
         RouteSpec(path="/pause", method="POST"),
         _pause,
     )
@@ -889,7 +877,6 @@ def test_query_input_write_reads_the_query_and_ignores_the_body():
     """POST .../purge?status=... — today's working caller wire, preserved."""
     app, _ = _serve(
         _spec(
-            "t.purge", params=[ToolParam("status", "string", "s")], idempotent=False, execute=_purge
         ),
         RouteSpec(path="/purge", method="POST", input="query"),
         _purge,
@@ -907,7 +894,6 @@ def test_mixed_body_styles_fail_at_boot():
 
     with pytest.raises(ValueError, match="one body style"):
         create_router(
-            _spec("t.mixed", idempotent=False, execute=_mixed),
             RouteSpec(path="/mixed", method="POST"),
             _mixed,
             registry=ContractRegistry(),
