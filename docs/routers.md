@@ -220,39 +220,6 @@ Separate inference endpoint backed by the direct model server.
 | `POST`   | `/knowledge/kg/sync`                    | Sync knowledge graph.              |
 | `GET`    | `/knowledge/kg/pipeline-stats`          | Knowledge graph pipeline stats.    |
 
-## Knowledge Graph Router (`/knowledge-graph`)
-
-Code-entity graph (nodes, edges, backlinks, references) per workspace. Consumed by CLI and operator surfaces — not part of Alex's journey pages.
-
-| Method   | Path                                      | Description                              |
-| -------- | ----------------------------------------- | ---------------------------------------- |
-| `GET`    | `/knowledge-graph/graph`                  | Full graph view (nodes + edges) for a workspace. |
-| `GET`    | `/knowledge-graph/nodes`                  | List nodes (filterable by type/query).   |
-| `GET`    | `/knowledge-graph/edges`                  | List edges (filterable by type/source/target). |
-| `GET`    | `/knowledge-graph/backlinks`              | Nodes that reference a given node.       |
-| `GET`    | `/knowledge-graph/references`             | Nodes that a given node references.      |
-| `POST`   | `/knowledge-graph/nodes`                  | Add a node. Body: `{node_type, name, workspace_id, label?, meta?, tags?}`. |
-| `POST`   | `/knowledge-graph/edges`                  | Add an edge. Body: `{source_id, target_id, edge_type, workspace_id, meta?}`. |
-| `DELETE` | `/knowledge-graph/nodes/{node_id}`        | Remove a node and its edges.             |
-| `POST`   | `/knowledge-graph/import-datagram`        | Import codebase datagram into workspace graph. Body: `{datagram_path, workspace_id, user_id?}`. |
-| `GET`    | `/knowledge-graph/stats`                  | Counts per node/edge type for a workspace. |
-
-## Library Router (`/library`)
-
-Per-user/workspace file reference catalog (FileRegistry domain core). Never moves or owns files. Alex's "My Files" surface.
-
-| Method   | Path                                    | Description                              |
-| -------- | --------------------------------------- | ---------------------------------------- |
-| `GET`    | `/library`                              | List files in a workspace (paginated).   |
-| `POST`   | `/library/register`                     | Register a file. Body: `{kind, path, workspace_id, name?, source?, tags?, meta?, shared_with?}`. |
-| `GET`    | `/library/{file_id}`                    | Get a file record.                       |
-| `DELETE` | `/library/{file_id}`                    | Remove a file reference (owner only).    |
-| `POST`   | `/library/share`                        | Share a file with another workspace. Body: `{file_id, from_workspace_id, to_workspace_id}`. |
-| `GET`    | `/library/stats`                        | Per-workspace counts and bytes.          |
-| `GET`    | `/library/verify`                       | Verify existence of tracked files.       |
-| `POST`   | `/library/scan`                         | Scan filesystem and register findings.   |
-| `POST`   | `/library/sync-catalog`                 | Sync cataloged models into workspace.    |
-
 ## Memory Router (`/memory`)
 
 | Method   | Path                    | Description                                                          |

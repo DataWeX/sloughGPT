@@ -61,8 +61,6 @@ SECTION_ALIASES = {
     "Session": "session",
     "Feedback": "feedback",
     "Knowledge Base": "kb",
-    "Knowledge Graph": "knowledge",
-    "Library": "library",
     "Memory": "memory",
     "Datasets": "datasets",
     "Training": "training/router",
