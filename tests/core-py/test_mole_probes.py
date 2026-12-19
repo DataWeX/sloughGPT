@@ -893,7 +893,19 @@ class TestReportSerialization:
 class TestRunMole:
     def test_all_skipped_is_clean_and_never_touches_network(self):
         report = run_mole(
-            skip={"gates", "benchmarks", "http", "sse", "journey", "system", "training"},
+            skip={
+                "gates",
+                "benchmarks",
+                "http",
+                "sse",
+                "journey",
+                "system",
+                "inference",
+                "memory",
+                "resources",
+                "watchdog",
+                "kv_cache",
+            },
             preflight=False,
             write=False,
         )
@@ -906,7 +918,11 @@ class TestRunMole:
             "sse",
             "journey",
             "system",
-            "training",
+            "inference",
+            "memory",
+            "resources",
+            "watchdog",
+            "kv_cache",
         }
         assert all(p["ok"] is None and p["error"] == "skipped" for p in report.probes)
 
@@ -915,7 +931,11 @@ class TestRunMole:
 
         assert [p["name"] for p in PROBES] == [
             "system",
-            "training",
+            "inference",
+            "memory",
+            "resources",
+            "watchdog",
+            "kv_cache",
             "gates",
             "benchmarks",
             "http",
@@ -927,7 +947,19 @@ class TestRunMole:
         path = tmp_path / "sub" / "findings.json"
         monkeypatch.setenv("SLO_DOCTOR_REPORT", str(path))
         run_mole(
-            skip={"gates", "benchmarks", "http", "sse", "journey", "system", "training"},
+            skip={
+                "gates",
+                "benchmarks",
+                "http",
+                "sse",
+                "journey",
+                "system",
+                "inference",
+                "memory",
+                "resources",
+                "watchdog",
+                "kv_cache",
+            },
             preflight=False,
         )
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -936,153 +968,309 @@ class TestRunMole:
 
 
 # ──────────────────────────────────────────────────────────────────
-# Training probe
+# Inference probe
 # ──────────────────────────────────────────────────────────────────
 
 
-class _FakeAlert:
-    def __init__(self, alert_type, severity, message, epoch=None, step=None, value=None):
-        self.alert_type = type("AT", (), {"value": alert_type})()
-        self.severity = type("S", (), {"value": severity})()
-        self.message = message
-        self.epoch = epoch
-        self.step = step
-        self.value = value
+class _FakeModelServer:
+    def __init__(self, status="ready", circuit_state="closed", circuit_failures=0):
+        self.status_value = status
+        self._circuit_breaker = type(
+            "CB",
+            (),
+            {
+                "state": type("S", (), {"value": circuit_state})(),
+                "_failure_count": circuit_failures,
+            },
+        )()
+        self.metrics = type(
+            "M",
+            (),
+            {
+                "snapshot": lambda: {
+                    "requests_total": 100,
+                    "requests_failed": 1,
+                    "error_rate": 0.01,
+                    "avg_generation_time_ms": 50.0,
+                }
+            },
+        )()
+        self._device = "cpu"
+        self._warmup_completed = True
+        self._warmup_error = None
+
+    @property
+    def status(self):
+        return type("MS", (), {"value": self.status_value})()
+
+
+class _FakeRegistry:
+    def __init__(self, models=(), default_id=None):
+        self._models = dict(models)
+        self._default_id = default_id
+
+    def list_models(self):
+        return [
+            {
+                "model_id": mid,
+                "status": s.status_value,
+                "device": s._device,
+                "requests_total": 100,
+                "error_rate": 0.01,
+                "is_default": mid == self._default_id,
+            }
+            for mid, s in self._models.items()
+        ]
+
+    @property
+    def default_id(self):
+        return self._default_id
+
+    def iter_servers(self):
+        return list(self._models.items())
 
 
 class _FakeMonitor:
-    def __init__(self, alerts=(), status=None):
-        self._alerts = list(alerts)
-        self._status = status or {
-            "total_alerts": 0,
-            "total_metrics": 0,
-            "alerts_by_severity": {
-                "critical": 0,
-                "error": 0,
-                "warning": 0,
-                "info": 0,
-            },
-            "alerts_by_type": {},
-        }
-
-    def get_alerts(self, limit=50):
-        return self._alerts[:limit]
-
-    def get_status(self):
-        return dict(self._status)
+    def __init__(self, level="normal", cleanups=0, loads_blocked=0, idle_releases=0, gc_forced=0):
+        self._last_level = type("PL", (), {"value": level})()
+        self._cleanup_count = cleanups
+        self._loads_blocked = loads_blocked
+        self._idle_releases = idle_releases
+        self._gc_forced = gc_forced
 
 
-class _FakeJob:
-    def __init__(self, status):
-        self.status = status
+class _FakeResourceManager:
+    def __init__(
+        self,
+        physical=4,
+        logical=8,
+        numa=1,
+        compute=2,
+        io=2,
+        inference_pool=2,
+        train_pool=2,
+        task_queue=2,
+        dataloader=0,
+    ):
+        self.topology = type(
+            "T", (), {"physical_cores": physical, "logical_cores": logical, "numa_nodes": numa}
+        )()
+        self.compute_threads = compute
+        self.io_threads = io
+        self.inference_pool_size = inference_pool
+        self.train_pool_size = train_pool
+        self.task_queue_workers = task_queue
+        self.dataloader_workers = dataloader
 
 
-class _FakeExecutor:
-    def __init__(self, jobs=(), job_count=None, active=0, max_workers=2):
-        self._jobs = [{"status": j} for j in jobs]
-        self._job_count = job_count if job_count is not None else len(jobs)
-        self._active = active
-        self._max_workers = max_workers
-
-    def list_jobs(self):
-        return list(self._jobs)
-
-    @property
-    def job_count(self):
-        return self._job_count
-
-    def active_count(self):
-        return self._active
-
-    @property
-    def max_workers(self):
-        return self._max_workers
+class _FakeWatchdog:
+    def __init__(self, running=True, interval=10, max_failures=3, consecutive=0):
+        self._running = running
+        self._poll_interval = interval
+        self._max_failures = max_failures
+        self._consecutive_failures = consecutive
 
 
-class TestTrainingProbe:
-    def _run(self, monkeypatch, monitor=None, executor=None):
-        from domain.core._internal.mole.probes import training as training_probe
+class TestInferenceProbe:
+    def _run(self, monkeypatch, registry=None):
+        from domain.core._internal.mole.probes import inference as inference_probe
+
+        if registry is not None:
+            monkeypatch.setattr(
+                "domain.infrastructure._internal.model_registry.get_model_registry",
+                lambda: registry,
+            )
+        return inference_probe.run_probe()
+
+    def test_no_models_registered(self, monkeypatch):
+        report = self._run(monkeypatch, registry=_FakeRegistry(models=()))
+        assert report.ok is True
+        assert report.name == "inference"
+        assert any(f.check == "inference.models.none" for f in report.findings)
+        assert worst(report.findings) == Severity.INFO
+
+    def test_loaded_model_is_ok(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            registry=_FakeRegistry(models=[("gpt2", _FakeModelServer("ready"))], default_id="gpt2"),
+        )
+        assert any(f.check == "inference.registry.summary" for f in report.findings)
+        summary = [f for f in report.findings if f.check == "inference.registry.summary"][0]
+        assert summary.severity == Severity.OK
+        assert worst(report.findings) == Severity.OK
+
+    def test_error_model_is_critical(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            registry=_FakeRegistry(models=[("broken", _FakeModelServer("error"))]),
+        )
+        assert any(
+            f.check == "inference.model.broken" and f.severity == Severity.CRITICAL
+            for f in report.findings
+        )
+        assert worst(report.findings) == Severity.CRITICAL
+
+    def test_degraded_model_warns(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            registry=_FakeRegistry(models=[("slow", _FakeModelServer("degraded"))]),
+        )
+        assert any(
+            f.check == "inference.model.slow" and f.severity == Severity.WARN
+            for f in report.findings
+        )
+
+    def test_open_circuit_breaker_is_critical(self, monkeypatch):
+        report = self._run(
+            monkeypatch,
+            registry=_FakeRegistry(
+                models=[
+                    ("gpt2", _FakeModelServer("ready", circuit_state="open", circuit_failures=5))
+                ]
+            ),
+        )
+        assert any(
+            f.check == "inference.circuit_breaker.gpt2" and f.severity == Severity.CRITICAL
+            for f in report.findings
+        )
+        assert worst(report.findings) == Severity.CRITICAL
+
+    def test_registry_unavailable_degrades_to_info(self, monkeypatch):
+        import domain.infrastructure._internal.model_registry as reg_mod
+
+        monkeypatch.setattr(
+            reg_mod, "get_model_registry", lambda: (_ for _ in ()).throw(ImportError("no registry"))
+        )
+        report = self._run(monkeypatch, registry=None)
+        assert any(f.check == "inference.registry.unavailable" for f in report.findings)
+        assert report.ok is True
+
+
+class TestMemoryProbe:
+    def _run(self, monkeypatch, monitor=None):
+        from domain.core._internal.mole.probes import memory as memory_probe
 
         if monitor is not None:
             monkeypatch.setattr(
-                "domain.training._internal.monitor.get_training_monitor",
+                "domain.infrastructure._internal.memory_pressure.get_memory_pressure_monitor",
                 lambda: monitor,
             )
-        if executor is not None:
-            monkeypatch.setattr(
-                "domain.training._internal.executor.get_training_executor",
-                lambda: executor,
-            )
-        return training_probe.run_probe()
+        return memory_probe.run_probe()
 
-    def test_no_alerts_no_jobs_is_ok(self, monkeypatch):
-        report = self._run(
-            monkeypatch,
-            monitor=_FakeMonitor(),
-            executor=_FakeExecutor(jobs=()),
+    def test_normal_pressure_is_ok(self, monkeypatch):
+        report = self._run(monkeypatch, monitor=_FakeMonitor(level="normal"))
+        assert any(
+            f.check == "memory.pressure" and f.severity == Severity.OK for f in report.findings
         )
-        assert report.ok is True
-        assert report.name == "training"
-        checks = {f.check for f in report.findings}
-        assert "training.alerts.none" in checks
-        assert "training.executor" in checks
         assert worst(report.findings) == Severity.OK
 
-    def test_critical_alert(self, monkeypatch):
-        alert = _FakeAlert("loss_divergence", "critical", "Loss diverging")
-        status = {
-            "total_alerts": 1,
-            "total_metrics": 10,
-            "alerts_by_severity": {"critical": 1, "error": 0, "warning": 0, "info": 0},
-            "alerts_by_type": {},
-        }
-        report = self._run(
-            monkeypatch,
-            monitor=_FakeMonitor(alerts=[alert], status=status),
-            executor=_FakeExecutor(jobs=()),
-        )
+    def test_critical_pressure_is_critical(self, monkeypatch):
+        report = self._run(monkeypatch, monitor=_FakeMonitor(level="critical"))
         assert any(
-            f.check == "training.alerts.critical" and f.severity == Severity.CRITICAL
+            f.check == "memory.pressure" and f.severity == Severity.CRITICAL
             for f in report.findings
         )
         assert worst(report.findings) == Severity.CRITICAL
 
-    def test_failed_job_is_critical(self, monkeypatch):
-        report = self._run(
-            monkeypatch,
-            monitor=_FakeMonitor(),
-            executor=_FakeExecutor(jobs=("failed", "failed")),
-        )
+    def test_loads_blocked_warns(self, monkeypatch):
+        report = self._run(monkeypatch, monitor=_FakeMonitor(level="normal", loads_blocked=3))
         assert any(
-            f.check == "training.jobs.failed" and f.severity == Severity.CRITICAL
+            f.check == "memory.loads_blocked" and f.severity == Severity.WARN
             for f in report.findings
         )
-        assert worst(report.findings) == Severity.CRITICAL
-
-    def test_saturated_executor_warns(self, monkeypatch):
-        report = self._run(
-            monkeypatch,
-            monitor=_FakeMonitor(),
-            executor=_FakeExecutor(jobs=("running", "running"), active=2, max_workers=2),
-        )
-        saturated = [f for f in report.findings if f.check == "training.executor.saturated"]
-        assert len(saturated) == 1
-        assert saturated[0].severity == Severity.WARN
 
     def test_monitor_unavailable_degrades_to_info(self, monkeypatch):
-        import domain.training._internal.monitor as monitor_mod
+        import domain.infrastructure._internal.memory_pressure as mp_mod
 
         monkeypatch.setattr(
-            monitor_mod,
-            "get_training_monitor",
+            mp_mod,
+            "get_memory_pressure_monitor",
             lambda: (_ for _ in ()).throw(ImportError("no monitor")),
         )
+        report = self._run(monkeypatch, monitor=None)
+        assert any(f.check == "memory.monitor.unavailable" for f in report.findings)
+        assert report.ok is True
+
+
+class TestResourcesProbe:
+    def _run(self, monkeypatch, rm=None):
+        from domain.core._internal.mole.probes import resources as resources_probe
+
+        if rm is not None:
+            monkeypatch.setattr(
+                "domain.infrastructure._internal.resource_manager.get_resource_manager",
+                lambda mode="balanced": rm,
+            )
+        return resources_probe.run_probe()
+
+    def test_topology_and_pools(self, monkeypatch):
         report = self._run(
             monkeypatch,
-            monitor=None,
-            executor=_FakeExecutor(jobs=()),
+            rm=_FakeResourceManager(
+                physical=8, logical=16, compute=4, io=4, inference_pool=4, train_pool=2
+            ),
         )
-        unavailable = [f for f in report.findings if f.check == "training.monitor.unavailable"]
-        assert len(unavailable) == 1
-        assert unavailable[0].severity == Severity.INFO
         assert report.ok is True
+        assert report.name == "resources"
+        assert any(f.check == "resources.topology" for f in report.findings)
+        assert any(f.check == "resources.pools" for f in report.findings)
+        assert worst(report.findings) == Severity.OK
+
+    def test_manager_unavailable_degrades_to_info(self, monkeypatch):
+        import domain.infrastructure._internal.resource_manager as rm_mod
+
+        monkeypatch.setattr(
+            rm_mod,
+            "get_resource_manager",
+            lambda mode="balanced": (_ for _ in ()).throw(ImportError("no rm")),
+        )
+        report = self._run(monkeypatch, rm=None)
+        assert any(f.check == "resources.manager.unavailable" for f in report.findings)
+        assert report.ok is True
+
+
+class TestWatchdogProbe:
+    def _run(self, monkeypatch, wd=None):
+        from domain.core._internal.mole.probes import watchdog as watchdog_probe
+
+        if wd is not None:
+            monkeypatch.setattr(
+                "domain.infrastructure._internal.watchdog.get_watchdog",
+                lambda: wd,
+            )
+        return watchdog_probe.run_probe()
+
+    def test_watchdog_running_is_ok(self, monkeypatch):
+        report = self._run(monkeypatch, wd=_FakeWatchdog(running=True, consecutive=0))
+        assert any(
+            f.check == "watchdog.status" and f.severity == Severity.OK for f in report.findings
+        )
+        assert worst(report.findings) == Severity.OK
+
+    def test_watchdog_stopped_is_info(self, monkeypatch):
+        report = self._run(monkeypatch, wd=_FakeWatchdog(running=False))
+        assert any(
+            f.check == "watchdog.status" and f.severity == Severity.INFO for f in report.findings
+        )
+
+    def test_watchdog_failures_warn(self, monkeypatch):
+        report = self._run(monkeypatch, wd=_FakeWatchdog(running=True, consecutive=3))
+        assert any(
+            f.check == "watchdog.failures" and f.severity == Severity.WARN for f in report.findings
+        )
+
+
+class TestKvCacheProbe:
+    def _run(self, monkeypatch):
+        from domain.core._internal.mole.probes import kv_cache as kv_cache_probe
+
+        return kv_cache_probe.run_probe()
+
+    def test_kv_cache_available(self, monkeypatch):
+        report = self._run(monkeypatch)
+        assert report.ok is True
+        assert report.name == "kv_cache"
+        assert any(
+            f.check == "kv_cache.available" and f.severity == Severity.OK for f in report.findings
+        )
+        assert worst(report.findings) == Severity.OK

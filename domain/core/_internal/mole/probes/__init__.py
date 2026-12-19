@@ -30,11 +30,27 @@ class ProbeResult:
 
 # Submodules resolve ProbeResult from this package at module scope, so
 # they may only be imported after the dataclass above exists.
-from . import benchmarks, gates, http, journey, sse, system, training  # noqa: E402
+from . import (  # noqa: E402
+    benchmarks,
+    gates,
+    http,
+    inference,
+    journey,
+    kv_cache,
+    memory,
+    resources,
+    sse,
+    system,
+    watchdog,
+)
 
 PROBES: list[dict] = [
     {"name": "system", "run": system.run_probe},
-    {"name": "training", "run": training.run_probe},
+    {"name": "inference", "run": inference.run_probe},
+    {"name": "memory", "run": memory.run_probe},
+    {"name": "resources", "run": resources.run_probe},
+    {"name": "watchdog", "run": watchdog.run_probe},
+    {"name": "kv_cache", "run": kv_cache.run_probe},
     {"name": "gates", "run": gates.run_probe},
     {"name": "benchmarks", "run": benchmarks.run_probe},
     {"name": "http", "run": http.run_probe},

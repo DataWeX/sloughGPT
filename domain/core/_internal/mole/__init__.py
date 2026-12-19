@@ -19,15 +19,20 @@ probe seams integrating the core components (journeys, api, inference,
 training, system).
 
 Probe seams:
-    system    host thermal, load, uptime (environmental seam)
-    training  TrainingMonitor alerts + TrainingExecutor job lifecycle
-              (every training job, not just self-train)
-    gates     newest suite*.out vs the known drift baseline (local files)
-    benchmarks stored benchmark records vs thresholds — the verdict comes
+    system      host thermal, load, uptime (environmental seam)
+    inference   model registry + model servers (ready/degraded/error,
+                error rates, circuit-breaker state, queue depth)
+    memory      memory pressure monitor (pressure level, cleanups,
+                loads blocked, idle releases, GC forced)
+    resources   resource manager / CPU topology (thread counts, pool sizes)
+    watchdog    health watchdog (running, consecutive failures)
+    kv_cache    KV cache layer (paged K/V storage, session prefix cache)
+    gates       newest suite*.out vs the known drift baseline (local files)
+    benchmarks  stored benchmark records vs thresholds — the verdict comes
                 from scripts/benchmark_results.py itself (local files)
-    http      API self-diagnosis surface (/health, /errors/*)
-    sse       /health/stream — payload-size + cadence watchdog
-    journey   UX sweep report (journeys) — report-only unless swept
+    http        API self-diagnosis surface (/health, /errors/*)
+    sse         /health/stream — payload-size + cadence watchdog
+    journey     UX sweep report (journeys) — report-only unless swept
 
 The journey runner freezes ``SLO_WEB_URL``/``SLO_API_URL`` at *import*
 time with a stale ``:5175`` web default; this package sets
@@ -139,7 +144,8 @@ def run_mole(
         run_sweep: run the browser journey sweep (default: read the
             existing journey report file only).
         window_s: SSE observation window in seconds.
-        skip: probe names to skip (``system``, ``training``, ``gates``, ``benchmarks``,
+        skip: probe names to skip (``system``, ``inference``, ``memory``, ``resources``,
+            ``watchdog``, ``kv_cache``, ``gates``, ``benchmarks``,
             ``http``, ``sse``, ``journey``).
         report_path: report destination (default ``$SLO_DOCTOR_REPORT`` or
             ``~/.cache/slog-doctor/findings-report.json``).
