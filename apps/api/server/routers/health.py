@@ -26,6 +26,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncGenerator
+from dataclasses import asdict
 from typing import Any
 
 from controllers.health import get_health_controller
@@ -842,6 +843,18 @@ class HealthRouter:
             }
         data["response_cache"] = _response_cache_snapshot()
         data["kv_prefix_cache"] = _prefix_cache_snapshot()
+
+        # Unified stack state — every surface (server, training, turbo,
+        # metacognitive, soul, shell, kv_cache, qualia, config, entity repos,
+        # sequence, system), owned by infrastructure and read-only. Additive
+        # and degradable: a capture failure never breaks the summary.
+        try:
+            from domain.infrastructure import get_state_capture
+
+            data["state"] = asdict(get_state_capture().capture(run_mole=False))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.debug("Unified state capture unavailable for /health/summary: %s", exc)
+
         return success_response(data=data)
 
     def _build_health_snapshot(self, ctrl) -> dict:

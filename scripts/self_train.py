@@ -14,11 +14,11 @@ load_experience_pairs() already reads.
 
 Central stack state is captured and recorded by the StateCapture
 infrastructure (domain.infrastructure._internal.state_capture) — owned by
-infrastructure, read-only by construction. Self-training consumes recorded
-snapshots and converts each surface (model, inference, health, training,
-system) into a (state_description → assessment) training pair, so the
-model learns to recognize live stack conditions rather than reacting only
-to chat/feedback which are immaterial signal.
+infrastructure, read-only by construction. Self-training consumes the
+single unified :class:`State` snapshot and converts each surface into a
+(state_description → assessment) training pair, so the model learns to
+recognize live stack conditions rather than reacting only to chat/feedback
+which are immaterial signal.
 
 No fourth loop — uses the single SloughGPTTrainer via the experience seam.
 """
@@ -36,7 +36,7 @@ sys.path.insert(0, str(_REPO_ROOT / "packages" / "core-py"))
 
 from domain.core._internal.mole import Finding, MoleReport, run_mole
 from domain.infrastructure._internal.state_capture import (
-    StackState,
+    State,
     get_state_capture,
 )
 from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerConfig
@@ -114,18 +114,20 @@ def _collect_mole_pairs(report: MoleReport) -> list[dict]:
     return pairs
 
 
-def _stack_state_to_pairs(state: StackState) -> list[dict]:
-    """Convert a recorded StackState snapshot into training pairs.
+def _state_to_pairs(state: State) -> list[dict]:
+    """Convert a single unified State snapshot into training pairs.
 
-    Each stack surface becomes one (state_description → assessment) pair,
-    so the model learns to recognize live conditions and respond with the
-    appropriate assessment/remediation rather than treating chat/feedback as
-    the only signal.
+    Each surface of the single State object becomes one
+    (state_description → assessment) pair, so the model learns to
+    recognize live stack conditions and respond with the appropriate
+    assessment/remediation rather than treating chat/feedback as the only
+    signal.
     """
     pairs: list[dict] = []
 
-    # ── Model surface pair ──
-    model = state.model or {}
+    # ── Server surface pair ──
+    server = state.server or {}
+    model = server.get("model", {}) or {}
     loaded = bool(model.get("loaded"))
     model_type = model.get("model_type") or "unknown"
     provider = model.get("provider") or "unknown"
@@ -162,7 +164,7 @@ def _stack_state_to_pairs(state: StackState) -> list[dict]:
     )
 
     # ── Inference surface pair ──
-    inf = state.inference or {}
+    inf = server.get("inference", {}) or {}
     inf_count = inf.get("inference_count", 0)
     tps = inf.get("tokens_per_second", 0.0)
     avg_lat = inf.get("avg_latency_ms", 0.0)
@@ -206,7 +208,7 @@ def _stack_state_to_pairs(state: StackState) -> list[dict]:
     )
 
     # ── Health surface pair ──
-    health = state.health or {}
+    health = server.get("health", {}) or {}
     score = health.get("score", 0)
     status = str(health.get("status", "unknown"))
     summary = health.get("summary", "") or ""
@@ -326,6 +328,217 @@ def _stack_state_to_pairs(state: StackState) -> list[dict]:
         }
     )
 
+    # ── Turbo surface pair ──
+    turbo = state.turbo or {}
+    turbo_status = str(turbo.get("status", "idle"))
+    turbo_job = turbo.get("job_id") or "none"
+    turbo_progress = turbo.get("progress", 0.0)
+    turbo_loss = turbo.get("loss")
+
+    user_msg = (
+        f"Turbo training state: status={turbo_status}, job={turbo_job}, "
+        f"progress={turbo_progress:.1%}, loss={turbo_loss}."
+    )
+    if turbo_status == "running":
+        corrected = (
+            "Turbo training is active. Monitor progress and loss; expect "
+            "checkpoints at the configured interval."
+        )
+    elif turbo_status == "error":
+        corrected = (
+            "Turbo training errored — inspect the error detail and "
+            "restart the job if appropriate."
+        )
+    elif turbo_status == "complete":
+        corrected = (
+            "Turbo training completed. Review results and promote the "
+            "checkpoint if quality meets the bar."
+        )
+    else:
+        corrected = (
+            "Turbo training is idle. No job is currently running."
+        )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Soul surface pair ──
+    soul = state.soul or {}
+    soul_schema = soul.get("schema_version", 0)
+    soul_key = soul.get("key", "none")
+
+    user_msg = (
+        f"Soul state: key={soul_key}, schema_version={soul_schema}."
+    )
+    if soul_key and soul_key != "none":
+        corrected = (
+            "Soul state is persisted — the quantum cognitive engine has "
+            "durable state available for hydration."
+        )
+    else:
+        corrected = (
+            "No soul state is persisted — the quantum cognitive engine "
+            "starts from a null state on next boot."
+        )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Shell surface pair ──
+    shell = state.shell or {}
+    shell_history_count = len(shell.get("history", []) or [])
+    shell_alias_count = len(shell.get("aliases", {}) or {})
+    shell_env_count = len(shell.get("env", {}) or {})
+    shell_first_run = bool(shell.get("first_run", True))
+
+    user_msg = (
+        f"Shell state: {shell_history_count} history entries, "
+        f"{shell_alias_count} aliases, {shell_env_count} env vars, "
+        f"first_run={shell_first_run}."
+    )
+    corrected = (
+        f"Shell state captured — {shell_history_count} commands in "
+        f"history, {shell_alias_count} aliases defined."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── KV cache surface pair ──
+    kv = state.kv_cache or {}
+    kv_layers = kv.get("n_layers", 0)
+    kv_sessions = kv.get("session_count", 0)
+
+    user_msg = (
+        f"KV cache state: {kv_layers} layers, {kv_sessions} active sessions."
+    )
+    corrected = (
+        f"KV cache has {kv_layers} layer(s) with {kv_sessions} session(s) — "
+        f"prefix caching is {'active' if kv_sessions > 0 else 'idle'}."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Qualia surface pair ──
+    qualia = state.qualia or {}
+    qualia_valence = qualia.get("valence", 0.0)
+    qualia_arousal = qualia.get("arousal", 0.0)
+    qualia_novelty = qualia.get("novelty", 0.0)
+
+    user_msg = (
+        f"Qualia state: valence={qualia_valence}, arousal={qualia_arousal}, "
+        f"novelty={qualia_novelty}."
+    )
+    corrected = (
+        "Experiential qualia captured — the model's current affect state "
+        "is reflected in valence, arousal, and novelty."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Config surface pair ──
+    config = state.config or {}
+    config_model = config.get("model", {}) or {}
+    config_server = config.get("server", {}) or {}
+
+    user_msg = (
+        f"Config state: model={config_model.get('name', 'unknown')}, "
+        f"server={config_server.get('host', 'unknown')}:{config_server.get('port', '?')}."
+    )
+    corrected = (
+        "Application configuration captured — model and server settings "
+        "are reflected in the current AppConfig."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Entity repositories surface pair ──
+    repos = state.entity_repos or {}
+    fact_count = repos.get("fact_count", 0)
+    topic_count = len(repos.get("topics", []) or [])
+    feed_count = repos.get("feed_count", 0)
+
+    user_msg = (
+        f"Entity repositories: {fact_count} facts across {topic_count} "
+        f"topics, {feed_count} feeds."
+    )
+    corrected = (
+        f"Knowledge repository captured — {fact_count} facts, {topic_count} "
+        f"topics, {feed_count} feeds available for training context."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
+    # ── Sequence surface pair ──
+    seq = state.sequence or {}
+    seq_phase = str(seq.get("current_phase", "idle"))
+    seq_phase_results = seq.get("phase_results", 0)
+    seq_is_running = bool(seq.get("is_running", False))
+
+    user_msg = (
+        f"Training sequence state: phase={seq_phase}, "
+        f"results={seq_phase_results}, running={seq_is_running}."
+    )
+    corrected = (
+        f"Training sequence is {'active' if seq_is_running else 'idle'} "
+        f"at phase {seq_phase} with {seq_phase_results} result(s)."
+    )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
     return pairs
 
 
@@ -401,7 +614,7 @@ def self_train(
     # Deduplicate by ts (the freshly recorded state is the newest and may
     # already be present if the watch loop recorded it on the same tick).
     seen_ts: set[float] = set()
-    unique_states: list[StackState] = []
+    unique_states: list[State] = []
     for s in recent_states:
         if s.ts not in seen_ts:
             seen_ts.add(s.ts)
@@ -409,7 +622,7 @@ def self_train(
 
     state_pairs: list[dict] = []
     for s in unique_states:
-        state_pairs.extend(_stack_state_to_pairs(s))
+        state_pairs.extend(_state_to_pairs(s))
 
     all_pairs = mole_pairs + state_pairs
     if all_pairs:
