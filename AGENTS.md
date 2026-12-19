@@ -64,6 +64,7 @@
 - **Agent sync** (`docs/AGENT_SYNC.md`) — read it first: what has landed across sessions, what is in flight, how to push your own changes; update it when you push. Local `main` must equal `origin/main` (enforced by `scripts/check-main-sync.sh`).
 - **Lane claims** (`grib claim add|list|release`) — read alongside the queue: which session owns which worktree/card right now, in the canonical store (`~/.config/kanban/claims.jsonl`, never a repo file). Claim your card at start, refresh on queue reads (120-min heartbeat expiry — a crashed session never blocks a lane), release on close. `git status` cannot see clean-but-owned checkouts or mid-task branch switches; claims can. Assignee fills only when empty. Advisory: `scripts/check_lane_claims.py` warns when your dirty paths match another session's active claim.
 - **Product docs** (`docs/PRODUCT_ENGINEERING.md`) are the source of truth for what to build. Reference before creating new features, routers, or pages. User flows in `docs/UX_FLOWS.md`, persona in `docs/USER_PERSONA.md`.
+- **Code style** (`docs/STYLE_GUIDE.md`) — PEP 8-based naming, formatting, imports, types, docstrings, errors, and the pre-push checklist. Read before writing or editing Python; `ruff check`/`ruff format` are the hard gates, `tests/test_code_hygiene.py` catches what ruff does not.
 
 ## Execution Philosophy (sync core, async seam)
 
