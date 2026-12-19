@@ -9,6 +9,15 @@ their meaning here (data filtering, search indexes, dedup, gap detection).
 from __future__ import annotations
 
 from domain.knowledge._internal.data_filter import DataFilter, get_data_filter
+from domain.knowledge._internal.knowledge_graph import (
+    EDGE_TYPES,
+    KGEdge,
+    KGNode,
+    KnowledgeGraph,
+    NODE_TYPES,
+    get_knowledge_graph,
+    reset_knowledge_graph,
+)
 from domain.knowledge._internal.knowledge_ops import (
     AutoCategorizer,
     BulkProcessor,
@@ -46,4 +55,12 @@ __all__ = [
     "DuplicateDetector",
     "FileIndex",
     "KnowledgeGapDetector",
+    # Graph (Obsidian-style)
+    "KGNode",
+    "KGEdge",
+    "KnowledgeGraph",
+    "get_knowledge_graph",
+    "reset_knowledge_graph",
+    "NODE_TYPES",
+    "EDGE_TYPES",
 ]
