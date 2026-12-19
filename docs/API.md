@@ -77,20 +77,23 @@ endpoint without a matching read-model consumer.
 ### Unified stack state (`StateCapture`)
 
 `domain/infrastructure/_internal/state_capture.py` owns **one unified `State` object**
-that captures a point-in-time snapshot of every stack surface — server/model/inference
-health, training, turbo, metacognitive, soul, shell, KV cache, qualia, config, entity
-repositories, sequence, and system — into a single frozen dataclass with 13 fields.
+that captures a point-in-time snapshot of every stack surface into a single frozen
+dataclass.
 
-`StateCapture` is a singleton with a ring buffer (max 50 snapshots). `capture()` reads
-every surface independently; each surface degrades to `{}` if its source is unavailable,
-so one dead surface never breaks capture. `record()` appends to the ring buffer;
-`snapshots(limit=10)` returns recent history; `latest()` returns the newest.
+`StateCapture` is a singleton with a ring buffer (max 50 snapshots):
 
-Capture is **read-only by construction** — it observes and records, never mutates the
-stack it observes. For app read endpoints (`/health/summary`, `/health/stream`),
-`capture(run_mole=False)` skips the Mole probe sweep entirely so a health poll never
-triggers a network probe. Mole runs only inside `self_train.py` and inside Mole's own
-watch cadence (`run_watch` records a `State` snapshot per tick).
+| Method | What it does |
+|--------|-------------|
+| `capture(run_mole=False)` | One-off `State` snapshot; `run_mole=False` skips the Mole probe sweep so health polls never trigger a network probe |
+| `record()` | Capture + append to ring buffer |
+| `snapshots(limit=10)` | Recent history, oldest first |
+| `latest()` | Newest snapshot, or `None` if never recorded |
+
+Each of the 12 data surfaces (server/model/inference health, training, turbo,
+metacognitive, soul, shell, KV cache, qualia, config, entity repositories, sequence,
+system) degrades independently to `{}` if its source is unavailable — one dead surface
+never breaks capture. Capture is **read-only by construction**: it observes and records,
+never mutates the stack.
 
 Access via the `domain.infrastructure` facade:
 
@@ -108,14 +111,58 @@ The `State` object is exposed to clients through:
 - **`GET /health/summary`** — includes `"state": <full State dict>` alongside score,
   status, and diagnoses. Additive and degradable: a capture failure never breaks the
   summary.
-- **`GET /health/stream`** (SSE) — each snapshot envelope includes `"state"`.
-  Built by `_build_health_snapshot` in `routers/health.py`.
+- **`GET /health/stream`** (SSE) — each snapshot envelope includes `"state"`. Built by
+  `_build_health_snapshot` in `routers/health.py`.
 
 Self-training (`scripts/self_train.py`) consumes the same `StateCapture`: it records a
-snapshot, reads `snapshots(limit=10)` (deduped by `ts`), and converts each of the 13
-surfaces into `(state_description → assessment)` training pairs, merged with Mole
-finding pairs, written to `data/feedback.jsonl`, then `SloughGPTTrainer(data_path="experience")`.
+snapshot, reads `snapshots(limit=10)` (deduped by `ts`), and converts each surface into
+`(state_description → assessment)` training pairs, merged with Mole finding pairs,
+written to `data/feedback.jsonl`, then `SloughGPTTrainer(data_path="experience")`.
 One loop, no fourth loop — infra owns capture; training is only a consumer.
+
+### Error objects and types
+
+The API has a unified error taxonomy in `domain/infrastructure/_internal/errors.py`.
+Every error is an `AppError` subclass with:
+
+| Attribute | Meaning |
+|-----------|---------|
+| `code` | Machine-readable `E_UPPER_CASE` identifier (e.g. `E_MODEL_OOM`) |
+| `message` | Developer-facing detail (never shown to users) |
+| `user_message` | End-user friendly string |
+| `recoverable` | Whether the operation can be retried |
+| `http_status` | HTTP status code for the response |
+| `details` | Debug payload (stripped in production responses) |
+| `cause` | Original exception for chaining |
+| `source` | Where the error originated (e.g. `"router.chat"`) |
+
+**`ErrorCode`** is a `StrEnum` with ~40 canonical codes (`E_INTERNAL`, `E_NOT_FOUND`,
+`E_AUTH_MISSING`, `E_MODEL_OOM`, `E_RATE_LIMITED`, `E_TIMEOUT`, etc.). **`ERROR_REGISTRY`**
+maps each code to `(class_name, http_status, recoverable, default_user_message)`.
+
+Concrete subclasses include `ModelError`, `ModelOOMError`, `ModelTimeoutError`,
+`ValidationError`, `NotFoundError`, `AuthError`, `ConflictError`, `TimeoutAppError`,
+`NotImplementedAppError`, `RecoverableError`, `FatalError`, `ConfigError`, `TaskError`.
+
+HTTP error responses use `error_response()` from `schemas.common` — the single source
+of truth for error body shape:
+
+```json
+{
+  "error": "human-readable message",
+  "code": "E_NOT_FOUND",
+  "details": { ... },
+  "correlation_id": "..."
+}
+```
+
+This is **flat** — not wrapped in the `status`/`data` success envelope. `raise_error()`
+raises by code; `classify_and_raise()` classifies raw Python exceptions into the best
+matching `AppError` subclass. `to_sse()` produces an SSE-compatible dict without stack
+traces or details.
+
+Error taxonomy (core-stable): `E_INFRA_STARTUP` (503), `E_NOT_FOUND` (404),
+`E_DOMAIN` (422/400), `E_AUTH` (401/403).
 
 ### SSE frame schema
 
