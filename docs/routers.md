@@ -387,6 +387,7 @@ Routes are split across focused sub-modules:
 | `GET`    | `/training/turbo/status`                | Turbo training status.         |
 | `GET`    | `/training/log`                         | Training log.                  |
 | `GET`    | `/training/stream`                      | SSE training stream.           |
+| `GET`    | `/training/job-events/stream`           | Subscribe-only job event stream (init snapshot + per-mutation frames, 10s heartbeats). |
 | `GET`    | `/training/from-sessions/cancel`        | Cancel session-based training. |
 | `GET`    | `/training/from-sessions-stream`        | SSE stream from sessions.      |
 | `GET`    | `/training/checkpoints`                 | List checkpoints.              |
