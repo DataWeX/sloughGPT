@@ -163,6 +163,16 @@ async def start_training(
     ``*.soul`` files saved on the server include ``stoi`` / ``itos`` / ``chars``
     for char-LM eval; see ``docs/policies/CONTRIBUTING.md`` (*Checkpoint vocabulary*).
     """
+    # Resolve the model through the ModelStack manifest when a stack file
+    # exists — a stacked base is explicit user intent and wins over the
+    # request's model. Absence of a stack file leaves today's behavior
+    # unchanged (config/CLI model resolution). Phase 1 of card 66bf07ef.
+    from domain.infrastructure.model_stack import ModelStack, STACK_PATH
+
+    _stack = ModelStack.load(STACK_PATH)
+    if _stack is not None and _stack.base.path.exists():
+        request.model = _stack.base.model_id
+
     # Resume first, before the corpus pre-flight and before any job exists:
     # a bad checkpoint name must fail the request, not the job (card 20261120_124701).
     resume_bundle = _resolve_start_resume(request.checkpoint_name)

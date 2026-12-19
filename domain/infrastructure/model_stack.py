@@ -75,6 +75,10 @@ class ModelStack:
         except Exception as e:
             logger.debug("ModelStack auto-save %s: %s", self._auto_save_path, e)
 
+    def _persist_if_configured(self) -> None:
+        if self._auto_save_path is not None:
+            self._persist()
+
     # ── Layers ────────────────────────────────────────────────────────
     def push(self, layer: StackLayer) -> None:
         if layer.name in self._by_name:
@@ -83,6 +87,7 @@ class ModelStack:
             logger.warning("Stack layer path missing: %s", layer.path)
         self._layers.append(layer)
         self._by_name[layer.name] = layer
+        self._persist_if_configured()
 
     def replace(self, layer: StackLayer) -> None:
         if layer.name in self._by_name:
@@ -91,12 +96,14 @@ class ModelStack:
         else:
             self._layers.append(layer)
         self._by_name[layer.name] = layer
+        self._persist_if_configured()
 
     def remove(self, name: str) -> bool:
         if name not in self._by_name:
             return False
         self._layers = [l for l in self._layers if l.name != name]
         del self._by_name[name]
+        self._persist_if_configured()
         return True
 
     def clear(self, kind: str | None = None) -> int:
@@ -107,6 +114,7 @@ class ModelStack:
         else:
             self._layers = [l for l in self._layers if l.kind != kind]
             self._by_name = {l.name: l for l in self._layers}
+        self._persist_if_configured()
         return before - len(self._layers)
 
     def layers(self, kind: str | None = None, workspace_id: str | None = None) -> list[StackLayer]:
@@ -181,3 +189,27 @@ class ModelStack:
         except Exception as e:
             logger.warning("ModelStack load %s: %s", path, e)
             return None
+
+    @classmethod
+    def load_or_create(
+        cls, path: Path, base: ModelBase | None = None
+    ) -> "ModelStack":
+        """Load the stack from disk if it exists; otherwise create a new one.
+
+        Never falls back to a dummy base — if no stack file exists and no real
+        base is supplied, raise. A stack file existing is explicit user intent
+        and wins; absence means today's behavior (config/CLI) is unchanged.
+        """
+        loaded = cls.load(path)
+        if loaded is not None:
+            stack = cls(loaded.base, auto_save_path=path)
+            for layer in loaded._layers:
+                stack._layers.append(layer)
+                stack._by_name[layer.name] = layer
+            return stack
+        if base is None:
+            raise ValueError(
+                f"No ModelStack at {path} and no base model supplied — "
+                "refusing to create a dummy stack. Set a base via set_base first."
+            )
+        return cls(base, auto_save_path=path)

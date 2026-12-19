@@ -7,23 +7,34 @@ from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
 from schemas.common import classify_and_raise, endpoint, raise_error, success_response
 
-from domain.infrastructure.model_stack import ModelBase, ModelStack, StackLayer
+from domain.infrastructure.model_stack import (
+    ModelBase,
+    ModelStack,
+    STACK_PATH,
+    StackLayer,
+)
 from domain.training import get_cache_root
 
 logger = logging.getLogger(__name__)
 
-# In-memory singleton per process (persist optionally via file)
+# In-memory singleton per process; persisted to STACK_PATH.
 _stack: ModelStack | None = None
 
 
-def _get_stack() -> ModelStack:
+def _get_stack() -> ModelStack | None:
+    """Return the in-memory stack, loading from disk on first access.
+
+    Never creates a dummy base — a stack file existing is explicit user
+    intent; absence means no stack has been configured yet.
+    """
     global _stack
     if _stack is None:
-        # Default base: first model in cache or dummy
-        cache_models = Path.home() / ".cache" / "sloughgpt" / "models"
-        dummy = ModelBase(model_id="base", path=cache_models / "base.soul")
-        _stack = ModelStack(dummy)
+        _stack = ModelStack.load(STACK_PATH)
     return _stack
+
+
+def _empty_stack_dict() -> dict:
+    return {"base": None, "layers": []}
 
 
 class ModelStackRouter:
@@ -42,6 +53,8 @@ class ModelStackRouter:
     async def get_stack(self) -> dict:
         try:
             stack = _get_stack()
+            if stack is None:
+                return success_response(data=_empty_stack_dict())
             return success_response(data=stack.to_dict())
         except Exception as e:
             classify_and_raise(e, source="model_stack.get_stack")
@@ -61,8 +74,9 @@ class ModelStackRouter:
             base = ModelBase(model_id=model_id, path=path, sha256=payload.get("sha256"))
             global _stack
             # Preserve existing layers when swapping base
-            layers = _get_stack()._layers if _stack else []
-            _stack = ModelStack(base)
+            existing = _get_stack()
+            layers = existing._layers if existing else []
+            _stack = ModelStack.load_or_create(STACK_PATH, base)
             for l in layers:
                 try:
                     _stack.push(l)
@@ -89,6 +103,13 @@ class ModelStackRouter:
                     status_code=422,
                     details={"missing": missing},
                 )
+            stack = _get_stack()
+            if stack is None:
+                raise_error(
+                    "No base model set — call POST /model-stack/base first",
+                    "E_PRECONDITION",
+                    status_code=422,
+                )
             kind = payload.get("kind", "knowledge")
             name = payload["name"]
             path = Path(payload["path"])
@@ -100,25 +121,35 @@ class ModelStackRouter:
             layer = StackLayer(
                 kind=kind, name=name, path=path, workspace_id=payload.get("workspace_id", "")
             )
-            _get_stack().push(layer)
-            return success_response(data=_get_stack().to_dict())
+            stack.push(layer)
+            return success_response(data=stack.to_dict())
         except Exception as e:
             classify_and_raise(e, source="model_stack.push_layer")
 
     @endpoint("model_stack.remove_layer")
     async def remove_layer(self, name: str) -> dict:
         try:
-            ok = _get_stack().remove(name)
-            return success_response(data={"removed": ok, "stack": _get_stack().to_dict()})
+            stack = _get_stack()
+            if stack is None:
+                return success_response(
+                    data={"removed": False, "stack": _empty_stack_dict()}
+                )
+            ok = stack.remove(name)
+            return success_response(data={"removed": ok, "stack": stack.to_dict()})
         except Exception as e:
             classify_and_raise(e, source="model_stack.remove_layer")
 
     @endpoint("model_stack.clear_layers")
     async def clear_layers(self, payload: dict | None = None) -> dict:
         try:
+            stack = _get_stack()
+            if stack is None:
+                return success_response(
+                    data={"cleared": 0, "stack": _empty_stack_dict()}
+                )
             kind = (payload or {}).get("kind")
-            n = _get_stack().clear(kind)
-            return success_response(data={"cleared": n, "stack": _get_stack().to_dict()})
+            n = stack.clear(kind)
+            return success_response(data={"cleared": n, "stack": stack.to_dict()})
         except Exception as e:
             classify_and_raise(e, source="model_stack.clear_layers")
 
