@@ -436,7 +436,6 @@ SPEC_LORA_FINETUNE = ToolSpec(
     name="training.lora.finetune",
     description="LoRA fine-tuning on .slnc models using SloNet numpy autograd (no PyTorch).",
     parameters=params_from_model(LoraFinetuneRequest),
-    execute=start_lora_finetune,
     idempotent=False,
     auth_scope="authenticated",
     version="1",
@@ -446,7 +445,6 @@ SPEC_LOAD_ADAPTER = ToolSpec(
     name="training.lora.load_adapter",
     description="Load a LoRA adapter into the currently running model for inference.",
     parameters=params_from_model(LoadAdapterRequest),
-    execute=load_adapter,
     idempotent=False,
     version="1",
 )
@@ -455,7 +453,6 @@ SPEC_UNLOAD_ADAPTER = ToolSpec(
     name="training.lora.unload_adapter",
     description="Unload the active LoRA adapter, reverting to base weights.",
     parameters=[],
-    execute=unload_adapter,
     idempotent=False,
     version="1",
 )

@@ -223,7 +223,6 @@ SPEC_TURBO_STATUS = ToolSpec(
     name="training.turbo.status",
     description="",
     parameters=[],
-    execute=get_turbo_status,
     idempotent=True,
     version="1",
 )
@@ -232,7 +231,6 @@ SPEC_FROM_SESSIONS = ToolSpec(
     name="training.turbo.from_sessions",
     description="Start from-sessions training.",
     parameters=params_from_model(FromSessionsRequest),
-    execute=start_from_sessions_unified,
     idempotent=False,
     version="1",
 )
@@ -241,7 +239,6 @@ SPEC_TURBO_START = ToolSpec(
     name="training.turbo.start",
     description="Start turbo training.",
     parameters=params_from_model(TurboStartRequest),
-    execute=start_turbo_training_unified,
     idempotent=False,
     version="1",
 )

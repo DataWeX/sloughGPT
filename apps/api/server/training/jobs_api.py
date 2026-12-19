@@ -377,7 +377,6 @@ SPEC_LIST = ToolSpec(
         "Filters by user_id when auth is enabled."
     ),
     parameters=[],
-    execute=list_training_jobs,
     idempotent=True,
     auth_scope="authenticated",
     version="1",
@@ -387,7 +386,6 @@ SPEC_GET = ToolSpec(
     name="training.jobs.get",
     description="Get one training job by id with plain-language status.",
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=get_training_job,
     idempotent=True,
     version="1",
 )
@@ -396,7 +394,6 @@ SPEC_STOP = ToolSpec(
     name="training.jobs.stop",
     description="Stop a specific training job by id.",
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=stop_training_job,
     idempotent=False,
     version="1",
 )
@@ -405,7 +402,6 @@ SPEC_SUMMARY = ToolSpec(
     name="training.jobs.summary",
     description="Plain-language summary of a training job.",
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=get_training_summary,
     idempotent=True,
     version="1",
 )
@@ -414,7 +410,6 @@ SPEC_DELETE = ToolSpec(
     name="training.jobs.delete",
     description="Delete a training job and optionally its checkpoint files.",
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=delete_training_job,
     idempotent=False,
     auth_scope="authenticated",
     version="1",
@@ -426,7 +421,6 @@ SPEC_PURGE = ToolSpec(
     parameters=[
         ToolParam("status", "string", "Only purge jobs in this terminal status"),
     ],
-    execute=purge_training_jobs,
     idempotent=False,
     auth_scope="authenticated",
     version="1",
@@ -436,7 +430,6 @@ SPEC_EXPORT = ToolSpec(
     name="training.jobs.export",
     description="Export a completed training job's checkpoint file.",
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=export_training_job,
     idempotent=True,
     version="1",
 )
@@ -445,7 +438,6 @@ SPEC_EXPORT_TEXT = ToolSpec(
     name="training.jobs.export_text",
     description="Export feedback conversation pairs with a minimum quality threshold.",
     parameters=params_from_model(ExportTextRequest),
-    execute=export_feedback_pairs,
     idempotent=False,
     version="1",
 )

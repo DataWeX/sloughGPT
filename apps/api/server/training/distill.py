@@ -487,7 +487,6 @@ SPEC_DISTILL = ToolSpec(
     name="training.distill.start",
     description="Knowledge distillation: teach a compact SloNet LSTM student from a teacher HF model.",
     parameters=params_from_model(DistillStartRequest),
-    execute=start_distillation,
     auth_scope="authenticated",
     idempotent=False,
     result={

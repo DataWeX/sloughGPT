@@ -270,7 +270,6 @@ SPEC_FROM_FEEDBACK = ToolSpec(
     name="training.feedback.from_feedback",
     description="Train a model from collected feedback data.",
     parameters=params_from_model(FromFeedbackRequest),
-    execute=train_from_feedback,
     idempotent=False,
     auth_scope="authenticated",
     version="1",

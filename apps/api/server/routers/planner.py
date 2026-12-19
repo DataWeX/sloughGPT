@@ -30,10 +30,10 @@ from typing import Any
 from fastapi.responses import JSONResponse
 from grib import config as grib_config
 from grib.store import PlannerStore
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 PREFIX = "/api/planner"
 
@@ -254,32 +254,27 @@ async def sync_notes() -> dict[str, Any]:
 # no-op, so today's behaviour is unchanged; when it is on, the web client
 # already sends the bearer token through ``http-client``.
 
-BOARD_GET = ToolSpec(
-    name="planner.board.get",
-    description="Read the planner board (columns + cards) from the journal store.",
     parameters=[],
-    execute=get_board,
     auth_scope="public",
     idempotent=True,
     version="1",
     result={"type": "object", "properties": {"board": {"type": "object"}}},
 )
 
-BOARD_MOVE = ToolSpec(
+BOARD_MOVE = RouteCapability(
     name="planner.board.move",
     description="Move a card to another board column.",
     parameters=[
         ToolParam("card_id", "string", "Card id (or unique prefix).", required=True),
         ToolParam("column", "string", "Destination column name.", required=True),
     ],
-    execute=move_card,
     auth_scope="authenticated",
     idempotent=False,
     version="1",
     result={"type": "object", "properties": {"card": {"type": "object"}}},
 )
 
-BOARD_TRANSITION = ToolSpec(
+BOARD_TRANSITION = RouteCapability(
     name="planner.board.transition",
     description="Engine-validated card transition with WIP enforcement and event log.",
     parameters=[
@@ -288,14 +283,13 @@ BOARD_TRANSITION = ToolSpec(
         ToolParam("actor", "string", "Who initiated the move.", required=False),
         ToolParam("force", "boolean", "Admin override of the WIP limit.", required=False),
     ],
-    execute=transition_card,
     auth_scope="authenticated",
     idempotent=False,
     version="1",
     result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
 )
 
-NOTES_LIST = ToolSpec(
+NOTES_LIST = RouteCapability(
     name="planner.notes.list",
     description="List journal notes, optionally filtered by tag/status or a text query.",
     parameters=[
@@ -304,14 +298,13 @@ NOTES_LIST = ToolSpec(
         ToolParam("query", "string", "Substring match over title/body/tags."),
         ToolParam("limit", "integer", "Maximum notes to return (default 500)."),
     ],
-    execute=list_notes,
     auth_scope="public",
     idempotent=True,
     version="1",
     result={"type": "object", "properties": {"notes": {"type": "array"}}},
 )
 
-NOTES_CREATE = ToolSpec(
+NOTES_CREATE = RouteCapability(
     name="planner.notes.create",
     description="Create a journal note.",
     parameters=[
@@ -323,25 +316,23 @@ NOTES_CREATE = ToolSpec(
         ToolParam("gh", "string", "GitHub issue/PR reference."),
         ToolParam("assignee", "string", "Assignee session or person."),
     ],
-    execute=create_note,
     auth_scope="authenticated",
     idempotent=False,
     version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
-NOTES_GET = ToolSpec(
+NOTES_GET = RouteCapability(
     name="planner.notes.get",
     description="Read one journal note by id (or unique prefix).",
     parameters=[ToolParam("note_id", "string", "Note id.", required=True)],
-    execute=get_note,
     auth_scope="public",
     idempotent=True,
     version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
-NOTES_UPDATE = ToolSpec(
+NOTES_UPDATE = RouteCapability(
     name="planner.notes.update",
     description="Update fields on a journal note (partial).",
     parameters=[
@@ -354,29 +345,26 @@ NOTES_UPDATE = ToolSpec(
         ToolParam("gh", "string", "New GitHub reference."),
         ToolParam("assignee", "string", "New assignee."),
     ],
-    execute=update_note,
     auth_scope="authenticated",
     idempotent=True,
     version="1",
     result={"type": "object", "properties": {"note": {"type": "object"}}},
 )
 
-NOTES_DELETE = ToolSpec(
+NOTES_DELETE = RouteCapability(
     name="planner.notes.delete",
     description="Delete a journal note.",
     parameters=[ToolParam("note_id", "string", "Note id.", required=True)],
-    execute=delete_note,
     auth_scope="authenticated",
     idempotent=True,
     version="1",
     result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
 )
 
-SYNC = ToolSpec(
+SYNC = RouteCapability(
     name="planner.sync",
     description="Reconcile notes ↔ board (additive; never prunes).",
     parameters=[],
-    execute=sync_notes,
     auth_scope="authenticated",
     idempotent=False,
     version="1",

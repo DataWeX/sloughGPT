@@ -605,7 +605,6 @@ SPEC_START = ToolSpec(
     name="training.start",
     description="Start a tracked training job (web UI).",
     parameters=params_from_model(TrainingRequest),
-    execute=start_training,
     auth_scope="authenticated",
     idempotent=False,
     result={

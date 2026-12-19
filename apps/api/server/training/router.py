@@ -32,10 +32,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.shared import find_repo_root
 
 from .control import router as control_router
@@ -1030,220 +1030,199 @@ async def training_monitor_resources():
 # docstrings (the expression FastAPI itself used); summaries are pinned to
 # the captured hand-built values.
 
-SPEC_FINETUNED_LIST = ToolSpec(
+SPEC_FINETUNED_LIST = RouteCapability(
     name="training.finetuned.list",
     description=inspect.cleandoc(list_finetuned_models.__doc__ or ""),
     parameters=[],
-    execute=list_finetuned_models,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_FINETUNED_LOAD = ToolSpec(
+SPEC_FINETUNED_LOAD = RouteCapability(
     name="training.finetuned.load",
     description=inspect.cleandoc(load_finetuned_model.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=load_finetuned_model,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_FINETUNED_DELETE = ToolSpec(
+SPEC_FINETUNED_DELETE = RouteCapability(
     name="training.finetuned.delete",
     description=inspect.cleandoc(delete_finetuned_model.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=delete_finetuned_model,
     auth_scope="authenticated",
     idempotent=False,
     version="1",
 )
 
-SPEC_RECOVERY_CHECK = ToolSpec(
+SPEC_RECOVERY_CHECK = RouteCapability(
     name="training.recovery.check",
     description=inspect.cleandoc(check_crashed_jobs.__doc__ or ""),
     parameters=[ToolParam("timeout_seconds", "integer", "", False)],
-    execute=check_crashed_jobs,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_RECOVERY_RECOVERABLE = ToolSpec(
+SPEC_RECOVERY_RECOVERABLE = RouteCapability(
     name="training.recovery.recoverable",
     description=inspect.cleandoc(get_recoverable_jobs.__doc__ or ""),
     parameters=[],
-    execute=get_recoverable_jobs,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_RECOVERY_EVENTS = ToolSpec(
+SPEC_RECOVERY_EVENTS = RouteCapability(
     name="training.recovery.events",
     description=inspect.cleandoc(get_recovery_events.__doc__ or ""),
     parameters=[],
-    execute=get_recovery_events,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_RECOVERY_RECOVER = ToolSpec(
+SPEC_RECOVERY_RECOVER = RouteCapability(
     name="training.recovery.recover",
     description=inspect.cleandoc(recover_job.__doc__ or ""),
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=recover_job,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_RECOVERY_ABANDON = ToolSpec(
+SPEC_RECOVERY_ABANDON = RouteCapability(
     name="training.recovery.abandon",
     description=inspect.cleandoc(abandon_recovery.__doc__ or ""),
     parameters=[ToolParam("job_id", "string", "", True)],
-    execute=abandon_recovery,
     auth_scope="authenticated",
     idempotent=False,
     version="1",
 )
 
-SPEC_RECOVERY_STATS = ToolSpec(
+SPEC_RECOVERY_STATS = RouteCapability(
     name="training.recovery.stats",
     description=inspect.cleandoc(get_recovery_stats.__doc__ or ""),
     parameters=[],
-    execute=get_recovery_stats,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_LOG_GET = ToolSpec(
+SPEC_LOG_GET = RouteCapability(
     name="training.log.get",
     description=inspect.cleandoc(training_log.__doc__ or ""),
     parameters=[],
-    execute=training_log,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_STOP_ALL = ToolSpec(
+SPEC_STOP_ALL = RouteCapability(
     name="training.stop.all",
     description=inspect.cleandoc(training_stop.__doc__ or ""),
     parameters=[],
-    execute=training_stop,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_CHECKPOINTS_LIST = ToolSpec(
+SPEC_CHECKPOINTS_LIST = RouteCapability(
     name="training.checkpoints.list",
     description=inspect.cleandoc(training_list_checkpoints.__doc__ or ""),
     parameters=[],
-    execute=training_list_checkpoints,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_CHECKPOINTS_DELETE = ToolSpec(
+SPEC_CHECKPOINTS_DELETE = RouteCapability(
     name="training.checkpoints.delete",
     description=inspect.cleandoc(training_delete_checkpoint.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_delete_checkpoint,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_CHECKPOINTS_LOAD = ToolSpec(
+SPEC_CHECKPOINTS_LOAD = RouteCapability(
     name="training.checkpoints.load",
     description=inspect.cleandoc(training_load_checkpoint.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_load_checkpoint,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_CHECKPOINTS_DOWNLOAD = ToolSpec(
+SPEC_CHECKPOINTS_DOWNLOAD = RouteCapability(
     name="training.checkpoints.download",
     description=inspect.cleandoc(training_download_checkpoint.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_download_checkpoint,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_CHECKPOINTS_INFO = ToolSpec(
+SPEC_CHECKPOINTS_INFO = RouteCapability(
     name="training.checkpoints.info",
     description=inspect.cleandoc(training_checkpoint_info.__doc__ or ""),
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_checkpoint_info,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_METRICS_EXPORT = ToolSpec(
+SPEC_METRICS_EXPORT = RouteCapability(
     name="training.metrics.export",
     description=inspect.cleandoc(training_metrics_export.__doc__ or ""),
     parameters=[],
-    execute=training_metrics_export,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_FROM_SESSIONS_CANCEL = ToolSpec(
+SPEC_FROM_SESSIONS_CANCEL = RouteCapability(
     name="training.from_sessions.cancel",
     description=inspect.cleandoc(training_cancel_from_sessions.__doc__ or ""),
     parameters=[],
-    execute=training_cancel_from_sessions,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_STREAM_LIVE = ToolSpec(
+SPEC_STREAM_LIVE = RouteCapability(
     name="training.stream.live",
     description=inspect.cleandoc(training_stream.__doc__ or ""),
     parameters=[],
-    execute=training_stream,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_STREAM_FROM_SESSIONS = ToolSpec(
+SPEC_STREAM_FROM_SESSIONS = RouteCapability(
     name="training.stream.from_sessions",
     description=inspect.cleandoc(training_from_sessions_stream.__doc__ or ""),
     parameters=[],
-    execute=training_from_sessions_stream,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_RECOMMEND_GET = ToolSpec(
+SPEC_RECOMMEND_GET = RouteCapability(
     name="training.recommend.get",
     description=inspect.cleandoc(get_training_recommendation.__doc__ or ""),
     parameters=[
         ToolParam("dataset_path", "string", "", False),
         ToolParam("method", "string", "", False),
     ],
-    execute=get_training_recommendation,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_TRENDS_GET = ToolSpec(
+SPEC_TRENDS_GET = RouteCapability(
     name="training.trends.get",
     description=inspect.cleandoc(get_training_trends.__doc__ or ""),
     parameters=[
@@ -1251,60 +1230,54 @@ SPEC_TRENDS_GET = ToolSpec(
         ToolParam("dataset", "string", "", False),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=get_training_trends,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_MONITOR_STATUS = ToolSpec(
+SPEC_MONITOR_STATUS = RouteCapability(
     name="training.monitor.status",
     description=inspect.cleandoc(training_monitor_status.__doc__ or ""),
     parameters=[],
-    execute=training_monitor_status,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_MONITOR_ALERTS = ToolSpec(
+SPEC_MONITOR_ALERTS = RouteCapability(
     name="training.monitor.alerts",
     description=inspect.cleandoc(training_monitor_alerts.__doc__ or ""),
     parameters=[
         ToolParam("severity", "string", "", False),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=training_monitor_alerts,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_MONITOR_METRICS = ToolSpec(
+SPEC_MONITOR_METRICS = RouteCapability(
     name="training.monitor.metrics",
     description=inspect.cleandoc(training_monitor_metrics.__doc__ or ""),
     parameters=[ToolParam("limit", "integer", "", False)],
-    execute=training_monitor_metrics,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_MONITOR_RESET = ToolSpec(
+SPEC_MONITOR_RESET = RouteCapability(
     name="training.monitor.reset",
     description=inspect.cleandoc(training_monitor_reset.__doc__ or ""),
     parameters=[],
-    execute=training_monitor_reset,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_MONITOR_RESOURCES = ToolSpec(
+SPEC_MONITOR_RESOURCES = RouteCapability(
     name="training.monitor.resources",
     description=inspect.cleandoc(training_monitor_resources.__doc__ or ""),
     parameters=[],
-    execute=training_monitor_resources,
     auth_scope="public",
     idempotent=True,
     version="1",

@@ -173,7 +173,6 @@ SPEC_VISUAL = ToolSpec(
     name="training.visual.start",
     description="Start a vision-language model (VLM) fine-tune on a visual dataset.",
     parameters=params_from_model(VisualTrainRequest),
-    execute=start_visual_training,
     auth_scope="authenticated",
     idempotent=False,
     result={

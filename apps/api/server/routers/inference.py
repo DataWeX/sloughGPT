@@ -28,7 +28,7 @@ from fastapi import (
 from fastapi.responses import FileResponse, StreamingResponse
 from infrastructure.auth import require_auth_if_enabled
 from infrastructure.chat_response_cache import chunk_replay as _chunk_replay
-from infrastructure.contract import REGISTRY, RouteEntry
+from infrastructure.contract import REGISTRY, RouteCapability, RouteEntry
 from infrastructure.inference_metrics import count_tokens, record
 from infrastructure.sse_fallback import sse_error, sse_event, sse_token
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -39,7 +39,6 @@ from config import gen_config as _gen_config
 from domain.agents import (
     ToolParam,
     ToolRegistry,
-    ToolSpec,
     agentic_stream,
     get_agent_system,
     get_tool_registry,
@@ -3175,7 +3174,7 @@ router = _instance.router
 # ``Conversation``/``SessionMeta`` types from the generated artifact of this
 # descriptor (scripts/gen_ts_contracts.py), not from hand-written interfaces.
 
-SESSIONS_SPEC = ToolSpec(
+SESSIONS_SPEC = RouteCapability(
     name="chat.sessions.list",
     description=(
         "Session-metadata index for the chat sidebar: one row per session with "
@@ -3188,7 +3187,6 @@ SESSIONS_SPEC = ToolSpec(
             description="Include archived sessions (default excludes them)",
         ),
     ],
-    execute=_instance.list_sessions,
     auth_scope="authenticated",
     idempotent=True,
     result={"type": "array", "items": SessionModel.model_json_schema()},
@@ -3196,7 +3194,7 @@ SESSIONS_SPEC = ToolSpec(
 )
 
 
-def _register_sessions_spec(spec: ToolSpec, method: str, path: str) -> None:
+def _register_sessions_spec(spec: RouteCapability, method: str, path: str) -> None:
     operation_id = REGISTRY.claim_operation_id(f"{spec.name}.{method.lower()}", method, path)
     REGISTRY.register(
         RouteEntry(
@@ -3224,7 +3222,7 @@ _register_sessions_spec(SESSIONS_SPEC, "GET", "/chat/sessions")
 # persists a conversation's AppScope delta — the mini-app instance config
 # resolved at the turn seam (``InferenceRouter._resolve_turn_scope``).
 
-SESSIONS_UPDATE_SPEC = ToolSpec(
+SESSIONS_UPDATE_SPEC = RouteCapability(
     name="chat.sessions.update",
     description=(
         "Update session metadata (name/archived/starred/pinned) and/or replace "
@@ -3262,7 +3260,6 @@ SESSIONS_UPDATE_SPEC = ToolSpec(
             ),
         ),
     ],
-    execute=_instance.upsert_session,
     auth_scope="authenticated",
     idempotent=True,
     result={

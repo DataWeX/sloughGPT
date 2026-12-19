@@ -156,7 +156,6 @@ SPEC_JOB_EVENTS = ToolSpec(
     name="training.job_events",
     description=inspect.cleandoc(training_job_events.__doc__ or ""),
     parameters=[],
-    execute=training_job_events,
     auth_scope="authenticated",
     idempotent=True,
     version="1",

@@ -168,7 +168,6 @@ SPEC_STATUS = ToolSpec(
     name="training.control.status",
     description="Get comprehensive training system status.",
     parameters=[],
-    execute=get_training_status,
     idempotent=True,
     version="1",
 )
@@ -177,7 +176,6 @@ SPEC_START = ToolSpec(
     name="training.control.start",
     description="Request to start training.",
     parameters=[],
-    execute=control_start_training,
     idempotent=False,
     version="1",
 )
@@ -186,7 +184,6 @@ SPEC_PAUSE = ToolSpec(
     name="training.control.pause",
     description="Pause current training.",
     parameters=[],
-    execute=control_pause_training,
     idempotent=False,
     version="1",
 )
@@ -195,7 +192,6 @@ SPEC_RESUME = ToolSpec(
     name="training.control.resume",
     description="Resume paused training.",
     parameters=[],
-    execute=control_resume_training,
     idempotent=False,
     version="1",
 )
@@ -204,7 +200,6 @@ SPEC_STOP = ToolSpec(
     name="training.control.stop",
     description="Stop current training.",
     parameters=[],
-    execute=control_stop_training,
     idempotent=False,
     version="1",
 )
@@ -213,7 +208,6 @@ SPEC_RESET = ToolSpec(
     name="training.control.reset",
     description="Reset training controller to idle state.",
     parameters=[],
-    execute=control_reset_training,
     idempotent=False,
     version="1",
 )
@@ -222,7 +216,6 @@ SPEC_IS_RUNNING = ToolSpec(
     name="training.control.is_running",
     description="Quick check if training is currently running.",
     parameters=[],
-    execute=is_training_running,
     idempotent=True,
     version="1",
 )

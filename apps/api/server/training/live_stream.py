@@ -192,7 +192,6 @@ SPEC_LIVE_STREAM = ToolSpec(
     name="training.live_stream",
     description=inspect.cleandoc(training_live_stream.__doc__ or ""),
     parameters=[],
-    execute=training_live_stream,
     auth_scope="authenticated",
     idempotent=True,
     version="1",

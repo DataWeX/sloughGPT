@@ -26,9 +26,9 @@ from collections.abc import AsyncGenerator
 
 from fastapi import Request
 from fastapi.responses import StreamingResponse
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
-from domain.agents import ToolSpec, get_routine_runner
+from domain.agents import get_routine_runner
 from domain.infrastructure.sse_envelope import sse_complete, sse_error, sse_event
 
 logger = logging.getLogger("slo.routers.agent_routines")
@@ -99,14 +99,13 @@ async def routines_stream(
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="agents.routines_stream",
     description=(
         "Stream background routine status as SSE: a routine snapshot first, "
         "then live run events, each carrying a monotonic seq for resume."
     ),
     parameters=[],
-    execute=routines_stream,
     auth_scope="authenticated",
     idempotent=True,
     result={

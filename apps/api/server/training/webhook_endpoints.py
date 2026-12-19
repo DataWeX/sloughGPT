@@ -18,11 +18,11 @@ import json
 import logging
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
 from pydantic import BaseModel
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 from .webhooks import (
     TRAINING_EVENTS,
@@ -230,17 +230,16 @@ async def get_webhook_deliveries(webhook_id: str, limit: int = 50):
 # Registration order is load-bearing and mirrors the hand-built decorators:
 # static sub-routes first, the /{webhook_id} pair last.
 
-SPEC_WEBHOOKS_LIST = ToolSpec(
+SPEC_WEBHOOKS_LIST = RouteCapability(
     name="training.webhooks.list",
     description="List all registered webhooks.",
     parameters=[],
-    execute=list_webhooks,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_WEBHOOKS_REGISTER = ToolSpec(
+SPEC_WEBHOOKS_REGISTER = RouteCapability(
     name="training.webhooks.register",
     description="Register a new webhook endpoint.",
     parameters=[
@@ -249,80 +248,72 @@ SPEC_WEBHOOKS_REGISTER = ToolSpec(
         ToolParam("description", "string", "", False),
         ToolParam("secret", "string", "", False),
     ],
-    execute=register_webhook,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_WEBHOOKS_STATS = ToolSpec(
+SPEC_WEBHOOKS_STATS = RouteCapability(
     name="training.webhooks.stats",
     description="Get webhook statistics.",
     parameters=[],
-    execute=get_webhook_stats,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_WEBHOOKS_RETRY_QUEUE = ToolSpec(
+SPEC_WEBHOOKS_RETRY_QUEUE = RouteCapability(
     name="training.webhooks.retry_queue",
     description="Get pending webhook retries.",
     parameters=[],
-    execute=get_webhook_retry_queue,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_WEBHOOKS_DEAD_LETTERS = ToolSpec(
+SPEC_WEBHOOKS_DEAD_LETTERS = RouteCapability(
     name="training.webhooks.dead_letters",
     description="Get dead-lettered webhook deliveries.",
     parameters=[ToolParam("limit", "integer", "", False)],
-    execute=get_webhook_dead_letters,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_WEBHOOKS_TEST = ToolSpec(
+SPEC_WEBHOOKS_TEST = RouteCapability(
     name="training.webhooks.test",
     description="Send a test notification to a URL.",
     parameters=params_from_model(TestWebhookRequest),
-    execute=test_webhook,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_WEBHOOKS_UNREGISTER = ToolSpec(
+SPEC_WEBHOOKS_UNREGISTER = RouteCapability(
     name="training.webhooks.unregister",
     description="Unregister a webhook.",
     parameters=[ToolParam("webhook_id", "string", "", True)],
-    execute=unregister_webhook,
     auth_scope="public",
     idempotent=False,
     version="1",
 )
 
-SPEC_WEBHOOKS_GET = ToolSpec(
+SPEC_WEBHOOKS_GET = RouteCapability(
     name="training.webhooks.get",
     description="Get webhook details (without secret).",
     parameters=[ToolParam("webhook_id", "string", "", True)],
-    execute=get_webhook,
     auth_scope="public",
     idempotent=True,
     version="1",
 )
 
-SPEC_WEBHOOKS_DELIVERIES = ToolSpec(
+SPEC_WEBHOOKS_DELIVERIES = RouteCapability(
     name="training.webhooks.deliveries",
     description="Get delivery log for a webhook.",
     parameters=[
         ToolParam("webhook_id", "string", "", True),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=get_webhook_deliveries,
     auth_scope="public",
     idempotent=True,
     version="1",

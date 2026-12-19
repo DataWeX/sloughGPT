@@ -20,9 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from infrastructure.contract import RouteSpec, create_router
-
-from domain.agents import ToolSpec
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
 
 async def personality_evolution_history() -> dict[str, Any]:
@@ -77,11 +75,10 @@ async def personality_evolution_history() -> dict[str, Any]:
     }
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="consciousness.personality_history",
     description="Personality evolution history derived from episodes (voice and trait trends).",
     parameters=[],
-    execute=personality_evolution_history,
     auth_scope="authenticated",
     idempotent=True,
     result={

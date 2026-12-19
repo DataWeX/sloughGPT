@@ -29,9 +29,8 @@ from typing import Any
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
-from domain.agents import ToolSpec
 from domain.shared import FeatureFlags
 
 
@@ -85,7 +84,7 @@ def serve_runtime_config(request: Request) -> Response:
     return JSONResponse(content=doc, headers=headers)
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="runtime_config.get",
     description=(
         "Resolved runtime configuration for the web client: every feature flag "
@@ -93,7 +92,6 @@ SPEC = ToolSpec(
         "by a sha256 config_version (served as the ETag)."
     ),
     parameters=[],
-    execute=build_document,
     auth_scope="authenticated",
     idempotent=True,
     result={

@@ -33,7 +33,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, create_model
 from schemas.common import classify_and_raise, success_response
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from infrastructure.auth import require_auth_if_enabled
 
 logger = logging.getLogger("slo.contract")
@@ -41,6 +41,7 @@ logger = logging.getLogger("slo.contract")
 __all__ = [
     "REGISTRY",
     "ContractRegistry",
+    "RouteCapability",
     "RouteEntry",
     "RouteSpec",
     "create_router",
@@ -65,7 +66,7 @@ _JSON_TO_PY: dict[str, Any] = {
 }
 
 
-def derive_method(spec: ToolSpec) -> str:
+def derive_method(spec: RouteCapability) -> str:
     """Default verb from the descriptor's idempotency — a default, not a decree.
 
     An explicit ``RouteSpec.method`` overrides it: verb semantics are
@@ -99,6 +100,37 @@ class RouteSpec:
     #: ``"body"`` as a JSON body. ``None`` derives it from the method, which is
     #: what FastAPI itself does for hand-built routes.
     input: str | None = None
+
+
+@dataclass(frozen=True)
+class RouteCapability:
+    """Transport-layer capability descriptor — HTTP concerns only.
+
+    Model-facing concerns (execute, requires_approval, pattern) live on
+    domain.agents.ToolSpec and are consumed by the agent loop. This descriptor
+    owns only what create_router needs: verb derivation, auth scope, request
+    validation, envelope, OpenAPI metadata. No execute — the handler is passed
+    separately to create_router.
+    """
+
+    name: str
+    version: str = "1"
+    description: str = ""
+    auth_scope: str = "public"
+    idempotent: bool = False
+    parameters: list[ToolParam] = field(default_factory=list)
+    result: dict[str, Any] | None = None
+
+    @property
+    def params(self) -> dict[str, Any]:
+        """JSON Schema projection of ``parameters`` for OpenAPI callers."""
+        return {
+            "type": "object",
+            "properties": {
+                p.name: {"type": p.type, "description": p.description} for p in self.parameters
+            },
+            "required": [p.name for p in self.parameters if p.required],
+        }
 
 
 @dataclass(frozen=True)
@@ -232,7 +264,7 @@ def _coerce(json_type: str, value: str) -> Any:
     return value
 
 
-def _query_dependency(spec: ToolSpec, path_params: frozenset[str] = frozenset()):
+def _query_dependency(spec: RouteCapability, path_params: frozenset[str] = frozenset()):
     """Build the read-side dependency: validate query params against the contract.
 
     The descriptor's ``parameters`` *are* the query schema — strings arrive as
@@ -272,7 +304,7 @@ def _query_dependency(spec: ToolSpec, path_params: frozenset[str] = frozenset())
     return dependency
 
 
-def _request_model(spec: ToolSpec, path_params: frozenset[str] = frozenset()) -> type[BaseModel]:
+def _request_model(spec: RouteCapability, path_params: frozenset[str] = frozenset()) -> type[BaseModel]:
     """Generate the write-side body model from the descriptor's parameters.
 
     Path params belong to the URL template, not the body — they are excluded
@@ -422,7 +454,7 @@ def _path_types(handler: CapabilityHandler, path_params: frozenset[str]) -> dict
 
 
 def _check_handler_accepts(
-    spec: ToolSpec, handler: CapabilityHandler, path_params: frozenset[str] = frozenset()
+    spec: RouteCapability, handler: CapabilityHandler, path_params: frozenset[str] = frozenset()
 ) -> None:
     """Boot-time invariant: the handler can receive every declared parameter."""
     try:
@@ -468,7 +500,7 @@ def _check_handler_accepts(
 
 
 def _openapi_extra(
-    spec: ToolSpec,
+    spec: RouteCapability,
     path_params: frozenset[str] = frozenset(),
     path_types: dict[str, str] | None = None,
     input_style: str = "query",
@@ -516,7 +548,7 @@ def _openapi_extra(
 
 
 def _build_endpoint(
-    spec: ToolSpec,
+    spec: RouteCapability,
     handler: CapabilityHandler,
     source: str,
     *,
@@ -672,7 +704,7 @@ def _wants_request(handler: CapabilityHandler) -> bool:
 
 
 def create_router(
-    spec: ToolSpec,
+    spec: RouteCapability,
     route: RouteSpec | Sequence[tuple[RouteSpec, CapabilityHandler]],
     handler: CapabilityHandler | None = None,
     *,
@@ -680,7 +712,7 @@ def create_router(
     tags: Sequence[str] = (),
     registry: ContractRegistry | None = None,
 ) -> APIRouter:
-    """Project a capability descriptor into a FastAPI route fragment.
+    """Project a transport capability descriptor into a FastAPI route fragment.
 
     One declaration feeds everything: verb (``derive_method``), auth (the
     descriptor's ``auth_scope`` → ``require_auth_if_enabled``), request
@@ -689,7 +721,9 @@ def create_router(
     *is* the boot-time registration: no central endpoint list, no hand-laid route.
 
     Args:
-        spec: The capability contract (model-facing and site-facing both).
+        spec: The transport capability contract (site-facing only — never
+            agent-facing). Model-facing tools keep going through
+            ``domain.agents.ToolRegistry``.
         route: A single ``RouteSpec``, or ``[(RouteSpec, handler), ...]`` for a
             capability crossing more than once.
         handler: The capability callable (required for a single ``RouteSpec``).

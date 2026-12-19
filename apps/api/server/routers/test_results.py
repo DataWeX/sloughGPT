@@ -21,9 +21,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from infrastructure.contract import RouteSpec, create_router
-
-from domain.agents import ToolSpec
+from infrastructure.contract import RouteCapability, RouteSpec, create_router
 
 logger = logging.getLogger("slo.test_results")
 
@@ -84,14 +82,13 @@ def list_test_results() -> dict[str, Any]:
     return {"files": load_results(RESULTS_DIR)}
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="test_results.list",
     description=(
         "Per-file summaries of the stored test-run artifacts "
         "(tests/core-py/test_results/*.json): counts, status and freshness."
     ),
     parameters=[],
-    execute=list_test_results,
     auth_scope="authenticated",
     idempotent=True,
     result={

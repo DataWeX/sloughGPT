@@ -178,7 +178,6 @@ SPEC_LEGACY_RESOLVE = ToolSpec(
     name="training.legacy.resolve",
     description="Resolve ``data_path`` and checkpoint stem (dry run; no training).",
     parameters=[ToolParam("body", "string", "", True)],
-    execute=train_resolve,
     idempotent=False,
     version="1",
 )

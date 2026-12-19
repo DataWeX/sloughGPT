@@ -101,7 +101,6 @@ SPEC = ToolSpec(
     name="training.builds.list",
     description="List all training builds (checkpoints + fine-tuned models + LoRA adapters).",
     parameters=[],
-    execute=list_builds,
     auth_scope="public",
     idempotent=True,
     result={

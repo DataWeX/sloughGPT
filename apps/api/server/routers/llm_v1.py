@@ -46,12 +46,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import REGISTRY, RouteEntry
+from infrastructure.contract import REGISTRY, RouteCapability, RouteEntry
 from infrastructure.inference_metrics import count_tokens, record
 from pydantic import BaseModel, Field
 from schemas.common import classify_and_raise, raise_error, safe_audit_log
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 logger = logging.getLogger("slo.llm_v1")
 
@@ -492,7 +492,7 @@ async def create_embeddings(
 
 # ── Descriptors — one declaration per capability ────────────────────────────
 
-CHAT_SPEC = ToolSpec(
+CHAT_SPEC = RouteCapability(
     name="llm.chat.completions",
     description=(
         "Chat completion over the SloNet generation seam (stream + non-stream); "
@@ -512,7 +512,6 @@ CHAT_SPEC = ToolSpec(
             description="Serving-session key for cross-turn KV-cache reuse (optional)",
         ),
     ],
-    execute=chat_completions,
     auth_scope="authenticated",
     idempotent=False,
     result={
@@ -527,25 +526,23 @@ CHAT_SPEC = ToolSpec(
     version="1",
 )
 
-MODELS_SPEC = ToolSpec(
+MODELS_SPEC = RouteCapability(
     name="llm.models.list",
     description="Model listing (the loaded SloNet model), wire list shape.",
     parameters=[],
-    execute=list_models,
     auth_scope="authenticated",
     idempotent=True,
     result={"type": "object", "properties": {"data": {"type": "array"}}},
     version="1",
 )
 
-EMBEDDINGS_SPEC = ToolSpec(
+EMBEDDINGS_SPEC = RouteCapability(
     name="llm.embeddings.create",
     description="Embeddings through InferRouter.infer_embed, wire list shape.",
     parameters=[
         ToolParam(name="model", type="string", description="Model id (routing ignored)"),
         ToolParam(name="input", type="string", description="Text or batch of texts"),
     ],
-    execute=create_embeddings,
     auth_scope="authenticated",
     idempotent=False,
     result={
@@ -560,7 +557,7 @@ EMBEDDINGS_SPEC = ToolSpec(
 )
 
 
-def _register(spec: ToolSpec, method: str, path: str) -> None:
+def _register(spec: RouteCapability, method: str, path: str) -> None:
     operation_id = REGISTRY.claim_operation_id(f"{spec.name}.{method.lower()}", method, path)
     REGISTRY.register(
         RouteEntry(

@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from infrastructure.contract import REGISTRY, RouteSpec, create_router
+from infrastructure.contract import REGISTRY, RouteCapability, RouteSpec, create_router
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 
 async def list_contracts(prefix: str | None = None) -> dict[str, Any]:
@@ -36,7 +36,7 @@ async def list_contracts(prefix: str | None = None) -> dict[str, Any]:
     }
 
 
-SPEC = ToolSpec(
+SPEC = RouteCapability(
     name="contracts.list",
     description="List capability contracts registered through the descriptor mechanism.",
     parameters=[
@@ -46,7 +46,6 @@ SPEC = ToolSpec(
             description="Only return contracts whose route path starts with this prefix.",
         ),
     ],
-    execute=list_contracts,
     auth_scope="authenticated",
     idempotent=True,
     result={
