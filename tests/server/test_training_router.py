@@ -6,11 +6,14 @@ Covers routes that were missing from docs/routers.md truth-up:
   GET /training/recommend, GET /training/trends,
   GET /monitor, GET /monitor/alerts, GET /monitor/metrics,
   GET /monitor/reset, GET /monitor/resources
-plus key utility routes: GET /training/log, GET /training/checkpoints.
+plus key utility routes: GET /training/log, GET /training/checkpoints,
+and the /training/status, /training/control/* and /training/jobs*
+sub-router surfaces projected through route() in control.py and jobs_api.py.
 """
 
 from __future__ import annotations
 
+import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -373,3 +376,203 @@ class TestMetricsExport:
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "application/json"
         assert "training-metrics.json" in resp.headers.get("content-disposition", "")
+
+
+# ── /training/status and /training/control/* (control.py) ──────────────────
+
+def _make_job(job_id="job_1", status="completed", checkpoint=None, **extra):
+    """Seed a tracker job with the shape _job_summary projects."""
+    job = {
+        "id": job_id,
+        "name": f"job_{job_id}",
+        "status": status,
+        "model": "test-model",
+        "dataset": "test-dataset",
+        "progress": 100,
+        "checkpoint": checkpoint,
+        "updated_at": time.time(),
+    }
+    job.update(extra)
+    return job
+
+
+class TestControlRoutes:
+    @patch("apps.api.server.training.control.get_training_controller")
+    def test_status(self, mock_controller, client):
+        controller = mock_controller.return_value
+        controller.get_status.return_value = {"state": "idle", "current_job_id": None}
+
+        resp = client.get("/training/status")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["state"] == "idle"
+        assert body["running_jobs"] == []
+        assert body["total_tracked_jobs"] == 0
+
+    @patch("apps.api.server.training.control.get_training_controller")
+    def test_start_when_idle(self, mock_controller, client):
+        controller = mock_controller.return_value
+        controller.is_running.return_value = False
+        controller.is_paused.return_value = False
+        controller.get_status.return_value = {"state": "idle"}
+
+        resp = client.post("/training/control/start")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["success"] is True
+        assert body["message"] == "Ready to start training"
+
+    @patch("apps.api.server.training.control.get_training_controller")
+    def test_start_when_running(self, mock_controller, client):
+        controller = mock_controller.return_value
+        controller.is_running.return_value = True
+        controller.get_status.return_value = {"state": "running"}
+
+        resp = client.post("/training/control/start")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["success"] is False
+        assert "already running" in body["message"]
+
+    @patch("apps.api.server.training.control.get_training_controller")
+    def test_pause_resume_stop_reset(self, mock_controller, client):
+        controller = mock_controller.return_value
+        controller.pause.return_value = {"success": True}
+        controller.resume.return_value = {"success": True}
+        controller.stop.return_value = {"success": True}
+        controller.reset.return_value = {"success": True}
+
+        assert client.post("/training/control/pause").json()["success"] is True
+        assert client.post("/training/control/resume").json()["success"] is True
+        assert client.post("/training/control/stop").json()["success"] is True
+        assert client.post("/training/control/reset").json()["success"] is True
+
+        controller.pause.assert_called_once()
+        controller.resume.assert_called_once()
+        controller.stop.assert_called_once()
+        controller.reset.assert_called_once()
+
+    @patch("apps.api.server.training.control.get_training_controller")
+    def test_is_running(self, mock_controller, client):
+        controller = mock_controller.return_value
+        controller.is_running.return_value = True
+        controller.is_paused.return_value = False
+        controller.is_idle.return_value = False
+        controller.state.value = "running"
+        controller.current_job_id = "job_1"
+
+        resp = client.get("/training/is-running")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["is_running"] is True
+        assert body["is_paused"] is False
+        assert body["current_job"] == "job_1"
+
+
+# ── /training/jobs* (jobs_api.py) ──────────────────────────────────────────
+
+class TestJobsRoutes:
+    def test_list_jobs(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "running", progress=42)
+
+        resp = client.get("/training/jobs")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert isinstance(body, list)
+        assert body[0]["id"] == "job_1"
+        assert body[0]["status"] == "running"
+        assert "42% done" in body[0]["status_message"]
+
+    def test_get_job(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "completed")
+
+        resp = client.get("/training/jobs/job_1")
+
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "completed"
+
+    def test_get_job_not_found(self, client):
+        resp = client.get("/training/jobs/missing")
+
+        assert resp.status_code == 404
+
+    def test_stop_running_job(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "running")
+
+        resp = client.post("/training/jobs/job_1/stop")
+
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "stopping", "job_id": "job_1"}
+        assert training_jobs["job_1"]["status"] == "stopping"
+
+    def test_stop_non_running_job(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "completed")
+
+        resp = client.post("/training/jobs/job_1/stop")
+
+        assert resp.status_code == 400
+
+    def test_summary(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "completed", checkpoint="ckpt.pt")
+
+        resp = client.get("/training/jobs/job_1/summary")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "completed"
+        assert "trained test-model" in body["summary"]
+
+    def test_delete_job(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "completed")
+
+        resp = client.delete("/training/jobs/job_1")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "deleted"
+        assert "job_1" not in training_jobs
+
+    def test_purge_terminal_jobs(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "completed")
+        training_jobs["job_2"] = _make_job("job_2", "running")
+
+        resp = client.post("/training/jobs/purge")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["purged"] == 1
+        assert "job_2" in training_jobs
+
+    def test_purge_rejects_non_terminal_status(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "running")
+
+        resp = client.post("/training/jobs/purge?status=running")
+
+        assert resp.status_code == 400
+
+    def test_export_completed_job(self, client, tmp_path):
+        checkpoint = tmp_path / "ckpt.pt"
+        checkpoint.write_bytes(b"checkpoint-bytes")
+        training_jobs["job_1"] = _make_job("job_1", "completed", checkpoint=str(checkpoint))
+
+        resp = client.get("/training/export/job_1")
+
+        assert resp.status_code == 200
+        assert resp.content == b"checkpoint-bytes"
+
+    def test_export_incomplete_job(self, client):
+        training_jobs["job_1"] = _make_job("job_1", "running")
+
+        resp = client.get("/training/export/job_1")
+
+        assert resp.status_code == 400
+
+    def test_export_missing_job(self, client):
+        resp = client.get("/training/export/missing")
+
+        assert resp.status_code == 404
