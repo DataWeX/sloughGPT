@@ -34,7 +34,10 @@ st = _load_self_train()
 
 from domain.core._internal.mole.models import Finding  # noqa: E402
 from domain.infrastructure._internal.health_flow import Severity  # noqa: E402
-from domain.infrastructure._internal.state_capture import State  # noqa: E402
+from domain.infrastructure._internal.state_capture import (  # noqa: E402
+    State,
+    _capture_metacognitive,
+)
 
 
 def _finding(
@@ -228,3 +231,37 @@ class TestStateSurfaceCoverage:
             assert {"user_message", "corrected_response", "rating", "source"} <= set(pair)
             assert isinstance(pair["rating"], int)
             assert pair["source"] == "state"
+
+
+# ── _capture_metacognitive — the surface is actually populated ──────────
+
+
+class TestMetacognitiveCapture:
+    def test_capture_reads_sync_attribute_not_dropped(self):
+        """Regression: the async getter used to drop under sync capture,
+        leaving metacognitive permanently {}. The plain
+        current_cognitive_state attribute is read instead."""
+        snapshot = _capture_metacognitive()
+        assert snapshot, "metacognitive capture returned {} — surface dropped"
+        for key in (
+            "attention_level",
+            "cognitive_load",
+            "working_memory_usage",
+            "processing_speed",
+            "error_rate",
+            "confidence_average",
+            "monitoring_level",
+            "is_monitoring",
+        ):
+            assert key in snapshot, f"missing metacognitive key: {key}"
+        assert isinstance(snapshot["cognitive_load"], (int, float))
+        assert isinstance(snapshot["is_monitoring"], bool)
+
+    def test_fresh_monitor_default_is_nominal_not_degraded(self):
+        """With the monitor's own thresholds, the default snapshot must read
+        nominal — otherwise the pair would flag a healthy default as degraded."""
+        pairs = st._state_to_pairs(_state(metacognitive=_capture_metacognitive()))
+        meta = [p for p in pairs if p["user_message"].startswith("Metacognitive state")]
+        assert len(meta) == 1
+        assert "nominal" in meta[0]["corrected_response"]
+        assert "No metacognitive snapshot" not in meta[0]["corrected_response"]

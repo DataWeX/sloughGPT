@@ -43,11 +43,13 @@ from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerCo
 
 FEEDBACK_PATH = Path("data/feedback.jsonl")
 
-# Metacognitive degradation thresholds (card: close the metacognitive
-# training gap). cognitive_load / error_rate high, confidence_average low.
+# Metacognitive degradation thresholds — aligned to the
+# MetacognitiveMonitor's own thresholds (cognitive_load_high 0.8,
+# error_rate_high 0.2, confidence_low 0.5) so the fresh-monitor default
+# (load 0.3 / error 0.1 / confidence 0.75) reads as nominal, not degraded.
 METACOGNITIVE_LOAD_HIGH = 0.8
-METACOGNITIVE_ERROR_HIGH = 0.1
-METACOGNITIVE_CONFIDENCE_LOW = 0.6
+METACOGNITIVE_ERROR_HIGH = 0.2
+METACOGNITIVE_CONFIDENCE_LOW = 0.5
 
 
 def _mole_finding_to_pair(finding: Finding) -> dict | None:
