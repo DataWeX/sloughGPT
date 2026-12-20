@@ -17,13 +17,17 @@ import sys
 from domain.core._internal.mole import (
     default_journal_path,
     default_report_path,
+    known_probe_names,
     run_mole,
     run_watch,
 )
 from domain.core._internal.mole.models import Finding
 from domain.infrastructure._internal.health_flow import Severity
 
-_KNOWN_PROBES = ("gates", "benchmarks", "http", "sse", "journey", "system")
+# Derived from the registry, never hand-maintained: a newly registered
+# probe is skip-able (and listed in --help) the moment it lands in PROBES,
+# so the CLI cannot drift from the execution list.
+_KNOWN_PROBES: tuple[str, ...] = known_probe_names()
 _TOP_FINDINGS = 5
 
 

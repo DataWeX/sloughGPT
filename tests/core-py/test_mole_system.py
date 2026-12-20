@@ -72,6 +72,18 @@ class TestRegistration:
     def test_cli_skip_knows_system(self):
         assert "system" in _KNOWN_PROBES
 
+    def test_cli_known_probes_equal_registry(self):
+        """The CLI skip list is derived from the registry, never a stale
+        hand-written tuple — a new probe must be skip-able immediately."""
+        from domain.core import known_probe_names
+
+        assert tuple(_KNOWN_PROBES) == tuple(known_probe_names())
+
+    def test_cli_skips_new_processes_probe(self):
+        # Regression: --skip processes was rejected as unknown before the
+        # CLI list was derived from the registry.
+        assert "processes" in _KNOWN_PROBES
+
 
 class TestShape:
     def test_probe_result_shape(self, host):

@@ -146,8 +146,8 @@ def run_mole(
         run_sweep: run the browser journey sweep (default: read the
             existing journey report file only).
         window_s: SSE observation window in seconds.
-        skip: probe names to skip (``system``, ``inference``, ``memory``, ``resources``,
-            ``watchdog``, ``kv_cache``, ``gates``, ``benchmarks``,
+        skip: probe names to skip (``system``, ``inference``, ``memory``, ``processes``,
+            ``resources``, ``watchdog``, ``kv_cache``, ``gates``, ``benchmarks``,
             ``http``, ``sse``, ``journey``).
         report_path: report destination (default ``$SLO_DOCTOR_REPORT`` or
             ``~/.cache/slog-doctor/findings-report.json``).
