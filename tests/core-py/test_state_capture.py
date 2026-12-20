@@ -92,9 +92,19 @@ class TestState:
 
     def test_is_frozen(self):
         state = State(
-            ts=1.0, server={}, training={}, turbo={}, metacognitive={},
-            soul={}, shell={}, kv_cache={}, qualia={}, config={},
-            entity_repos={}, sequence={}, system={},
+            ts=1.0,
+            server={},
+            training={},
+            turbo={},
+            metacognitive={},
+            soul={},
+            shell={},
+            kv_cache={},
+            qualia={},
+            config={},
+            entity_repos={},
+            sequence={},
+            system={},
         )
         with pytest.raises(Exception):
             state.ts = 2.0  # frozen dataclass
@@ -110,12 +120,15 @@ class TestStateCapture:
         reset_state_capture()
 
     def test_capture_returns_state(self):
-        with patch(
-            "domain.infrastructure._internal.state_capture.get_server_state",
-            return_value=_fake_server_state(),
-        ), patch(
-            "domain.infrastructure._internal.state_capture.run_mole",
-            return_value=MoleReport(),
+        with (
+            patch(
+                "domain.infrastructure._internal.state_capture.get_server_state",
+                return_value=_fake_server_state(),
+            ),
+            patch(
+                "domain.infrastructure._internal.state_capture.run_mole",
+                return_value=MoleReport(),
+            ),
         ):
             capture = StateCapture()
             state = capture.capture()
@@ -151,7 +164,7 @@ class TestStateCapture:
         ):
             capture = StateCapture()
             assert capture.latest() is None
-            s1 = capture.record()
+            capture.record()
             s2 = capture.record()
         assert capture.latest().ts == s2.ts
 
@@ -224,9 +237,14 @@ class TestStateCaptureDegradation:
         assert state.system == {"findings": [], "findings_count": 0}
 
     @patch("domain.infrastructure._internal.state_capture.get_server_state")
+    @patch("domain.infrastructure._internal.state_capture.run_mole")
     def test_server_state_unavailable_does_not_break_capture(
-        self, mock_get_server_state
+        self, mock_run_mole, mock_get_server_state
     ):
+        # run_mole is mocked (empty report) so this server-degradation test
+        # stays hermetic; with the shadowing bug fixed, default capture()
+        # would otherwise invoke the real sweep.
+        mock_run_mole.return_value = MoleReport()
         mock_get_server_state.side_effect = RuntimeError("server state down")
         capture = StateCapture()
         state = capture.capture()
@@ -237,9 +255,7 @@ class TestStateCaptureDegradation:
 
     @patch("domain.infrastructure._internal.state_capture.get_server_state")
     @patch("domain.infrastructure._internal.state_capture.run_mole")
-    def test_full_degradation_returns_valid_state(
-        self, mock_run_mole, mock_get_server_state
-    ):
+    def test_full_degradation_returns_valid_state(self, mock_run_mole, mock_get_server_state):
         mock_run_mole.side_effect = RuntimeError("mole down")
         mock_get_server_state.side_effect = RuntimeError("server state down")
         capture = StateCapture()
@@ -255,17 +271,77 @@ class TestStateCaptureDegradation:
 
     def test_capture_without_mole_does_not_call_probes(self):
         """App surfaces (e.g. /health) capture state without running Mole."""
-        with patch(
-            "domain.infrastructure._internal.state_capture.get_server_state",
-            return_value=_fake_server_state(),
-        ), patch(
-            "domain.infrastructure._internal.state_capture.run_mole"
-        ) as mock_run_mole:
+        with (
+            patch(
+                "domain.infrastructure._internal.state_capture.get_server_state",
+                return_value=_fake_server_state(),
+            ),
+            patch("domain.infrastructure._internal.state_capture.run_mole") as mock_run_mole,
+        ):
             capture = StateCapture()
-            state = capture.capture(run_mole=False)
+            state = capture.capture(run_mole_sweep=False)
         mock_run_mole.assert_not_called()
         assert isinstance(state, State)
         assert state.server["inference"]["inference_count"] == 42
+
+
+# ──────────────────────────────────────────────────────────────────
+# Wiring: default capture() must actually run the Mole sweep
+# ──────────────────────────────────────────────────────────────────
+
+
+class TestRunMoleWiring:
+    """Default capture()/record() must run the Mole sweep.
+
+    Regression: the bool parameter used to shadow the module-level run_mole
+    function, so `run_mole(run_sweep=False, ...)` called a bool as a
+    function, the TypeError was swallowed, and the sweep silently never
+    ran — system findings were always empty on the default path.
+    """
+
+    def setup_method(self):
+        reset_state_capture()
+
+    @patch("domain.infrastructure._internal.state_capture.get_server_state")
+    @patch("domain.infrastructure._internal.state_capture.run_mole")
+    def test_default_capture_runs_sweep_and_populates_system(
+        self, mock_run_mole, mock_get_server_state
+    ):
+        mock_get_server_state.return_value = _fake_server_state()
+        mock_run_mole.return_value = MoleReport(
+            findings=[
+                Finding(
+                    source="system",
+                    check="system.thermal",
+                    severity=Severity.WARN,
+                    score=70.0,
+                    message="Max zone at 90 C",
+                    component="system",
+                )
+            ]
+        )
+        capture = StateCapture()
+        state = capture.capture()  # default: run_mole_sweep=True, no report
+        mock_run_mole.assert_called_once()
+        assert state.system["findings_count"] == 1
+        assert {f["check"] for f in state.system["findings"]} == {"system.thermal"}
+
+    @patch("domain.infrastructure._internal.state_capture.get_server_state")
+    @patch("domain.infrastructure._internal.state_capture.run_mole")
+    def test_record_default_runs_sweep(self, mock_run_mole, mock_get_server_state):
+        mock_get_server_state.return_value = _fake_server_state()
+        mock_run_mole.return_value = MoleReport()
+        capture = StateCapture()
+        capture.record()  # default run_mole_sweep=True
+        mock_run_mole.assert_called_once()
+
+    @patch("domain.infrastructure._internal.state_capture.get_server_state")
+    @patch("domain.infrastructure._internal.state_capture.run_mole")
+    def test_run_mole_false_does_not_call_sweep(self, mock_run_mole, mock_get_server_state):
+        mock_get_server_state.return_value = _fake_server_state()
+        capture = StateCapture()
+        capture.capture(run_mole_sweep=False)
+        mock_run_mole.assert_not_called()
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -278,12 +354,15 @@ class TestStateCaptureInjection:
         reset_state_capture()
 
     def test_capture_uses_injected_server_state_metrics(self):
-        with patch(
-            "domain.infrastructure._internal.state_capture.get_server_state",
-            return_value=_fake_server_state(),
-        ), patch(
-            "domain.infrastructure._internal.state_capture.run_mole",
-            return_value=MoleReport(),
+        with (
+            patch(
+                "domain.infrastructure._internal.state_capture.get_server_state",
+                return_value=_fake_server_state(),
+            ),
+            patch(
+                "domain.infrastructure._internal.state_capture.run_mole",
+                return_value=MoleReport(),
+            ),
         ):
             capture = StateCapture()
             state = capture.capture()

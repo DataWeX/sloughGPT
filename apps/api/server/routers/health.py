@@ -211,7 +211,7 @@ class HealthRouter:
         try:
             from domain.infrastructure import get_state_capture
 
-            data["state"] = asdict(get_state_capture().capture(run_mole=False))
+            data["state"] = asdict(get_state_capture().capture(run_mole_sweep=False))
         except Exception as exc:  # pragma: no cover - defensive
             logger.debug("Unified state capture unavailable for /health/detailed: %s", exc)
 
@@ -865,7 +865,7 @@ class HealthRouter:
         try:
             from domain.infrastructure import get_state_capture
 
-            data["state"] = asdict(get_state_capture().capture(run_mole=False))
+            data["state"] = asdict(get_state_capture().capture(run_mole_sweep=False))
         except Exception as exc:  # pragma: no cover - defensive
             logger.debug("Unified state capture unavailable for /health/summary: %s", exc)
 
@@ -895,7 +895,7 @@ class HealthRouter:
         try:
             from domain.infrastructure import get_state_capture
 
-            state_snapshot = asdict(get_state_capture().capture(run_mole=False))
+            state_snapshot = asdict(get_state_capture().capture(run_mole_sweep=False))
         except Exception as exc:  # pragma: no cover - defensive
             logger.debug("Unified state capture unavailable for health stream: %s", exc)
             state_snapshot = {}

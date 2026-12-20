@@ -22,24 +22,22 @@ Usage::
 from __future__ import annotations
 
 import logging
-import inspect
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from domain.core._internal.mole import MoleReport, run_mole
 from domain.infrastructure._internal.config import get_config
-from domain.infrastructure._internal.server_state import get_server_state
 from domain.infrastructure._internal.entity_repositories import KnowledgeRepository
+from domain.infrastructure._internal.server_state import get_server_state
 from domain.soul._internal.persistence import QuantumStateStore
+from domain.training._internal.sequence import TrainingSequenceState
+from domain.training._internal.state import get_state as get_training_state
 from domain.training._internal.state import (
-    TrainingState,
-    get_state as get_training_state,
     get_turbo_state,
 )
-from domain.training._internal.sequence import TrainingSequenceState
 
 logger = logging.getLogger("slo.infrastructure.state_capture")
 
@@ -94,8 +92,7 @@ def _capture_server() -> dict[str, Any]:
     return {
         "model": {
             "loaded": model is not None,
-            "model_type": getattr(model, "name_or_path", None)
-            or str(ss.model_type.get() or ""),
+            "model_type": getattr(model, "name_or_path", None) or str(ss.model_type.get() or ""),
             "provider": getattr(provider, "_device", None)
             or str(getattr(provider, "name", "") or ""),
             "tokenizer": tokenizer is not None,
@@ -146,27 +143,35 @@ def _capture_turbo() -> dict[str, Any]:
 
 
 def _capture_metacognitive() -> dict[str, Any]:
-    """Capture metacognitive cognitive state snapshot (sync-degraded).
+    """Capture metacognitive cognitive state (synchronously).
 
-    ``get_cognitive_state_snapshot`` is async; ``capture()`` is sync, so an
-    awaitable result is dropped rather than awaited (no event loop here).
+    The monitor exposes ``current_cognitive_state`` as a plain attribute, so
+    it is read directly — the async ``get_cognitive_state_snapshot`` wrapper
+    is deliberately NOT awaited (``capture()`` is sync, no event loop). A
+    fresh monitor yields its default snapshot; capture degrades to {} on any
+    failure rather than dropping the surface.
     """
     try:
         from domain.core._internal.metacognition import MetacognitiveMonitor
 
         monitor = MetacognitiveMonitor()
-        try:
-            getter = monitor.get_cognitive_state_snapshot
-            if inspect.iscoroutinefunction(getter):  # async accessor — no loop here
-                return {}
-            snapshot = getter()
-            if snapshot is not None:
-                return dict(snapshot)
-        except Exception as exc:
-            logger.debug("Metacognitive snapshot unavailable: %s", exc)
+        state = getattr(monitor, "current_cognitive_state", None)
+        if state is None:
+            return {}
+        return {
+            "attention_level": getattr(state, "attention_level", None),
+            "cognitive_load": getattr(state, "cognitive_load", None),
+            "working_memory_usage": getattr(state, "working_memory_usage", None),
+            "processing_speed": getattr(state, "processing_speed", None),
+            "error_rate": getattr(state, "error_rate", None),
+            "confidence_average": getattr(state, "confidence_average", None),
+            "timestamp": getattr(state, "timestamp", None),
+            "monitoring_level": str(getattr(monitor, "monitoring_level", "unknown")),
+            "is_monitoring": bool(getattr(monitor, "is_monitoring", False)),
+        }
     except Exception as exc:
-        logger.debug("Metacognitive monitor unavailable during capture: %s", exc)
-    return {}
+        logger.debug("Metacognitive snapshot unavailable during capture: %s", exc)
+        return {}
 
 
 def _capture_soul() -> dict[str, Any]:
@@ -312,24 +317,25 @@ class StateCapture:
         self._lock = threading.Lock()
         self._snapshots: deque[State] = deque(maxlen=_MAX_SNAPSHOTS)
 
-    def capture(
-        self, report: MoleReport | None = None, *, run_mole: bool = True
-    ) -> State:
+    def capture(self, report: MoleReport | None = None, *, run_mole_sweep: bool = True) -> State:
         """Capture one State snapshot across every stack surface.
 
         Args:
             report: optional pre-run Mole report (avoids a second sweep).
-            run_mole: when no report is given, run the Mole probe sweep.
+            run_mole_sweep: when no report is given, run the Mole probe sweep.
                 Set False for read-only app surfaces (e.g. /health) so a
                 health check never triggers a network probe sweep.
         """
-        if report is None and run_mole:
+        if report is None and run_mole_sweep:
             try:
+                # Call the module-level run_mole function (not a shadowed
+                # same-named bool param) so the sweep actually runs when this
+                # is the default; a failure degrades to report=None (below).
                 report = run_mole(run_sweep=False, write=False)
             except Exception as exc:  # Mole must never take capture down
                 logger.debug("Mole unavailable during capture: %s", exc)
                 report = None
-        elif report is None and not run_mole:
+        elif report is None and not run_mole_sweep:
             report = MoleReport()
 
         return State(
@@ -348,14 +354,16 @@ class StateCapture:
             system=_capture_system(report),
         )
 
-    def record(
-        self, report: MoleReport | None = None, *, run_mole: bool = True
-    ) -> State:
+    def record(self, report: MoleReport | None = None, *, run_mole_sweep: bool = True) -> State:
         """Capture one snapshot and append it to the ring buffer.
+
+        ``run_mole_sweep`` defaults True (run the sweep when no report is
+        given); pass False for read-only capture that must not probe the
+        network. See :meth:`capture`.
 
         Returns the captured :class:`State`.
         """
-        snapshot = self.capture(report=report, run_mole=run_mole)
+        snapshot = self.capture(report=report, run_mole_sweep=run_mole_sweep)
         with self._lock:
             self._snapshots.append(snapshot)
         return snapshot
