@@ -2,7 +2,7 @@
 
 Extracted from execution.py to keep each module focused.
 Descriptor-projected (card 20261104_151036): one ``ToolSpec`` + one
-``create_router`` call instead of a hand-laid decorator. Raw wire — the
+``route()`` call instead of a hand-laid decorator. Raw wire — the
 handler's ``{status, job_id, message}`` is served unwrapped
 (``envelope=False``), byte-identical to the hand-built route.
 """
@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import raise_error
 
 from domain.shared import find_repo_root
@@ -482,12 +482,14 @@ async def start_distillation(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_DISTILL = RouteCapability(
-    name="training.distill.start",
-    description="Knowledge distillation: teach a compact SloNet LSTM student from a teacher HF model.",
-    parameters=params_from_model(DistillStartRequest),
+route(
+    "training.distill.start",
+    "/training/distill",
+    start_distillation,
     auth_scope="authenticated",
     idempotent=False,
+    envelope=False,
+    parameters=params_from_model(DistillStartRequest),
     result={
         "type": "object",
         "properties": {
@@ -496,13 +498,5 @@ SPEC_DISTILL = RouteCapability(
             "message": {"type": "string"},
         },
     },
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_DISTILL,
-        RouteSpec(path="/training/distill", envelope=False),
-        start_distillation,
-    )
+    register_into=router,
 )

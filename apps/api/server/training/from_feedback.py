@@ -3,7 +3,7 @@
 Extracted from execution.py to keep each module focused.
 
 Descriptor-projected (card 20261104_151036): one ``ToolSpec`` contract →
-one ``create_router`` projection instead of a hand-laid decorator. Raw wire —
+one ``route()`` projection instead of a hand-laid decorator. Raw wire —
 the handler's dict is served unwrapped (``envelope=False``), byte-identical
 to the hand-built route; the model's ge/le/gt constraints and the
 ``auth_user`` scope ride the descriptor.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from pydantic import BaseModel, Field
 from schemas.common import raise_error
 
@@ -259,25 +259,20 @@ async def train_from_feedback(
 
 # ── descriptor projection (card 20261104_151036) ────────────────────────
 #
-# One ToolSpec per capability; create_router derives verb, auth, validation,
+# One route() declaration per capability; route() derives verb, auth, validation,
 # envelope and OpenAPI metadata. RouteSpec.summary carries the hand-built
 # operation title (FastAPI derives it from the route name as
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_FROM_FEEDBACK = RouteCapability(
-    name="training.feedback.from_feedback",
-    description="Train a model from collected feedback data.",
-    parameters=params_from_model(FromFeedbackRequest),
-    idempotent=False,
+route(
+    "training.feedback.from_feedback",
+    "/training/from-feedback",
+    train_from_feedback,
     auth_scope="authenticated",
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_FROM_FEEDBACK,
-        RouteSpec(path="/training/from-feedback", envelope=False, summary="Train From Feedback"),
-        train_from_feedback,
-    )
+    idempotent=False,
+    envelope=False,
+    parameters=params_from_model(FromFeedbackRequest),
+    summary="Train From Feedback",
+    register_into=router,
 )

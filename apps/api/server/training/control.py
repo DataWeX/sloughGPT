@@ -1,7 +1,7 @@
 """Training control endpoints — status, start, pause, resume, stop, reset, is-running.
 
 Descriptor-projected (card 20261104_151036): seven ``ToolSpec`` contracts →
-``create_router`` projections instead of hand-laid decorators. Raw wire — the
+``route()`` projections instead of hand-laid decorators. Raw wire — the
 handlers' dicts are served unwrapped (``envelope=False``), byte-identical to
 the hand-built routes, which published 200 only (no parameters → no 422).
 """
@@ -12,7 +12,7 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteCapability, RouteSpec, create_router
+from infrastructure.contract import route
 
 
 from .controller import get_training_controller
@@ -163,108 +163,59 @@ async def is_training_running():
 # One ToolSpec per capability; the module router keeps the tags the hand-built
 # decorators rode, so the served tag list stays byte-identical.
 
-SPEC_STATUS = RouteCapability(
-    name="training.control.status",
-    description="Get comprehensive training system status.",
-    parameters=[],
+route(
+    "training.control.status",
+    "/training/status",
+    get_training_status,
     idempotent=True,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_START = RouteCapability(
-    name="training.control.start",
-    description="Request to start training.",
-    parameters=[],
+route(
+    "training.control.start",
+    "/training/control/start",
+    control_start_training,
     idempotent=False,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_PAUSE = RouteCapability(
-    name="training.control.pause",
-    description="Pause current training.",
-    parameters=[],
+route(
+    "training.control.pause",
+    "/training/control/pause",
+    control_pause_training,
     idempotent=False,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_RESUME = RouteCapability(
-    name="training.control.resume",
-    description="Resume paused training.",
-    parameters=[],
+route(
+    "training.control.resume",
+    "/training/control/resume",
+    control_resume_training,
     idempotent=False,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_STOP = RouteCapability(
-    name="training.control.stop",
-    description="Stop current training.",
-    parameters=[],
+route(
+    "training.control.stop",
+    "/training/control/stop",
+    control_stop_training,
     idempotent=False,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_RESET = RouteCapability(
-    name="training.control.reset",
-    description="Reset training controller to idle state.",
-    parameters=[],
+route(
+    "training.control.reset",
+    "/training/control/reset",
+    control_reset_training,
     idempotent=False,
-    version="1",
+    envelope=False,
+    register_into=router,
 )
-
-SPEC_IS_RUNNING = RouteCapability(
-    name="training.control.is_running",
-    description="Quick check if training is currently running.",
-    parameters=[],
+route(
+    "training.control.is_running",
+    "/training/is-running",
+    is_training_running,
     idempotent=True,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_STATUS,
-        RouteSpec(path="/training/status", envelope=False),
-        get_training_status,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_START,
-        RouteSpec(path="/training/control/start", envelope=False),
-        control_start_training,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_PAUSE,
-        RouteSpec(path="/training/control/pause", envelope=False),
-        control_pause_training,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RESUME,
-        RouteSpec(path="/training/control/resume", envelope=False),
-        control_resume_training,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_STOP,
-        RouteSpec(path="/training/control/stop", envelope=False),
-        control_stop_training,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RESET,
-        RouteSpec(path="/training/control/reset", envelope=False),
-        control_reset_training,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_IS_RUNNING,
-        RouteSpec(path="/training/is-running", envelope=False),
-        is_training_running,
-    )
+    envelope=False,
+    register_into=router,
 )

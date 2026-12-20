@@ -25,14 +25,13 @@ consume this vocabulary):
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router
+from infrastructure.contract import route
 from starlette.responses import StreamingResponse
 
 
@@ -151,23 +150,13 @@ async def training_job_events(
 
 # ── Descriptor projection: one contract for the stream ──────────────────
 
-SPEC_JOB_EVENTS = RouteCapability(
-    name="training.job_events",
-    description=inspect.cleandoc(training_job_events.__doc__ or ""),
-    parameters=[],
+route(
+    "training.job_events",
+    "/training/job-events/stream",
+    training_job_events,
     auth_scope="authenticated",
     idempotent=True,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_JOB_EVENTS,
-        RouteSpec(
-            path="/training/job-events/stream",
-            envelope=False,
-            summary="Training Job Events Stream",
-        ),
-        training_job_events,
-    )
+    envelope=False,
+    summary="Training Job Events Stream",
+    register_into=router,
 )

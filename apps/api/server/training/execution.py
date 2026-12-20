@@ -3,7 +3,7 @@
 Each route group is extracted into its own module; this file includes them via
 ``router.include_router()`` and defines the core ``start_training`` endpoint,
 which is descriptor-projected (card 20261104_151036): one ``ToolSpec`` + one
-``create_router`` call instead of a hand-laid decorator. Raw wire — the
+``route()`` call instead of a hand-laid decorator. Raw wire — the
 handler's ``{status, job_id, ...}`` is served unwrapped (``envelope=False``),
 byte-identical to the hand-built route.
 """
@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import raise_error
 
 from domain.infrastructure.file_registry import get_file_registry
@@ -600,12 +600,14 @@ async def start_training(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_START = RouteCapability(
-    name="training.start",
-    description="Start a tracked training job (web UI).",
-    parameters=params_from_model(TrainingRequest),
+route(
+    "training.start",
+    "/training/start",
+    start_training,
     auth_scope="authenticated",
     idempotent=False,
+    envelope=False,
+    parameters=params_from_model(TrainingRequest),
     result={
         "type": "object",
         "properties": {
@@ -617,15 +619,7 @@ SPEC_START = RouteCapability(
             "epochs": {"type": "integer"},
         },
     },
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_START,
-        RouteSpec(path="/training/start", envelope=False),
-        start_training,
-    )
+    register_into=router,
 )
 
 

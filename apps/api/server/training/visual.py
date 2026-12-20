@@ -2,7 +2,7 @@
 
 Extracted from execution.py to keep each module focused.
 Descriptor-projected (card 20261104_151036): one ``ToolSpec`` + one
-``create_router`` call instead of a hand-laid decorator. Raw wire — the
+``route()`` call instead of a hand-laid decorator. Raw wire — the
 handler's ``{status, job_id, message}`` is served unwrapped
 (``envelope=False``), byte-identical to the hand-built route.
 """
@@ -16,7 +16,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import raise_error
 
 from domain.shared import find_repo_root
@@ -168,27 +168,13 @@ async def start_visual_training(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_VISUAL = RouteCapability(
-    name="training.visual.start",
-    description="Start a vision-language model (VLM) fine-tune on a visual dataset.",
-    parameters=params_from_model(VisualTrainRequest),
+route(
+    "training.visual.start",
+    "/training/visual-start",
+    start_visual_training,
     auth_scope="authenticated",
     idempotent=False,
-    result={
-        "type": "object",
-        "properties": {
-            "status": {"type": "string"},
-            "job_id": {"type": "string"},
-            "message": {"type": "string"},
-        },
-    },
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_VISUAL,
-        RouteSpec(path="/training/visual-start", envelope=False),
-        start_visual_training,
-    )
+    envelope=False,
+    parameters=params_from_model(VisualTrainRequest),
+    register_into=router,
 )

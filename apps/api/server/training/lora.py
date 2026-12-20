@@ -3,7 +3,7 @@
 Extracted from execution.py to keep each module focused.
 
 Descriptor-projected (card 20261104_151036): three ``ToolSpec`` contracts →
-``create_router`` projections instead of hand-laid decorators. Raw wire — the
+``route()`` projections instead of hand-laid decorators. Raw wire — the
 handlers' dicts are served unwrapped (``envelope=False``), byte-identical to
 the hand-built routes. ``lora-finetune`` declares its body's model constraints
 and ``auth_user`` scope; ``load-adapter``/``unload-adapter`` stay public (no
@@ -21,7 +21,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import raise_error
 
 from domain.shared import find_repo_root
@@ -425,55 +425,40 @@ async def unload_adapter():
 
 # ── descriptor projection (card 20261104_151036) ────────────────────────
 #
-# One ToolSpec per capability; create_router derives verb, auth, validation,
+# One route() declaration per capability; route() derives verb, auth, validation,
 # envelope and OpenAPI metadata. RouteSpec.summary carries the hand-built
 # operation title (FastAPI derives it from the route name as
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_LORA_FINETUNE = RouteCapability(
-    name="training.lora.finetune",
-    description="LoRA fine-tuning on .slnc models using SloNet numpy autograd (no PyTorch).",
-    parameters=params_from_model(LoraFinetuneRequest),
-    idempotent=False,
+route(
+    "training.lora.finetune",
+    "/training/lora-finetune",
+    start_lora_finetune,
     auth_scope="authenticated",
-    version="1",
+    idempotent=False,
+    envelope=False,
+    parameters=params_from_model(LoraFinetuneRequest),
+    summary="Start Lora Finetune",
+    register_into=router,
 )
-
-SPEC_LOAD_ADAPTER = RouteCapability(
-    name="training.lora.load_adapter",
-    description="Load a LoRA adapter into the currently running model for inference.",
+route(
+    "training.lora.load_adapter",
+    "/training/load-adapter",
+    load_adapter,
+    idempotent=False,
+    envelope=False,
     parameters=params_from_model(LoadAdapterRequest),
-    idempotent=False,
-    version="1",
+    summary="Load Adapter",
+    register_into=router,
 )
-
-SPEC_UNLOAD_ADAPTER = RouteCapability(
-    name="training.lora.unload_adapter",
-    description="Unload the active LoRA adapter, reverting to base weights.",
+route(
+    "training.lora.unload_adapter",
+    "/training/unload-adapter",
+    unload_adapter,
+    idempotent=False,
+    envelope=False,
     parameters=[],
-    idempotent=False,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_LORA_FINETUNE,
-        RouteSpec(path="/training/lora-finetune", envelope=False, summary="Start Lora Finetune"),
-        start_lora_finetune,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_LOAD_ADAPTER,
-        RouteSpec(path="/training/load-adapter", envelope=False, summary="Load Adapter"),
-        load_adapter,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_UNLOAD_ADAPTER,
-        RouteSpec(path="/training/unload-adapter", envelope=False, summary="Unload Adapter"),
-        unload_adapter,
-    )
+    summary="Unload Adapter",
+    register_into=router,
 )

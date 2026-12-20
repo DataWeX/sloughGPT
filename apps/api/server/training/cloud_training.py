@@ -11,10 +11,8 @@ from typing import ClassVar
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router
+from infrastructure.contract import route, ToolParam
 from schemas.common import classify_and_raise, endpoint, safe_audit_log, success_response
-
-from domain.agents import ToolParam
 
 logger = logging.getLogger("slo.training.cloud_training")
 
@@ -39,86 +37,56 @@ class CloudTrainingRouter:
 
     def _register_routes(self):
         # envelope=False: handlers keep their success_response wraps; submit is
-        # query-carried (the hand-built twin's plain defaults + tests' ?params).
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.cloud_training.list_jobs",
-                    description="List recent cloud training jobs.",
-                    parameters=[ToolParam("limit", "integer", "", False)],
-                    auth_scope="public",
-                    idempotent=True,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/cloud-training/jobs",
-                    envelope=False,
-                    summary="List Cloud Training Jobs",
-                    tags=["cloud-training"],
-                ),
-                self.list_jobs,
-            )
+        # query-carried (input="query" for query-string params on a POST).
+        route(
+            "training.cloud_training.list_jobs",
+            "/cloud-training/jobs",
+            self.list_jobs,
+            idempotent=True,
+            envelope=False,
+            parameters=[ToolParam("limit", "integer", "", False)],
+            summary="List Cloud Training Jobs",
+            tags=["cloud-training"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.cloud_training.submit",
-                    description="Submit a cloud training job.",
-                    parameters=[
-                        ToolParam("provider", "string", "", False),
-                        ToolParam("dataset_id", "string", "", False),
-                    ],
-                    auth_scope="authenticated",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/cloud-training/submit",
-                    input="query",
-                    envelope=False,
-                    summary="Submit Cloud Training Job",
-                    tags=["cloud-training"],
-                ),
-                self.submit_job,
-            )
+        route(
+            "training.cloud_training.submit",
+            "/cloud-training/submit",
+            self.submit_job,
+            auth_scope="authenticated",
+            idempotent=False,
+            envelope=False,
+            input="query",
+            parameters=[
+                ToolParam("provider", "string", "", False),
+                ToolParam("dataset_id", "string", "", False),
+            ],
+            summary="Submit Cloud Training Job",
+            tags=["cloud-training"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.cloud_training.job_status",
-                    description="Get status of a cloud training job.",
-                    parameters=[ToolParam("job_id", "string", "", True)],
-                    auth_scope="public",
-                    idempotent=True,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/cloud-training/{job_id}/status",
-                    envelope=False,
-                    summary="Get Cloud Training Job Status",
-                    tags=["cloud-training"],
-                ),
-                self.job_status,
-            )
+        route(
+            "training.cloud_training.job_status",
+            "/cloud-training/{job_id}/status",
+            self.job_status,
+            idempotent=True,
+            envelope=False,
+            parameters=[ToolParam("job_id", "string", "", True)],
+            summary="Get Cloud Training Job Status",
+            tags=["cloud-training"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.cloud_training.cancel",
-                    description="Cancel a cloud training job.",
-                    parameters=[ToolParam("job_id", "string", "", True)],
-                    auth_scope="authenticated",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/cloud-training/{job_id}/cancel",
-                    envelope=False,
-                    summary="Cancel Cloud Training Job",
-                    tags=["cloud-training"],
-                ),
-                self.cancel_job,
-            )
+        route(
+            "training.cloud_training.cancel",
+            "/cloud-training/{job_id}/cancel",
+            self.cancel_job,
+            auth_scope="authenticated",
+            idempotent=False,
+            envelope=False,
+            parameters=[ToolParam("job_id", "string", "", True)],
+            summary="Cancel Cloud Training Job",
+            tags=["cloud-training"],
+            register_into=self.router,
         )
 
     @staticmethod

@@ -3,7 +3,7 @@
 //   python scripts/gen_ts_contracts.py
 // Freshness gate: apps/api/server/tests/test_ts_contracts.py::test_ts_contract_projection_is_fresh
 
-/** JSON Schema view of a capability's parameters (`ToolSpec.params` projection). */
+/** JSON Schema view of a capability's parameters (`RouteCapability.params` projection). */
 export interface JsonSchema {
   type?: string
   properties?: Record<string, unknown>

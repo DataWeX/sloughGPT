@@ -13,7 +13,7 @@ from typing import ClassVar
 import state as server_state
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteCapability, RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from pydantic import BaseModel, Field
 from schemas.common import (
     classify_and_raise,
@@ -64,68 +64,41 @@ class SelfTrainRouter:
     def _register_routes(self):
         # envelope=False: the handlers keep their success_response wraps, so the
         # wire bytes are unchanged by the projection.
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.self_train.start",
-                    description=(
-                        "Start self-training in a subprocess.\n\n"
-                        "Args:\n"
-                        "    req: Validated config with model, temperature, forever keys.\n\n"
-                        "Returns:\n"
-                        "    Status dict with pid or error."
-                    ),
-                    parameters=params_from_model(SelfTrainRequest),
-                    auth_scope="authenticated",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/self-train/start",
-                    envelope=False,
-                    summary="Start Self-Training",
-                    tags=["self-train"],
-                ),
-                self.start_self_train,
-            )
+        route(
+            "training.self_train.start",
+            "/self-train/start",
+            self.start_self_train,
+            auth_scope="authenticated",
+            idempotent=False,
+            envelope=False,
+            parameters=params_from_model(SelfTrainRequest),
+            summary="Start Self-Training",
+            tags=["self-train"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.self_train.stop",
-                    description="Stop the running self-training subprocess.",
-                    parameters=[],
-                    auth_scope="authenticated",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/self-train/stop",
-                    envelope=False,
-                    summary="Stop Self-Training",
-                    tags=["self-train"],
-                ),
-                self.stop_self_train,
-            )
+        route(
+            "training.self_train.stop",
+            "/self-train/stop",
+            self.stop_self_train,
+            auth_scope="authenticated",
+            idempotent=False,
+            envelope=False,
+            parameters=[],
+            summary="Stop Self-Training",
+            tags=["self-train"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                RouteCapability(
-                    name="training.self_train.status",
-                    description="Check the current status of the self-training subprocess.",
-                    parameters=[],
-                    auth_scope="public",
-                    idempotent=True,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/self-train/status",
-                    envelope=False,
-                    summary="Get Self-Training Status",
-                    tags=["self-train"],
-                ),
-                self.get_self_train_status,
-            )
+        route(
+            "training.self_train.status",
+            "/self-train/status",
+            self.get_self_train_status,
+            auth_scope="public",
+            idempotent=True,
+            envelope=False,
+            parameters=[],
+            summary="Get Self-Training Status",
+            tags=["self-train"],
+            register_into=self.router,
         )
 
     @endpoint("self_train.start")

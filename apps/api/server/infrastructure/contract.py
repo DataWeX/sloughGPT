@@ -868,6 +868,7 @@ def route(
     input: str | None = None,
     tags: tuple[str, ...] = (),
     prefix: str = "",
+    result: dict[str, Any] | None = None,
     register_into: APIRouter | None = None,
 ) -> APIRouter:
     """Register one capability onto a router in a single declaration.
@@ -909,6 +910,7 @@ def route(
         auth_scope=auth_scope,
         idempotent=idempotent,
         parameters=parameters or [],
+        result=result,
     )
 
     route_spec = RouteSpec(

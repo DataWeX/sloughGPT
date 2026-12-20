@@ -2,7 +2,7 @@
 
 Extracted from execution.py to keep each module focused.
 Descriptor-projected (card 20261104_151036): one ``ToolSpec`` + one
-``create_router`` call instead of a hand-laid decorator. Raw wire — the
+``route()`` call instead of a hand-laid decorator. Raw wire — the
 handler's ``{builds: [...]}`` is served unwrapped (``envelope=False``),
 byte-identical to the hand-built route.
 """
@@ -12,11 +12,15 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from infrastructure.contract import RouteCapability, RouteSpec, create_router
+from fastapi import APIRouter
+
+from infrastructure.contract import route
 
 from domain.shared import find_repo_root
 
 from .jobs import training_jobs
+
+router = APIRouter(tags=["training-builds"])
 
 
 async def list_builds():
@@ -96,22 +100,18 @@ async def list_builds():
     return {"builds": builds}
 
 
-SPEC = RouteCapability(
-    name="training.builds.list",
-    description="List all training builds (checkpoints + fine-tuned models + LoRA adapters).",
-    parameters=[],
-    auth_scope="public",
+route(
+    "training.builds.list",
+    "/training/builds",
+    list_builds,
     idempotent=True,
+    envelope=False,
+    parameters=[],
     result={
         "type": "object",
         "properties": {"builds": {"type": "array", "items": {"type": "object"}}},
     },
-    version="1",
-)
-
-router = create_router(
-    SPEC,
-    RouteSpec(path="/training/builds", summary="List all training builds", envelope=False),
-    list_builds,
-    tags=("training-builds",),
+    summary="List all training builds",
+    tags=["training-builds"],
+    register_into=router,
 )
