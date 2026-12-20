@@ -2,7 +2,7 @@
 """Emit the frontend contract registry from the backend descriptor registry.
 
 The TypeScript half of the projection pipeline (AGENTS.md "Endpoint &
-Transport Rule"): one descriptor (``ToolSpec``) -> many projections. This is the
+Transport Rule"): one descriptor (``RouteCapability``) -> many projections. This is the
 NymVPN pattern — their Rust types are annotated with ``ts-rs`` and ``cargo test``
 emits ``src/types/tauri.ts``, so a contract change that isn't regenerated is a
 *compile* failure rather than a runtime surprise. This script is our equivalent
@@ -82,7 +82,7 @@ HEADER = """\
 //   python scripts/gen_ts_contracts.py
 // Freshness gate: apps/api/server/tests/test_ts_contracts.py::test_ts_contract_projection_is_fresh
 
-/** JSON Schema view of a capability's parameters (`ToolSpec.params` projection). */
+/** JSON Schema view of a capability's parameters (`RouteCapability.params` projection). */
 export interface JsonSchema {
   type?: string
   properties?: Record<string, unknown>
@@ -110,7 +110,7 @@ export interface ContractDescriptor {
 
 
 def descriptor_modules() -> list[str]:
-    """Router modules declaring a ``ToolSpec(...)`` — static scan, no imports."""
+    """Router modules declaring a ``RouteCapability(...)`` — static scan, no imports."""
     modules: list[str] = []
     for path in sorted(ROUTERS_DIR.glob("*.py")):
         if path.name.startswith("_"):
@@ -124,7 +124,7 @@ def descriptor_modules() -> list[str]:
                 continue
             func = node.func
             name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
-            if name == "ToolSpec":
+            if name == "RouteCapability":
                 modules.append(path.stem)
                 break
     return modules
