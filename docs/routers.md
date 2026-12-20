@@ -363,6 +363,13 @@ Routes are split across focused sub-modules:
 | `GET`    | `/training/checkpoints/{name}/info`     | Checkpoint info.               |
 | `GET`    | `/training/metrics/export`              | Export training metrics.       |
 
+### Advisor Routes (`router.py`)
+
+| Method | Path                   | Description                          |
+| ------ | ---------------------- | ------------------------------------ |
+| `GET`  | `/training/recommend`  | Recommended training config + tips.  |
+| `GET`  | `/training/trends`     | Training history trends + models.    |
+
 ### Recovery Routes (`router.py`)
 
 | Method   | Path                         | Description                 |
@@ -384,6 +391,18 @@ Routes are split across focused sub-modules:
 | `DELETE` | `/training/finetuned-models/{name}`      | Delete a fine-tuned model. |
 
 > **Note:** The legacy `/auto-train/*` endpoints (in `routers/auto_train.py`) are deprecated. They are a parallel implementation, not shims — new clients should use `/training/*` instead. The `/training/stop`, `/training/turbo-start`, and `/training/stream` routes now use `training/sse_stream.py` and `training/turbo_endpoints.py` which delegate to `domain.training._internal.service` (core layer — read through the `domain.training` facade since card `20261101_140447`).
+
+### Monitor Routes (`router.py`)
+
+| Method   | Path                     | Description              |
+| -------- | ------------------------ | ------------------------ |
+| `GET`    | `/monitor`               | Training monitor status. |
+| `GET`    | `/monitor/alerts`        | Training monitor alerts. |
+| `GET`    | `/monitor/metrics`       | Training monitor metrics.|
+| `GET`    | `/monitor/reset`         | Reset training monitor.  |
+| `GET`    | `/monitor/resources`     | Training system resources.|
+
+## Self-Train Router (`/self-train`)
 
 ## Self-Train Router (`/self-train`)
 
@@ -653,9 +672,20 @@ task-level states inside `executing` are `pending → live → completed|failed`
 
 | Method | Path                   | Description                   |
 | ------ | ---------------------- | ----------------------------- |
-| `GET`  | `/lora-eval/run`       | Run LoRA evaluation.          |
+| `POST` | `/lora-eval/run`       | Run LoRA evaluation.          |
 | `GET`  | `/lora-eval/history`   | Evaluation history.           |
 | `POST` | `/lora-eval/aggregate` | Aggregate evaluation results. |
+
+## Cloud Training Router (`/cloud-training`)
+
+> Served by `training/cloud_training.py`, included by the `/training` aggregate since card `20261101_154058` — `routers/cloud_training.py` was folded into the training router as a descriptor projection (paths and wire shapes unchanged).
+
+| Method | Path                                 | Description                  |
+| ------ | ------------------------------------ | ---------------------------- |
+| `GET`  | `/cloud-training/jobs`               | List recent cloud training jobs. |
+| `POST` | `/cloud-training/submit`             | Submit a cloud training job.       |
+| `GET`  | `/cloud-training/{job_id}/status`    | Get cloud training job status.     |
+| `POST` | `/cloud-training/{job_id}/cancel`    | Cancel a cloud training job.       |
 
 ## Registry Router (`/registry`)
 

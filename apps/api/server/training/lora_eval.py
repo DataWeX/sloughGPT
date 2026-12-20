@@ -10,7 +10,8 @@ from typing import ClassVar
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import route
+from domain.agents import ToolParam
 from schemas.common import (
     classify_and_raise,
     endpoint,
@@ -18,8 +19,6 @@ from schemas.common import (
     safe_audit_log,
     success_response,
 )
-
-from domain.agents import ToolParam, ToolSpec
 
 _VALID_ADAPTER_PATH = re.compile(r"^[\w\-/]+\.npz$")
 _ADAPTER_BASE = Path("data/user_adapters").resolve()
@@ -45,104 +44,49 @@ class LoraEvalRouter:
         # Both POSTs are query-carried (params=... in tests and the hand-built
         # FastAPI twin's plain defaults) — input="query" keeps that wire.
         # envelope=False: handlers keep their success_response wraps.
-        self.router.include_router(
-            create_router(
-                ToolSpec(
-                    name="training.lora_eval.run",
-                    description=(
-                        "Run LoRA quality evaluation — baseline vs with-adapter comparison.\n"
-                        "\n"
-                        "Args:\n"
-                        "    adapter_path: path to adapter .npz file\n"
-                        "    soul: soul name for evaluation\n"
-                        "\n"
-                        "Returns:\n"
-                        "    dict with baseline/with_adapter metrics and delta comparison\n"
-                        "\n"
-                        "Side effects:\n"
-                        "    - calls LoRAEvaluator.run() with and without adapter\n"
-                        "    - saves results to eval history"
-                    ),
-                    parameters=[
-                        ToolParam("adapter_path", "string", "", False),
-                        ToolParam("soul", "string", "", False),
-                    ],
-                    execute=self.run_eval,
-                    auth_scope="public",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/lora-eval/run",
-                    input="query",
-                    envelope=False,
-                    summary="Run LoRA Evaluation",
-                    tags=["lora-eval"],
-                ),
-                self.run_eval,
-            )
+        route(
+            "training.lora_eval.run",
+            "/lora-eval/run",
+            self.run_eval,
+            idempotent=False,
+            envelope=False,
+            input="query",
+            parameters=[
+                ToolParam("adapter_path", "string", "", False),
+                ToolParam("soul", "string", "", False),
+            ],
+            summary="Run LoRA Evaluation",
+            tags=["lora-eval"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                ToolSpec(
-                    name="training.lora_eval.history",
-                    description=(
-                        "Retrieve recent evaluation history.\n"
-                        "\n"
-                        "Args:\n"
-                        "    limit: max number of results to return (default 20)\n"
-                        "\n"
-                        "Returns:\n"
-                        "    dict with list of eval result dicts\n"
-                        "\n"
-                        "Side effects:\n"
-                        "    - reads from LoRAEvaluator history"
-                    ),
-                    parameters=[ToolParam("limit", "integer", "", False)],
-                    execute=self.get_eval_history,
-                    auth_scope="public",
-                    idempotent=True,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/lora-eval/history",
-                    envelope=False,
-                    summary="Get Evaluation History",
-                    tags=["lora-eval"],
-                ),
-                self.get_eval_history,
-            )
+        route(
+            "training.lora_eval.history",
+            "/lora-eval/history",
+            self.get_eval_history,
+            idempotent=True,
+            envelope=False,
+            parameters=[ToolParam("limit", "integer", "", False)],
+            summary="Get Evaluation History",
+            tags=["lora-eval"],
+            register_into=self.router,
         )
-        self.router.include_router(
-            create_router(
-                ToolSpec(
-                    name="training.lora_eval.aggregate",
-                    description=(
-                        "Trigger aggregation of top-k best user adapters.\n"
-                        "\n"
-                        "Calls PerUserLoRAStore.aggregate_best_adapters() which merges top adapters,\n"
-                        "then runs LoRAEvaluator before/after to measure quality delta."
-                    ),
-                    parameters=[
-                        ToolParam("top_k", "integer", "", False),
-                        ToolParam("min_feedback", "integer", "", False),
-                        ToolParam("output_name", "string", "", False),
-                        ToolParam("run_eval", "boolean", "", False),
-                    ],
-                    execute=self.trigger_aggregation,
-                    auth_scope="authenticated",
-                    idempotent=False,
-                    version="1",
-                ),
-                RouteSpec(
-                    path="/lora-eval/aggregate",
-                    input="query",
-                    envelope=False,
-                    summary="Aggregate Best Adapters",
-                    tags=["lora-eval"],
-                ),
-                self.trigger_aggregation,
-            )
+        route(
+            "training.lora_eval.aggregate",
+            "/lora-eval/aggregate",
+            self.trigger_aggregation,
+            auth_scope="authenticated",
+            idempotent=False,
+            envelope=False,
+            input="query",
+            parameters=[
+                ToolParam("top_k", "integer", "", False),
+                ToolParam("min_feedback", "integer", "", False),
+                ToolParam("output_name", "string", "", False),
+                ToolParam("run_eval", "boolean", "", False),
+            ],
+            summary="Aggregate Best Adapters",
+            tags=["lora-eval"],
+            register_into=self.router,
         )
 
     @endpoint("lora_eval.run")

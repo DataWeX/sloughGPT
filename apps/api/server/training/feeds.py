@@ -7,7 +7,7 @@ training consumers can point a URL at the flow and read only records written
 since their last read position — a subscription feed, not a dataset snapshot.
 
 Descriptor-projected (card 20261104_151036): two ``ToolSpec`` contracts →
-``create_router`` projections instead of hand-laid decorators. Group A — both
+``route()`` projections instead of hand-laid decorators. Group A — both
 handlers strip their inner ``success_response`` and ride the projection's
 wrap, which emits the same ``{status, data}`` bytes (neither passed
 ``message``/``meta``).
@@ -22,10 +22,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import route
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.shared import find_repo_root
 
 logger = logging.getLogger("slo")
@@ -256,57 +256,34 @@ async def training_feeds(
 
 # ── descriptor projection (card 20261104_151036) ────────────────────────
 #
-# One ToolSpec per capability; create_router derives verb, auth, validation,
+# One route() declaration per capability; route() derives verb, auth, validation,
 # envelope and OpenAPI metadata. RouteSpec.summary carries the hand-built
 # operation title (FastAPI derives it from the route name as
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_FEED_READ = ToolSpec(
-    name="training.feeds.read",
-    description=(
-        "Read records from a training feed past an offset cursor.\n"
-        "\n"
-        "Args:\n"
-        "    source: feed source name (default ``api-conversations`` = live API logs).\n"
-        "    offset: 0-based record offset to start from.\n"
-        "    limit: max records to return (0 = metadata only; cap ``_MAX_RECORDS``).\n"
-        "\n"
-        "Returns:\n"
-        "    StandardResponse with name/source/offset/next_offset/total/records."
-    ),
+route(
+    "training.feeds.read",
+    "/training/feed",
+    training_feed,
+    auth_scope="authenticated",
+    idempotent=True,
+    envelope=True,
     parameters=[
         ToolParam("source", "string", ""),
         ToolParam("offset", "integer", ""),
         ToolParam("limit", "integer", ""),
     ],
-    execute=training_feed,
-    idempotent=True,
+    summary="Training Feed",
+    register_into=router,
+)
+route(
+    "training.feeds.list",
+    "/training/feeds",
+    training_feeds,
     auth_scope="authenticated",
-    version="1",
-)
-
-SPEC_FEEDS_LIST = ToolSpec(
-    name="training.feeds.list",
-    description="List available training feed sources with record totals.",
-    parameters=[],
-    execute=training_feeds,
     idempotent=True,
-    auth_scope="authenticated",
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_FEED_READ,
-        RouteSpec(path="/training/feed", envelope=True, summary="Training Feed"),
-        training_feed,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_FEEDS_LIST,
-        RouteSpec(path="/training/feeds", envelope=True, summary="Training Feeds"),
-        training_feeds,
-    )
+    envelope=True,
+    summary="Training Feeds",
+    register_into=router,
 )

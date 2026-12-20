@@ -3,7 +3,7 @@
 Delegates to domain.training._internal.service for state and logic.
 
 Descriptor-projected (card 20261104_151036): three ``ToolSpec`` contracts →
-``create_router`` projections instead of hand-laid decorators. Envelope split:
+``route()`` projections instead of hand-laid decorators. Envelope split:
 ``turbo/status`` serves the service's bare dict raw (``envelope=False``);
 ``turbo-start`` strips its inner ``success_response`` and rides the
 projection's wrap (group A — byte-identical); ``from-sessions-start`` keeps
@@ -17,10 +17,9 @@ import logging
 import threading
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import classify_and_raise, raise_error, safe_audit_log, success_response
 
-from domain.agents import ToolSpec
 from domain.infrastructure.engine_seam import run_on_engine
 
 from .schemas import FromSessionsRequest, TurboStartRequest
@@ -213,65 +212,38 @@ async def start_turbo_training_unified(req: TurboStartRequest):
 
 # ── descriptor projection (card 20261104_151036) ────────────────────────
 #
-# One ToolSpec per capability; create_router derives verb, auth, validation,
+# One route() declaration per capability; route() derives verb, auth, validation,
 # envelope and OpenAPI metadata. RouteSpec.summary carries the hand-built
 # operation title (FastAPI derives it from the route name as
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
 # docstring verbatim, so summary/description publish byte-identically.
 
-SPEC_TURBO_STATUS = ToolSpec(
-    name="training.turbo.status",
-    description="",
-    parameters=[],
-    execute=get_turbo_status,
+route(
+    "training.turbo.status",
+    "/training/turbo/status",
+    get_turbo_status,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Get Turbo Status",
+    register_into=router,
 )
-
-SPEC_FROM_SESSIONS = ToolSpec(
-    name="training.turbo.from_sessions",
-    description="Start from-sessions training.",
+route(
+    "training.turbo.from_sessions",
+    "/training/from-sessions-start",
+    start_from_sessions_unified,
+    idempotent=False,
+    envelope=False,
     parameters=params_from_model(FromSessionsRequest),
-    execute=start_from_sessions_unified,
-    idempotent=False,
-    version="1",
+    summary="Start From Sessions Unified",
+    register_into=router,
 )
-
-SPEC_TURBO_START = ToolSpec(
-    name="training.turbo.start",
-    description="Start turbo training.",
+route(
+    "training.turbo.start",
+    "/training/turbo-start",
+    start_turbo_training_unified,
+    idempotent=False,
+    envelope=True,
     parameters=params_from_model(TurboStartRequest),
-    execute=start_turbo_training_unified,
-    idempotent=False,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_TURBO_STATUS,
-        RouteSpec(path="/training/turbo/status", envelope=False, summary="Get Turbo Status"),
-        get_turbo_status,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_FROM_SESSIONS,
-        RouteSpec(
-            path="/training/from-sessions-start",
-            envelope=False,
-            summary="Start From Sessions Unified",
-        ),
-        start_from_sessions_unified,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_TURBO_START,
-        RouteSpec(
-            path="/training/turbo-start",
-            envelope=True,
-            summary="Start Turbo Training Unified",
-        ),
-        start_turbo_training_unified,
-    )
+    summary="Start Turbo Training Unified",
+    register_into=router,
 )

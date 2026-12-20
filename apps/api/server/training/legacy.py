@@ -3,7 +3,7 @@
 Kept for backward compatibility. New clients should use /training/start.
 
 Descriptor-projected (card 20261104_151036): ``/train/resolve`` is one
-``ToolSpec`` contract → ``create_router`` projection (raw wire,
+``ToolSpec`` contract → ``route()`` projection (raw wire,
 ``envelope=False`` — bare payload); its untyped ``body`` param is declared as
 a **required query param**, exactly what hand-built FastAPI published.
 
@@ -28,10 +28,10 @@ import time
 from typing import Any
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import route
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 from domain.training import get_training_executor
 
 from .helpers import _finish_job, _sloughgpt_trainer_kwds
@@ -164,7 +164,7 @@ async def train_resolve(body) -> dict[str, Any]:
 
 # ── descriptor projection (card 20261104_151036) ────────────────────────
 #
-# One ToolSpec per capability; create_router derives verb, auth, validation,
+# One route() declaration per capability; route() derives verb, auth, validation,
 # envelope and OpenAPI metadata. RouteSpec.summary carries the hand-built
 # operation title (FastAPI derives it from the route name as
 # ``route.name.replace("_", " ").title()``); spec.description is the handler
@@ -174,24 +174,14 @@ async def train_resolve(body) -> dict[str, Any]:
 # reserves the param name ``request`` for raw-Request injection, so its
 # hand-built declaration stays — baseline entry retained.
 
-SPEC_LEGACY_RESOLVE = ToolSpec(
-    name="training.legacy.resolve",
-    description="Resolve ``data_path`` and checkpoint stem (dry run; no training).",
-    parameters=[ToolParam("body", "string", "", True)],
-    execute=train_resolve,
+route(
+    "training.legacy.resolve",
+    "/train/resolve",
+    train_resolve,
     idempotent=False,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_LEGACY_RESOLVE,
-        RouteSpec(
-            path="/train/resolve",
-            input="query",  # hand-built published ``body`` as a required query member
-            envelope=False,
-            summary="Train Resolve",
-        ),
-        train_resolve,
-    )
+    envelope=False,
+    input="query",  # hand-built published ``body`` as a required query member
+    parameters=[ToolParam("body", "string", "", True)],
+    summary="Train Resolve",
+    register_into=router,
 )
