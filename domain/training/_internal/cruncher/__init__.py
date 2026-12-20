@@ -27,10 +27,12 @@ from .clean import (
     scrub_pii,
     text_fingerprint,
 )
+from .import_pipeline import CrunchImportResult, crunch_imported_dataset, crunch_records
 from .pipeline import Cruncher, CrunchResult, conversation_records
 from .snapshot import SnapshotError, SnapshotRef, SnapshotStore
 
 __all__ = [
+    "CrunchImportResult",
     "CrunchResult",
     "Cruncher",
     "DedupIndex",
@@ -39,6 +41,8 @@ __all__ = [
     "SnapshotRef",
     "SnapshotStore",
     "conversation_records",
+    "crunch_imported_dataset",
+    "crunch_records",
     "estimate_jaccard",
     "quality_ok",
     "resolve_latest",
