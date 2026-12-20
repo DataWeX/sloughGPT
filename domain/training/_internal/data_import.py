@@ -5,6 +5,7 @@ Import datasets from various sources: GitHub, HuggingFace, URLs, local files.
 
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import mimetypes
@@ -1360,6 +1361,164 @@ class ISBNImporter:
                 extra={"tag": "TRAIN"},
             )
             return None
+
+
+class KaggleImporter:
+    """Import datasets from Kaggle via the Kaggle CLI."""
+
+    def __init__(self, output_dir: str = "datasets"):
+        self.output_dir = output_dir
+
+    def import_from_kaggle(self, dataset: str, name: str) -> ImportResult:
+        """Download and import a Kaggle dataset using the Kaggle CLI.
+
+        Runs ``kaggle datasets download -d <dataset> -p <dir> --unzip``,
+        then flattens the per-dataset subdirectory Kaggle creates.
+
+        Returns an :class:`ImportResult` describing the imported files.
+        """
+        output_path = Path(self.output_dir) / name
+        try:
+            output_path.mkdir(parents=True, exist_ok=True)
+
+            proc = subprocess.run(
+                [
+                    "kaggle",
+                    "datasets",
+                    "download",
+                    "-d",
+                    dataset,
+                    "-p",
+                    str(output_path),
+                    "--unzip",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            if proc.returncode != 0:
+                return ImportResult(
+                    success=False,
+                    name=name,
+                    source=f"kaggle:{dataset}",
+                    files_imported=0,
+                    total_chars=0,
+                    output_path=str(output_path),
+                    error=(
+                        f"kaggle download failed: {(proc.stderr or '').strip() or 'unknown kaggle error'}"
+                    ),
+                )
+
+            temp_dir = output_path / dataset.replace("/", "_")
+            if temp_dir.exists():
+                for item in temp_dir.iterdir():
+                    shutil.move(str(item), str(output_path / item.name))
+                temp_dir.rmdir()
+
+            file_count = sum(1 for _ in output_path.rglob("*") if _.is_file())
+            total_size = sum(f.stat().st_size for f in output_path.rglob("*") if f.is_file())
+            return ImportResult(
+                success=True,
+                name=name,
+                source=f"kaggle:{dataset}",
+                files_imported=file_count,
+                total_chars=total_size,
+                output_path=str(output_path),
+            )
+        except FileNotFoundError:
+            return ImportResult(
+                success=False,
+                name=name,
+                source=f"kaggle:{dataset}",
+                files_imported=0,
+                total_chars=0,
+                output_path=str(output_path),
+                error="Kaggle CLI not found. Install with: pip install kaggle",
+            )
+        except subprocess.TimeoutExpired:
+            return ImportResult(
+                success=False,
+                name=name,
+                source=f"kaggle:{dataset}",
+                files_imported=0,
+                total_chars=0,
+                output_path=str(output_path),
+                error="kaggle download timed out after 300s",
+            )
+        except Exception as exc:  # noqa: BLE001 — surface import errors as failed results
+            logger.warning("Kaggle import (%s) failed: %s", name, exc)
+            return ImportResult(
+                success=False,
+                name=name,
+                source=f"kaggle:{dataset}",
+                files_imported=0,
+                total_chars=0,
+                output_path=str(output_path),
+                error=str(exc),
+            )
+
+
+class CSVImporter:
+    """Import datasets from a CSV URL into a JSONL corpus."""
+
+    def __init__(self, output_dir: str = "datasets"):
+        self.output_dir = output_dir
+
+    def import_from_csv(self, url: str, name: str, encoding: str = "utf-8") -> ImportResult:
+        """Download a CSV from *url* and write it as a JSONL corpus.
+
+        Returns an :class:`ImportResult`` with ``output_path`` pointing at
+        the output directory (which contains ``{name}.jsonl``).
+        """
+        output_path = Path(self.output_dir) / name
+        try:
+            output_path.mkdir(parents=True, exist_ok=True)
+
+            req = urllib.request.Request(url, headers={"User-Agent": "SloughGPT"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                content = resp.read().decode(encoding)
+            lines = content.strip().split("\n")
+            if not lines:
+                return ImportResult(
+                    success=False,
+                    name=name,
+                    source=url,
+                    files_imported=0,
+                    total_chars=0,
+                    output_path=str(output_path),
+                    error="CSV file is empty",
+                )
+
+            reader = csv.reader(lines)
+            headers = next(reader)
+            rows = list(reader)
+
+            jsonl_path = output_path / f"{name}.jsonl"
+            with open(jsonl_path, "w", encoding="utf-8") as f:
+                for row in rows:
+                    obj = {headers[i]: row[i] if i < len(row) else "" for i in range(len(headers))}
+                    f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+
+            total_chars = sum(len(json.dumps(r, ensure_ascii=False)) for r in rows)
+            return ImportResult(
+                success=True,
+                name=name,
+                source=url,
+                files_imported=1,
+                total_chars=total_chars,
+                output_path=str(output_path),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("CSV import (%s) failed: %s", name, exc)
+            return ImportResult(
+                success=False,
+                name=name,
+                source=url,
+                files_imported=0,
+                total_chars=0,
+                output_path=str(output_path),
+                error=str(exc),
+            )
 
 
 class DataImporter:

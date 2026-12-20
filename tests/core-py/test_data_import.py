@@ -12,11 +12,13 @@ import pytest
 from domain.training._internal.data_import import (
     DEFAULT_IGNORES,
     BooksSearch,
+    CSVImporter,
     DataImporter,
     GitHubSearch,
     HuggingFaceImporter,
     ImportResult,
     ISBNImporter,
+    KaggleImporter,
     RepoImporter,
     URLImporter,
     import_data,
@@ -2058,3 +2060,98 @@ class TestDefaultIgnores:
 
     def test_is_set_type(self):
         assert isinstance(DEFAULT_IGNORES, set)
+
+
+# ---------------------------------------------------------------------------
+# KaggleImporter — extended
+# ---------------------------------------------------------------------------
+
+
+class TestKaggleImporterExtended:
+    def test_import_from_kaggle_success_flattens_temp_dir(self, tmp_path, monkeypatch):
+        imp = KaggleImporter(output_dir=str(tmp_path))
+
+        def fake_run(cmd, **kwargs):
+            return SimpleNamespace(returncode=0, stderr="")
+
+        monkeypatch.setattr(subprocess, "run", fake_run)
+
+        # Simulate the per-dataset subdirectory Kaggle creates after unzip.
+        out_dir = tmp_path / "my-ds"
+        temp_dir = out_dir / "owner_ds"
+        temp_dir.mkdir(parents=True)
+        (temp_dir / "data.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+
+        result = imp.import_from_kaggle("owner/ds", "my-ds")
+
+        assert result.success is True
+        assert result.name == "my-ds"
+        assert result.source == "kaggle:owner/ds"
+        assert result.files_imported == 1
+        assert result.total_chars > 0
+        assert result.output_path == str(out_dir)
+        assert (out_dir / "data.csv").exists()
+        assert not temp_dir.exists()
+
+    def test_import_from_kaggle_cli_missing(self, tmp_path, monkeypatch):
+        imp = KaggleImporter(output_dir=str(tmp_path))
+        monkeypatch.setattr(
+            subprocess,
+            "run",
+            lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("kaggle")),
+        )
+        result = imp.import_from_kaggle("owner/ds", "my-ds")
+        assert result.success is False
+        assert result.files_imported == 0
+        assert "Kaggle CLI not found" in result.error
+
+    def test_import_from_kaggle_download_failed(self, tmp_path, monkeypatch):
+        imp = KaggleImporter(output_dir=str(tmp_path))
+        monkeypatch.setattr(
+            subprocess,
+            "run",
+            lambda *a, **k: SimpleNamespace(returncode=1, stderr="auth failed"),
+        )
+        result = imp.import_from_kaggle("owner/ds", "my-ds")
+        assert result.success is False
+        assert result.files_imported == 0
+        assert "kaggle download failed: auth failed" in result.error
+
+
+# ---------------------------------------------------------------------------
+# CSVImporter — extended
+# ---------------------------------------------------------------------------
+
+
+class TestCSVImporterExtended:
+    def test_import_from_csv_success(self, tmp_path, fake_urlopen):
+        _calls, responses = fake_urlopen
+        responses.append(FakeResponse("name,age\nAlice,30\nBob,25\n"))
+
+        imp = CSVImporter(output_dir=str(tmp_path))
+        result = imp.import_from_csv("https://example.com/data.csv", "my-ds")
+
+        assert result.success is True
+        assert result.name == "my-ds"
+        assert result.source == "https://example.com/data.csv"
+        assert result.files_imported == 1
+        assert result.total_chars > 0
+        assert result.output_path == str(tmp_path / "my-ds")
+
+        jsonl = tmp_path / "my-ds" / "my-ds.jsonl"
+        assert jsonl.exists()
+        lines = [l for l in jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
+        assert len(lines) == 2
+        assert all('"name"' in l for l in lines)
+
+    def test_import_from_csv_network_error(self, tmp_path, fake_urlopen):
+        _calls, responses = fake_urlopen
+        responses.append(Exception("boom"))
+
+        imp = CSVImporter(output_dir=str(tmp_path))
+        result = imp.import_from_csv("https://example.com/data.csv", "my-ds")
+
+        assert result.success is False
+        assert result.files_imported == 0
+        assert result.total_chars == 0
+        assert result.error == "boom"
