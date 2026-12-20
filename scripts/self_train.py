@@ -29,6 +29,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
@@ -40,6 +41,7 @@ from domain.infrastructure._internal.state_capture import (
     get_state_capture,
 )
 from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerConfig
+from domain.training._internal.training_well import get_training_well
 
 FEEDBACK_PATH = Path("data/feedback.jsonl")
 
@@ -657,6 +659,24 @@ def _average_rating(pairs: list[dict]) -> float | None:
     return sum(ratings) / len(ratings)
 
 
+def _on_train_progress(metrics: dict, well: Any) -> None:
+    """Per-turn progress hook: record the turn in the well and print its verdict.
+
+    This keeps the trainer dataset-agnostic — the trainer calls the callback
+    with step/loss metrics; the well (external to the trainer) decides whether
+    execution is healthy and what corrective action to recommend.
+    """
+    step = metrics.get("global_step", 0)
+    loss = metrics.get("train_loss") or 0.0  # early steps may report None
+    report = well.record_turn(step, loss)
+    action = report.action.upper()
+    print(
+        f"  step {step} loss={loss:.4f} "
+        f"turn={report.status} action={action} "
+        f"well={well.well_level():.2f} | {report.message}"
+    )
+
+
 def self_train(
     seed: str = "system health",
     max_steps: int = 1000,
@@ -716,10 +736,19 @@ def self_train(
         state_pairs.extend(_state_to_pairs(s))
 
     all_pairs = mole_pairs + state_pairs
-    if all_pairs:
-        _write_feedback_pairs(all_pairs)
+
+    # ── Data gate: recognise accurate data before it reaches the corpus ──
+    # The well scores every pair (0-5) and rejects anything below its quality
+    # threshold. Only accepted pairs are written to data/feedback.jsonl, so
+    # SloughGPTTrainer (data_path="experience") trains on clean signal without
+    # the trainer needing any dataset awareness.
+    well = get_training_well()
+    accepted_pairs, rejected_pairs, well_entries = well.validate_batch(all_pairs)
+    if accepted_pairs:
+        _write_feedback_pairs(accepted_pairs)
 
     avg_rating = _average_rating(all_pairs) if all_pairs else None
+    well_status = well.status()
     # Weaker average signal (low rating) -> train longer to pull the model up;
     # stronger signal (high rating) -> fewer steps suffice. Clamp [0.5x, 1.5x].
     if avg_rating is not None and not forever:
@@ -732,9 +761,13 @@ def self_train(
     rating_msg = (
         f"average rating {avg_rating:.2f}/5" if avg_rating is not None else "no rated pairs"
     )
+    well_msg = (
+        f"well level {well_status.well_level:.2f} "
+        f"({well_status.pairs_accepted} accepted / {well_status.pairs_rejected} rejected)"
+    )
     print(
         f"[self-train] Feedback corpus: {existing} pairs total "
-        f"({len(mole_pairs)} from Mole, {len(state_pairs)} from state) | {rating_msg}"
+        f"({len(mole_pairs)} from Mole, {len(state_pairs)} from state) | {rating_msg} | {well_msg}"
     )
 
     # ── 2. Run SloughGPTTrainer on owned experience ──
@@ -771,14 +804,19 @@ def self_train(
     )
 
     result = trainer.train(
-        on_progress=lambda m: print(
-            f"  step {m.get('global_step', 0)} "
-            f"loss={m.get('train_loss', 0):.4f} "
-            f"progress={m.get('progress_percent', 0)}%",
-        ),
+        on_progress=lambda m: _on_train_progress(m, well),
     )
 
     print(f"[self-train] Done: {result}")
+
+    final_well = well.status()
+    print(
+        f"[self-train] Well: level={final_well.well_level:.2f} "
+        f"accepted={final_well.pairs_accepted} rejected={final_well.pairs_rejected} "
+        f"turns={final_well.total_turns} "
+        f"(healthy={final_well.turns_healthy}, degraded={final_well.turns_degraded}, "
+        f"critical={final_well.turns_critical}) | action={final_well.recommended_action}"
+    )
 
 
 if __name__ == "__main__":
