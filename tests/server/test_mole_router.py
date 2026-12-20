@@ -19,7 +19,8 @@ from fastapi.testclient import TestClient
 from infrastructure.exception_handlers import register_all_handlers
 
 import domain.core._internal.mole as mole_mod
-from apps.api.server.routers.mole import router
+from apps.api.server.routers.mole import MoleRunBody, router
+from domain.core import known_probe_names
 from domain.core._internal.mole.models import Finding
 from domain.core._internal.mole.probes import PROBES, ProbeResult
 from domain.core._internal.mole.probes import journey as journey_probe
@@ -244,6 +245,37 @@ class TestMoleRun:
 
 
 # ── POST /mole/run — optional body {window_s, skip} ────────────────────
+
+
+class TestSkipDescriptionDrift:
+    """The OpenAPI ``skip`` description is a projection of the registry.
+
+    It must never be a hand-written list that omits a registered probe —
+    that is exactly the drift that made the docs advertise fewer skip
+    targets than the validator accepts.
+    """
+
+    def test_description_covers_every_registered_probe(self):
+        description = MoleRunBody.model_fields["skip"].description or ""
+        missing = [name for name in known_probe_names() if name not in description]
+        assert not missing, f"skip description omits registered probes: {missing}"
+
+    def test_new_processes_probe_is_documented_and_accepted(self, client, mole_env, monkeypatch):
+        # Regression: `processes` is a real probe; skipping it must be 200,
+        # not 422, and must not execute it.
+        _stub_probes(monkeypatch)
+
+        def _must_not_run(**_kwargs):
+            raise AssertionError("a skipped probe must never execute")
+
+        processes = next(e for e in PROBES if e["name"] == "processes")
+        monkeypatch.setitem(processes, "run", _must_not_run)
+        resp = client.post("/mole/run", json={"skip": ["processes"]})
+        assert resp.status_code == 200
+        report = resp.json()["data"]["report"]
+        entry = next(p for p in report["probes"] if p["name"] == "processes")
+        assert entry["ok"] is None
+        assert entry["error"] == "skipped"
 
 
 class TestMoleRunBody:

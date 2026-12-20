@@ -39,7 +39,16 @@ from infrastructure.auth import require_auth_if_enabled
 from pydantic import BaseModel, Field, model_validator
 from schemas.common import endpoint, success_response
 
+# Public facade (never domain.*._internal) — one import site, derived
+# skip list for the OpenAPI description below.
+from domain.core import known_probe_names
+
 logger = logging.getLogger("slo.routers.mole")
+
+# The OpenAPI description of ``skip`` is a projection of the single source
+# of truth (the registry), never a hand-written list — so the documented
+# skip targets can never drift from what the validator accepts.
+_SKIP_DESCRIPTION = "Registered probe names to skip — one of: " + ", ".join(known_probe_names())
 
 # SSE observation window for the API-initiated light run (CLI default is 9s;
 # the API keeps the interactive run short).
@@ -92,19 +101,16 @@ class MoleRunBody(BaseModel):
     skip: list[str] | None = Field(
         None,
         max_length=6,
-        description=(
-            "Registered probe names to skip — one of: gates, benchmarks, http, sse, journey, system"
-        ),
+        description=_SKIP_DESCRIPTION,
     )
 
     @model_validator(mode="after")
     def _known_probes_only(self):
         if self.skip:
-            # Lazy import: validator runs per request, boot stays cheap.
-            # Through the public facade, never domain.*._internal (router
-            # facade guard) — same registry, one import site.
-            from domain.core import known_probe_names
-
+            # ``known_probe_names`` is imported once at module scope (for the
+            # description) and read here per request — the registry is the
+            # single source of truth, so the validator accepts exactly the
+            # probes the docs list.
             known = set(known_probe_names())
             unknown = {name.strip() for name in self.skip if name.strip()} - known
             if unknown:
