@@ -364,6 +364,13 @@ Routes are split across focused sub-modules:
 | `GET`    | `/training/checkpoints/{name}/info`     | Checkpoint info.               |
 | `GET`    | `/training/metrics/export`              | Export training metrics.       |
 
+### Advisor Routes (`router.py`)
+
+| Method | Path                   | Description                          |
+| ------ | ---------------------- | ------------------------------------ |
+| `GET`  | `/training/recommend`  | Recommended training config + tips.  |
+| `GET`  | `/training/trends`     | Training history trends + models.    |
+
 ### Recovery Routes (`router.py`)
 
 | Method   | Path                         | Description                 |
@@ -385,6 +392,18 @@ Routes are split across focused sub-modules:
 | `DELETE` | `/training/finetuned-models/{name}`      | Delete a fine-tuned model. |
 
 > **Note:** The legacy `/auto-train/*` endpoints (in `routers/auto_train.py`) are deprecated. They are a parallel implementation, not shims — new clients should use `/training/*` instead. The `/training/stop`, `/training/turbo-start`, and `/training/stream` routes now use `training/sse_stream.py` and `training/turbo_endpoints.py` which delegate to `domain.training._internal.service` (core layer — read through the `domain.training` facade since card `20261101_140447`).
+
+### Monitor Routes (`router.py`)
+
+| Method   | Path                     | Description              |
+| -------- | ------------------------ | ------------------------ |
+| `GET`    | `/monitor`               | Training monitor status. |
+| `GET`    | `/monitor/alerts`        | Training monitor alerts. |
+| `GET`    | `/monitor/metrics`       | Training monitor metrics.|
+| `GET`    | `/monitor/reset`         | Reset training monitor.  |
+| `GET`    | `/monitor/resources`     | Training system resources.|
+
+## Self-Train Router (`/self-train`)
 
 ## Self-Train Router (`/self-train`)
 
