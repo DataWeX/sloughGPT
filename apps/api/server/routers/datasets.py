@@ -225,6 +225,86 @@ class DatasetsRouter:
             "crunch_error": res.error,
         }
 
+    async def _run_import_block(
+        self,
+        *,
+        source: str,
+        name: str,
+        import_fn,  # sync () -> ImportResult
+        success_msg,  # format str with {files},{chars},{mb} OR callable(result)->str
+        detail_extra=None,  # dict | callable(result)->dict, extra audit fields
+        pre_run=None,  # sync () -> None, runs inside lock before import_fn (e.g. allowlist check)
+        error_source="dataset_handler",  # source tag for classify_and_raise on unexpected errors
+    ) -> ImportResponse:
+        """Composable import block: lock -> pre_run -> run importer -> crunch -> audit -> respond.
+
+        Each per-source route keeps its own endpoint, schema, and URL
+        validation; this block owns the repeated lock/run/crunch/respond
+        shape so every source is one small composition instead of a copied
+        body.
+        """
+        lock = await self._get_import_lock(name)
+        if lock.locked():
+            raise_error(f"Import already in progress for '{name}'", "E_INFRA_BUSY")
+        async with lock:
+            try:
+                if pre_run is not None:
+                    pre_run()
+                _t0 = time.monotonic()
+                result = await asyncio.to_thread(import_fn)
+                _elapsed_ms = (time.monotonic() - _t0) * 1000
+                extra = self._import_detail_extra(detail_extra, result) if detail_extra else {}
+                if not result.success:
+                    safe_audit_log(
+                        "dataset.import",
+                        resource=name,
+                        detail=f"{source} elapsed={_elapsed_ms:.0f}ms",
+                        error=result.error,
+                        **extra,
+                    )
+                    raise_error(result.error or "Import failed", "E_BAD_REQUEST")
+                snapshot = self._crunch_import(name, result.output_path)
+                safe_audit_log(
+                    "dataset.import",
+                    resource=name,
+                    detail=f"{source} elapsed={_elapsed_ms:.0f}ms",
+                    files=result.files_imported,
+                    chars=result.total_chars,
+                    **extra,
+                )
+                if callable(success_msg):
+                    message = success_msg(result)
+                else:
+                    message = success_msg.format(
+                        files=result.files_imported,
+                        chars=result.total_chars,
+                        mb=result.total_chars / 1024 / 1024,
+                    )
+                return ImportResponse(
+                    success=True,
+                    dataset_id=name,
+                    message=message,
+                    output_path=result.output_path,
+                    sealed=snapshot["sealed"],
+                    snapshot_version=snapshot["snapshot_version"],
+                    snapshot_path=snapshot["snapshot_path"],
+                    snapshot_train_path=snapshot["snapshot_train_path"],
+                    crunch_records_seen=snapshot["crunch_records_seen"],
+                    crunch_records_kept=snapshot["crunch_records_kept"],
+                    crunch_error=snapshot["crunch_error"],
+                )
+            except HTTPException:
+                raise
+            except Exception as e:
+                logger.warning("Dataset import (%s) failed: %s", source, e)
+                classify_and_raise(e, source=error_source)
+
+    @staticmethod
+    def _import_detail_extra(detail_extra, result):
+        if callable(detail_extra):
+            return detail_extra(result) or {}
+        return dict(detail_extra)
+
     @endpoint("datasets.list_datasets")
     async def list_datasets(
         self,
@@ -258,117 +338,63 @@ class DatasetsRouter:
         self, request: LocalImportRequest, auth_user: dict = Depends(require_auth_if_enabled)
     ) -> dict:
         """Import dataset from local file or directory."""
-        lock = await self._get_import_lock(request.name)
-        if lock.locked():
-            raise_error(f"Import already in progress for '{request.name}'", "E_INFRA_BUSY")
-        async with lock:
-            try:
-                from pathlib import Path as _P
+        name = request.name
 
-                import_path = _P(request.path).resolve()
-                _allowed = {
-                    _P.home(),
-                    _P.home() / "Documents",
-                    _P.home() / "Downloads",
-                    _P.home() / "Pictures",
-                    self._DATASETS_DIR.resolve(),
-                }
-                if not any(
-                    import_path == b or str(import_path).startswith(str(b) + "/") for b in _allowed
-                ):
-                    raise_error(
-                        f"Directory not in allowed paths: {request.path}", "E_AUTH_FORBIDDEN"
-                    )
-                importer = self._get_data_importer()
-                _t0 = time.monotonic()
-                result = await asyncio.to_thread(
-                    importer.import_from_local,
-                    path=request.path,
-                    name=request.name,
-                    extensions=request.extensions or None,
-                )
-                _elapsed_ms = (time.monotonic() - _t0) * 1000
-                if result.success:
-                    snapshot = self._crunch_import(request.name, result.output_path)
-                    safe_audit_log(
-                        "dataset.import",
-                        resource=request.name,
-                        detail=f"local elapsed={_elapsed_ms:.0f}ms",
-                        files=result.files_imported,
-                        chars=result.total_chars,
-                    )
-                    return ImportResponse(
-                        success=True,
-                        dataset_id=request.name,
-                        message=f"Imported {result.files_imported} files ({result.total_chars} chars)",
-                        output_path=result.output_path,
-                        sealed=snapshot["sealed"],
-                        snapshot_version=snapshot["snapshot_version"],
-                        snapshot_path=snapshot["snapshot_path"],
-                        snapshot_train_path=snapshot["snapshot_train_path"],
-                        crunch_records_seen=snapshot["crunch_records_seen"],
-                        crunch_records_kept=snapshot["crunch_records_kept"],
-                        crunch_error=snapshot["crunch_error"],
-                    )
-                raise_error(result.error or "Import failed", "E_BAD_REQUEST")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.warning("Dataset import (local) failed: %s", e)
-                classify_and_raise(e, source="dataset_import_local")
+        def _check_allowlist():
+            from pathlib import Path as _P
+
+            import_path = _P(request.path).resolve()
+            _allowed = {
+                _P.home(),
+                _P.home() / "Documents",
+                _P.home() / "Downloads",
+                _P.home() / "Pictures",
+                self._DATASETS_DIR.resolve(),
+            }
+            if not any(
+                import_path == b or str(import_path).startswith(str(b) + "/") for b in _allowed
+            ):
+                raise_error(f"Directory not in allowed paths: {request.path}", "E_AUTH_FORBIDDEN")
+
+        def _do_import():
+            return self._get_data_importer().import_from_local(
+                path=request.path, name=name, extensions=request.extensions or None
+            )
+
+        return await self._run_import_block(
+            source="local",
+            name=name,
+            import_fn=_do_import,
+            success_msg="Imported {files} files ({chars} chars)",
+            pre_run=_check_allowlist,
+            error_source="dataset_import_local",
+        )
 
     @endpoint("datasets.import_from_github")
     async def import_from_github(
         self, request: GitHubImportRequest, auth_user: dict = Depends(require_auth_if_enabled)
     ) -> dict:
         """Import dataset from GitHub repository."""
+        name = request.name
         _validate_url_not_private(request.url)
-        lock = await self._get_import_lock(request.name)
-        if lock.locked():
-            raise_error(f"Import already in progress for '{request.name}'", "E_INFRA_BUSY")
-        async with lock:
-            try:
-                from domain.training import RepoImporter
 
-                importer = RepoImporter()
-                _t0 = time.monotonic()
-                result = await asyncio.to_thread(
-                    importer.import_from_github,
-                    url=request.url,
-                    dataset_name=request.name,
-                    output_dir=str(self._DATASETS_DIR),
-                    extensions=request.extensions or None,
-                    max_files=request.max_files,
-                )
-                _elapsed_ms = (time.monotonic() - _t0) * 1000
-                if result.success:
-                    snapshot = self._crunch_import(result.name or request.name, result.output_path)
-                    safe_audit_log(
-                        "dataset.import",
-                        resource=result.name or request.name,
-                        detail=f"github elapsed={_elapsed_ms:.0f}ms",
-                        files=result.files_imported,
-                        chars=result.total_chars,
-                    )
-                    return ImportResponse(
-                        success=True,
-                        dataset_id=result.name or request.name,
-                        message=f"Imported {result.files_imported} files ({result.total_chars} chars)",
-                        output_path=result.output_path,
-                        sealed=snapshot["sealed"],
-                        snapshot_version=snapshot["snapshot_version"],
-                        snapshot_path=snapshot["snapshot_path"],
-                        snapshot_train_path=snapshot["snapshot_train_path"],
-                        crunch_records_seen=snapshot["crunch_records_seen"],
-                        crunch_records_kept=snapshot["crunch_records_kept"],
-                        crunch_error=snapshot["crunch_error"],
-                    )
-                raise_error(result.error or "Import failed", "E_BAD_REQUEST")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.warning("Dataset import (github) failed: %s", e)
-                classify_and_raise(e, source="dataset_handler")
+        def _do_import():
+            from domain.training import RepoImporter
+
+            return RepoImporter().import_from_github(
+                url=request.url,
+                dataset_name=name,
+                output_dir=str(self._DATASETS_DIR),
+                extensions=request.extensions or None,
+                max_files=request.max_files,
+            )
+
+        return await self._run_import_block(
+            source="github",
+            name=name,
+            import_fn=_do_import,
+            success_msg="Imported {files} files ({chars} chars)",
+        )
 
     @endpoint("datasets.import_from_huggingface")
     async def import_from_huggingface(
@@ -376,51 +402,24 @@ class DatasetsRouter:
     ) -> dict:
         """Import dataset from HuggingFace Hub."""
         name = request.name or request.dataset_id.split("/")[-1]
-        lock = await self._get_import_lock(name)
-        if lock.locked():
-            raise_error(f"Import already in progress for '{name}'", "E_INFRA_BUSY")
-        async with lock:
-            try:
-                from domain.training import HuggingFaceImporter
 
-                importer = HuggingFaceImporter()
-                _t0 = time.monotonic()
-                result = await asyncio.to_thread(
-                    importer.download_dataset,
-                    dataset_id=request.dataset_id,
-                    name=name,
-                    output_dir=str(self._DATASETS_DIR),
-                )
-                _elapsed_ms = (time.monotonic() - _t0) * 1000
-                if result.success:
-                    snapshot = self._crunch_import(name, result.output_path)
-                    safe_audit_log(
-                        "dataset.import",
-                        resource=name,
-                        detail=f"huggingface elapsed={_elapsed_ms:.0f}ms",
-                        dataset_id=request.dataset_id,
-                        files=result.files_imported,
-                        chars=result.total_chars,
-                    )
-                    return ImportResponse(
-                        success=True,
-                        dataset_id=name,
-                        message=f"Downloaded {result.files_imported} splits ({result.total_chars} chars)",
-                        output_path=result.output_path,
-                        sealed=snapshot["sealed"],
-                        snapshot_version=snapshot["snapshot_version"],
-                        snapshot_path=snapshot["snapshot_path"],
-                        snapshot_train_path=snapshot["snapshot_train_path"],
-                        crunch_records_seen=snapshot["crunch_records_seen"],
-                        crunch_records_kept=snapshot["crunch_records_kept"],
-                        crunch_error=snapshot["crunch_error"],
-                    )
-                raise_error(result.error or "Download failed", "E_BAD_REQUEST")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.warning("Dataset import (huggingface) failed: %s", e)
-                classify_and_raise(e, source="dataset_handler")
+        def _do_import():
+            from domain.training import HuggingFaceImporter
+
+            return HuggingFaceImporter().download_dataset(
+                dataset_id=request.dataset_id, name=name, output_dir=str(self._DATASETS_DIR)
+            )
+
+        def _audit(result):
+            return {"dataset_id": request.dataset_id}
+
+        return await self._run_import_block(
+            source="huggingface",
+            name=name,
+            import_fn=_do_import,
+            success_msg="Downloaded {files} splits ({chars} chars)",
+            detail_extra=_audit,
+        )
 
     @endpoint("datasets.import_from_url")
     async def import_from_url(
@@ -444,51 +443,28 @@ class DatasetsRouter:
             Logs an audit entry on success.
             Raises 429 if an import is already in progress for this name.
         """
+        name = request.name
         _validate_url_not_private(request.url)
-        lock = await self._get_import_lock(request.name)
-        if lock.locked():
-            raise_error(f"Import already in progress for '{request.name}'", "E_INFRA_BUSY")
-        async with lock:
-            try:
-                from domain.training import URLImporter
 
-                importer = URLImporter()
-                _t0 = time.monotonic()
-                result = await asyncio.to_thread(
-                    importer.import_from_url,
-                    url=request.url,
-                    dataset_name=request.name,
-                    output_dir=str(self._DATASETS_DIR),
-                )
-                _elapsed_ms = (time.monotonic() - _t0) * 1000
-                if result.success:
-                    snapshot = self._crunch_import(request.name, result.output_path)
-                    safe_audit_log(
-                        "dataset.import",
-                        resource=request.name,
-                        detail=f"url elapsed={_elapsed_ms:.0f}ms",
-                        url=request.url,
-                        chars=result.total_chars,
-                    )
-                    return ImportResponse(
-                        success=True,
-                        dataset_id=request.name,
-                        message=f"Downloaded {result.total_chars} chars",
-                        output_path=result.output_path,
-                        sealed=snapshot["sealed"],
-                        snapshot_version=snapshot["snapshot_version"],
-                        snapshot_path=snapshot["snapshot_path"],
-                        snapshot_train_path=snapshot["snapshot_train_path"],
-                        crunch_records_seen=snapshot["crunch_records_seen"],
-                        crunch_records_kept=snapshot["crunch_records_kept"],
-                        crunch_error=snapshot["crunch_error"],
-                    )
-                raise_error(result.error or "Download failed", "E_BAD_REQUEST")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.warning("Dataset import (url) failed: %s", e)
-                classify_and_raise(e, source="dataset_handler")
+        def _do_import():
+            from domain.training import URLImporter
+
+            return URLImporter().import_from_url(
+                url=request.url,
+                dataset_name=name,
+                output_dir=str(self._DATASETS_DIR),
+            )
+
+        def _audit(result):
+            return {"url": request.url}
+
+        return await self._run_import_block(
+            source="url",
+            name=name,
+            import_fn=_do_import,
+            success_msg="Downloaded {chars} chars",
+            detail_extra=_audit,
+        )
 
     @endpoint("datasets.import_from_kaggle")
     async def import_from_kaggle(
@@ -510,73 +486,31 @@ class DatasetsRouter:
             Raises 400 if the Kaggle CLI is not installed or the download
             fails.
         """
-        import asyncio
-        import shutil
+        name = request.name or request.dataset.replace("/", "_")
 
-        try:
-            name = request.name or request.dataset.replace("/", "_")
-            output_dir = self._DATASETS_DIR / name
-            await asyncio.to_thread(output_dir.mkdir, parents=True, exist_ok=True)
+        def _do_import():
+            from domain.training import KaggleImporter
 
-            _t0 = time.monotonic()
-            proc = await asyncio.create_subprocess_exec(
-                "kaggle",
-                "datasets",
-                "download",
-                "-d",
-                request.dataset,
-                "-p",
-                str(output_dir),
-                "--unzip",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            return KaggleImporter(output_dir=str(self._DATASETS_DIR)).import_from_kaggle(
+                dataset=request.dataset, name=name
             )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
-            _elapsed_ms = (time.monotonic() - _t0) * 1000
-            if proc.returncode != 0:
-                raise_error(f"Kaggle import failed: {stderr.decode()}", "E_BAD_REQUEST")
 
-            temp_dir = output_dir / request.dataset.replace("/", "_")
+        def _audit(result):
+            return {"dataset": request.dataset}
 
-            def _organize():
-                if temp_dir.exists():
-                    for item in temp_dir.iterdir():
-                        shutil.move(str(item), str(output_dir / item.name))
-                    temp_dir.rmdir()
-                file_count = sum(1 for _ in output_dir.rglob("*") if _.is_file())
-                total_size = sum(f.stat().st_size for f in output_dir.rglob("*") if f.is_file())
-                return file_count, total_size
-
-            file_count, total_size = await asyncio.to_thread(_organize)
-
-            safe_audit_log(
-                "dataset.import",
-                resource=name,
-                detail=f"kaggle elapsed={_elapsed_ms:.0f}ms",
-                dataset=request.dataset,
-                files=file_count,
+        def _msg(result):
+            return (
+                f"Downloaded {result.files_imported} files "
+                f"({result.total_chars / 1024 / 1024:.1f} MB) from Kaggle"
             )
-            snapshot = self._crunch_import(name, str(output_dir))
-            return ImportResponse(
-                success=True,
-                dataset_id=name,
-                message=f"Downloaded {file_count} files ({total_size / 1024 / 1024:.1f} MB) from Kaggle",
-                output_path=str(output_dir),
-                sealed=snapshot["sealed"],
-                snapshot_version=snapshot["snapshot_version"],
-                snapshot_path=snapshot["snapshot_path"],
-                snapshot_train_path=snapshot["snapshot_train_path"],
-                crunch_records_seen=snapshot["crunch_records_seen"],
-                crunch_records_kept=snapshot["crunch_records_kept"],
-                crunch_error=snapshot["crunch_error"],
-            )
-        except HTTPException:
-            raise
-        except FileNotFoundError:
-            raise_error("Kaggle CLI not found. Install with: pip install kaggle", "E_BAD_REQUEST")
-        except Exception as e:
-            logger.warning("Dataset import (kaggle) failed: %s", e)
-            classify_and_raise(e, source="dataset_handler")
+
+        return await self._run_import_block(
+            source="kaggle",
+            name=name,
+            import_fn=_do_import,
+            success_msg=_msg,
+            detail_extra=_audit,
+        )
 
     @endpoint("datasets.import_from_csv")
     async def import_from_csv(
@@ -584,76 +518,30 @@ class DatasetsRouter:
     ) -> dict:
         """Import dataset from CSV URL."""
         _validate_url_not_private(request.url)
-        import asyncio
-        import csv
-        import urllib.request
+        name = request.name
 
-        try:
-            name = request.name
-            output_dir = self._DATASETS_DIR / name
-            await asyncio.to_thread(output_dir.mkdir, parents=True, exist_ok=True)
+        def _do_import():
+            from domain.training import CSVImporter
 
-            def _fetch_and_parse():
-                req = urllib.request.Request(request.url, headers={"User-Agent": "SloughGPT"})
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    content = resp.read().decode(request.encoding or "utf-8")
-                lines = content.strip().split("\n")
-                if not lines:
-                    return None, None, 0
-                dialect = csv.Sniffer().sniff(lines[0][:1000], delimiters=",;\t")
-                reader = csv.reader(lines, dialect=dialect)
-                headers = next(reader)
-                rows = list(reader)
-                return headers, rows, len(rows)
-
-            headers, rows, row_count = await asyncio.to_thread(_fetch_and_parse)
-            if headers is None:
-                raise_error("CSV file is empty", "E_BAD_REQUEST")
-
-            jsonl_path = output_dir / f"{name}.jsonl"
-            meta_path = output_dir / "metadata.json"
-
-            def _write_csv():
-                with open(jsonl_path, "w", encoding="utf-8") as f:
-                    for row in rows:
-                        obj = {
-                            headers[i]: row[i] if i < len(row) else "" for i in range(len(headers))
-                        }
-                        f.write(json.dumps(obj) + "\n")
-                with open(meta_path, "w", encoding="utf-8") as f:
-                    json.dump(
-                        {"source": request.url, "columns": headers, "rows": len(rows)}, f, indent=2
-                    )
-
-            await asyncio.to_thread(_write_csv)
-
-            safe_audit_log(
-                "dataset.import",
-                resource=name,
-                detail="csv",
+            return CSVImporter(output_dir=str(self._DATASETS_DIR)).import_from_csv(
                 url=request.url,
-                rows=row_count,
-                columns=len(headers),
+                name=name,
+                encoding=request.encoding or "utf-8",
             )
-            snapshot = self._crunch_import(name, str(output_dir))
-            return ImportResponse(
-                success=True,
-                dataset_id=name,
-                message=f"Imported CSV with {row_count} rows, {len(headers)} columns",
-                output_path=str(output_dir),
-                sealed=snapshot["sealed"],
-                snapshot_version=snapshot["snapshot_version"],
-                snapshot_path=snapshot["snapshot_path"],
-                snapshot_train_path=snapshot["snapshot_train_path"],
-                crunch_records_seen=snapshot["crunch_records_seen"],
-                crunch_records_kept=snapshot["crunch_records_kept"],
-                crunch_error=snapshot["crunch_error"],
-            )
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning("Dataset import (csv) failed: %s", e)
-            classify_and_raise(e, source="dataset_handler")
+
+        def _audit(result):
+            return {"url": request.url, "rows": result.rows, "columns": result.columns}
+
+        def _msg(result):
+            return f"Imported CSV with {result.rows} rows, {result.columns} columns"
+
+        return await self._run_import_block(
+            source="csv",
+            name=name,
+            import_fn=_do_import,
+            success_msg=_msg,
+            detail_extra=_audit,
+        )
 
     @endpoint("datasets.batch_import")
     async def batch_import(
@@ -837,49 +725,32 @@ class DatasetsRouter:
         self, request: ISBNImportRequest, auth_user: dict = Depends(require_auth_if_enabled)
     ) -> dict:
         """Import book by ISBN. Fetches full text if available on Project Gutenberg."""
-        try:
+        name = request.name or f"book_{request.isbn}"
+
+        def _do_import():
             from domain.training import ISBNImporter
 
-            importer = ISBNImporter(output_dir=str(self._DATASETS_DIR))
-            _t0 = time.monotonic()
-            result = await asyncio.to_thread(
-                importer.import_from_isbn,
-                isbn=request.isbn,
-                name=request.name or f"book_{request.isbn}",
+            return ISBNImporter(output_dir=str(self._DATASETS_DIR)).import_from_isbn(
+                isbn=request.isbn, name=name
             )
-            _elapsed_ms = (time.monotonic() - _t0) * 1000
-            if result.success:
-                safe_audit_log(
-                    "dataset.import",
-                    resource=result.name or request.name or f"book_{request.isbn}",
-                    detail=f"isbn elapsed={_elapsed_ms:.0f}ms",
-                    isbn=request.isbn,
-                    files=result.files_imported,
-                )
-                snapshot = self._crunch_import(
-                    result.name or request.name or f"book_{request.isbn}", result.output_path
-                )
-                return ImportResponse(
-                    success=True,
-                    dataset_id=result.name or request.name or f"book_{request.isbn}",
-                    message=f"Imported book: {result.files_imported} files ({result.total_chars} chars)"
-                    if result.files_imported
-                    else "Book metadata saved",
-                    output_path=result.output_path,
-                    sealed=snapshot["sealed"],
-                    snapshot_version=snapshot["snapshot_version"],
-                    snapshot_path=snapshot["snapshot_path"],
-                    snapshot_train_path=snapshot["snapshot_train_path"],
-                    crunch_records_seen=snapshot["crunch_records_seen"],
-                    crunch_records_kept=snapshot["crunch_records_kept"],
-                    crunch_error=snapshot["crunch_error"],
-                )
-            raise_error(result.error or "Import failed", "E_BAD_REQUEST")
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning("Dataset import (isbn) failed: %s", e)
-            classify_and_raise(e, source="dataset_handler")
+
+        def _audit(result):
+            return {"isbn": request.isbn}
+
+        def _msg(result):
+            return (
+                f"Imported book: {result.files_imported} files ({result.total_chars} chars)"
+                if result.files_imported
+                else "Book metadata saved"
+            )
+
+        return await self._run_import_block(
+            source="isbn",
+            name=name,
+            import_fn=_do_import,
+            success_msg=_msg,
+            detail_extra=_audit,
+        )
 
     @endpoint("datasets.search_datasets")
     async def search_datasets(
