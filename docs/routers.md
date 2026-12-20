@@ -672,9 +672,20 @@ task-level states inside `executing` are `pending → live → completed|failed`
 
 | Method | Path                   | Description                   |
 | ------ | ---------------------- | ----------------------------- |
-| `GET`  | `/lora-eval/run`       | Run LoRA evaluation.          |
+| `POST` | `/lora-eval/run`       | Run LoRA evaluation.          |
 | `GET`  | `/lora-eval/history`   | Evaluation history.           |
 | `POST` | `/lora-eval/aggregate` | Aggregate evaluation results. |
+
+## Cloud Training Router (`/cloud-training`)
+
+> Served by `training/cloud_training.py`, included by the `/training` aggregate since card `20261101_154058` — `routers/cloud_training.py` was folded into the training router as a descriptor projection (paths and wire shapes unchanged).
+
+| Method | Path                                 | Description                  |
+| ------ | ------------------------------------ | ---------------------------- |
+| `GET`  | `/cloud-training/jobs`               | List recent cloud training jobs. |
+| `POST` | `/cloud-training/submit`             | Submit a cloud training job.       |
+| `GET`  | `/cloud-training/{job_id}/status`    | Get cloud training job status.     |
+| `POST` | `/cloud-training/{job_id}/cancel`    | Cancel a cloud training job.       |
 
 ## Registry Router (`/registry`)
 

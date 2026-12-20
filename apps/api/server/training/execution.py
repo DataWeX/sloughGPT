@@ -3,7 +3,7 @@
 Each route group is extracted into its own module; this file includes them via
 ``router.include_router()`` and defines the core ``start_training`` endpoint,
 which is descriptor-projected (card 20261104_151036): one ``ToolSpec`` + one
-``create_router`` call instead of a hand-laid decorator. Raw wire — the
+``route()`` call instead of a hand-laid decorator. Raw wire — the
 handler's ``{status, job_id, ...}`` is served unwrapped (``envelope=False``),
 byte-identical to the hand-built route.
 """
@@ -18,10 +18,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from schemas.common import raise_error
 
-from domain.agents import ToolSpec
+from domain.infrastructure.file_registry import get_file_registry
 from domain.training import get_training_executor
 
 from .controller import get_training_controller
@@ -163,6 +163,16 @@ async def start_training(
     ``*.soul`` files saved on the server include ``stoi`` / ``itos`` / ``chars``
     for char-LM eval; see ``docs/policies/CONTRIBUTING.md`` (*Checkpoint vocabulary*).
     """
+    # Resolve the model through the ModelStack manifest when a stack file
+    # exists — a stacked base is explicit user intent and wins over the
+    # request's model. Absence of a stack file leaves today's behavior
+    # unchanged (config/CLI model resolution). Phase 1 of card 66bf07ef.
+    from domain.infrastructure.model_stack import ModelStack, STACK_PATH
+
+    _stack = ModelStack.load(STACK_PATH)
+    if _stack is not None and _stack.base.path.exists():
+        request.model = _stack.base.model_id
+
     # Resume first, before the corpus pre-flight and before any job exists:
     # a bad checkpoint name must fail the request, not the job (card 20261120_124701).
     resume_bundle = _resolve_start_resume(request.checkpoint_name)
@@ -480,6 +490,29 @@ async def start_training(
                 get_training_controller().reset()
                 return
             trainer.save(f"models/{safe_stem}_trained.soul")
+            # Register the trained model output in the per-workspace file registry
+            try:
+                job = training_jobs.get(jid, {})
+                uid = job.get("user_id", "")
+                ws_id = job.get("workspace_id", "")
+                out_path = Path(f"models/{safe_stem}_trained.soul")
+                if uid and out_path.exists():
+                    get_file_registry().register(
+                        kind="output",
+                        path=out_path,
+                        user_id=uid,
+                        workspace_id=ws_id,
+                        name=f"{safe_stem}_trained.soul",
+                        source="output",
+                        meta={
+                            "job_id": jid,
+                            "model": request.model,
+                            "dataset": request.dataset.strip() if request.dataset else out_stem,
+                            "loss": training_jobs[jid].get("loss"),
+                        },
+                    )
+            except Exception as e:  # noqa: BLE001 — registry must never break training
+                logger.debug("FileRegistry output registration skipped: %s", e)
             _finish_job(jid, "completed")
             training_jobs[jid]["progress"] = 100
             training_jobs[jid]["current_epoch"] = int(req_snapshot.get("epochs") or 3)
@@ -567,13 +600,14 @@ async def start_training(
 
 # ── Descriptor projection (card 20261104_151036) ───────────────────────
 
-SPEC_START = ToolSpec(
-    name="training.start",
-    description="Start a tracked training job (web UI).",
-    parameters=params_from_model(TrainingRequest),
-    execute=start_training,
+route(
+    "training.start",
+    "/training/start",
+    start_training,
     auth_scope="authenticated",
     idempotent=False,
+    envelope=False,
+    parameters=params_from_model(TrainingRequest),
     result={
         "type": "object",
         "properties": {
@@ -585,15 +619,7 @@ SPEC_START = ToolSpec(
             "epochs": {"type": "integer"},
         },
     },
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_START,
-        RouteSpec(path="/training/start", envelope=False),
-        start_training,
-    )
+    register_into=router,
 )
 
 

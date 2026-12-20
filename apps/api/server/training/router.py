@@ -20,7 +20,6 @@ projected route would be the generated endpoint's name, not the handler's).
 
 from __future__ import annotations
 
-import inspect
 import json
 import logging
 import shutil
@@ -32,10 +31,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import route, ToolParam
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
 from domain.shared import find_repo_root
 
 from .control import router as control_router
@@ -1023,522 +1021,307 @@ async def training_monitor_resources():
     return resources
 
 
-# ── Descriptor projection: one contract per route (card 20261104_151036) ──
-# Registration order mirrors the hand-built decorators exactly — the
-# parameterized pairs (/{name}, /{job_id}) come after their static siblings
-# where any shadowing is possible. Descriptions derive from the handler
-# docstrings (the expression FastAPI itself used); summaries are pinned to
-# the captured hand-built values.
+# ── Descriptor projection: one route per capability (card 20261104_151036) ──
+# ``route()`` collapses RouteCapability + RouteSpec + create_router +
+# include_router into one declaration. Registration order mirrors the
+# hand-built decorators exactly — static routes precede parameterized siblings
+# where shadowing is possible (e.g. /training/checkpoints before
+# /training/checkpoints/{name}).
 
-SPEC_FINETUNED_LIST = ToolSpec(
-    name="training.finetuned.list",
-    description=inspect.cleandoc(list_finetuned_models.__doc__ or ""),
-    parameters=[],
-    execute=list_finetuned_models,
-    auth_scope="public",
+route(
+    "training.finetuned.list",
+    "/training/finetuned-models",
+    list_finetuned_models,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="List Finetuned Models",
+    register_into=router,
 )
 
-SPEC_FINETUNED_LOAD = ToolSpec(
-    name="training.finetuned.load",
-    description=inspect.cleandoc(load_finetuned_model.__doc__ or ""),
-    parameters=[ToolParam("name", "string", "", True)],
-    execute=load_finetuned_model,
-    auth_scope="public",
+route(
+    "training.finetuned.load",
+    "/training/finetuned-models/{name}/load",
+    load_finetuned_model,
     idempotent=False,
-    version="1",
+    envelope=False,
+    parameters=[ToolParam("name", "string", "", True)],
+    summary="Load Finetuned Model",
+    register_into=router,
 )
 
-SPEC_FINETUNED_DELETE = ToolSpec(
-    name="training.finetuned.delete",
-    description=inspect.cleandoc(delete_finetuned_model.__doc__ or ""),
-    parameters=[ToolParam("name", "string", "", True)],
-    execute=delete_finetuned_model,
+route(
+    "training.finetuned.delete",
+    "/training/finetuned-models/{name}",
+    delete_finetuned_model,
+    method="DELETE",
+    idempotent=False,
     auth_scope="authenticated",
-    idempotent=False,
-    version="1",
+    envelope=False,
+    parameters=[ToolParam("name", "string", "", True)],
+    summary="Delete Finetuned Model",
+    register_into=router,
 )
 
-SPEC_RECOVERY_CHECK = ToolSpec(
-    name="training.recovery.check",
-    description=inspect.cleandoc(check_crashed_jobs.__doc__ or ""),
+route(
+    "training.recovery.check",
+    "/recovery/check",
+    check_crashed_jobs,
+    idempotent=True,
+    envelope=False,
     parameters=[ToolParam("timeout_seconds", "integer", "", False)],
-    execute=check_crashed_jobs,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Check Crashed Jobs",
+    register_into=router,
 )
 
-SPEC_RECOVERY_RECOVERABLE = ToolSpec(
-    name="training.recovery.recoverable",
-    description=inspect.cleandoc(get_recoverable_jobs.__doc__ or ""),
-    parameters=[],
-    execute=get_recoverable_jobs,
-    auth_scope="public",
+route(
+    "training.recovery.recoverable",
+    "/recovery/recoverable",
+    get_recoverable_jobs,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Get Recoverable Jobs",
+    register_into=router,
 )
 
-SPEC_RECOVERY_EVENTS = ToolSpec(
-    name="training.recovery.events",
-    description=inspect.cleandoc(get_recovery_events.__doc__ or ""),
-    parameters=[],
-    execute=get_recovery_events,
-    auth_scope="public",
+route(
+    "training.recovery.events",
+    "/recovery/events",
+    get_recovery_events,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Get Recovery Events",
+    register_into=router,
 )
 
-SPEC_RECOVERY_RECOVER = ToolSpec(
-    name="training.recovery.recover",
-    description=inspect.cleandoc(recover_job.__doc__ or ""),
-    parameters=[ToolParam("job_id", "string", "", True)],
-    execute=recover_job,
-    auth_scope="public",
+route(
+    "training.recovery.recover",
+    "/recovery/recover/{job_id}",
+    recover_job,
     idempotent=False,
-    version="1",
+    envelope=False,
+    parameters=[ToolParam("job_id", "string", "", True)],
+    summary="Recover Job",
+    register_into=router,
 )
 
-SPEC_RECOVERY_ABANDON = ToolSpec(
-    name="training.recovery.abandon",
-    description=inspect.cleandoc(abandon_recovery.__doc__ or ""),
-    parameters=[ToolParam("job_id", "string", "", True)],
-    execute=abandon_recovery,
+route(
+    "training.recovery.abandon",
+    "/recovery/abandon/{job_id}",
+    abandon_recovery,
+    method="DELETE",
+    idempotent=False,
     auth_scope="authenticated",
+    envelope=False,
+    parameters=[ToolParam("job_id", "string", "", True)],
+    summary="Abandon Recovery",
+    register_into=router,
+)
+
+route(
+    "training.recovery.stats",
+    "/recovery/stats",
+    get_recovery_stats,
+    idempotent=True,
+    envelope=False,
+    summary="Get Recovery Stats",
+    register_into=router,
+)
+
+route(
+    "training.log.get",
+    "/training/log",
+    training_log,
+    idempotent=True,
+    envelope=True,
+    summary="Training Log",
+    register_into=router,
+)
+
+route(
+    "training.stop.all",
+    "/training/stop",
+    training_stop,
     idempotent=False,
-    version="1",
+    envelope=True,
+    summary="Training Stop",
+    register_into=router,
 )
 
-SPEC_RECOVERY_STATS = ToolSpec(
-    name="training.recovery.stats",
-    description=inspect.cleandoc(get_recovery_stats.__doc__ or ""),
-    parameters=[],
-    execute=get_recovery_stats,
-    auth_scope="public",
+route(
+    "training.checkpoints.list",
+    "/training/checkpoints",
+    training_list_checkpoints,
     idempotent=True,
-    version="1",
+    envelope=True,
+    summary="Training List Checkpoints",
+    register_into=router,
 )
 
-SPEC_LOG_GET = ToolSpec(
-    name="training.log.get",
-    description=inspect.cleandoc(training_log.__doc__ or ""),
-    parameters=[],
-    execute=training_log,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
-)
-
-SPEC_STOP_ALL = ToolSpec(
-    name="training.stop.all",
-    description=inspect.cleandoc(training_stop.__doc__ or ""),
-    parameters=[],
-    execute=training_stop,
-    auth_scope="public",
+route(
+    "training.checkpoints.delete",
+    "/training/checkpoints/{name}",
+    training_delete_checkpoint,
+    method="DELETE",
     idempotent=False,
-    version="1",
-)
-
-SPEC_CHECKPOINTS_LIST = ToolSpec(
-    name="training.checkpoints.list",
-    description=inspect.cleandoc(training_list_checkpoints.__doc__ or ""),
-    parameters=[],
-    execute=training_list_checkpoints,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
-)
-
-SPEC_CHECKPOINTS_DELETE = ToolSpec(
-    name="training.checkpoints.delete",
-    description=inspect.cleandoc(training_delete_checkpoint.__doc__ or ""),
+    envelope=True,
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_delete_checkpoint,
-    auth_scope="public",
+    summary="Training Delete Checkpoint",
+    register_into=router,
+)
+
+route(
+    "training.checkpoints.load",
+    "/training/checkpoints/{name}/load",
+    training_load_checkpoint,
     idempotent=False,
-    version="1",
-)
-
-SPEC_CHECKPOINTS_LOAD = ToolSpec(
-    name="training.checkpoints.load",
-    description=inspect.cleandoc(training_load_checkpoint.__doc__ or ""),
+    envelope=False,
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_load_checkpoint,
-    auth_scope="public",
-    idempotent=False,
-    version="1",
+    summary="Training Load Checkpoint",
+    register_into=router,
 )
 
-SPEC_CHECKPOINTS_DOWNLOAD = ToolSpec(
-    name="training.checkpoints.download",
-    description=inspect.cleandoc(training_download_checkpoint.__doc__ or ""),
+route(
+    "training.checkpoints.download",
+    "/training/checkpoints/{name}/download",
+    training_download_checkpoint,
+    idempotent=True,
+    envelope=False,
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_download_checkpoint,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Training Download Checkpoint",
+    register_into=router,
 )
 
-SPEC_CHECKPOINTS_INFO = ToolSpec(
-    name="training.checkpoints.info",
-    description=inspect.cleandoc(training_checkpoint_info.__doc__ or ""),
+route(
+    "training.checkpoints.info",
+    "/training/checkpoints/{name}/info",
+    training_checkpoint_info,
+    idempotent=True,
+    envelope=True,
     parameters=[ToolParam("name", "string", "", True)],
-    execute=training_checkpoint_info,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Training Checkpoint Info",
+    register_into=router,
 )
 
-SPEC_METRICS_EXPORT = ToolSpec(
-    name="training.metrics.export",
-    description=inspect.cleandoc(training_metrics_export.__doc__ or ""),
-    parameters=[],
-    execute=training_metrics_export,
-    auth_scope="public",
+route(
+    "training.metrics.export",
+    "/training/metrics/export",
+    training_metrics_export,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Training Metrics Export",
+    register_into=router,
 )
 
-SPEC_FROM_SESSIONS_CANCEL = ToolSpec(
-    name="training.from_sessions.cancel",
-    description=inspect.cleandoc(training_cancel_from_sessions.__doc__ or ""),
-    parameters=[],
-    execute=training_cancel_from_sessions,
-    auth_scope="public",
+route(
+    "training.from_sessions.cancel",
+    "/training/from-sessions/cancel",
+    training_cancel_from_sessions,
     idempotent=True,
-    version="1",
+    envelope=True,
+    summary="Training Cancel From Sessions",
+    register_into=router,
 )
 
-SPEC_STREAM_LIVE = ToolSpec(
-    name="training.stream.live",
-    description=inspect.cleandoc(training_stream.__doc__ or ""),
-    parameters=[],
-    execute=training_stream,
-    auth_scope="public",
+route(
+    "training.stream.live",
+    "/training/stream",
+    training_stream,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Training Stream",
+    register_into=router,
 )
 
-SPEC_STREAM_FROM_SESSIONS = ToolSpec(
-    name="training.stream.from_sessions",
-    description=inspect.cleandoc(training_from_sessions_stream.__doc__ or ""),
-    parameters=[],
-    execute=training_from_sessions_stream,
-    auth_scope="public",
+route(
+    "training.stream.from_sessions",
+    "/training/from-sessions-stream",
+    training_from_sessions_stream,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Training From Sessions Stream",
+    register_into=router,
 )
 
-SPEC_RECOMMEND_GET = ToolSpec(
-    name="training.recommend.get",
-    description=inspect.cleandoc(get_training_recommendation.__doc__ or ""),
+route(
+    "training.recommend.get",
+    "/training/recommend",
+    get_training_recommendation,
+    idempotent=True,
+    envelope=True,
     parameters=[
         ToolParam("dataset_path", "string", "", False),
         ToolParam("method", "string", "", False),
     ],
-    execute=get_training_recommendation,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Get Training Recommendation",
+    register_into=router,
 )
 
-SPEC_TRENDS_GET = ToolSpec(
-    name="training.trends.get",
-    description=inspect.cleandoc(get_training_trends.__doc__ or ""),
+route(
+    "training.trends.get",
+    "/training/trends",
+    get_training_trends,
+    idempotent=True,
+    envelope=True,
     parameters=[
         ToolParam("model", "string", "", False),
         ToolParam("dataset", "string", "", False),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=get_training_trends,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Get Training Trends",
+    register_into=router,
 )
 
-SPEC_MONITOR_STATUS = ToolSpec(
-    name="training.monitor.status",
-    description=inspect.cleandoc(training_monitor_status.__doc__ or ""),
-    parameters=[],
-    execute=training_monitor_status,
-    auth_scope="public",
+route(
+    "training.monitor.status",
+    "/monitor",
+    training_monitor_status,
     idempotent=True,
-    version="1",
+    envelope=True,
+    summary="Training Monitor Status",
+    register_into=router,
 )
 
-SPEC_MONITOR_ALERTS = ToolSpec(
-    name="training.monitor.alerts",
-    description=inspect.cleandoc(training_monitor_alerts.__doc__ or ""),
+route(
+    "training.monitor.alerts",
+    "/monitor/alerts",
+    training_monitor_alerts,
+    idempotent=True,
+    envelope=True,
     parameters=[
         ToolParam("severity", "string", "", False),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=training_monitor_alerts,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Training Monitor Alerts",
+    register_into=router,
 )
 
-SPEC_MONITOR_METRICS = ToolSpec(
-    name="training.monitor.metrics",
-    description=inspect.cleandoc(training_monitor_metrics.__doc__ or ""),
+route(
+    "training.monitor.metrics",
+    "/monitor/metrics",
+    training_monitor_metrics,
+    idempotent=True,
+    envelope=True,
     parameters=[ToolParam("limit", "integer", "", False)],
-    execute=training_monitor_metrics,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Training Monitor Metrics",
+    register_into=router,
 )
 
-SPEC_MONITOR_RESET = ToolSpec(
-    name="training.monitor.reset",
-    description=inspect.cleandoc(training_monitor_reset.__doc__ or ""),
-    parameters=[],
-    execute=training_monitor_reset,
-    auth_scope="public",
+route(
+    "training.monitor.reset",
+    "/monitor/reset",
+    training_monitor_reset,
     idempotent=False,
-    version="1",
+    envelope=True,
+    summary="Training Monitor Reset",
+    register_into=router,
 )
 
-SPEC_MONITOR_RESOURCES = ToolSpec(
-    name="training.monitor.resources",
-    description=inspect.cleandoc(training_monitor_resources.__doc__ or ""),
-    parameters=[],
-    execute=training_monitor_resources,
-    auth_scope="public",
+route(
+    "training.monitor.resources",
+    "/monitor/resources",
+    training_monitor_resources,
     idempotent=True,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_FINETUNED_LIST,
-        RouteSpec(
-            path="/training/finetuned-models", envelope=False, summary="List Finetuned Models"
-        ),
-        list_finetuned_models,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_FINETUNED_LOAD,
-        RouteSpec(
-            path="/training/finetuned-models/{name}/load",
-            envelope=False,
-            summary="Load Finetuned Model",
-        ),
-        load_finetuned_model,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_FINETUNED_DELETE,
-        RouteSpec(
-            path="/training/finetuned-models/{name}",
-            method="DELETE",
-            envelope=False,
-            summary="Delete Finetuned Model",
-        ),
-        delete_finetuned_model,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_CHECK,
-        RouteSpec(path="/recovery/check", envelope=False, summary="Check Crashed Jobs"),
-        check_crashed_jobs,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_RECOVERABLE,
-        RouteSpec(path="/recovery/recoverable", envelope=False, summary="Get Recoverable Jobs"),
-        get_recoverable_jobs,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_EVENTS,
-        RouteSpec(path="/recovery/events", envelope=False, summary="Get Recovery Events"),
-        get_recovery_events,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_RECOVER,
-        RouteSpec(path="/recovery/recover/{job_id}", envelope=False, summary="Recover Job"),
-        recover_job,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_ABANDON,
-        RouteSpec(
-            path="/recovery/abandon/{job_id}",
-            method="DELETE",
-            envelope=False,
-            summary="Abandon Recovery",
-        ),
-        abandon_recovery,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOVERY_STATS,
-        RouteSpec(path="/recovery/stats", envelope=False, summary="Get Recovery Stats"),
-        get_recovery_stats,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_LOG_GET,
-        RouteSpec(path="/training/log", envelope=True, summary="Training Log"),
-        training_log,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_STOP_ALL,
-        RouteSpec(path="/training/stop", envelope=True, summary="Training Stop"),
-        training_stop,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_CHECKPOINTS_LIST,
-        RouteSpec(path="/training/checkpoints", envelope=True, summary="Training List Checkpoints"),
-        training_list_checkpoints,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_CHECKPOINTS_DELETE,
-        RouteSpec(
-            path="/training/checkpoints/{name}",
-            method="DELETE",
-            envelope=True,
-            summary="Training Delete Checkpoint",
-        ),
-        training_delete_checkpoint,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_CHECKPOINTS_LOAD,
-        RouteSpec(
-            path="/training/checkpoints/{name}/load",
-            envelope=False,
-            summary="Training Load Checkpoint",
-        ),
-        training_load_checkpoint,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_CHECKPOINTS_DOWNLOAD,
-        RouteSpec(
-            path="/training/checkpoints/{name}/download",
-            envelope=False,
-            summary="Training Download Checkpoint",
-        ),
-        training_download_checkpoint,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_CHECKPOINTS_INFO,
-        RouteSpec(
-            path="/training/checkpoints/{name}/info",
-            envelope=True,
-            summary="Training Checkpoint Info",
-        ),
-        training_checkpoint_info,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_METRICS_EXPORT,
-        RouteSpec(
-            path="/training/metrics/export", envelope=False, summary="Training Metrics Export"
-        ),
-        training_metrics_export,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_FROM_SESSIONS_CANCEL,
-        RouteSpec(
-            path="/training/from-sessions/cancel",
-            envelope=True,
-            summary="Training Cancel From Sessions",
-        ),
-        training_cancel_from_sessions,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_STREAM_LIVE,
-        RouteSpec(path="/training/stream", envelope=False, summary="Training Stream"),
-        training_stream,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_STREAM_FROM_SESSIONS,
-        RouteSpec(
-            path="/training/from-sessions-stream",
-            envelope=False,
-            summary="Training From Sessions Stream",
-        ),
-        training_from_sessions_stream,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_RECOMMEND_GET,
-        RouteSpec(path="/training/recommend", envelope=True, summary="Get Training Recommendation"),
-        get_training_recommendation,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_TRENDS_GET,
-        RouteSpec(path="/training/trends", envelope=True, summary="Get Training Trends"),
-        get_training_trends,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_MONITOR_STATUS,
-        RouteSpec(path="/monitor", envelope=True, summary="Training Monitor Status"),
-        training_monitor_status,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_MONITOR_ALERTS,
-        RouteSpec(path="/monitor/alerts", envelope=True, summary="Training Monitor Alerts"),
-        training_monitor_alerts,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_MONITOR_METRICS,
-        RouteSpec(path="/monitor/metrics", envelope=True, summary="Training Monitor Metrics"),
-        training_monitor_metrics,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_MONITOR_RESET,
-        RouteSpec(path="/monitor/reset", envelope=True, summary="Training Monitor Reset"),
-        training_monitor_reset,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_MONITOR_RESOURCES,
-        RouteSpec(path="/monitor/resources", envelope=True, summary="Training Monitor Resources"),
-        training_monitor_resources,
-    )
+    envelope=True,
+    summary="Training Monitor Resources",
+    register_into=router,
 )

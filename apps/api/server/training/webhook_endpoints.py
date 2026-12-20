@@ -1,7 +1,7 @@
 """Webhook notification endpoints for training events.
 
-Descriptor-projected (card 20261104_151036): nine ``ToolSpec`` contracts →
-``create_router`` projections instead of hand-laid decorators. All nine
+Descriptor-projected (card 20261104_151036): nine ``route()`` declarations
+→ one projection each instead of hand-laid decorators. All nine
 handlers return bare dicts and the module declares no auth dependency, so
 every route is ``envelope=False`` (raw wire) with ``auth_scope="public"``
 (brief edge 3 — the hand-built ``Depends`` chain was empty everywhere).
@@ -18,11 +18,11 @@ import json
 import logging
 
 from fastapi import APIRouter
-from infrastructure.contract import RouteSpec, create_router, params_from_model
+from infrastructure.contract import route, params_from_model
 from pydantic import BaseModel
 from schemas.common import raise_error
 
-from domain.agents import ToolParam, ToolSpec
+from domain.agents import ToolParam
 
 from .webhooks import (
     TRAINING_EVENTS,
@@ -230,190 +230,100 @@ async def get_webhook_deliveries(webhook_id: str, limit: int = 50):
 # Registration order is load-bearing and mirrors the hand-built decorators:
 # static sub-routes first, the /{webhook_id} pair last.
 
-SPEC_WEBHOOKS_LIST = ToolSpec(
-    name="training.webhooks.list",
-    description="List all registered webhooks.",
-    parameters=[],
-    execute=list_webhooks,
-    auth_scope="public",
+route(
+    "training.webhooks.list",
+    "/training/webhooks",
+    list_webhooks,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="List Webhooks",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_REGISTER = ToolSpec(
-    name="training.webhooks.register",
-    description="Register a new webhook endpoint.",
+route(
+    "training.webhooks.register",
+    "/training/webhooks",
+    register_webhook,
+    idempotent=False,
+    envelope=False,
+    input="query",
     parameters=[
         ToolParam("url", "string", "", True),
         ToolParam("events", "string", "", True),
         ToolParam("description", "string", "", False),
         ToolParam("secret", "string", "", False),
     ],
-    execute=register_webhook,
-    auth_scope="public",
-    idempotent=False,
-    version="1",
+    summary="Register Webhook",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_STATS = ToolSpec(
-    name="training.webhooks.stats",
-    description="Get webhook statistics.",
-    parameters=[],
-    execute=get_webhook_stats,
-    auth_scope="public",
+route(
+    "training.webhooks.stats",
+    "/training/webhooks/stats",
+    get_webhook_stats,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Get Webhook Stats",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_RETRY_QUEUE = ToolSpec(
-    name="training.webhooks.retry_queue",
-    description="Get pending webhook retries.",
-    parameters=[],
-    execute=get_webhook_retry_queue,
-    auth_scope="public",
+route(
+    "training.webhooks.retry_queue",
+    "/training/webhooks/retry-queue",
+    get_webhook_retry_queue,
     idempotent=True,
-    version="1",
+    envelope=False,
+    summary="Get Webhook Retry Queue",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_DEAD_LETTERS = ToolSpec(
-    name="training.webhooks.dead_letters",
-    description="Get dead-lettered webhook deliveries.",
+route(
+    "training.webhooks.dead_letters",
+    "/training/webhooks/dead-letters",
+    get_webhook_dead_letters,
+    idempotent=True,
+    envelope=False,
     parameters=[ToolParam("limit", "integer", "", False)],
-    execute=get_webhook_dead_letters,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
+    summary="Get Webhook Dead Letters",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_TEST = ToolSpec(
-    name="training.webhooks.test",
-    description="Send a test notification to a URL.",
+route(
+    "training.webhooks.test",
+    "/training/webhooks/test",
+    test_webhook,
+    idempotent=False,
+    envelope=False,
     parameters=params_from_model(TestWebhookRequest),
-    execute=test_webhook,
-    auth_scope="public",
-    idempotent=False,
-    version="1",
+    summary="Test Webhook",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_UNREGISTER = ToolSpec(
-    name="training.webhooks.unregister",
-    description="Unregister a webhook.",
-    parameters=[ToolParam("webhook_id", "string", "", True)],
-    execute=unregister_webhook,
-    auth_scope="public",
+route(
+    "training.webhooks.unregister",
+    "/training/webhooks/{webhook_id}",
+    unregister_webhook,
     idempotent=False,
-    version="1",
-)
-
-SPEC_WEBHOOKS_GET = ToolSpec(
-    name="training.webhooks.get",
-    description="Get webhook details (without secret).",
+    envelope=False,
+    method="DELETE",
     parameters=[ToolParam("webhook_id", "string", "", True)],
-    execute=get_webhook,
-    auth_scope="public",
+    summary="Unregister Webhook",
+    register_into=router,
+)
+route(
+    "training.webhooks.get",
+    "/training/webhooks/{webhook_id}",
+    get_webhook,
     idempotent=True,
-    version="1",
+    envelope=False,
+    parameters=[ToolParam("webhook_id", "string", "", True)],
+    summary="Get Webhook",
+    register_into=router,
 )
-
-SPEC_WEBHOOKS_DELIVERIES = ToolSpec(
-    name="training.webhooks.deliveries",
-    description="Get delivery log for a webhook.",
+route(
+    "training.webhooks.deliveries",
+    "/training/webhooks/{webhook_id}/deliveries",
+    get_webhook_deliveries,
+    idempotent=True,
+    envelope=False,
     parameters=[
         ToolParam("webhook_id", "string", "", True),
         ToolParam("limit", "integer", "", False),
     ],
-    execute=get_webhook_deliveries,
-    auth_scope="public",
-    idempotent=True,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_LIST,
-        RouteSpec(path="/training/webhooks", envelope=False, summary="List Webhooks"),
-        list_webhooks,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_REGISTER,
-        RouteSpec(
-            path="/training/webhooks",
-            input="query",
-            envelope=False,
-            summary="Register Webhook",
-        ),
-        register_webhook,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_STATS,
-        RouteSpec(path="/training/webhooks/stats", envelope=False, summary="Get Webhook Stats"),
-        get_webhook_stats,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_RETRY_QUEUE,
-        RouteSpec(
-            path="/training/webhooks/retry-queue",
-            envelope=False,
-            summary="Get Webhook Retry Queue",
-        ),
-        get_webhook_retry_queue,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_DEAD_LETTERS,
-        RouteSpec(
-            path="/training/webhooks/dead-letters",
-            envelope=False,
-            summary="Get Webhook Dead Letters",
-        ),
-        get_webhook_dead_letters,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_TEST,
-        RouteSpec(path="/training/webhooks/test", envelope=False, summary="Test Webhook"),
-        test_webhook,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_UNREGISTER,
-        RouteSpec(
-            path="/training/webhooks/{webhook_id}",
-            method="DELETE",
-            envelope=False,
-            summary="Unregister Webhook",
-        ),
-        unregister_webhook,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_GET,
-        RouteSpec(
-            path="/training/webhooks/{webhook_id}",
-            envelope=False,
-            summary="Get Webhook",
-        ),
-        get_webhook,
-    )
-)
-router.include_router(
-    create_router(
-        SPEC_WEBHOOKS_DELIVERIES,
-        RouteSpec(
-            path="/training/webhooks/{webhook_id}/deliveries",
-            envelope=False,
-            summary="Get Webhook Deliveries",
-        ),
-        get_webhook_deliveries,
-    )
+    summary="Get Webhook Deliveries",
+    register_into=router,
 )

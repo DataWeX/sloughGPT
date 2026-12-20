@@ -11,7 +11,7 @@ The client envelope matches the standard SSE shape (``stream``/``phase``/
 previous frame so UIs can filter the event log to real arrivals.
 
 Descriptor-projected (card 20261104_151036): one ``ToolSpec`` contract →
-``create_router`` projection. Raw wire (``envelope=False``) — the
+``route()`` projection. Raw wire (``envelope=False``) — the
 ``StreamingResponse`` passes through untouched, exactly as the hand-built
 route served it; ``auth_scope="authenticated"`` reproduces the hand-built
 ``Depends(require_auth_if_enabled)`` chain (edge 3), so the OpenAPI security
@@ -24,7 +24,6 @@ route would be the generated endpoint's name).
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import logging
 from datetime import UTC, datetime
@@ -32,10 +31,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from infrastructure.auth import require_auth_if_enabled
-from infrastructure.contract import RouteSpec, create_router
+from infrastructure.contract import route
 from starlette.responses import StreamingResponse
 
-from domain.agents import ToolSpec
 
 from .feeds import list_feed_sources
 from .jobs import training_jobs
@@ -188,24 +186,13 @@ async def training_live_stream(
 
 # ── Descriptor projection: one contract for the stream (card 20261104_151036) ──
 
-SPEC_LIVE_STREAM = ToolSpec(
-    name="training.live_stream",
-    description=inspect.cleandoc(training_live_stream.__doc__ or ""),
-    parameters=[],
-    execute=training_live_stream,
+route(
+    "training.live_stream",
+    "/training/live-stream",
+    training_live_stream,
     auth_scope="authenticated",
     idempotent=True,
-    version="1",
-)
-
-router.include_router(
-    create_router(
-        SPEC_LIVE_STREAM,
-        RouteSpec(
-            path="/training/live-stream",
-            envelope=False,
-            summary="Training Live Stream",
-        ),
-        training_live_stream,
-    )
+    envelope=False,
+    summary="Training Live Stream",
+    register_into=router,
 )
