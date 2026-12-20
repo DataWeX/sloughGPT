@@ -115,6 +115,11 @@ class ISBNImportRequest(BaseModel):
     name: str | None = None
 
 
+class SourceImportRequest(BaseModel):
+    url: str = Field(..., pattern=r"^https?://", max_length=2000)
+    name: str = Field(..., min_length=1, max_length=200)
+
+
 class ImportResponse(BaseModel):
     success: bool = True
     dataset_id: str

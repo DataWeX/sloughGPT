@@ -38,6 +38,7 @@ from schemas.datasets import (
     ISBNImportRequest,
     KaggleImportRequest,
     LocalImportRequest,
+    SourceImportRequest,
     URLImportRequest,
     VersionCreateResponse,
     VersionListResponse,
@@ -97,6 +98,12 @@ class DatasetsRouter:
         self.router.add_api_route("/search/github", self.search_github, methods=["GET"])
         self.router.add_api_route(
             "/import/isbn", self.import_from_isbn, methods=["POST"], response_model=ImportResponse
+        )
+        self.router.add_api_route(
+            "/import/source",
+            self.import_from_source,
+            methods=["POST"],
+            response_model=ImportResponse,
         )
         self.router.add_api_route("/search", self.search_datasets, methods=["GET"])
         self.router.add_api_route(
@@ -749,6 +756,40 @@ class DatasetsRouter:
             name=name,
             import_fn=_do_import,
             success_msg=_msg,
+            detail_extra=_audit,
+        )
+
+    @endpoint("datasets.import_from_source")
+    async def import_from_source(
+        self, request: SourceImportRequest, auth_user: dict = Depends(require_auth_if_enabled)
+    ) -> dict:
+        """Import dataset from a read-only source website.
+
+        Reads pages from the source via GET only — never writes to or
+        caches anything on the source. Each page's mapped text becomes
+        a corpus record, then flows through the crunch pipeline into a
+        sealed training snapshot.
+        """
+        _validate_url_not_private(request.url)
+        name = request.name
+
+        def _do_import():
+            from domain.training import SourceReader
+            from domain.training._internal.source_model import SourceModel
+
+            model = SourceModel(name=name, base_url=request.url)
+            return SourceReader(output_dir=str(self._DATASETS_DIR)).import_from_source(
+                model, name=name
+            )
+
+        def _audit(result):
+            return {"url": request.url}
+
+        return await self._run_import_block(
+            source="source",
+            name=name,
+            import_fn=_do_import,
+            success_msg="Read {files} pages ({chars} chars)",
             detail_extra=_audit,
         )
 
