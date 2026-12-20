@@ -147,23 +147,26 @@ def _state_to_pairs(state: State) -> list[dict]:
             "Model is loaded and ready for inference on the declared "
             "provider. No training is active; serve requests normally."
         )
+        rating = 3
     elif loaded and training_active:
         corrected = (
             "Model is loaded but training is active. Serve from the current "
             "weights and expect checkpoints to arrive at the training "
             "interval."
         )
+        rating = 4
     else:
         corrected = (
             "No model is loaded. Load a checkpoint or run training before "
             "serving inference requests."
         )
+        rating = 5
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -187,27 +190,31 @@ def _state_to_pairs(state: State) -> list[dict]:
             "Error rate is elevated — investigate failing paths before "
             "increasing load; reduce concurrency and inspect error history."
         )
+        rating = 5
     elif tps == 0 and inf_count > 0:
         corrected = (
             "Inferences recorded but no decode throughput — likely all "
             "prompt-cache hits; no generation work is being performed."
         )
+        rating = 4
     elif inf_count == 0:
         corrected = (
             "No inferences yet — the stack is idle or warming up; serve "
             "traffic to populate inference state."
         )
+        rating = 3
     else:
         corrected = (
             f"Inference nominal — {tps} tok/s at {avg_lat:.0f}ms avg "
             f"latency over {inf_count} generations."
         )
+        rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -235,19 +242,22 @@ def _state_to_pairs(state: State) -> list[dict]:
             "training; reduce load, restart degraded components, and "
             "re-probe."
         )
+        rating = 5
     elif status == "degraded" or score < 80:
         corrected = (
             "System is degraded — monitor warnings and schedule "
             "remediation before the next training run."
         )
+        rating = 4
     else:
         corrected = f"System health nominal — {summary} Proceed with training on owned experience."
+        rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -274,11 +284,12 @@ def _state_to_pairs(state: State) -> list[dict]:
         f"block_size={config.get('block_size', '?')}. "
         "Monitor loss and progress; checkpoint at the configured interval."
     )
+    rating = 4 if running else 3
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -301,28 +312,32 @@ def _state_to_pairs(state: State) -> list[dict]:
                 "System has critical findings — thermal, load, or uptime "
                 "issues require immediate attention before training."
             )
+            rating = 5
         elif "warn" in sevs:
             corrected = (
                 "System has warnings — monitor thermal/load/uptime and "
                 "schedule remediation before they become critical."
             )
+            rating = 4
         else:
             corrected = (
                 "System probe findings are nominal — thermal, load, and "
                 "uptime are within acceptable bounds."
             )
+            rating = 3
     else:
         user_msg = "System state: no Mole system probe findings available."
         corrected = (
             "No system probe data — run Mole to observe thermal, load, "
             "and uptime before relying on system state."
         )
+        rating = 2
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -345,6 +360,7 @@ def _state_to_pairs(state: State) -> list[dict]:
             "Enable a synchronous accessor or capture under an event loop to "
             "train on metacognitive state."
         )
+        rating = 2
     else:
         meta_load = meta.get("cognitive_load")
         meta_error = meta.get("error_rate")
@@ -366,18 +382,20 @@ def _state_to_pairs(state: State) -> list[dict]:
                 "reduce concurrent cognitive work, resolve the elevated "
                 "error rate, and re-snapshot before relying on this state."
             )
+            rating = 5
         else:
             corrected = (
                 "Metacognitive state nominal — attention, cognitive load, "
                 "and confidence are within bounds while monitoring is "
                 f"{'active' if meta_active else 'inactive'}."
             )
+            rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -398,23 +416,27 @@ def _state_to_pairs(state: State) -> list[dict]:
             "Turbo training is active. Monitor progress and loss; expect "
             "checkpoints at the configured interval."
         )
+        rating = 4
     elif turbo_status == "error":
         corrected = (
             "Turbo training errored — inspect the error detail and restart the job if appropriate."
         )
+        rating = 5
     elif turbo_status == "complete":
         corrected = (
             "Turbo training completed. Review results and promote the "
             "checkpoint if quality meets the bar."
         )
+        rating = 3
     else:
         corrected = "Turbo training is idle. No job is currently running."
+        rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -430,17 +452,19 @@ def _state_to_pairs(state: State) -> list[dict]:
             "Soul state is persisted — the quantum cognitive engine has "
             "durable state available for hydration."
         )
+        rating = 4
     else:
         corrected = (
             "No soul state is persisted — the quantum cognitive engine "
             "starts from a null state on next boot."
         )
+        rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -461,12 +485,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         f"Shell state captured — {shell_history_count} commands in "
         f"history, {shell_alias_count} aliases defined."
     )
+    rating = 4 if shell_first_run else 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -481,12 +506,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         f"KV cache has {kv_layers} layer(s) with {kv_sessions} session(s) — "
         f"prefix caching is {'active' if kv_sessions > 0 else 'idle'}."
     )
+    rating = 4 if kv_sessions > 0 else 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -505,12 +531,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         "Experiential qualia captured — the model's current affect state "
         "is reflected in valence, arousal, and novelty."
     )
+    rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -528,12 +555,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         "Application configuration captured — model and server settings "
         "are reflected in the current AppConfig."
     )
+    rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -551,12 +579,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         f"Knowledge repository captured — {fact_count} facts, {topic_count} "
         f"topics, {feed_count} feeds available for training context."
     )
+    rating = 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
@@ -575,12 +604,13 @@ def _state_to_pairs(state: State) -> list[dict]:
         f"Training sequence is {'active' if seq_is_running else 'idle'} "
         f"at phase {seq_phase} with {seq_phase_results} result(s)."
     )
+    rating = 4 if seq_is_running else 3
 
     pairs.append(
         {
             "user_message": user_msg,
             "corrected_response": corrected,
-            "rating": 5,
+            "rating": rating,
             "source": "state",
         }
     )
