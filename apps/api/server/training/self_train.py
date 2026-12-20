@@ -77,7 +77,6 @@ class SelfTrainRouter:
                         "    Status dict with pid or error."
                     ),
                     parameters=params_from_model(SelfTrainRequest),
-                    execute=self.start_self_train,
                     auth_scope="authenticated",
                     idempotent=False,
                     version="1",
@@ -97,7 +96,6 @@ class SelfTrainRouter:
                     name="training.self_train.stop",
                     description="Stop the running self-training subprocess.",
                     parameters=[],
-                    execute=self.stop_self_train,
                     auth_scope="authenticated",
                     idempotent=False,
                     version="1",
@@ -117,7 +115,6 @@ class SelfTrainRouter:
                     name="training.self_train.status",
                     description="Check the current status of the self-training subprocess.",
                     parameters=[],
-                    execute=self.get_self_train_status,
                     auth_scope="public",
                     idempotent=True,
                     version="1",

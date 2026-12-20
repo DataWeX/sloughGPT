@@ -67,7 +67,6 @@ class LoraEvalRouter:
                         ToolParam("adapter_path", "string", "", False),
                         ToolParam("soul", "string", "", False),
                     ],
-                    execute=self.run_eval,
                     auth_scope="public",
                     idempotent=False,
                     version="1",
@@ -99,7 +98,6 @@ class LoraEvalRouter:
                         "    - reads from LoRAEvaluator history"
                     ),
                     parameters=[ToolParam("limit", "integer", "", False)],
-                    execute=self.get_eval_history,
                     auth_scope="public",
                     idempotent=True,
                     version="1",
@@ -129,7 +127,6 @@ class LoraEvalRouter:
                         ToolParam("output_name", "string", "", False),
                         ToolParam("run_eval", "boolean", "", False),
                     ],
-                    execute=self.trigger_aggregation,
                     auth_scope="authenticated",
                     idempotent=False,
                     version="1",
