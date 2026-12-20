@@ -124,6 +124,16 @@ class ImportResponse(BaseModel):
     total_chars: int = 0
     output_path: str | None = None
     status: str = "imported"
+    # Snapshot produced by the import→cruncher pipeline, when the imported
+    # corpus could be cleaned/gated/deduped into a sealed, trainable snapshot.
+    # The trainer consumes the sealed manifest via data_path=snapshot_path.
+    sealed: bool = False
+    snapshot_version: int | None = None
+    snapshot_path: str | None = None
+    snapshot_train_path: str | None = None
+    crunch_records_seen: int = 0
+    crunch_records_kept: int = 0
+    crunch_error: str | None = None
 
 
 class VersionCreateResponse(BaseModel):

@@ -164,6 +164,67 @@ class DatasetsRouter:
 
         return DataImporter(output_dir=str(self._DATASETS_DIR))
 
+    def _locate_corpus_jsonl(self, output_path: str | None) -> Path | None:
+        """Find a corpus.jsonl under *output_path* (file or directory).
+
+        Only corpus.jsonl-shaped JSONL (``{"content": ...}`` or
+        ``{"messages": [...]}``) can be crunched by the import pipeline.
+        """
+        if not output_path:
+            return None
+        p = Path(output_path)
+        if p.is_file() and p.suffix == ".jsonl":
+            return p
+        if p.is_dir():
+            for candidate in [p / "corpus.jsonl", *p.glob("*.jsonl")]:
+                if candidate.is_file():
+                    return candidate
+        return None
+
+    def _crunch_import(self, name: str, output_path: str | None) -> dict:
+        """Run the import→cruncher pipeline on an imported corpus.
+
+        Best-effort: a crunch failure never fails the import itself. Returns
+        snapshot fields to merge into ``ImportResponse``.
+        """
+        from domain.training._internal.cruncher.import_pipeline import (
+            crunch_imported_dataset,
+        )
+
+        corpus = self._locate_corpus_jsonl(output_path)
+        if corpus is None:
+            return {
+                "sealed": False,
+                "snapshot_version": None,
+                "snapshot_path": None,
+                "snapshot_train_path": None,
+                "crunch_records_seen": 0,
+                "crunch_records_kept": 0,
+                "crunch_error": "no corpus.jsonl found to crunch",
+            }
+        try:
+            res = crunch_imported_dataset(corpus, name, sources=[f"import:{name}"])
+        except Exception as exc:  # crunch must not fail the import
+            logger.warning("import pipeline: crunch failed for %s: %s", name, exc)
+            return {
+                "sealed": False,
+                "snapshot_version": None,
+                "snapshot_path": None,
+                "snapshot_train_path": None,
+                "crunch_records_seen": 0,
+                "crunch_records_kept": 0,
+                "crunch_error": str(exc),
+            }
+        return {
+            "sealed": bool(res.ref),
+            "snapshot_version": res.ref.version if res.ref else None,
+            "snapshot_path": str(res.ref.path) if res.ref else None,
+            "snapshot_train_path": str(res.ref.train_path) if res.ref else None,
+            "crunch_records_seen": res.records_seen,
+            "crunch_records_kept": res.records_kept,
+            "crunch_error": res.error,
+        }
+
     @endpoint("datasets.list_datasets")
     async def list_datasets(
         self,
@@ -228,6 +289,7 @@ class DatasetsRouter:
                 )
                 _elapsed_ms = (time.monotonic() - _t0) * 1000
                 if result.success:
+                    snapshot = self._crunch_import(request.name, result.output_path)
                     safe_audit_log(
                         "dataset.import",
                         resource=request.name,
@@ -240,6 +302,13 @@ class DatasetsRouter:
                         dataset_id=request.name,
                         message=f"Imported {result.files_imported} files ({result.total_chars} chars)",
                         output_path=result.output_path,
+                        sealed=snapshot["sealed"],
+                        snapshot_version=snapshot["snapshot_version"],
+                        snapshot_path=snapshot["snapshot_path"],
+                        snapshot_train_path=snapshot["snapshot_train_path"],
+                        crunch_records_seen=snapshot["crunch_records_seen"],
+                        crunch_records_kept=snapshot["crunch_records_kept"],
+                        crunch_error=snapshot["crunch_error"],
                     )
                 raise_error(result.error or "Import failed", "E_BAD_REQUEST")
             except HTTPException:
@@ -273,6 +342,7 @@ class DatasetsRouter:
                 )
                 _elapsed_ms = (time.monotonic() - _t0) * 1000
                 if result.success:
+                    snapshot = self._crunch_import(result.name or request.name, result.output_path)
                     safe_audit_log(
                         "dataset.import",
                         resource=result.name or request.name,
@@ -285,6 +355,13 @@ class DatasetsRouter:
                         dataset_id=result.name or request.name,
                         message=f"Imported {result.files_imported} files ({result.total_chars} chars)",
                         output_path=result.output_path,
+                        sealed=snapshot["sealed"],
+                        snapshot_version=snapshot["snapshot_version"],
+                        snapshot_path=snapshot["snapshot_path"],
+                        snapshot_train_path=snapshot["snapshot_train_path"],
+                        crunch_records_seen=snapshot["crunch_records_seen"],
+                        crunch_records_kept=snapshot["crunch_records_kept"],
+                        crunch_error=snapshot["crunch_error"],
                     )
                 raise_error(result.error or "Import failed", "E_BAD_REQUEST")
             except HTTPException:
@@ -316,6 +393,7 @@ class DatasetsRouter:
                 )
                 _elapsed_ms = (time.monotonic() - _t0) * 1000
                 if result.success:
+                    snapshot = self._crunch_import(name, result.output_path)
                     safe_audit_log(
                         "dataset.import",
                         resource=name,
@@ -329,6 +407,13 @@ class DatasetsRouter:
                         dataset_id=name,
                         message=f"Downloaded {result.files_imported} splits ({result.total_chars} chars)",
                         output_path=result.output_path,
+                        sealed=snapshot["sealed"],
+                        snapshot_version=snapshot["snapshot_version"],
+                        snapshot_path=snapshot["snapshot_path"],
+                        snapshot_train_path=snapshot["snapshot_train_path"],
+                        crunch_records_seen=snapshot["crunch_records_seen"],
+                        crunch_records_kept=snapshot["crunch_records_kept"],
+                        crunch_error=snapshot["crunch_error"],
                     )
                 raise_error(result.error or "Download failed", "E_BAD_REQUEST")
             except HTTPException:
@@ -377,6 +462,7 @@ class DatasetsRouter:
                 )
                 _elapsed_ms = (time.monotonic() - _t0) * 1000
                 if result.success:
+                    snapshot = self._crunch_import(request.name, result.output_path)
                     safe_audit_log(
                         "dataset.import",
                         resource=request.name,
@@ -389,6 +475,13 @@ class DatasetsRouter:
                         dataset_id=request.name,
                         message=f"Downloaded {result.total_chars} chars",
                         output_path=result.output_path,
+                        sealed=snapshot["sealed"],
+                        snapshot_version=snapshot["snapshot_version"],
+                        snapshot_path=snapshot["snapshot_path"],
+                        snapshot_train_path=snapshot["snapshot_train_path"],
+                        crunch_records_seen=snapshot["crunch_records_seen"],
+                        crunch_records_kept=snapshot["crunch_records_kept"],
+                        crunch_error=snapshot["crunch_error"],
                     )
                 raise_error(result.error or "Download failed", "E_BAD_REQUEST")
             except HTTPException:
@@ -463,11 +556,19 @@ class DatasetsRouter:
                 dataset=request.dataset,
                 files=file_count,
             )
+            snapshot = self._crunch_import(name, str(output_dir))
             return ImportResponse(
                 success=True,
                 dataset_id=name,
                 message=f"Downloaded {file_count} files ({total_size / 1024 / 1024:.1f} MB) from Kaggle",
                 output_path=str(output_dir),
+                sealed=snapshot["sealed"],
+                snapshot_version=snapshot["snapshot_version"],
+                snapshot_path=snapshot["snapshot_path"],
+                snapshot_train_path=snapshot["snapshot_train_path"],
+                crunch_records_seen=snapshot["crunch_records_seen"],
+                crunch_records_kept=snapshot["crunch_records_kept"],
+                crunch_error=snapshot["crunch_error"],
             )
         except HTTPException:
             raise
@@ -534,11 +635,19 @@ class DatasetsRouter:
                 rows=row_count,
                 columns=len(headers),
             )
+            snapshot = self._crunch_import(name, str(output_dir))
             return ImportResponse(
                 success=True,
                 dataset_id=name,
                 message=f"Imported CSV with {row_count} rows, {len(headers)} columns",
                 output_path=str(output_dir),
+                sealed=snapshot["sealed"],
+                snapshot_version=snapshot["snapshot_version"],
+                snapshot_path=snapshot["snapshot_path"],
+                snapshot_train_path=snapshot["snapshot_train_path"],
+                crunch_records_seen=snapshot["crunch_records_seen"],
+                crunch_records_kept=snapshot["crunch_records_kept"],
+                crunch_error=snapshot["crunch_error"],
             )
         except HTTPException:
             raise
@@ -747,6 +856,9 @@ class DatasetsRouter:
                     isbn=request.isbn,
                     files=result.files_imported,
                 )
+                snapshot = self._crunch_import(
+                    result.name or request.name or f"book_{request.isbn}", result.output_path
+                )
                 return ImportResponse(
                     success=True,
                     dataset_id=result.name or request.name or f"book_{request.isbn}",
@@ -754,6 +866,13 @@ class DatasetsRouter:
                     if result.files_imported
                     else "Book metadata saved",
                     output_path=result.output_path,
+                    sealed=snapshot["sealed"],
+                    snapshot_version=snapshot["snapshot_version"],
+                    snapshot_path=snapshot["snapshot_path"],
+                    snapshot_train_path=snapshot["snapshot_train_path"],
+                    crunch_records_seen=snapshot["crunch_records_seen"],
+                    crunch_records_kept=snapshot["crunch_records_kept"],
+                    crunch_error=snapshot["crunch_error"],
                 )
             raise_error(result.error or "Import failed", "E_BAD_REQUEST")
         except HTTPException:
