@@ -70,6 +70,7 @@ from domain.training._internal.training_handler import (
     clip_gradients,
     zero_grads,
 )
+from domain.training._internal.training_well import TrainingWell
 
 logger = logging.getLogger("slo.trainer")
 
@@ -1446,6 +1447,7 @@ class SloughGPTTrainer:
         owned_tool_weight: float = 0.3,
         owned_memory_weight: float = 0.2,
         strategies: Sequence[StepStrategy] | None = None,
+        well: TrainingWell | None = None,
     ):
         # Handle both TrainerConfig and legacy parameters
         if config is not None:
@@ -1582,6 +1584,12 @@ class SloughGPTTrainer:
         # Step strategies: the single per-step seam (MetaTrainer injects here;
         # legacy EWC/owned attrs are wrapped by _iter_strategies, not copied).
         self.strategies: list[StepStrategy] = list(strategies or ())
+
+        # Training well: per-turn adversarial execution monitor + data gate.
+        # Independent of the trainer (never imported by it) — the trainer
+        # consumes it here, feeding per-turn metrics and consuming the pause
+        # signal. Defaults to a fresh well; callers may inject a shared one.
+        self.well = well or TrainingWell()
 
         # Self-gen flywheel: producer gates model-generated continuations at
         # the corpus write boundary; the sampler mixes them into train batches
@@ -2504,6 +2512,10 @@ class SloughGPTTrainer:
                         "done": done,
                         "done_reason": done_reason,
                         "avg_quality": self._avg_quality,
+                        # Well: per-turn execution health exposed to callers.
+                        "well_level": round(self.well.well_level(), 4),
+                        "well_should_pause": self.well.should_pause(),
+                        "well_recommended_action": self.well.recommended_action(),
                         # StepTrace residency tripwires (additive): which path
                         # did this step's eligible matmuls actually take?
                         "device": str(self.device),
@@ -2611,6 +2623,34 @@ class SloughGPTTrainer:
                 metrics = self.train_step()
                 train_loss += metrics["loss"]
                 self.global_step += 1
+
+                # Well: record this turn's execution (loss / gradient / lr) and
+                # honor the pause signal — divergence, NaN/Inf, or gradient
+                # explosion stop the run cooperatively.
+                try:
+                    lr = (
+                        self.scheduler.get_last_lr()[0]
+                        if self.scheduler
+                        else self.config.learning_rate
+                    )
+                    self.well.record_turn(
+                        self.global_step,
+                        float(metrics["loss"]),
+                        gradient_norm=self._last_grad_norm,
+                        learning_rate=float(lr),
+                    )
+                    if self.well.should_pause():
+                        logger.warning(
+                            "Training well signaled pause at step %d — stopping training",
+                            self.global_step,
+                            extra={"tag": "TRAIN"},
+                        )
+                        self._is_training = False
+                        break
+                except Exception:
+                    # The well must never take training down.
+                    logger.exception("Training well turn recording failed", extra={"tag": "TRAIN"})
+
                 # Per-step reduction-set receipt: counters delta across exactly
                 # this step's compute (eval/selfgen/log work lands outside the
                 # snapshot window), plus control signals and replay anchors.

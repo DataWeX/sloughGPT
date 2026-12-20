@@ -2,6 +2,7 @@
 
 from domain.training._internal.training_well import (
     DataEvaluation,
+    StateInput,
     TrainingWell,
     TurnAction,
     TurnStatus,
@@ -101,6 +102,36 @@ class TestWellDataGate:
         assert isinstance(eval_, DataEvaluation)
         # System state with empty findings should still be evaluable (not crash)
         assert 0.0 <= eval_.score <= 5.0
+
+    def test_validate_state_uses_own_structure(self):
+        well = TrainingWell()
+        # A fully populated StateInput — every surface present.
+        state = StateInput(
+            ts=1.0,
+            server={"model": {"loaded": True}, "inference": {"request_count": 3}},
+            training={"running": False, "config": {}},
+            system={"findings": [], "findings_count": 0},
+        )
+        eval_ = well.validate_state(state)
+        assert isinstance(eval_, DataEvaluation)
+        assert 0.0 <= eval_.score <= 5.0
+        dims = {d.name for d in eval_.dimensions}
+        assert dims == {"completeness", "consistency", "density", "assessment", "non_triviality"}
+
+    def test_validate_state_missing_surfaces_do_not_penalize(self):
+        well = TrainingWell()
+        # Only one surface present — completeness is over present surfaces only.
+        sparse = StateInput(server={"model": {"loaded": True}})
+        eval_ = well.validate_state(sparse)
+        assert eval_.accepted is True  # one complete surface → completeness 1.0
+        assert eval_.score > 0.0
+
+    def test_validate_state_dict_adapter_matches_validate_state(self):
+        d = {"server": {"model": {"loaded": True}}, "system": {"findings_count": 0}}
+        via_dict = TrainingWell().validate_state_dict(d)
+        via_state = TrainingWell().validate_state(StateInput(**d))
+        assert via_dict.score == via_state.score
+        assert via_dict.accepted == via_state.accepted
 
     def test_validate_training_task_required_fields(self):
         well = TrainingWell()

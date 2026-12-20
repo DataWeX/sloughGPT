@@ -163,6 +163,50 @@ class WellStatus:
     data_dimension_avg: dict[str, float]  # running mean of each data dimension
 
 
+# ── State input: the well's own data structure ──────────────────────────────
+
+_STATE_SURFACE_FIELDS = (
+    "server",
+    "training",
+    "turbo",
+    "metacognitive",
+    "soul",
+    "shell",
+    "kv_cache",
+    "qualia",
+    "config",
+    "entity_repos",
+    "sequence",
+    "system",
+)
+
+
+@dataclass(frozen=True)
+class StateInput:
+    """The well's own state-snapshot data structure.
+
+    Mirrors the unified ``State`` (ts + 12 data surfaces) but is owned by the
+    well — callers pass a real structure, not a "State-like" dict. Every
+    surface is optional (an uncaptured surface is simply absent from
+    evaluation); the well scores whatever surfaces are present, schema-free.
+    ``ts`` is metadata and is never scored.
+    """
+
+    ts: float = 0.0
+    server: dict[str, Any] | None = None
+    training: dict[str, Any] | None = None
+    turbo: dict[str, Any] | None = None
+    metacognitive: dict[str, Any] | None = None
+    soul: dict[str, Any] | None = None
+    shell: dict[str, Any] | None = None
+    kv_cache: dict[str, Any] | None = None
+    qualia: dict[str, Any] | None = None
+    config: dict[str, Any] | None = None
+    entity_repos: dict[str, Any] | None = None
+    sequence: dict[str, Any] | None = None
+    system: dict[str, Any] | None = None
+
+
 # ── Statistical helpers (pure stdlib) ───────────────────────────────────────
 
 
@@ -501,14 +545,29 @@ class TrainingWell:
                 rejected.append(p)
         return accepted, rejected, entries
 
-    def validate_state_dict(self, state: dict[str, Any]) -> DataEvaluation:
-        """Evaluate a raw ``State``-like dict for data-state quality.
+    def validate_state(self, state: StateInput) -> DataEvaluation:
+        """Evaluate a :class:`StateInput` for data-state quality.
 
-        Agnostic: no assumption about which surfaces must exist. Scores
-        completeness / consistency / density / assessment / non_triviality
-        over whatever keys are present.
+        The well's own data structure — not a ``dict``. Only surfaces that
+        were captured (non-None) are scored; a missing surface never counts
+        against completeness. Agnostic about which surfaces must exist.
         """
-        return self.evaluate_data(state)
+        surfaces: dict[str, Any] = {}
+        for name in _STATE_SURFACE_FIELDS:
+            value = getattr(state, name)
+            if value is not None:
+                surfaces[name] = value
+        return self.evaluate_data(surfaces)
+
+    def validate_state_dict(self, state: dict[str, Any]) -> DataEvaluation:
+        """Evaluate a raw dict for data-state quality (backward compatible).
+
+        Wraps the dict in :class:`StateInput` (keeping only known surface
+        fields) and delegates to :meth:`validate_state`. Prefer
+        :meth:`validate_state` for typed input.
+        """
+        filtered = {k: v for k, v in state.items() if k in _STATE_SURFACE_FIELDS}
+        return self.validate_state(StateInput(**filtered))
 
     def validate_training_task(self, task: dict[str, Any]) -> DataEvaluation:
         """Evaluate a training task/config for sanity before it runs.
