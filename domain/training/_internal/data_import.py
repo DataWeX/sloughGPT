@@ -83,6 +83,8 @@ class ImportResult:
     files_imported: int
     total_chars: int
     output_path: str
+    rows: int = 0
+    columns: int = 0
     error: str | None = None
 
 
@@ -1506,6 +1508,8 @@ class CSVImporter:
                 source=url,
                 files_imported=1,
                 total_chars=total_chars,
+                rows=len(rows),
+                columns=len(headers),
                 output_path=str(output_path),
             )
         except Exception as exc:  # noqa: BLE001
