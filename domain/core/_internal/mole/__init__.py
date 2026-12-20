@@ -24,6 +24,8 @@ Probe seams:
                 error rates, circuit-breaker state, queue depth)
     memory      memory pressure monitor (pressure level, cleanups,
                 loads blocked, idle releases, GC forced)
+    processes   every ProcessGuard + ModelWorkerProcess — not just one
+                model, but every guard and worker registered at runtime
     resources   resource manager / CPU topology (thread counts, pool sizes)
     watchdog    health watchdog (running, consecutive failures)
     kv_cache    KV cache layer (paged K/V storage, session prefix cache)
