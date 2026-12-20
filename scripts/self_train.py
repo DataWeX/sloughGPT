@@ -642,6 +642,21 @@ def _count_existing_pairs() -> int:
     return count
 
 
+def _average_rating(pairs: list[dict]) -> float | None:
+    """Mean pair rating across a batch of training pairs (1-5 scale).
+
+    Used to gauge corpus quality: a lower average means weaker/noisier
+    signal, so training should run longer to pull the model up; a higher
+    average means clean signal, so fewer steps suffice.
+    """
+    if not pairs:
+        return None
+    ratings = [p.get("rating", 0) for p in pairs if isinstance(p.get("rating"), (int, float))]
+    if not ratings:
+        return None
+    return sum(ratings) / len(ratings)
+
+
 def self_train(
     seed: str = "system health",
     max_steps: int = 1000,
@@ -704,10 +719,22 @@ def self_train(
     if all_pairs:
         _write_feedback_pairs(all_pairs)
 
+    avg_rating = _average_rating(all_pairs) if all_pairs else None
+    # Weaker average signal (low rating) -> train longer to pull the model up;
+    # stronger signal (high rating) -> fewer steps suffice. Clamp [0.5x, 1.5x].
+    if avg_rating is not None and not forever:
+        step_scale = max(0.5, min(1.5, 1.0 + (3.0 - avg_rating) / 4.0))
+        effective_max_steps = int(max_steps * step_scale)
+    else:
+        effective_max_steps = max_steps if not forever else None
+
     existing = _count_existing_pairs()
+    rating_msg = (
+        f"average rating {avg_rating:.2f}/5" if avg_rating is not None else "no rated pairs"
+    )
     print(
         f"[self-train] Feedback corpus: {existing} pairs total "
-        f"({len(mole_pairs)} from Mole, {len(state_pairs)} from state)"
+        f"({len(mole_pairs)} from Mole, {len(state_pairs)} from state) | {rating_msg}"
     )
 
     # ── 2. Run SloughGPTTrainer on owned experience ──
@@ -721,7 +748,7 @@ def self_train(
         block_size=64,
         batch_size=16,
         epochs=5 if not forever else 1,
-        max_steps=max_steps if not forever else None,
+        max_steps=effective_max_steps,
         learning_rate=3e-4,
         device="cpu",
         checkpoint_dir="models/auto-training",
@@ -740,7 +767,7 @@ def self_train(
 
     print(
         f"[self-train] Starting SloughGPTTrainer on owned experience "
-        f"(max_steps={max_steps}, forever={forever})"
+        f"(max_steps={effective_max_steps}, forever={forever})"
     )
 
     result = trainer.train(
