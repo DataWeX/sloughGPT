@@ -262,23 +262,9 @@ def _merge_overlay(dst: sqlite3.Connection, overlay: Path) -> int:
             )
         }
 
-        # Fingerprints: dedup by content key, same as the shard path.
-        dst.execute("DROP TABLE IF EXISTS temp.map_fp")
-        dst.execute("CREATE TEMP TABLE map_fp(old_id INTEGER PRIMARY KEY, new_id INTEGER)")
-        for fid, filename, checksums, mtime, fsha in dst.execute(
-            f"SELECT id, {', '.join(_FP_COLS)} FROM src.file_fp"  # noqa: S608
-        ):
-            new_id = _fetch_or_create(
-                dst,
-                "file_fp",
-                ("filename", "fsha", "method_checksums"),
-                (filename, fsha, checksums),
-                _FP_COLS,
-                (filename, checksums, mtime, fsha),
-            )
-            dst.execute("INSERT OR REPLACE INTO map_fp VALUES (?, ?)", (fid, new_id))
-
-        # Only tests the shards did not record — a fresh row always wins.
+        # Tests the shards did not record — a fresh row always wins. Added
+        # first, because the fingerprints to copy are exactly the ones these
+        # tests link to (below).
         dst.execute("DROP TABLE IF EXISTS temp.added_te")
         dst.execute("CREATE TEMP TABLE added_te(old_id INTEGER PRIMARY KEY, new_id INTEGER)")
         added = 0
@@ -298,6 +284,29 @@ def _merge_overlay(dst: sqlite3.Connection, overlay: Path) -> int:
             dst.execute("INSERT OR REPLACE INTO added_te VALUES (?, ?)", (tid, new_id))
             existing.add(name)  # a second overlay carrying it must not recount
             added += 1
+
+        # Fingerprints: only those the ADDED tests actually link to, deduped by
+        # content key exactly like the shard path. Copying every overlay
+        # fingerprint would import the previous push's rows for files whose
+        # tests the shards already recorded — dead rows no test references,
+        # growing file_fp by that much on every merge.
+        dst.execute("DROP TABLE IF EXISTS temp.map_fp")
+        dst.execute("CREATE TEMP TABLE map_fp(old_id INTEGER PRIMARY KEY, new_id INTEGER)")
+        for fid, filename, checksums, mtime, fsha in dst.execute(
+            f"SELECT f.id, {', '.join('f.' + c for c in _FP_COLS)} FROM src.file_fp f "  # noqa: S608
+            "WHERE f.id IN ("
+            "  SELECT l.fingerprint_id FROM src.test_execution_file_fp l"
+            "  JOIN added_te a ON a.old_id = l.test_execution_id)"
+        ):
+            new_id = _fetch_or_create(
+                dst,
+                "file_fp",
+                ("filename", "fsha", "method_checksums"),
+                (filename, fsha, checksums),
+                _FP_COLS,
+                (filename, checksums, mtime, fsha),
+            )
+            dst.execute("INSERT OR REPLACE INTO map_fp VALUES (?, ?)", (fid, new_id))
 
         dst.execute(
             """
@@ -426,6 +435,25 @@ def _verify(dst_path: Path, shards: list[Path]) -> dict[str, int]:
     }
 
 
+def _table_counts(con: sqlite3.Connection) -> dict[str, int]:
+    """The row counts the summary line reports, read from the DB as it is NOW.
+
+    ``_verify`` can only report the shard-only DB (it runs before the overlay
+    exists in the file), so anything that changes the DB afterwards must
+    recount instead of adjusting one number by hand — adjusting ``tests``
+    alone left links and files understated by exactly what the overlay added
+    (3 tests / 6 links printed as 3 / 4 against real testmon DBs).
+    """
+    return {
+        "tests": int(con.execute("SELECT count(*) FROM test_execution").fetchone()[0]),
+        "fingerprint_links": int(
+            con.execute("SELECT count(*) FROM test_execution_file_fp").fetchone()[0]
+        ),
+        "files": int(con.execute("SELECT count(*) FROM file_fp").fetchone()[0]),
+        "environments": int(con.execute("SELECT count(*) FROM environment").fetchone()[0]),
+    }
+
+
 def merge(out: Path, shards: list[Path], overlays: list[Path] | None = None) -> dict[str, int]:
     """Merge *shards* (and optional superset *overlays*) into a fresh *out*."""
     overlays = list(overlays or [])
@@ -457,12 +485,18 @@ def merge(out: Path, shards: list[Path], overlays: list[Path] | None = None) -> 
         if overlays:
             dst = _connect(out)
             try:
-                added = sum(_merge_overlay(dst, overlay) for overlay in overlays)
-                stats["overlay_tests"] = added
-                stats["tests"] += added
+                stats["overlay_tests"] = sum(_merge_overlay(dst, overlay) for overlay in overlays)
             finally:
                 dst.close()
             _verify_overlays(out, overlays, stats["environments"])
+            # The overlay has just added rows to the DB _verify counted, so
+            # recount: patching `tests` alone reported the shard-only links and
+            # files (see _table_counts).
+            dst = _connect(out)
+            try:
+                stats.update(_table_counts(dst))
+            finally:
+                dst.close()
         return stats
     except Exception:
         # A half-merged DB must never be mistaken for a selection basis:
