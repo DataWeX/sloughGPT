@@ -938,6 +938,7 @@ class ModelWorkerProcess:
             self._process.join(timeout=5)
         self._health.alive = False
         self._cleanup_queues()
+        deregister_worker(self.worker_id)
         logger.info("Worker[%s]: stopped", self.worker_id, extra={"tag": "INFRA"})
 
     def _cleanup_queues(self) -> None:
