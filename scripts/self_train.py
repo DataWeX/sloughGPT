@@ -43,6 +43,12 @@ from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerCo
 
 FEEDBACK_PATH = Path("data/feedback.jsonl")
 
+# Metacognitive degradation thresholds (card: close the metacognitive
+# training gap). cognitive_load / error_rate high, confidence_average low.
+METACOGNITIVE_LOAD_HIGH = 0.8
+METACOGNITIVE_ERROR_HIGH = 0.1
+METACOGNITIVE_CONFIDENCE_LOW = 0.6
+
 
 def _mole_finding_to_pair(finding: Finding) -> dict | None:
     """Convert a Mole Finding into a (user_msg, assistant_msg) training pair.
@@ -60,8 +66,7 @@ def _mole_finding_to_pair(finding: Finding) -> dict | None:
     rating = {"critical": 5, "warn": 3, "ok": 1, "info": 1}.get(severity, 3)
 
     user_msg = (
-        f"System health: {component} {check} is {severity} "
-        f"(score toward 100). {message}"
+        f"System health: {component} {check} is {severity} (score toward 100). {message}"
     ).strip()
 
     if detail:
@@ -77,9 +82,7 @@ def _mole_finding_to_pair(finding: Finding) -> dict | None:
             "Schedule investigation before it becomes critical."
         )
     else:
-        corrected_response = (
-            f"{component} {check} is healthy. No action required."
-        )
+        corrected_response = f"{component} {check} is healthy. No action required."
 
     return {
         "user_message": user_msg,
@@ -223,9 +226,7 @@ def _state_to_pairs(state: State) -> list[dict]:
         )
         worst_diag = f" — {worst.get('check', '')}: {worst.get('message', '')}"
 
-    user_msg = (
-        f"Health state: score={score}, status={status}.{worst_diag}"
-    ).strip()
+    user_msg = (f"Health state: score={score}, status={status}.{worst_diag}").strip()
     if status == "unhealthy" or score < 50:
         corrected = (
             "System is unhealthy — address the worst diagnosis before "
@@ -238,10 +239,7 @@ def _state_to_pairs(state: State) -> list[dict]:
             "remediation before the next training run."
         )
     else:
-        corrected = (
-            f"System health nominal — {summary} Proceed with training on "
-            "owned experience."
-        )
+        corrected = f"System health nominal — {summary} Proceed with training on owned experience."
 
     pairs.append(
         {
@@ -291,8 +289,7 @@ def _state_to_pairs(state: State) -> list[dict]:
         parts = []
         for f in sys_findings:
             parts.append(
-                f"{f['check']} is {f['severity']} "
-                f"(score {f['score']:.0f}): {f['message']}"
+                f"{f['check']} is {f['severity']} (score {f['score']:.0f}): {f['message']}"
             )
         detail = "; ".join(parts)
         user_msg = f"System state: {len(sys_findings)} probe findings — {detail}."
@@ -328,6 +325,61 @@ def _state_to_pairs(state: State) -> list[dict]:
         }
     )
 
+    # ── Metacognitive surface pair ──
+    # The State captures a metacognitive surface (cognitive load, attention,
+    # confidence, error rate, monitoring level); convert it to a training pair
+    # so the model learns to recognize degraded metacognitive load, not just
+    # stack health. The snapshot accessor is async, so sync capture usually
+    # yields {} — degrade to an explicit "no data" assessment, never a crash.
+    meta = state.metacognitive or {}
+    meta_level = meta.get("monitoring_level", "unknown")
+    meta_active = bool(meta.get("is_monitoring", False))
+
+    if not meta:
+        user_msg = "Metacognitive state: no cognitive snapshot available."
+        corrected = (
+            "No metacognitive snapshot was captured — the cognitive state "
+            "accessor is async and no event loop was available during capture. "
+            "Enable a synchronous accessor or capture under an event loop to "
+            "train on metacognitive state."
+        )
+    else:
+        meta_load = meta.get("cognitive_load")
+        meta_error = meta.get("error_rate")
+        meta_conf = meta.get("confidence_average")
+        user_msg = (
+            f"Metacognitive state: attention={meta.get('attention_level')}, "
+            f"cognitive_load={meta_load}, "
+            f"working_memory={meta.get('working_memory_usage')}, "
+            f"processing_speed={meta.get('processing_speed')}, "
+            f"error_rate={meta_error}, confidence={meta_conf}, "
+            f"monitoring={meta_level} (active={meta_active})."
+        )
+        high_load = isinstance(meta_load, (int, float)) and meta_load >= METACOGNITIVE_LOAD_HIGH
+        high_err = isinstance(meta_error, (int, float)) and meta_error >= METACOGNITIVE_ERROR_HIGH
+        low_conf = isinstance(meta_conf, (int, float)) and meta_conf < METACOGNITIVE_CONFIDENCE_LOW
+        if high_load or high_err or low_conf:
+            corrected = (
+                "Metacognitive load is elevated or confidence is low — "
+                "reduce concurrent cognitive work, resolve the elevated "
+                "error rate, and re-snapshot before relying on this state."
+            )
+        else:
+            corrected = (
+                "Metacognitive state nominal — attention, cognitive load, "
+                "and confidence are within bounds while monitoring is "
+                f"{'active' if meta_active else 'inactive'}."
+            )
+
+    pairs.append(
+        {
+            "user_message": user_msg,
+            "corrected_response": corrected,
+            "rating": 5,
+            "source": "state",
+        }
+    )
+
     # ── Turbo surface pair ──
     turbo = state.turbo or {}
     turbo_status = str(turbo.get("status", "idle"))
@@ -346,8 +398,7 @@ def _state_to_pairs(state: State) -> list[dict]:
         )
     elif turbo_status == "error":
         corrected = (
-            "Turbo training errored — inspect the error detail and "
-            "restart the job if appropriate."
+            "Turbo training errored — inspect the error detail and restart the job if appropriate."
         )
     elif turbo_status == "complete":
         corrected = (
@@ -355,9 +406,7 @@ def _state_to_pairs(state: State) -> list[dict]:
             "checkpoint if quality meets the bar."
         )
     else:
-        corrected = (
-            "Turbo training is idle. No job is currently running."
-        )
+        corrected = "Turbo training is idle. No job is currently running."
 
     pairs.append(
         {
@@ -373,9 +422,7 @@ def _state_to_pairs(state: State) -> list[dict]:
     soul_schema = soul.get("schema_version", 0)
     soul_key = soul.get("key", "none")
 
-    user_msg = (
-        f"Soul state: key={soul_key}, schema_version={soul_schema}."
-    )
+    user_msg = f"Soul state: key={soul_key}, schema_version={soul_schema}."
     if soul_key and soul_key != "none":
         corrected = (
             "Soul state is persisted — the quantum cognitive engine has "
@@ -427,9 +474,7 @@ def _state_to_pairs(state: State) -> list[dict]:
     kv_layers = kv.get("n_layers", 0)
     kv_sessions = kv.get("session_count", 0)
 
-    user_msg = (
-        f"KV cache state: {kv_layers} layers, {kv_sessions} active sessions."
-    )
+    user_msg = f"KV cache state: {kv_layers} layers, {kv_sessions} active sessions."
     corrected = (
         f"KV cache has {kv_layers} layer(s) with {kv_sessions} session(s) — "
         f"prefix caching is {'active' if kv_sessions > 0 else 'idle'}."
@@ -498,8 +543,7 @@ def _state_to_pairs(state: State) -> list[dict]:
     feed_count = repos.get("feed_count", 0)
 
     user_msg = (
-        f"Entity repositories: {fact_count} facts across {topic_count} "
-        f"topics, {feed_count} feeds."
+        f"Entity repositories: {fact_count} facts across {topic_count} topics, {feed_count} feeds."
     )
     corrected = (
         f"Knowledge repository captured — {fact_count} facts, {topic_count} "
@@ -682,22 +726,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Whole-system self-training loop")
     parser.add_argument("--seed", default="system health", help="Initial training prompt")
     parser.add_argument("--steps", type=int, default=1000, help="Max training steps")
-    parser.add_argument(
-        "--model", default="sloughgpt", help="Model name (kept for CLI compat)"
-    )
+    parser.add_argument("--model", default="sloughgpt", help="Model name (kept for CLI compat)")
     parser.add_argument("--temperature", type=float, default=0.8, help="Sampling temperature")
     parser.add_argument("--max_tokens", type=int, default=50, help="Max new tokens")
-    parser.add_argument(
-        "--forever", action="store_true", help="Run forever until interrupted"
-    )
+    parser.add_argument("--forever", action="store_true", help="Run forever until interrupted")
     parser.add_argument(
         "--no-mole",
         action="store_true",
         help="Skip Mole probe sweep (train on chat + feedback + state only)",
     )
-    parser.add_argument(
-        "--delay", type=float, default=0, help="Delay between progress reports"
-    )
+    parser.add_argument("--delay", type=float, default=0, help="Delay between progress reports")
     args = parser.parse_args()
 
     self_train(
