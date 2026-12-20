@@ -179,7 +179,7 @@ export async function transitionCard(payload: {
     // outcome of the engine's validation, not a transport failure — it must
     // neither toast through the global error store nor count against the
     // shared circuit breaker.
-    return await apiPost<TransitionResult>('/api/planner/transition', payload, {
+    return await apiPost<TransitionResult>('/api/planner/board/transition', payload, {
       silent: true,
       skipCircuitBreaker: true,
     })
