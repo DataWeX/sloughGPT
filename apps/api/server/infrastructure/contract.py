@@ -48,6 +48,7 @@ __all__ = [
     "derive_method",
     "get_contracts",
     "params_from_model",
+    "route",
 ]
 
 CapabilityHandler = Callable[..., Coroutine[Any, Any, Any]]
@@ -849,3 +850,79 @@ def create_router(
         logger.debug("projected %s %s -> %s", method, path, spec.name)
 
     return router
+
+
+def route(
+    name: str,
+    path: str,
+    handler: CapabilityHandler,
+    *,
+    description: str = "",
+    parameters: list[ToolParam] | None = None,
+    auth_scope: str = "public",
+    idempotent: bool = False,
+    version: str = "1",
+    method: str | None = None,
+    summary: str = "",
+    envelope: bool = True,
+    input: str | None = None,
+    tags: tuple[str, ...] = (),
+    prefix: str = "",
+    register_into: APIRouter | None = None,
+) -> APIRouter:
+    """Register one capability onto a router in a single declaration.
+
+    Collapses ``RouteCapability`` + ``RouteSpec`` + ``create_router`` +
+    ``include_router`` into one call. Defaults reduce boilerplate: public auth,
+    v1, GET for idempotent reads / POST for actions.
+
+    Args:
+        name: Contract name (e.g. ``"training.monitor.status"``).
+        path: Route path, relative to ``prefix``.
+        handler: The capability callable.
+        description: Overrides the handler docstring as the contract description.
+        parameters: Declared query/body parameters (default: none).
+        auth_scope: ``"public"`` or ``"authenticated"`` (default: ``"public"``).
+        idempotent: Safe to retry/cache (derives GET) or action (derives POST).
+        version: Contract version (default: ``"1"``).
+        method: Explicit HTTP verb, overrides the idempotent-derived default.
+        summary: Pinned OpenAPI summary (defaults to the spec description).
+        envelope: Wrap result in ``{status, data}`` (default True; False = raw
+            wire for SSE passthrough and bare payloads).
+        input: ``"query"`` or ``"body"`` carrier override (derived from method
+            when unset).
+        tags: OpenAPI tags.
+        prefix: Path prefix joined with ``path``.
+        register_into: Router to include the projected sub-router into.
+            Returns the sub-router when ``None``.
+
+    Returns:
+        The projected ``APIRouter`` (or ``register_into`` when provided).
+    """
+    if description == "":
+        description = inspect.cleandoc(handler.__doc__ or "")
+
+    spec = RouteCapability(
+        name=name,
+        version=version,
+        description=description,
+        auth_scope=auth_scope,
+        idempotent=idempotent,
+        parameters=parameters or [],
+    )
+
+    route_spec = RouteSpec(
+        path=path,
+        method=method,
+        summary=summary,
+        envelope=envelope,
+        input=input,
+        tags=tags,
+    )
+
+    sub = create_router(spec, route_spec, handler, prefix=prefix, tags=tags)
+
+    if register_into is not None:
+        register_into.include_router(sub)
+        return register_into
+    return sub

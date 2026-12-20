@@ -250,3 +250,126 @@ class TestTrainingCheckpoints:
         body = resp.json()
         assert body["status"] == "success"
         assert body["data"] == ["ckpt_1", "ckpt_2"]
+
+
+# ── /training/stop ─────────────────────────────────────────────────────────
+
+class TestTrainingStop:
+    @patch("apps.api.server.training.sse_stream.stop_all_training")
+    def test_training_stop(self, mock_stop, client):
+        mock_stop.return_value = {"status": "stopped", "jobs": 0}
+
+        resp = client.post("/training/stop")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "success"
+        assert body["data"]["status"] == "stopped"
+        mock_stop.assert_called_once()
+
+
+# ── /training/finetuned-models ─────────────────────────────────────────────
+
+class TestFinetunedModels:
+    @patch("apps.api.server.training.router._finetuned_dir")
+    def test_list_finetuned_models(self, mock_dir, client, tmp_path):
+        mock_dir.return_value = tmp_path
+        (tmp_path / "model_1").mkdir()
+        (tmp_path / "model_2").mkdir()
+
+        resp = client.get("/training/finetuned-models")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        names = [m["name"] for m in body["models"]]
+        assert "model_1" in names
+        assert "model_2" in names
+
+
+# ── Recovery routes ────────────────────────────────────────────────────────
+
+class TestRecovery:
+    @patch("domain.training.engine.get_training_engine")
+    def test_recovery_check(self, mock_engine, client):
+        from apps.api.server.training.job_store import get_job_store
+
+        with patch("apps.api.server.training.router.get_job_store") as mock_store:
+            store = mock_store.return_value
+            store.detect_crashed_jobs.return_value = []
+
+            resp = client.get("/recovery/check")
+
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["detected_crashes"] == 0
+
+    @patch("domain.training.engine.get_training_engine")
+    def test_recovery_recoverable(self, mock_engine, client):
+        with patch("apps.api.server.training.router.get_job_store") as mock_store:
+            store = mock_store.return_value
+            store.get_recoverable_jobs.return_value = []
+
+            resp = client.get("/recovery/recoverable")
+
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["count"] == 0
+
+    @patch("domain.training.engine.get_training_engine")
+    def test_recovery_stats(self, mock_engine, client):
+        with patch("apps.api.server.training.router.get_job_store") as mock_store:
+            store = mock_store.return_value
+            store.get_stats.return_value = {}
+            store.detect_crashed_jobs.return_value = []
+            store.get_recoverable_jobs.return_value = []
+
+            resp = client.get("/recovery/stats")
+
+            assert resp.status_code == 200
+            body = resp.json()
+            assert "crashed_jobs" in body
+
+
+# ── Checkpoint sub-routes ──────────────────────────────────────────────────
+
+class TestCheckpointSubRoutes:
+    @patch("domain.training.engine.get_training_engine")
+    def test_delete_checkpoint(self, mock_engine, client):
+        engine = mock_engine.return_value
+        engine.is_valid_ckpt_name.return_value = True
+        engine.delete_checkpoint = AsyncMock(return_value=True)
+
+        resp = client.delete("/training/checkpoints/ckpt_1")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "success"
+        assert body["data"]["deleted"] is True
+
+    @patch("domain.training.engine.get_training_engine")
+    def test_checkpoint_info(self, mock_engine, client):
+        engine = mock_engine.return_value
+        engine.is_valid_ckpt_name.return_value = True
+        engine.checkpoint_info = AsyncMock(return_value={"name": "ckpt_1", "size": 100})
+
+        resp = client.get("/training/checkpoints/ckpt_1/info")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "success"
+        assert body["data"]["name"] == "ckpt_1"
+
+
+# ── Metrics export ─────────────────────────────────────────────────────────
+
+class TestMetricsExport:
+    @patch("domain.training.engine.get_training_engine")
+    def test_metrics_export(self, mock_engine, client):
+        engine = mock_engine.return_value
+        engine.get_all_checkpoint_data = AsyncMock(return_value=[])
+
+        resp = client.get("/training/metrics/export")
+
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "application/json"
+        assert "training-metrics.json" in resp.headers.get("content-disposition", "")
