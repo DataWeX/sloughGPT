@@ -24,16 +24,17 @@ vi.mock('@/components/calendar/MiniCalendar', () => ({
 }))
 
 vi.mock('@/components/PageContainer', () => {
-  return {
-    PageContainer: ({ children, title, subtitle, loading }: any) => (
-      <div data-testid="page-container">
-        <h1 data-testid="page-title">{String(title)}</h1>
-        {subtitle && <div data-testid="page-subtitle">{String(subtitle)}</div>}
-        {loading && <div data-testid="page-loading" />}
-        {children}
-      </div>
-    ),
-  }
+  const PC = ({ children, title, subtitle, loading, headerRight, toolbar }: any) => (
+    <div data-testid="page-container">
+      <div data-testid="page-title">{title}</div>
+      {subtitle && <div data-testid="page-subtitle">{String(subtitle)}</div>}
+      {headerRight && <div data-testid="header-right">{headerRight}</div>}
+      {toolbar && <div data-testid="toolbar">{toolbar}</div>}
+      {loading && <div data-testid="page-loading" />}
+      {children}
+    </div>
+  )
+  return { default: PC, PageContainer: PC }
 })
 
 vi.mock('@/vite/next-compat/navigation', () => ({
@@ -91,9 +92,14 @@ describe('CalendarPage', () => {
 
   it('renders today button and day navigation', async () => {
     render(<CalendarPage />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy())
-    expect(screen.getByRole('button', { 'aria-label': 'Previous day' })).toBeTruthy()
-    expect(screen.getByRole('button', { 'aria-label': 'Next day' })).toBeTruthy()
+    const buttons = screen.getAllByRole('button')
+    await waitFor(() =>
+      expect(buttons.some((b) => b.textContent === 'Today')).toBeTruthy()
+    )
+    expect(
+      buttons.some((b) => b.getAttribute('aria-label') === 'Previous day')
+    ).toBeTruthy()
+    expect(buttons.some((b) => b.getAttribute('aria-label') === 'Next day')).toBeTruthy()
   })
 
   it('renders mini calendar', async () => {
@@ -128,8 +134,10 @@ describe('CalendarPage', () => {
 
   it('navigates to today', async () => {
     render(<CalendarPage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
-    // Today button just sets state; assert no crash and no error
+    const buttons = screen.getAllByRole('button')
+    const todayBtn = buttons.find((b) => b.textContent === 'Today')
+    expect(todayBtn).toBeTruthy()
+    fireEvent.click(todayBtn!)
     await waitFor(() => expect(screen.getByTestId('page-container')).toBeTruthy())
   })
 })
