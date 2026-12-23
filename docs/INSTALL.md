@@ -217,7 +217,7 @@ conda install pytorch torchvision torchaudio pytorch-cuda=11.8 -c pytorch -c nvi
 **Solution**:
 
 ```bash
-chmod +x install.sh verify.sh run.sh
+chmod +x install.sh verify.sh
 # Optional: repo-root CLI wrapper
 chmod +x cli.py
 ```

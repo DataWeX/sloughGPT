@@ -19,4 +19,4 @@ Examples:
 ./scripts/deploy/start.sh api 8000
 ```
 
-Install and verification entrypoints remain at the repo root: **`install.sh`**, **`verify.sh`**, **`run.sh`**.
+Install and verification entrypoints remain at the repo root: **`install.sh`**, **`verify.sh`**. Interpreter resolution: **`scripts/python`**.

@@ -76,7 +76,7 @@ never in a tree with another session's uncommitted changes.
 - Inherit every AGENTS.md rule; it is the source of truth. Notably:
   **no changes without user approval**; expert-review format before any
   proposed approach; no duplicate docs/features — check-if-exists first.
-- **Commands:** prefix with `./scripts/python` or `./run.sh` (resolution
+- **Commands:** prefix with `./scripts/python` (resolution
   order `SLO_PYTHON` → conda env `sloughgpt` → `.venv` → `python3`).
   Never bare `python`/`pip`. Install only with an explicit ask (shared
   envs only).

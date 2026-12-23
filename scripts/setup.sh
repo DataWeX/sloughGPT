@@ -481,7 +481,7 @@ print_next_steps() {
         echo ""
         echo "2. Or use conda run (no activation needed):"
         echo -e "   ${GREEN}conda run -n $CONDA_ENV python3 cli.py train --epochs 3${NC}"
-        echo -e "   ${GREEN}./run.sh python3 -c \"import torch; print(torch.__version__)\"${NC}"
+        echo -e "   ${GREEN}./scripts/python -c \"import torch; print(torch.__version__)\"${NC}"
         echo ""
     else
         echo "Virtual environment: ${GREEN}$VENV_DIR${NC}"
@@ -491,15 +491,15 @@ print_next_steps() {
         echo "1. Activate virtual environment:"
         echo -e "   ${GREEN}source $VENV_DIR/bin/activate${NC}"
         echo ""
-        echo "2. Or use ./run.sh (no activation needed):"
-        echo -e "   ${GREEN}./run.sh python3 cli.py train --epochs 3${NC}"
+        echo "2. Or use ./scripts/python (no activation needed):"
+        echo -e "   ${GREEN}./scripts/python cli.py train --epochs 3${NC}"
         echo ""
     fi
 
     echo "3. Start the API server:"
     echo -e "   ${GREEN}./scripts/deploy/start.sh${NC}"
     echo "   or"
-    echo -e "   ${GREEN}./run.sh python3 -m uvicorn main:app --app-dir apps/api/server --reload${NC}"
+    echo -e "   ${GREEN}./scripts/python -m uvicorn main:app --app-dir apps/api/server --reload${NC}"
     echo ""
     echo "4. Access the API:"
     echo "   - API: http://localhost:8000"
@@ -516,11 +516,11 @@ print_next_steps() {
     fi
 
     echo "6. Run tests:"
-    echo -e "   ${GREEN}./run.sh python3 -m pytest tests/ -x${NC}"
+    echo -e "   ${GREEN}./scripts/python -m pytest tests/ -x${NC}"
     echo ""
 
     echo "7. Verify PyTorch:"
-    echo -e "   ${GREEN}./run.sh python3 -c \"import torch; print(f'PyTorch {torch.__version__}')\"${NC}"
+    echo -e "   ${GREEN}./scripts/python -c \"import torch; print(f'PyTorch {torch.__version__}')\"${NC}"
     echo ""
 }
 

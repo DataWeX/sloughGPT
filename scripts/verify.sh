@@ -96,7 +96,7 @@ if [ "$all_found" = true ]; then
     echo "Then open the web dev URL (often http://localhost:5173)"
     echo ""
     echo "With a repo .venv, you can prefix commands:"
-    echo "  ./run.sh python3 -m pytest tests/ -q"
+    echo "  ./scripts/python -m pytest tests/ -q"
     echo ""
     echo "Colab notebook smoke (optional full execute; see README → Google Colab):"
     echo "  ./scripts/run_colab_notebook_smoke.sh --help"

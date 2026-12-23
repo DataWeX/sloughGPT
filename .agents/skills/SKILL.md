@@ -80,7 +80,7 @@ cd apps/web && npm run dev
 
 # Run tests
 python3 -m pytest tests/ -q
-# or (uses .venv when present): ./run.sh python3 -m pytest tests/ -q
+# or (uses .venv when present): ./scripts/python -m pytest tests/ -q
 
 # CLI (repo root)
 ./sloughgpt --help
