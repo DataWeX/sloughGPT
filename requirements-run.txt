@@ -1,0 +1,23 @@
+# SloughGPT — minimal runtime requirements (offline install)
+# ============================================================
+# These are the *basics* needed to run SloughGPT training + API serve,
+# validated end-to-end through sloughgpt_colab.ipynb. No dev/test tooling,
+# no optional extras (GGUF, MLflow, WandB, ONNX).
+#
+# Install online:   pip install -r requirements-run.txt
+# Install offline:  pip install --no-index --find-links ./offline-wheels sloughgpt
+#                   (after downloading wheels with: pip download -r requirements-run.txt -d offline-wheels)
+
+# SloNet runtime (pure NumPy training path)
+numpy>=1.24.0
+scipy>=1.10.0
+safetensors>=0.4.0
+tqdm>=4.66.0
+requests>=2.28.0
+
+# FastAPI API server (serve_ui.py -> apps/api/server/main.py)
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.32
+pydantic>=2.14.4
+pydantic-settings>=2.14.2
