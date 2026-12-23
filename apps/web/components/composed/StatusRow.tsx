@@ -3,8 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '@sloughgpt/strui'
-
-/* ── Individual composable components ─────────────────────── */
+import { Row } from './Row'
 
 export interface StatusRowSlotProps {
   children: ReactNode
@@ -23,8 +22,6 @@ export function StatusRowIcon({ children, className }: StatusRowSlotProps) {
   return <span className={cn('inline-flex items-center', className)}>{children}</span>
 }
 
-/* ── Root ───────────────────────────────────────────────────── */
-
 export interface StatusRowProps {
   children?: ReactNode
   className?: string
@@ -33,8 +30,8 @@ export interface StatusRowProps {
 export function StatusRow({ children, className }: StatusRowProps) {
   if (!children) return null
   return (
-    <div className={cn('flex items-center justify-between gap-2 py-1', className)}>
+    <Row justify="between" className={className}>
       {children}
-    </div>
+    </Row>
   )
 }
