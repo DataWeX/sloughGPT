@@ -376,15 +376,35 @@ class Tool(ABC):
         ...
 
     async def run(self, **kwargs: Any) -> dict[str, Any]:
-        """Wrapper with logging and error handling."""
-        logger.debug("tool=%s args=%s", self.name, kwargs)
+        """Execute the tool with full observability.
+
+        Returns a dict with ``output``, ``error``, ``duration_ms``, and
+        ``tool`` keys.  Never raises — all exceptions are captured.
+        """
+        import time
+
+        start = time.monotonic()
+        logger.info("tool=%s start args=%s", self.name, kwargs)
         try:
             result = await self.execute(**kwargs)
-            logger.debug("tool=%s result=%s", self.name, result)
+            elapsed_ms = (time.monotonic() - start) * 1000
+            result.setdefault("output", "")
+            result.setdefault("error", None)
+            result["duration_ms"] = round(elapsed_ms, 2)
+            result["tool"] = self.name
+            logger.info(
+                "tool=%s done duration_ms=%s", self.name, result["duration_ms"]
+            )
             return result
         except Exception as exc:
+            elapsed_ms = (time.monotonic() - start) * 1000
             logger.exception("tool=%s failed", self.name)
-            return {"output": "", "error": str(exc)}
+            return {
+                "output": "",
+                "error": str(exc),
+                "duration_ms": round(elapsed_ms, 2),
+                "tool": self.name,
+            }
 
     def to_spec(self) -> ToolSpec:
         """Convert to ToolSpec for registry registration."""
