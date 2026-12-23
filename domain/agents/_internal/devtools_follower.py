@@ -1,21 +1,9 @@
 """
-DevTools Follower — monitors browser DevTools output during test execution.
+DevTools follower built on the agent — not a separate implementation.
 
-Wraps the ComputerUseAgent to provide real-time logging, performance tracking,
-and automatic error detection during user journey tests.
-
-Usage:
-    from domain.agents._internal.devtools_follower import DevToolsFollower
-
-    async with DevToolsFollower(base_url="http://localhost:5173") as follower:
-        await follower.navigate("/training")
-        await follower.click("Train")
-        report = follower.report()
-
-Or as a pytest fixture:
-    @pytest.fixture
-    def follower():
-        return DevToolsFollower.fixture(base_url="http://localhost:5173")
+``DevToolsFollower`` IS a :class:`ComputerUseAgent`; it inherits the browser
+backend and DevTools logging and adds step-by-step tracking plus an
+analytics report.  One implementation, one backend, one devtools log.
 """
 
 from __future__ import annotations
@@ -27,6 +15,13 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from domain.agents._internal.computer_use import (
+    ComputerUseAgent,
+    ClickResult,
+    FillResult,
+    NavigationResult,
+)
 
 logger = logging.getLogger("slo.devtools_follower")
 
@@ -158,11 +153,20 @@ class FollowerReport:
         return json.dumps(data, indent=2)
 
 
-class DevToolsFollower:
-    """Follows test execution with live DevTools monitoring.
+class DevToolsFollower(ComputerUseAgent):
+    """A :class:`ComputerUseAgent` that records each action as a step and
+    produces an analytics report.
 
-    Collects console messages, network requests, and errors at each step.
-    Produces a structured report with analytics at the end.
+    Inherits the browser backend and DevTools logging from
+    ``ComputerUseAgent`` — there is no second browser instance and no
+    second devtools log.  Use it for journey tests that want per-step
+    telemetry on top of the agent's built-in DevTools monitoring.
+
+    Usage:
+        async with DevToolsFollower(base_url="http://localhost:5173") as f:
+            await f.navigate_step("/training")
+            await f.click_step("Train")
+            report = f.report()
     """
 
     def __init__(
@@ -170,16 +174,13 @@ class DevToolsFollower:
         base_url: str = "http://localhost:5173",
         headless: bool = True,
         output_path: str | None = None,
-        agent: Any = None,
+        backend: Any = None,
     ):
-        from domain.agents._internal.computer_use import ComputerUseAgent
-
-        # Accept an injected agent (e.g. one with a custom BrowserBackend)
-        # so the follower is composable with any driver/framework.
-        if agent is not None:
-            self.agent = agent
-        else:
-            self.agent = ComputerUseAgent(base_url=base_url, headless=headless)
+        super().__init__(
+            base_url=base_url,
+            headless=headless,
+            backend=backend,
+        )
         self.output_path = output_path
         self._steps: list[StepRecord] = []
         self._step_counter = 0
@@ -188,28 +189,24 @@ class DevToolsFollower:
         self._network_snapshot_idx = 0
 
     async def start(self) -> None:
-        await self.agent.start()
+        await super().start()
         self._start_time = time.time()
 
     async def stop(self) -> None:
-        await self.agent.stop()
+        await super().stop()
         if self.output_path:
             report = self.report()
             Path(self.output_path).write_text(report.to_json())
             logger.info("Report saved to %s", self.output_path)
 
-    async def __aenter__(self):
-        await self.start()
-        return self
-
-    async def __aexit__(self, *args):
-        await self.stop()
+    # ── step snapshots ───────────────────────────────────────────
 
     def _take_snapshot(self) -> tuple[int, int, int]:
-        console = len(self.agent._console_messages)
-        network = len(self.agent._network_requests)
-        errors = len(self.agent._errors)
-        return console, network, errors
+        return (
+            len(self._console_messages),
+            len(self._network_requests),
+            len(self._errors),
+        )
 
     def _get_new_items(self, snapshot: tuple[int, int, int]) -> dict:
         console_start = self._console_snapshot_idx
@@ -217,8 +214,8 @@ class DevToolsFollower:
         self._console_snapshot_idx = snapshot[0]
         self._network_snapshot_idx = snapshot[1]
 
-        new_console = self.agent._console_messages[console_start : snapshot[0]]
-        new_network = self.agent._network_requests[network_start : snapshot[1]]
+        new_console = self._console_messages[console_start : snapshot[0]]
+        new_network = self._network_requests[network_start : snapshot[1]]
 
         console_errors = [
             f"{m['type']}: {m['text'][:100]}"
@@ -236,7 +233,9 @@ class DevToolsFollower:
             "failed_requests": failed_requests,
         }
 
-    async def step(self, action: str, detail: str = "") -> StepRecord:
+    async def _record_step(
+        self, action: str, detail: str = "", coro=None
+    ) -> StepRecord:
         self._step_counter += 1
         snapshot_before = self._take_snapshot()
         t0 = time.time()
@@ -244,7 +243,7 @@ class DevToolsFollower:
         record = StepRecord(
             step=self._step_counter,
             action=action,
-            url=self.agent._page.url if self.agent._page else "",
+            url=self._page.url if self._page else "",
             timestamp=t0,
             duration_s=0,
             console_count=snapshot_before[0],
@@ -253,7 +252,13 @@ class DevToolsFollower:
         )
 
         try:
-            await self.agent.collect_performance()
+            if coro is not None:
+                await coro
+        except Exception:
+            pass
+
+        try:
+            await self.collect_performance()
         except Exception:
             pass
 
@@ -267,6 +272,7 @@ class DevToolsFollower:
         record.console_errors = new_items["console_errors"]
         record.failed_requests = new_items["failed_requests"]
         record.success = record.error_count == 0 and not record.console_errors
+        record.detail = detail
 
         self._steps.append(record)
         logger.info(
@@ -281,50 +287,42 @@ class DevToolsFollower:
 
         return record
 
-    async def navigate(self, path: str) -> StepRecord:
-        await self.agent.navigate(path)
-        return await self.step(f"navigate to {path}")
+    # ── step-wrapped actions ─────────────────────────────────────
 
-    async def click_button(self, name: str) -> StepRecord:
-        result = await self.agent.click_button(name)
-        return await self.step(
-            f"click button '{name}'",
+    async def navigate_step(self, path: str) -> StepRecord:
+        return await self._record_step(
+            f"navigate to {path}", coro=self.navigate(path)
+        )
+
+    async def click_step(self, name: str, kind: str = "button") -> StepRecord:
+        result = await self.click_button(name) if kind == "button" else self.click_link(name)
+        return await self._record_step(
+            f"click {kind} '{name}'",
             detail=f"found={result.found}" + (f" error={result.error}" if result.error else ""),
         )
 
-    async def click_link(self, name: str) -> StepRecord:
-        result = await self.agent.click_link(name)
-        return await self.step(
-            f"click link '{name}'",
-            detail=f"found={result.found}",
-        )
-
-    async def fill_input(self, placeholder: str, value: str) -> StepRecord:
-        result = await self.agent.fill_input(placeholder, value)
-        return await self.step(
-            f"fill '{placeholder}' = '{value}'",
+    async def fill_step(self, target: str, value: str, kind: str = "placeholder") -> StepRecord:
+        result = await self.fill_by_label(target, value) if kind == "label" else self.fill_input(target, value)
+        return await self._record_step(
+            f"fill '{target}' = '{value}'",
             detail=f"success={result.success}",
         )
 
-    async def wait_for_text(self, text: str, timeout: int = 10000) -> StepRecord:
-        found = await self.agent.wait_for_text(text, timeout)
-        return await self.step(
+    async def wait_step(self, text: str, timeout: int = 10000) -> StepRecord:
+        found = await self.wait_for_text(text, timeout)
+        return await self._record_step(
             f"wait for '{text}'",
             detail=f"found={found}",
         )
 
-    async def take_screenshot(self, path: str) -> StepRecord:
-        await self.agent.take_screenshot(path)
-        return await self.step(f"screenshot -> {path}")
+    async def screenshot_step(self, path: str) -> StepRecord:
+        await self.take_screenshot(path)
+        return await self._record_step(f"screenshot -> {path}")
 
-    async def get_body_text(self) -> str:
-        return await self.agent.get_body_text()
-
-    async def check_element_exists(self, role: str, name: str = "") -> bool:
-        return await self.agent.element_exists(role, name)
+    # ── analytics ────────────────────────────────────────────────
 
     def _compute_network_analytics(self) -> NetworkAnalytics:
-        requests = self.agent._network_requests
+        requests = self._network_requests
         total = len(requests)
         failed = sum(1 for r in requests if r.get("status", 200) >= 400)
 
@@ -356,7 +354,7 @@ class DevToolsFollower:
         )
 
     def _compute_console_analytics(self) -> ConsoleAnalytics:
-        messages = self.agent._console_messages
+        messages = self._console_messages
         errors = [m for m in messages if m.get("type") == "error"]
         warnings = [m for m in messages if m.get("type") == "warning"]
         infos = [m for m in messages if m.get("type") == "info"]
@@ -402,18 +400,18 @@ class DevToolsFollower:
         ]
 
     def report(self) -> FollowerReport:
-        total_console = len(self.agent._console_messages)
-        total_requests = len(self.agent._network_requests)
-        total_errors = len(self.agent._errors)
+        total_console = len(self._console_messages)
+        total_requests = len(self._network_requests)
+        total_errors = len(self._errors)
 
         all_console_errors = [
             {"type": m["type"], "text": m["text"][:200], "timestamp": m["timestamp"]}
-            for m in self.agent._console_messages
+            for m in self._console_messages
             if m.get("type") in ("error",)
         ]
         all_failed_requests = [
             {"url": r["url"][:200], "method": r.get("method", "GET"), "status": r.get("status")}
-            for r in self.agent._network_requests
+            for r in self._network_requests
             if r.get("status", 200) >= 400
         ]
 
@@ -455,4 +453,4 @@ class DevToolsFollower:
         self._step_counter = 0
         self._console_snapshot_idx = 0
         self._network_snapshot_idx = 0
-        self.agent.clear_logs()
+        self.clear_logs()
