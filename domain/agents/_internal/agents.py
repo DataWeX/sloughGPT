@@ -150,7 +150,21 @@ class ToolRunner:
         if not self._check_rate_limit():
             return {"error": "Rate limit exceeded", "success": False}
 
-        # Route to correct tool
+        # Bridge to ToolRegistry (OOP tools)
+        try:
+            from domain.agents._internal.tools import get_tool_registry
+
+            registry = get_tool_registry()
+            spec = registry.get(tool_name)
+            if spec is not None:
+                tool_result = await registry.execute(tool_name, args)
+                if tool_result.success:
+                    return {"output": tool_result.output, "error": tool_result.error, "success": True}
+                # Fall through to legacy if registry fails
+        except Exception as e:
+            logger.debug("Registry bridge failed, falling back: %s", e)
+
+        # Route to correct tool (legacy fallback)
         if tool_name == ToolCapability.CODE_EXECUTION.value:
             return await self._run_code(args, context)
         elif tool_name == ToolCapability.FILE_READ.value:
