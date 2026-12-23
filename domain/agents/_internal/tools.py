@@ -638,9 +638,8 @@ class ToolRegistry:
 
     async def _run_code(self, language: str, code: str) -> dict[str, Any]:
         """Execute code in a subprocess with timeout."""
-        import sys
-
         from domain.agents._internal.code_guard import is_allowed
+        from domain.shared import find_server_python
 
         # Same blocked-pattern check agents.py enforces before running
         # model code — one shared list, both surfaces (parity, not a new
@@ -656,7 +655,10 @@ class ToolRegistry:
             f.flush()
             fname = f.name
         try:
-            cmd = [sys.executable, fname] if language == "python" else ["bash", fname]
+            if language == "python":
+                cmd = [find_server_python(), fname]
+            else:
+                cmd = ["bash", fname]
             proc = await asyncio.create_subprocess_exec(
                 *cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
             )
