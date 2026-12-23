@@ -6,7 +6,7 @@ import { cn, EmptyCard } from '@sloughgpt/strui'
 import { AppRouteHeader, AppRouteHeaderLead } from '@/components/AppRouteHeader'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import { StatusBanner } from '@/components/composed/StatusBanner'
-import { PageKicker } from '@/components/composed/PageKicker'
+import { PageKicker } from '@sloughgpt/strui'
 
 type MaxWidth = 'max-w-3xl' | 'max-w-4xl' | 'max-w-5xl' | 'max-w-6xl' | 'max-w-7xl' | 'max-w-none'
 

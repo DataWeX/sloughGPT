@@ -1,10 +1,10 @@
-'use client'
+import type { ReactNode } from 'react'
 
-import { cn } from '@sloughgpt/strui'
+import { cn } from '../../lib/cn'
 
-interface PageKickerProps {
+export interface PageKickerProps {
   /** Category label text (e.g. "Knowledge", "Training", "Settings"). */
-  children: React.ReactNode
+  children: ReactNode
   /** Additional CSS classes. */
   className?: string
 }
@@ -16,14 +16,13 @@ interface PageKickerProps {
  * section (Knowledge, Training, Settings, …) shares the same kicker text
  * so the site feels coherent instead of a collection of standalone pages.
  *
- * Renders as a small uppercase label with letter-spacing, matching the
- * SectionLabel visual style but at page scope. Place it above
- * `PageContainer`'s title, or pass `kicker` to `PageContainer`.
+ * Renders as a small uppercase label with letter-spacing. Place it above
+ * the page title, or pass `kicker` to `PageContainer`.
  *
  * @example
  * ```tsx
  * <PageKicker>Knowledge</PageKicker>
- * <PageContainer title="Memory" subtitle="Manage facts the AI remembers" />
+ * <h1 className="sl-h1">Memory</h1>
  * ```
  */
 export function PageKicker({ children, className }: PageKickerProps) {

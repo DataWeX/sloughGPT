@@ -275,6 +275,7 @@ export { useErrorStore, type AppError, type ErrorSeverity } from './lib/error-st
 
 // === Composed components (non-overlapping with our UI) ===
 export { PageHeader, type PageHeaderProps } from './components/composed/page-header'
+export { PageKicker, type PageKickerProps } from './components/composed/page-kicker'
 export { AppShell, type AppShellProps } from './components/composed/app-shell'
 export {
   NavRail,
