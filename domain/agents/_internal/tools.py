@@ -21,11 +21,93 @@ import math
 import re
 import subprocess
 import tempfile
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any
 
 logger = logging.getLogger("slo.tools")
+
+
+# ── Tool type system ──────────────────────────────────────────────────────────
+
+
+class CalculatorTool(Tool):
+    """OOP implementation of the calculator tool."""
+
+    name = "calculator"
+    description = "Evaluate a mathematical expression"
+    tool_type = ToolType.COMPUTATION
+    requires_approval = False
+
+    async def execute(self, expression: str = "", **kw: Any) -> dict[str, Any]:
+        try:
+            allowed = set("0123456789+-*/().,^% eE")
+            if not all(c in allowed for c in expression):
+                return {"output": "", "error": "Invalid characters in expression"}
+            result = eval(expression, {"__builtins__": {}}, {"math": math})
+            return {"output": str(result)}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+from enum import Enum
+
+
+class ToolType(Enum):
+    """Standardized tool categories."""
+
+    COMPUTATION = "computation"
+    INFORMATION = "information"
+    EXECUTION = "execution"
+    FILE_SYSTEM = "file_system"
+    MEMORY = "memory"
+    GENERATION = "generation"
+    WORKSPACE = "workspace"
+
+
+class Tool(ABC):
+    """Base class for all tools — standardized OOP interface.
+
+    Subclasses must implement ``execute()`` and declare class-level
+    ``name``, ``description``, and ``tool_type``.
+    """
+
+    name: str
+    description: str
+    tool_type: ToolType = ToolType.INFORMATION
+    requires_approval: bool = False
+    idempotent: bool = False
+    version: str = "1"
+    auth_scope: str = "public"
+
+    @abstractmethod
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Execute the tool. Must return a dict with at least 'output' key."""
+        ...
+
+    async def run(self, **kwargs: Any) -> dict[str, Any]:
+        """Wrapper with logging and error handling."""
+        logger.debug("tool=%s args=%s", self.name, kwargs)
+        try:
+            result = await self.execute(**kwargs)
+            logger.debug("tool=%s result=%s", self.name, result)
+            return result
+        except Exception as exc:
+            logger.exception("tool=%s failed", self.name)
+            return {"output": "", "error": str(exc)}
+
+    def to_spec(self) -> ToolSpec:
+        """Convert to ToolSpec for registry registration."""
+        return ToolSpec(
+            name=self.name,
+            description=self.description,
+            parameters=[],
+            execute=self.run,
+            requires_approval=self.requires_approval,
+            idempotent=self.idempotent,
+            version=self.version,
+            auth_scope=self.auth_scope,
+        )
 
 
 @dataclass
