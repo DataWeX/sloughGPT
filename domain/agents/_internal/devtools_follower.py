@@ -170,10 +170,16 @@ class DevToolsFollower:
         base_url: str = "http://localhost:5173",
         headless: bool = True,
         output_path: str | None = None,
+        agent: Any = None,
     ):
         from domain.agents._internal.computer_use import ComputerUseAgent
 
-        self.agent = ComputerUseAgent(base_url=base_url, headless=headless)
+        # Accept an injected agent (e.g. one with a custom BrowserBackend)
+        # so the follower is composable with any driver/framework.
+        if agent is not None:
+            self.agent = agent
+        else:
+            self.agent = ComputerUseAgent(base_url=base_url, headless=headless)
         self.output_path = output_path
         self._steps: list[StepRecord] = []
         self._step_counter = 0
