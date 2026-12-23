@@ -25,11 +25,11 @@ class TestSpecializedAgent:
         a = SpecializedAgent(name="R", role="research", system_prompt="Do research")
         assert a.name == "R"
         assert a.role == "research"
-        assert a.tools == []
+        assert a.tools == ()
 
     def test_init_with_tools(self):
         a = SpecializedAgent(name="C", role="code", system_prompt="Code", tools=["exec"])
-        assert a.tools == ["exec"]
+        assert a.tools == ("exec",)
 
     def test_to_dict(self):
         a = SpecializedAgent(name="W", role="write", system_prompt="A" * 100)

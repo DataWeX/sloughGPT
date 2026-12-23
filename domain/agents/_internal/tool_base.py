@@ -10,7 +10,7 @@ from typing import Any
 logger = logging.getLogger("slo.tools")
 
 
-@dataclass
+@dataclass(frozen=True)
 class ToolContext:
     """Shared execution context passed to every tool."""
 

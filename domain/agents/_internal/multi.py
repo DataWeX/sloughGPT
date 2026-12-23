@@ -37,14 +37,14 @@ logger = logging.getLogger("slo.agents.multi")
 # ── Agent definitions ─────────────────────────────────────────────────
 
 
-@dataclass
+@dataclass(frozen=True)
 class SpecializedAgent:
     """A specialized agent with a role and system prompt."""
 
     name: str
     role: str
     system_prompt: str
-    tools: list[str] = field(default_factory=list)
+    tools: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -108,7 +108,7 @@ class TaskStatus:
     FAILED = "failed"
 
 
-@dataclass
+@dataclass(frozen=True)
 class AgentTask:
     """A subtask assigned to a specific agent."""
 
@@ -119,7 +119,7 @@ class AgentTask:
     result: str = ""
     status: str = TaskStatus.PENDING
     error: str = ""
-    depends_on: list[str] = field(default_factory=list)
+    depends_on: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {

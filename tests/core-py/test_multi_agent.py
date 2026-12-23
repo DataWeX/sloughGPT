@@ -32,7 +32,7 @@ class TestSpecializedAgent:
         a = SpecializedAgent(name="Test", role="test things", system_prompt="Be a tester.")
         assert a.name == "Test"
         assert a.role == "test things"
-        assert a.tools == []
+        assert a.tools == ()
 
     def test_to_dict(self):
         a = SpecializedAgent(name="R", role="research", system_prompt="You research stuff.")
@@ -49,7 +49,7 @@ class TestSpecializedAgent:
 
     def test_tools_default_empty(self):
         a = SpecializedAgent(name="A", role="r", system_prompt="p")
-        assert a.tools == []
+        assert a.tools == ()
 
     def test_tools_custom(self):
         a = SpecializedAgent(name="A", role="r", system_prompt="p", tools=["web_search", "memory"])
