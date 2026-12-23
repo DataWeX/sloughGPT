@@ -2,17 +2,40 @@
 
 import { type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { Row } from './row'
 
-interface ListRowProps {
-  label: string
+export interface ListRowSlotProps {
+  children: ReactNode
+  className?: string
+}
+
+export function ListRowIcon({ children, className }: ListRowSlotProps) {
+  return <span className={cn('text-muted-foreground shrink-0', className)}>{children}</span>
+}
+
+export function ListRowLabel({ children, className }: ListRowSlotProps) {
+  return <span className={cn('text-sm font-semibold truncate', className)}>{children}</span>
+}
+
+export function ListRowValue({ children, className }: ListRowSlotProps) {
+  return <span className={cn('text-sm text-muted-foreground', className)}>{children}</span>
+}
+
+export function ListRowAction({ children, className }: ListRowSlotProps) {
+  return <div className={cn('shrink-0', className)}>{children}</div>
+}
+
+export interface ListRowProps {
+  label?: string
   value?: string | ReactNode
   action?: ReactNode
   icon?: ReactNode
   onClick?: () => void
+  children?: ReactNode
   className?: string
 }
 
-export function ListRow({ label, value, action, icon, onClick, className }: ListRowProps) {
+export function ListRow({ label, value, action, icon, onClick, children, className }: ListRowProps) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag
@@ -26,14 +49,18 @@ export function ListRow({ label, value, action, icon, onClick, className }: List
         className,
       )}
     >
-      <div className="flex items-center gap-2 min-w-0">
-        {icon && <span className="text-muted-foreground shrink-0">{icon}</span>}
-        <span className="text-sm font-semibold truncate">{label}</span>
-      </div>
-      <div className="flex items-center gap-2 shrink-0 ml-3">
-        {value && <span className="text-sm text-muted-foreground">{value}</span>}
-        {action}
-      </div>
+      {children ?? (
+        <>
+          <Row gap="sm" className="min-w-0">
+            {icon && <ListRowIcon>{icon}</ListRowIcon>}
+            {label && <ListRowLabel>{label}</ListRowLabel>}
+          </Row>
+          <Row gap="sm" className="shrink-0 ml-3">
+            {value && <ListRowValue>{value}</ListRowValue>}
+            {action && <ListRowAction>{action}</ListRowAction>}
+          </Row>
+        </>
+      )}
     </Tag>
   )
 }
