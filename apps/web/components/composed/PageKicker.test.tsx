@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { PageKicker } from './page-kicker'
+import { PageKicker } from './PageKicker'
 
 describe('PageKicker', () => {
   it('renders children text', () => {
