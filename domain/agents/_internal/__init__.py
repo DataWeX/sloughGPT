@@ -40,6 +40,11 @@ from domain.agents._internal.tools import (  # noqa: F401
     get_tool_registry,
 )
 
+from domain.agents._internal.tool_framework import (  # noqa: F401
+    ToolFramework,
+    get_framework,
+)
+
 __all__ = [
     "Agent",
     "AgentConfig",
@@ -64,6 +69,8 @@ __all__ = [
     "ToolVersionRegistry",
     "get_tool_registry",
     "init_tools",
+    "ToolFramework",
+    "get_framework",
     "SecurityConfig",
     "SecurityBoundary",
     "get_agent",
