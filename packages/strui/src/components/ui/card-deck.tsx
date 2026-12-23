@@ -3,31 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'
-
-export interface CardDeckSlotProps {
-  children: ReactNode
-  className?: string
-}
-
-export function CardDeckHeader({ children, className }: CardDeckSlotProps) {
-  return <div className={cn('px-4 py-3 border-b border-border', className)}>{children}</div>
-}
-
-export function CardDeckTitle({ children, className }: CardDeckSlotProps) {
-  return <p className={cn('font-semibold text-sm text-foreground', className)}>{children}</p>
-}
-
-export function CardDeckDescription({ children, className }: CardDeckSlotProps) {
-  return <p className={cn('text-xs text-muted-foreground mt-0.5', className)}>{children}</p>
-}
-
-export function CardDeckBody({ children, className }: CardDeckSlotProps) {
-  return <div className={cn('p-4', className)}>{children}</div>
-}
-
-export function CardDeckFooter({ children, className }: CardDeckSlotProps) {
-  return <div className={cn('px-4 py-3 border-t border-border bg-muted/30', className)}>{children}</div>
-}
+import { Card, CardContent, CardFooter, CardHeader } from './card'
 
 export interface CardDeckProps {
   title?: string
@@ -37,18 +13,23 @@ export interface CardDeckProps {
   className?: string
 }
 
+/**
+ * Card deck bound: a `Card` surface with a compact header, body, and muted
+ * footer. Composition, not a second slot vocabulary.
+ */
 export function CardDeck({ title, description, footer, children, className }: CardDeckProps) {
   if (!children && !title && !description && !footer) return null
+
   return (
-    <div className={cn('border border-border rounded-lg overflow-hidden bg-card', className)}>
+    <Card className={cn('overflow-hidden', className)}>
       {(title || description) && (
-        <CardDeckHeader>
-          {title && <CardDeckTitle>{title}</CardDeckTitle>}
-          {description && <CardDeckDescription>{description}</CardDeckDescription>}
-        </CardDeckHeader>
+        <CardHeader className="px-4 py-3">
+          {title && <p className="font-semibold text-sm text-foreground">{title}</p>}
+          {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+        </CardHeader>
       )}
-      {children && <CardDeckBody>{children}</CardDeckBody>}
-      {footer && <CardDeckFooter>{footer}</CardDeckFooter>}
-    </div>
+      {children && <CardContent>{children}</CardContent>}
+      {footer && <CardFooter className="px-4 py-3 border-t border-border bg-muted/30">{footer}</CardFooter>}
+    </Card>
   )
 }
