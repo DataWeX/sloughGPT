@@ -724,7 +724,12 @@ class ToolRegistry:
         self.versions = ToolVersionRegistry()
         if register_defaults:
             self._register_defaults()
-            for tool_cls in _ALL_TOOL_CLASSES:
+            for tool_cls in [
+                CalculatorTool, CurrentTimeTool, WebSearchTool, RunCodeTool,
+                FileReadTool, KnowledgeRetrievalTool, MemoryTool, ImageAnalysisTool,
+                DataAnalysisTool, ImageGenTool, FileQATool, WorkspaceScaffoldTool,
+                WorkspaceWriteTool,
+            ]:
                 self.versions.register(tool_cls())
 
     @property
@@ -932,109 +937,6 @@ def get_tool_registry() -> ToolRegistry:
 # ── Agentic tool instances ────────────────────────────────────────────────────
 
 
-class ToolInstance:
-    """A runtime instance of a tool, bound to an agent context.
-
-    Wraps a ``Tool`` class with per-agent configuration, allowing the same
-    tool to be extended and passed between agents without sharing mutable
-    state.
-    """
-
-    def __init__(self, tool: Tool, config: dict[str, Any] | None = None):
-        self.tool = tool
-        self.config = dict(config or {})
-        self._extensions: list[Callable[[dict[str, Any]], dict[str, Any]]] = []
-
-    @property
-    def name(self) -> str:
-        return self.tool.name
-
-    async def execute(self, **kwargs: Any) -> dict[str, Any]:
-        """Run the tool with config merged into kwargs, then apply extensions."""
-        merged = {**self.config, **kwargs}
-        result = await self.tool.run(**merged)
-        for ext in self._extensions:
-            result = ext(result)
-        return result
-
-    def extend(self, fn: Callable[[dict[str, Any]], dict[str, Any]]) -> "ToolInstance":
-        """Add a post-processing extension. Returns self for chaining."""
-        self._extensions.append(fn)
-        return self
-
-    def specify(self) -> ToolSpec:
-        return self.tool.specify()
-class ToolFactory:
-    """Factory for creating tool instances for agentic environments."""
-
-    def __init__(self, registry: ToolRegistry | None = None):
-        self.registry = registry or get_tool_registry()
-        self._cache: dict[str, ToolInstance] = {}
-
-    def create(self, name: str, config: dict[str, Any] | None = None) -> ToolInstance | None:
-        """Create a tool instance by name from the registry."""
-        if name in self._cache and not config:
-            return self._cache[name]
-        spec = self.registry.get(name)
-        if spec is None:
-            return None
-        for cls in _ALL_TOOL_CLASSES:
-            if cls.name == name:
-                inst = ToolInstance(cls(), config)
-                if not config:
-                    self._cache[name] = inst
-                return inst
-        return None
-
-    def create_all(self, config: dict[str, Any] | None = None) -> list[ToolInstance]:
-        """Create instances of all registered tools."""
-        return [ToolInstance(cls(), config) for cls in _ALL_TOOL_CLASSES]
-
-    def create_for_agent(self, tool_names: list[str], config: dict[str, Any] | None = None) -> list[ToolInstance]:
-        """Create tool instances for a specific agent's toolset."""
-        instances = []
-        for name in tool_names:
-            inst = self.create(name, config)
-            if inst is not None:
-                instances.append(inst)
-        return instances
-
-    def clear_cache(self) -> None:
-        """Clear the instance cache."""
-        self._cache.clear()
-
-class AgentToolset:
-    """A collection of tool instances bound to an agent."""
-
-    def __init__(self, tools: list[ToolInstance] | None = None):
-        self._tools: dict[str, ToolInstance] = {}
-        for t in (tools or []):
-            self._tools[t.name] = t
-
-    def add(self, tool: ToolInstance) -> "AgentToolset":
-        self._tools[tool.name] = tool
-        return self
-
-    def get(self, name: str) -> ToolInstance | None:
-        return self._tools.get(name)
-
-    def all(self) -> list[ToolInstance]:
-        return list(self._tools.values())
-
-    def names(self) -> list[str]:
-        return list(self._tools.keys())
-
-    def merge(self, other: "AgentToolset") -> "AgentToolset":
-        """Merge another toolset into this one (other takes precedence)."""
-        merged = AgentToolset(list(self._tools.values()))
-        for t in other.all():
-            merged.add(t)
-        return merged
-
-    def specify_all(self) -> list[ToolSpec]:
-        return [t.specify() for t in self.all()]
-
-
 # ── Core engineering ──────────────────────────────────────────────────────────
 
 
@@ -1223,19 +1125,3 @@ class ToolMetrics:
         self._errors.clear()
 
 
-# List of all tool classes for factory lookup
-_ALL_TOOL_CLASSES = [
-    CalculatorTool,
-    CurrentTimeTool,
-    WebSearchTool,
-    RunCodeTool,
-    FileReadTool,
-    KnowledgeRetrievalTool,
-    MemoryTool,
-    ImageAnalysisTool,
-    DataAnalysisTool,
-    ImageGenTool,
-    FileQATool,
-    WorkspaceScaffoldTool,
-    WorkspaceWriteTool,
-]
