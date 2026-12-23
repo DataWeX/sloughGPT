@@ -258,6 +258,49 @@ class ToolRegistry:
                 ),
             )
         )
+        self.register(
+            ToolSpec(
+                name="file_search",
+                description="Search files in the workspace for a query string.",
+                parameters=[
+                    ToolParam(
+                        "query", "string", "The search query string", required=True
+                    ),
+                    ToolParam(
+                        "path", "string", "Directory to search (default '.')",
+                        required=False,
+                    ),
+                    ToolParam(
+                        "limit", "number", "Max results to return (default 20)",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_file_search,
+                pattern=re.compile(
+                    r"^(?:search|find|grep|look for)\s+(?:file\s+)?['\"](.+?)['\"]\s*$",
+                    re.IGNORECASE,
+                ),
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="citation",
+                description="Generate citations by matching text against sources.",
+                parameters=[
+                    ToolParam(
+                        "text", "string", "Text to cite", required=True
+                    ),
+                    ToolParam(
+                        "sources", "array", "List of source dicts with text/url fields",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_citation,
+                pattern=re.compile(
+                    r"^(?:cite|citation|source)\s+(.+)$", re.IGNORECASE
+                ),
+            )
+        )
         # ── Chat Phase 2 intent routing (card 20261116_090332) ────────────
         # Internal/model-facing tier: the model picks these via the fenced
         # tool_call protocol — deliberately NO pattern regex (routing is
@@ -489,6 +532,10 @@ class ToolRegistry:
                         return name, {"image_path": m.group(1).strip()}
                     elif name == "data_analysis":
                         return name, {"data_path": m.group(1).strip(), "operation": "summary"}
+                    elif name == "file_search":
+                        return name, {"query": m.group(1).strip()}
+                    elif name == "citation":
+                        return name, {"text": m.group(1).strip()}
         return None
 
     async def execute(
@@ -919,6 +966,82 @@ class ToolRegistry:
                 }
         except Exception as e:
             return {"output": "", "error": str(e)}
+
+    async def _run_file_search(
+        self, query: str, path: str = ".", limit: int = 20
+    ) -> dict[str, Any]:
+        """Search files in the workspace for a query string (grep-based)."""
+        import os
+
+        from domain.agents._internal.path_guard import path_violation
+
+        violation = path_violation(path)
+        if violation:
+            return {"output": "", "error": violation}
+
+        try:
+            if not os.path.exists(path):
+                return {"output": "", "error": f"Path not found: {path}"}
+            proc = await asyncio.create_subprocess_exec(
+                "grep",
+                "-r",
+                "-l",
+                "--exclude-dir=.git",
+                "--exclude-dir=node_modules",
+                "--exclude-dir=__pycache__",
+                query,
+                path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
+            files = stdout.decode().strip().split("\n")
+            files = [f for f in files if f][:limit]
+            if files:
+                return {
+                    "output": f"Found {len(files)} file(s) matching '{query}':\n"
+                    + "\n".join(files),
+                    "count": len(files),
+                }
+            return {"output": f"No files found matching '{query}'.", "count": 0}
+        except asyncio.TimeoutError:
+            return {"output": "", "error": "Search timed out"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+    async def _run_citation(
+        self, text: str, sources: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """Generate citations by matching text against sources."""
+        if not text:
+            return {"output": "", "error": "text required"}
+
+        sources = sources or []
+        words = set(text.lower().split())
+        citations = []
+        for i, source in enumerate(sources):
+            source_text = str(source.get("text", "")).lower()
+            source_words = set(source_text.split())
+            overlap = words & source_words
+            if overlap:
+                citations.append(
+                    {
+                        "id": f"source_{i}",
+                        "text": source.get("text", "")[:200],
+                        "url": source.get("url", ""),
+                        "relevance": round(
+                            len(overlap) / len(source_words), 4
+                        ) if source_words else 0.0,
+                    }
+                )
+        citations.sort(key=lambda x: x["relevance"], reverse=True)
+        return {
+            "output": f"Generated {len(citations)} citation(s)."
+            if citations
+            else "No matching sources found.",
+            "citations": citations,
+            "count": len(citations),
+        }
 
     # ── Chat Phase 2 intent routing (card 20261116_090332) ────────────────
 
