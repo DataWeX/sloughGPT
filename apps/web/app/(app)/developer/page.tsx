@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic'
  */
 import { useState } from 'react'
 import { PageContainer } from '@/components/PageContainer'
+import { PageActions } from '@/components/composed/PageActions'
 import { Tabs, TabsList, TabsTrigger, TabsContent, StatusDot } from '@sloughgpt/strui'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
 import { useLiveStatus } from '@/hooks/useLiveStatus'
@@ -37,24 +38,28 @@ export default function DeveloperPage() {
       title="Developer"
       subtitle="Shell, files, VM, voice & API tools"
       headerRight={
-        <div className="flex items-center gap-3">
-          {startupStage && startupStage !== 'ready' && startupStage !== 'background' && (
-            <div className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/[0.06] px-3 py-1.5">
-              <StatusDot tone="warning" pulse />
-              <span className="text-xs font-medium text-warning uppercase tracking-wider">
-                {startupStage} {startupElapsed > 0 && `· ${startupElapsed.toFixed(0)}s`}
-              </span>
-            </div>
-          )}
-          {startupStage === 'ready' && (
-            <div className="flex items-center gap-2 rounded-lg border border-success/20 bg-success/[0.06] px-3 py-1.5">
-              <StatusDot tone="success" />
-              <span className="text-xs font-medium text-success uppercase tracking-wider">
-                Ready
-              </span>
-            </div>
-          )}
-        </div>
+        <PageActions
+          secondary={
+            <>
+              {startupStage && startupStage !== 'ready' && startupStage !== 'background' && (
+                <div className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/[0.06] px-3 py-1.5">
+                  <StatusDot tone="warning" pulse />
+                  <span className="text-xs font-medium text-warning uppercase tracking-wider">
+                    {startupStage} {startupElapsed > 0 && `· ${startupElapsed.toFixed(0)}s`}
+                  </span>
+                </div>
+              )}
+              {startupStage === 'ready' && (
+                <div className="flex items-center gap-2 rounded-lg border border-success/20 bg-success/[0.06] px-3 py-1.5">
+                  <StatusDot tone="success" />
+                  <span className="text-xs font-medium text-success uppercase tracking-wider">
+                    Ready
+                  </span>
+                </div>
+              )}
+            </>
+          }
+        />
       }
     >
       <Tabs value={tab} onValueChange={setTab}>
