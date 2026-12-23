@@ -453,7 +453,7 @@ class WorkspaceTool(Tool):
     tool_type = ToolType.WORKSPACE
 
 
-@dataclass
+@dataclass(frozen=True)
 class ToolParam:
     name: str
     type: str
@@ -496,7 +496,7 @@ class ToolSpec:
         }
 
 
-@dataclass
+@dataclass(frozen=True)
 class ToolResult:
     success: bool
     output: str
