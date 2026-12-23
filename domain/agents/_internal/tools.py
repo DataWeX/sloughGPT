@@ -966,15 +966,21 @@ class ToolFactory:
 
     def __init__(self, registry: ToolRegistry | None = None):
         self.registry = registry or get_tool_registry()
+        self._cache: dict[str, ToolInstance] = {}
 
     def create(self, name: str, config: dict[str, Any] | None = None) -> ToolInstance | None:
         """Create a tool instance by name from the registry."""
+        if name in self._cache and not config:
+            return self._cache[name]
         spec = self.registry.get(name)
         if spec is None:
             return None
         for cls in _ALL_TOOL_CLASSES:
             if cls.name == name:
-                return ToolInstance(cls(), config)
+                inst = ToolInstance(cls(), config)
+                if not config:
+                    self._cache[name] = inst
+                return inst
         return None
 
     def create_all(self, config: dict[str, Any] | None = None) -> list[ToolInstance]:
@@ -989,6 +995,10 @@ class ToolFactory:
             if inst is not None:
                 instances.append(inst)
         return instances
+
+    def clear_cache(self) -> None:
+        """Clear the instance cache."""
+        self._cache.clear()
 
 class AgentToolset:
     """A collection of tool instances bound to an agent."""
