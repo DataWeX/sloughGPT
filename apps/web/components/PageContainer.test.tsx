@@ -5,6 +5,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { PageContainer } from './PageContainer'
 
+vi.mock('@/hooks/usePageKicker', () => ({
+  usePageKicker: () => undefined,
+}))
+
 afterEach(cleanup)
 
 describe('PageContainer', () => {

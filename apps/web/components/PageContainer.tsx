@@ -7,6 +7,7 @@ import { AppRouteHeader, AppRouteHeaderLead } from '@/components/AppRouteHeader'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import { StatusBanner } from '@/components/composed/StatusBanner'
 import { PageKicker } from '@sloughgpt/strui'
+import { usePageKicker } from '@/hooks/usePageKicker'
 
 type MaxWidth = 'max-w-3xl' | 'max-w-4xl' | 'max-w-5xl' | 'max-w-6xl' | 'max-w-7xl' | 'max-w-none'
 
@@ -98,6 +99,8 @@ export function PageContainer({
   children,
 }: PageContainerProps) {
   const innerClass = cn('mx-auto w-full', maxWidth)
+  const autoKicker = usePageKicker()
+  const resolvedKicker = kicker ?? autoKicker
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (loading) {
@@ -105,7 +108,7 @@ export function PageContainer({
       return (
         <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
           <div className={innerClass}>
-            {kicker && <PageKicker>{kicker}</PageKicker>}
+            {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
             <AppRouteHeader
               left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
               right={headerRight}
@@ -121,7 +124,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
         <div className={innerClass}>
-          {kicker && <PageKicker>{kicker}</PageKicker>}
+          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -140,7 +143,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="error">
         <div className={innerClass}>
-          {kicker && <PageKicker>{kicker}</PageKicker>}
+          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -161,7 +164,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="empty">
         <div className={innerClass}>
-          {kicker && <PageKicker>{kicker}</PageKicker>}
+          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -184,7 +187,7 @@ export function PageContainer({
   return (
     <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="ready">
       <div className={innerClass}>
-        {kicker && <PageKicker>{kicker}</PageKicker>}
+        {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
         <AppRouteHeader
           left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
           right={headerRight}
