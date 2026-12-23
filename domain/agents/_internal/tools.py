@@ -721,8 +721,11 @@ class ToolRegistry:
 
     def __init__(self, *, register_defaults: bool = True):
         self._tools: dict[str, ToolSpec] = {}
+        self.versions = ToolVersionRegistry()
         if register_defaults:
             self._register_defaults()
+            for tool_cls in _ALL_TOOL_CLASSES:
+                self.versions.register(tool_cls())
 
     @property
     def tools(self) -> Mapping[str, ToolSpec]:
@@ -1057,6 +1060,7 @@ class ToolEngine:
         self._last_reset = 0.0
         self._history: list[ToolEvent] = []
         self._errors: list[ToolEvent] = []
+        self.metrics = ToolMetrics()
 
     async def execute(
         self,
@@ -1072,9 +1076,12 @@ class ToolEngine:
 
         async with self._semaphore:
             result = await self.registry.execute(name, args or {}, approve=approve)
-            # Track history
-            if result.metadata and "event" in result.metadata:
-                event = ToolEvent.parse(result.metadata["event"])
+            # Track history and metrics
+            elapsed = getattr(result, "duration_ms", 0.0)
+            self.metrics.record(name, elapsed, result.success)
+            metadata = getattr(result, "metadata", None) or {}
+            if isinstance(metadata, dict) and "event" in metadata:
+                event = ToolEvent.parse(metadata["event"])
                 self._history.append(event)
                 if not result.success:
                     self._errors.append(event)
@@ -1113,6 +1120,106 @@ class ToolEngine:
     def clear_history(self) -> None:
         """Clear execution history."""
         self._history.clear()
+        self._errors.clear()
+
+
+# ── Tool versioning ───────────────────────────────────────────────────────────
+
+
+class ToolVersion:
+    """Tracks tool version and migration history."""
+
+    def __init__(self, name: str, version: str, changelog: str = ""):
+        self.name = name
+        self.version = version
+        self.changelog = changelog
+        self._migrations: list[tuple[str, str, Callable[[dict], dict]]] = []
+
+    def add_migration(self, from_ver: str, to_ver: str, fn: Callable[[dict], dict]) -> None:
+        """Register a migration function between versions."""
+        self._migrations.append((from_ver, to_ver, fn))
+
+    def migrate(self, data: dict[str, Any], from_ver: str, to_ver: str) -> dict[str, Any]:
+        """Migrate data from one version to another."""
+        result = dict(data)
+        for fv, tv, fn in self._migrations:
+            if fv == from_ver and tv == to_ver:
+                result = fn(result)
+        return result
+
+    def is_compatible(self, other_version: str) -> bool:
+        """Check if this version is compatible with another."""
+        self_parts = self.version.split(".")
+        other_parts = other_version.split(".")
+        # Major version must match
+        return self_parts[0] == other_parts[0] if self_parts and other_parts else False
+
+
+class ToolVersionRegistry:
+    """Registry for tool version tracking."""
+
+    def __init__(self):
+        self._versions: dict[str, ToolVersion] = {}
+
+    def register(self, tool: Tool) -> None:
+        self._versions[tool.name] = ToolVersion(tool.name, tool.version)
+
+    def get(self, name: str) -> ToolVersion | None:
+        return self._versions.get(name)
+
+    def all(self) -> list[ToolVersion]:
+        return list(self._versions.values())
+
+
+# ── Tool metrics ──────────────────────────────────────────────────────────────
+
+
+class ToolMetrics:
+    """Prometheus-style metrics for tool usage."""
+
+    def __init__(self):
+        self._counters: dict[str, int] = {}
+        self._latencies: dict[str, list[float]] = {}
+        self._errors: dict[str, int] = {}
+
+    def record(self, tool_name: str, duration_ms: float, success: bool) -> None:
+        """Record a tool execution metric."""
+        self._counters[tool_name] = self._counters.get(tool_name, 0) + 1
+        self._latencies.setdefault(tool_name, []).append(duration_ms)
+        if not success:
+            self._errors[tool_name] = self._errors.get(tool_name, 0) + 1
+
+    def counter(self, tool_name: str) -> int:
+        return self._counters.get(tool_name, 0)
+
+    def error_count(self, tool_name: str) -> int:
+        return self._errors.get(tool_name, 0)
+
+    def avg_latency(self, tool_name: str) -> float:
+        lats = self._latencies.get(tool_name, [])
+        return sum(lats) / len(lats) if lats else 0.0
+
+    def p99_latency(self, tool_name: str) -> float:
+        lats = sorted(self._latencies.get(tool_name, []))
+        if not lats:
+            return 0.0
+        idx = int(len(lats) * 0.99)
+        return lats[min(idx, len(lats) - 1)]
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            name: {
+                "count": self.counter(name),
+                "errors": self.error_count(name),
+                "avg_latency_ms": round(self.avg_latency(name), 2),
+                "p99_latency_ms": round(self.p99_latency(name), 2),
+            }
+            for name in self._counters
+        }
+
+    def reset(self) -> None:
+        self._counters.clear()
+        self._latencies.clear()
         self._errors.clear()
 
 
