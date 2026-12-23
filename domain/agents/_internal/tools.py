@@ -427,6 +427,22 @@ class Tool(ABC):
             auth_scope=self.auth_scope,
         )
 
+    def serialize(self) -> dict[str, Any]:
+        """Serialize tool metadata to a plain dict."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "tool_type": self.tool_type.value,
+            "requires_approval": self.requires_approval,
+            "idempotent": self.idempotent,
+            "version": self.version,
+            "auth_scope": self.auth_scope,
+            "parameters": [
+                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
+                for p in self.parameters
+            ],
+        }
+
 
 # ── Category base classes ─────────────────────────────────────────────────────
 
@@ -776,53 +792,7 @@ class ToolRegistry:
             return ToolResult(success=False, output="", error=str(e), duration_ms=elapsed)
 
 
-@dataclass(frozen=True)
-class ToolModel:
-    """Serializable model of a tool — for storage, transport, and UI."""
-
-    name: str
-    description: str
-    tool_type: str
-    requires_approval: bool = False
-    idempotent: bool = False
-    version: str = "1"
-    auth_scope: str = "public"
-    parameters: tuple[dict[str, Any], ...] = ()
-
-    @classmethod
-    def build_tool(cls, tool: Tool) -> "ToolModel":
-        return cls(
-            name=tool.name,
-            description=tool.description,
-            tool_type=tool.tool_type.value,
-            requires_approval=tool.requires_approval,
-            idempotent=tool.idempotent,
-            version=tool.version,
-            auth_scope=tool.auth_scope,
-            parameters=tuple(
-                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
-                for p in tool.parameters
-            ),
-        )
-
-    @classmethod
-    def build_spec(cls, spec: ToolSpec) -> "ToolModel":
-        return cls(
-            name=spec.name,
-            description=spec.description,
-            tool_type="information",
-            requires_approval=spec.requires_approval,
-            idempotent=spec.idempotent,
-            version=spec.version,
-            auth_scope=spec.auth_scope,
-            parameters=tuple(
-                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
-                for p in spec.parameters
-            ),
-        )
-
-    def serialize(self) -> dict[str, Any]:
-        return asdict(self)
+# ToolModel consolidated into Tool.serialize() below
 
 
 _registry: ToolRegistry | None = None
@@ -870,86 +840,6 @@ class ToolInstance:
 
     def specify(self) -> ToolSpec:
         return self.tool.specify()
-
-
-class ToolBuilder:
-    """Fluent builder for constructing tool instances and toolsets."""
-
-    def __init__(self):
-        self._tool_name: str | None = None
-        self._config: dict[str, Any] = {}
-        self._extensions: list[Callable[[dict[str, Any]], dict[str, Any]]] = []
-        self._tool_names: list[str] = []
-        self._registry: ToolRegistry | None = None
-
-    def with_tool(self, name: str) -> "ToolBuilder":
-        self._tool_name = name
-        return self
-
-    def with_tools(self, names: list[str]) -> "ToolBuilder":
-        self._tool_names = list(names)
-        return self
-
-    def with_config(self, config: dict[str, Any]) -> "ToolBuilder":
-        self._config.update(config)
-        return self
-
-    def with_config_value(self, key: str, value: Any) -> "ToolBuilder":
-        self._config[key] = value
-        return self
-
-    def with_extension(self, fn: Callable[[dict[str, Any]], dict[str, Any]]) -> "ToolBuilder":
-        self._extensions.append(fn)
-        return self
-
-    def with_registry(self, registry: ToolRegistry) -> "ToolBuilder":
-        self._registry = registry
-        return self
-
-    def build(self) -> ToolInstance | None:
-        """Build a single tool instance."""
-        if self._tool_name is None:
-            return None
-        registry = self._registry or get_tool_registry()
-        for cls in _ALL_TOOL_CLASSES:
-            if cls.name == self._tool_name:
-                inst = ToolInstance(cls(), self._config)
-                for ext in self._extensions:
-                    inst.extend(ext)
-                return inst
-        return None
-
-    def build_all(self) -> list[ToolInstance]:
-        """Build instances of all tools."""
-        instances = []
-        for cls in _ALL_TOOL_CLASSES:
-            inst = ToolInstance(cls(), self._config)
-            for ext in self._extensions:
-                inst.extend(ext)
-            instances.append(inst)
-        return instances
-
-    def build_toolset(self) -> AgentToolset:
-        """Build an AgentToolset from configured tool names (or all if none specified)."""
-        names = self._tool_names if self._tool_names else [c.name for c in _ALL_TOOL_CLASSES]
-        registry = self._registry or get_tool_registry()
-        instances = []
-        for name in names:
-            inst = self.create(name, self._config)
-            if inst is not None:
-                for ext in self._extensions:
-                    inst.extend(ext)
-                instances.append(inst)
-        return AgentToolset(instances)
-
-    def create(self, name: str, config: dict[str, Any] | None = None) -> ToolInstance | None:
-        cfg = config or self._config
-        for cls in _ALL_TOOL_CLASSES:
-            if cls.name == name:
-                return ToolInstance(cls(), cfg)
-        return None
-
-
 class ToolFactory:
     """Factory for creating tool instances for agentic environments."""
 
@@ -978,12 +868,6 @@ class ToolFactory:
             if inst is not None:
                 instances.append(inst)
         return instances
-
-    @staticmethod
-    def builder() -> ToolBuilder:
-        """Return a new fluent builder."""
-        return ToolBuilder()
-
 
 class AgentToolset:
     """A collection of tool instances bound to an agent."""
