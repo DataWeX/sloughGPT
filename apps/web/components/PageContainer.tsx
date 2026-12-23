@@ -6,10 +6,13 @@ import { cn, EmptyCard } from '@sloughgpt/strui'
 import { AppRouteHeader, AppRouteHeaderLead } from '@/components/AppRouteHeader'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import { StatusBanner } from '@/components/composed/StatusBanner'
+import { PageKicker } from '@/components/composed/PageKicker'
 
 type MaxWidth = 'max-w-3xl' | 'max-w-4xl' | 'max-w-5xl' | 'max-w-6xl' | 'max-w-7xl' | 'max-w-none'
 
 interface PageContainerProps {
+  /** Page category label shown above the title (e.g. "Knowledge", "Training"). */
+  kicker?: React.ReactNode
   /** Page title — rendered inside AppRouteHeaderLead as h1. */
   title: ReactNode
   /** Optional subtitle below title. */
@@ -73,6 +76,7 @@ interface PageContainerProps {
  * - Loading: aria-busy, Error: role=alert via StatusBanner, Empty: EmptyCard
  */
 export function PageContainer({
+  kicker,
   title,
   subtitle,
   headerRight,
@@ -101,6 +105,7 @@ export function PageContainer({
       return (
         <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
           <div className={innerClass}>
+            {kicker && <PageKicker>{kicker}</PageKicker>}
             <AppRouteHeader
               left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
               right={headerRight}
@@ -116,6 +121,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
         <div className={innerClass}>
+          {kicker && <PageKicker>{kicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -134,6 +140,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="error">
         <div className={innerClass}>
+          {kicker && <PageKicker>{kicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -154,6 +161,7 @@ export function PageContainer({
     return (
       <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="empty">
         <div className={innerClass}>
+          {kicker && <PageKicker>{kicker}</PageKicker>}
           <AppRouteHeader
             left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
             right={headerRight}
@@ -176,6 +184,7 @@ export function PageContainer({
   return (
     <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="ready">
       <div className={innerClass}>
+        {kicker && <PageKicker>{kicker}</PageKicker>}
         <AppRouteHeader
           left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
           right={headerRight}
