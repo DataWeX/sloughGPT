@@ -22,8 +22,9 @@ import re
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 logger = logging.getLogger("slo.tools")
@@ -544,6 +545,11 @@ class ToolRegistry:
         self._tools: dict[str, ToolSpec] = {}
         if register_defaults:
             self._register_defaults()
+
+    @property
+    def tools(self) -> Mapping[str, ToolSpec]:
+        """Read-only view of registered tools."""
+        return MappingProxyType(self._tools)
 
     def _register_defaults(self) -> None:
         tools = [
