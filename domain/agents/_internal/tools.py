@@ -764,7 +764,50 @@ class ToolRegistry:
             return ToolResult(success=False, output="", error=str(e), duration_ms=elapsed)
 
 
-# ToolModel removed — use Tool.specify() + asdict() instead
+@dataclass(frozen=True)
+class ToolModel:
+    """Serializable model of a tool — for storage, transport, and UI."""
+
+    name: str
+    description: str
+    tool_type: str
+    requires_approval: bool = False
+    idempotent: bool = False
+    version: str = "1"
+    auth_scope: str = "public"
+    parameters: tuple[dict[str, Any], ...] = ()
+
+    @classmethod
+    def build_tool(cls, tool: Tool) -> "ToolModel":
+        return cls(
+            name=tool.name,
+            description=tool.description,
+            tool_type=tool.tool_type.value,
+            requires_approval=tool.requires_approval,
+            idempotent=tool.idempotent,
+            version=tool.version,
+            auth_scope=tool.auth_scope,
+            parameters=tuple(
+                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
+                for p in tool.parameters
+            ),
+        )
+
+    @classmethod
+    def build_spec(cls, spec: ToolSpec) -> "ToolModel":
+        return cls(
+            name=spec.name,
+            description=spec.description,
+            tool_type="information",
+            requires_approval=spec.requires_approval,
+            idempotent=spec.idempotent,
+            version=spec.version,
+            auth_scope=spec.auth_scope,
+            parameters=tuple(
+                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
+                for p in spec.parameters
+            ),
+        )
 
 
 _registry: ToolRegistry | None = None
