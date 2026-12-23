@@ -381,10 +381,12 @@ class Tool(ABC):
 
         Returns a dict with ``output``, ``error``, ``duration_ms``, and
         ``tool`` keys.  Never raises — all exceptions are captured.
+        Emits ``ToolEvent`` for start, complete, and error.
         """
         import time
 
         start = time.monotonic()
+        start_event = ToolEvent.start(self.name, kwargs)
         logger.info("tool=%s start args=%s", self.name, kwargs)
         try:
             result = await self.execute(**kwargs)
@@ -393,18 +395,22 @@ class Tool(ABC):
             result.setdefault("error", None)
             result["duration_ms"] = round(elapsed_ms, 2)
             result["tool"] = self.name
+            complete_event = ToolEvent.complete(self.name, result, elapsed_ms)
             logger.info(
                 "tool=%s done duration_ms=%s", self.name, result["duration_ms"]
             )
+            result["event"] = complete_event.to_dict()
             return result
         except Exception as exc:
             elapsed_ms = (time.monotonic() - start) * 1000
             logger.exception("tool=%s failed", self.name)
+            err_event = ToolEvent.error(self.name, str(exc), elapsed_ms)
             return {
                 "output": "",
                 "error": str(exc),
                 "duration_ms": round(elapsed_ms, 2),
                 "tool": self.name,
+                "event": err_event.to_dict(),
             }
 
     def to_spec(self) -> ToolSpec:
@@ -493,6 +499,71 @@ class ToolSpec:
                 p.name: {"type": p.type, "description": p.description} for p in self.parameters
             },
             "required": [p.name for p in self.parameters if p.required],
+        }
+
+
+@dataclass(frozen=True)
+class ToolEvent:
+    """Standardized tool execution event."""
+
+    event_type: str  # "start", "complete", "error", "timeout"
+    tool_name: str
+    timestamp: float
+    duration_ms: float = 0.0
+    input_args: dict[str, Any] = field(default_factory=dict)
+    output: str = ""
+    error: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def start(cls, tool_name: str, args: dict[str, Any] | None = None) -> "ToolEvent":
+        import time
+
+        return cls(
+            event_type="start",
+            tool_name=tool_name,
+            timestamp=time.time(),
+            input_args=dict(args or {}),
+        )
+
+    @classmethod
+    def complete(
+        cls, tool_name: str, result: dict[str, Any], duration_ms: float = 0.0
+    ) -> "ToolEvent":
+        import time
+
+        return cls(
+            event_type="complete",
+            tool_name=tool_name,
+            timestamp=time.time(),
+            duration_ms=duration_ms,
+            output=result.get("output", ""),
+            error=result.get("error"),
+            metadata={k: v for k, v in result.items() if k not in ("output", "error")},
+        )
+
+    @classmethod
+    def error(cls, tool_name: str, error: str, duration_ms: float = 0.0) -> "ToolEvent":
+        import time
+
+        return cls(
+            event_type="error",
+            tool_name=tool_name,
+            timestamp=time.time(),
+            duration_ms=duration_ms,
+            error=error,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_type": self.event_type,
+            "tool_name": self.tool_name,
+            "timestamp": self.timestamp,
+            "duration_ms": self.duration_ms,
+            "input_args": self.input_args,
+            "output": self.output,
+            "error": self.error,
+            "metadata": self.metadata,
         }
 
 
