@@ -13,10 +13,6 @@ export function Field({ children, className }: FormSlotProps) {
   return <div className={cn('flex flex-col gap-1.5', className)}>{children}</div>
 }
 
-export function FormLabel({ children, className }: FormSlotProps) {
-  return <label className={cn('text-xs font-medium text-foreground', className)}>{children}</label>
-}
-
 export function FormDescription({ children, className }: FormSlotProps) {
   return <p className={cn('text-xs text-muted-foreground', className)}>{children}</p>
 }

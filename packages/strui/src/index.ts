@@ -185,7 +185,7 @@ export { CardDeck } from './components/ui/card-deck'
 export { Pagination } from './components/ui/pagination'
 export { SearchField } from './components/ui/search-field'
 export { EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateAction, type EmptyStateProps, type EmptyStateSlotProps } from './components/ui/empty-state'
-export { Form, Field, FormLabel, FormDescription, FormError, FormActions, type FormProps, type FormSlotProps } from './components/ui/form'
+export { Form, Field, FormDescription, FormError, FormActions, type FormProps, type FormSlotProps } from './components/ui/form'
 
 // Tags
 export { Chip, Chips, TagInput } from './components/ui/tags'
