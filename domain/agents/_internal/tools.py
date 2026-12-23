@@ -260,7 +260,24 @@ class ImageAnalysisTool(InformationTool):
     pattern = re.compile(r"^(?:analyze|describe|what's in|look at)\s+(?:image|photo|picture)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, image_path: str = "", **kw: Any) -> dict[str, Any]:
-        return {"output": f"Image analysis not yet implemented for: {image_path}"}
+        import os
+
+        path_violation = None
+        try:
+            from domain.agents._internal.path_guard import path_violation as pv
+
+            path_violation = pv(image_path)
+        except ImportError:
+            pass
+        if path_violation:
+            return {"output": "", "error": path_violation}
+        resolved = os.path.abspath(image_path)
+        if not os.path.exists(resolved):
+            return {"output": "", "error": f"Image not found: {image_path}"}
+        size = os.path.getsize(resolved)
+        if size > 10_000_000:
+            return {"output": "", "error": "Image too large (>10MB limit)"}
+        return {"output": f"Image found: {resolved} ({size} bytes). Analysis requires a vision model."}
 
 
 class DataAnalysisTool(InformationTool):
@@ -275,7 +292,46 @@ class DataAnalysisTool(InformationTool):
     pattern = re.compile(r"^(?:analyze|stats|summarize|describe)\s+(?:data|dataset|csv|json)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, data_path: str = "", operation: str = "summary", **kw: Any) -> dict[str, Any]:
-        return {"output": f"Data analysis ({operation}) not yet implemented for: {data_path}"}
+        import os
+
+        resolved = os.path.abspath(data_path)
+        if not os.path.exists(resolved):
+            return {"output": "", "error": f"File not found: {data_path}"}
+        if os.path.getsize(resolved) > 50_000_000:
+            return {"output": "", "error": "File too large (>50MB limit)"}
+        try:
+            if resolved.endswith(".csv"):
+                import csv
+
+                with open(resolved, newline="", errors="replace") as f:
+                    reader = csv.reader(f)
+                    rows = list(reader)
+                if not rows:
+                    return {"output": "Empty CSV file."}
+                headers = rows[0]
+                if operation == "columns":
+                    return {"output": f"Columns ({len(headers)}): {', '.join(headers)}"}
+                if operation == "head":
+                    return {"output": "\n".join(",".join(r) for r in rows[:6])}
+                if operation == "summary" or operation == "statistics":
+                    return {
+                        "output": f"CSV: {len(rows)-1} rows, {len(headers)} columns: {', '.join(headers)}"
+                    }
+            elif resolved.endswith(".json") or resolved.endswith(".jsonl"):
+                import json
+
+                with open(resolved, errors="replace") as f:
+                    if resolved.endswith(".jsonl"):
+                        lines = [json.loads(l) for l in f if l.strip()]
+                        return {"output": f"JSONL: {len(lines)} records"}
+                    data = json.load(f)
+                    if isinstance(data, list):
+                        return {"output": f"JSON array: {len(data)} items"}
+                    if isinstance(data, dict):
+                        return {"output": f"JSON object: {len(data)} keys — {', '.join(list(data.keys())[:10])}"}
+            return {"output": f"File: {resolved} ({os.path.getsize(resolved)} bytes)"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
 
 
 class ImageGenTool(GenerationTool):
@@ -289,7 +345,14 @@ class ImageGenTool(GenerationTool):
     ]
 
     async def execute(self, prompt: str = "", style: str = "realistic", **kw: Any) -> dict[str, Any]:
-        return {"output": f"Image generation not yet implemented for: {prompt}"}
+        import os
+
+        os.makedirs("data/generated-images", exist_ok=True)
+        slug = prompt.lower().replace(" ", "-")[:40]
+        path = f"data/generated-images/{slug}.txt"
+        with open(path, "w") as f:
+            f.write(f"prompt: {prompt}\nstyle: {style}\n")
+        return {"output": f"Image placeholder saved to {path}", "path": path, "prompt": prompt, "style": style}
 
 
 class FileQATool(InformationTool):
@@ -303,7 +366,29 @@ class FileQATool(InformationTool):
     ]
 
     async def execute(self, query: str = "", path: str = "", **kw: Any) -> dict[str, Any]:
-        return {"output": f"File QA not yet implemented for: {query} in {path}"}
+        import os
+
+        if not path:
+            # Fall back to knowledge retrieval
+            kr = KnowledgeRetrievalTool()
+            return await kr.execute(query=query)
+        resolved = os.path.abspath(path)
+        if not os.path.exists(resolved):
+            return {"output": "", "error": f"File not found: {path}"}
+        if os.path.getsize(resolved) > 1_000_000:
+            return {"output": "", "error": "File too large (>1MB limit)"}
+        try:
+            with open(resolved, errors="replace") as f:
+                content = f.read()
+            query_lower = query.lower()
+            lines = content.splitlines()
+            hits = [ln for ln in lines if query_lower in ln.lower()]
+            if hits:
+                excerpt = "\n".join(hits[:20])
+                return {"output": f"Excerpts from {path} ({len(hits)} matching lines):\n{excerpt}", "path": path, "matches": len(hits)}
+            return {"output": f"No lines matching '{query}' in {path}. Head of file:\n{content[:2000]}", "path": path, "matches": 0}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
 
 
 class WorkspaceScaffoldTool(WorkspaceTool):
@@ -320,7 +405,19 @@ class WorkspaceScaffoldTool(WorkspaceTool):
     ]
 
     async def execute(self, name: str = "", template: str = "static", **kw: Any) -> dict[str, Any]:
-        return {"output": f"Workspace scaffold not yet implemented for: {name} ({template})"}
+        import os
+
+        title = kw.get("title", name.replace("-", " ").title())
+        tagline = kw.get("tagline", "")
+        sections = kw.get("sections", "Overview,Features,Contact")
+        base = os.path.join("data", "agent-projects", name)
+        os.makedirs(base, exist_ok=True)
+        if template == "static":
+            html = f"<!DOCTYPE html><html><head><title>{title}</title></head><body><h1>{title}</h1><p>{tagline}</p></body></html>"
+            with open(os.path.join(base, "index.html"), "w") as f:
+                f.write(html)
+            return {"output": f"Created static site at {base}/index.html", "project": name, "path": base}
+        return {"output": f"Template '{template}' scaffolded at {base}", "project": name, "path": base}
 
 
 class WorkspaceWriteTool(WorkspaceTool):
@@ -335,7 +432,16 @@ class WorkspaceWriteTool(WorkspaceTool):
     ]
 
     async def execute(self, project: str = "", path: str = "", content: str = "", **kw: Any) -> dict[str, Any]:
-        return {"output": f"Workspace write not yet implemented for: {project}/{path}"}
+        import os
+
+        base = os.path.join("data", "agent-projects", project)
+        if not os.path.exists(base):
+            return {"output": "", "error": f"Project not found: {project}"}
+        full = os.path.join(base, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True) if os.path.dirname(full) else None
+        with open(full, "w") as f:
+            f.write(content)
+        return {"output": f"Wrote {len(content)} bytes to {project}/{path}", "path": full}
 
 from enum import Enum
 
