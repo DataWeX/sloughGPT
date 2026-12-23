@@ -168,7 +168,7 @@ export {
 // Display components
 export { StatCard } from './components/ui/stat-card'
 export { KpiGrid } from './components/ui/kpi-grid'
-export { ListRow } from './components/ui/list-row'
+export { ListRow, ListRowIcon, ListRowLabel, ListRowValue, ListRowAction, type ListRowProps, type ListRowSlotProps } from './components/ui/list-row'
 export { Stack, type StackProps } from './components/ui/stack'
 export { Row, type RowProps } from './components/ui/row'
 export { StatusRow, StatusRowLabel, StatusRowValue, StatusRowIcon, type StatusRowProps, type StatusRowSlotProps } from './components/ui/status-row'
