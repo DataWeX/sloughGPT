@@ -21,6 +21,25 @@ from domain.agents._internal.agents import (  # noqa: F401
     get_runner,
 )
 
+from domain.agents._internal.tools import (  # noqa: F401
+    AgentToolset,
+    Tool,
+    ToolEngine,
+    ToolEvent,
+    ToolFactory,
+    ToolInstance,
+    ToolMetrics,
+    ToolModel,
+    ToolParam,
+    ToolRegistry,
+    ToolResult,
+    ToolSpec,
+    ToolType,
+    ToolVersion,
+    ToolVersionRegistry,
+    get_tool_registry,
+)
+
 __all__ = [
     "Agent",
     "AgentConfig",
@@ -28,6 +47,23 @@ __all__ = [
     "ToolCapability",
     "ToolDefinition",
     "ToolExecutionContext",
+    "Tool",
+    "ToolType",
+    "ToolParam",
+    "ToolSpec",
+    "ToolResult",
+    "ToolEvent",
+    "ToolRegistry",
+    "ToolModel",
+    "ToolInstance",
+    "ToolFactory",
+    "AgentToolset",
+    "ToolEngine",
+    "ToolMetrics",
+    "ToolVersion",
+    "ToolVersionRegistry",
+    "get_tool_registry",
+    "init_tools",
     "SecurityConfig",
     "SecurityBoundary",
     "get_agent",
@@ -39,6 +75,13 @@ __all__ = [
     "get_orchestrator",  # noqa: F822
     "reset_orchestrator",  # noqa: F822
 ]
+
+
+def init_tools() -> "ToolRegistry":
+    """Initialize the tool system. Returns the registry."""
+    from domain.agents._internal.tools import get_tool_registry
+
+    return get_tool_registry()
 
 
 def __getattr__(name: str):
