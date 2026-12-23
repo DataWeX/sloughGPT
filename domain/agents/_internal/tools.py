@@ -879,8 +879,9 @@ class ToolRegistry:
 
 
 @dataclass(frozen=True)
+@dataclass(frozen=True)
 class ToolModel:
-    """Serializable model of a tool — for storage, transport, and UI."""
+    """Serializable model of a tool."""
 
     name: str
     description: str
@@ -922,6 +923,37 @@ class ToolModel:
                 for p in spec.parameters
             ),
         )
+
+
+class ToolFactory:
+    """Factory that creates ToolSpecs from tool names."""
+
+    _tools: dict[str, type[Tool]] = {}
+
+    @classmethod
+    def register(cls, tool_cls: type[Tool]) -> None:
+        cls._tools[tool_cls.name] = tool_cls
+
+    @classmethod
+    def create(cls, name: str) -> ToolSpec | None:
+        tool_cls = cls._tools.get(name)
+        if tool_cls is None:
+            return None
+        return tool_cls().specify()
+
+    @classmethod
+    def all(cls) -> list[ToolSpec]:
+        return [tc().specify() for tc in cls._tools.values()]
+
+
+# Register all tool classes
+for _cls in [
+    CalculatorTool, CurrentTimeTool, WebSearchTool, RunCodeTool,
+    FileReadTool, KnowledgeRetrievalTool, MemoryTool, ImageAnalysisTool,
+    DataAnalysisTool, ImageGenTool, FileQATool, WorkspaceScaffoldTool,
+    WorkspaceWriteTool,
+]:
+    ToolFactory.register(_cls)
 
 
 _registry: ToolRegistry | None = None
