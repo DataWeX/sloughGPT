@@ -399,7 +399,7 @@ class Tool(ABC):
             logger.info(
                 "tool=%s done duration_ms=%s", self.name, result["duration_ms"]
             )
-            result["event"] = complete_event.to_dict()
+            result["event"] = complete_event.serialize()
             return result
         except Exception as exc:
             elapsed_ms = (time.monotonic() - start) * 1000
@@ -410,10 +410,10 @@ class Tool(ABC):
                 "error": str(exc),
                 "duration_ms": round(elapsed_ms, 2),
                 "tool": self.name,
-                "event": err_event.to_dict(),
+                "event": err_event.serialize(),
             }
 
-    def to_spec(self) -> ToolSpec:
+    def specify(self) -> ToolSpec:
         """Convert to ToolSpec for registry registration."""
         return ToolSpec(
             name=self.name,
@@ -554,7 +554,7 @@ class ToolEvent:
             error=error,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         return {
             "event_type": self.event_type,
             "tool_name": self.tool_name,
@@ -565,6 +565,19 @@ class ToolEvent:
             "error": self.error,
             "metadata": self.metadata,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> "ToolEvent":
+        return cls(
+            event_type=data.get("event_type", "unknown"),
+            tool_name=data.get("tool_name", ""),
+            timestamp=data.get("timestamp", 0.0),
+            duration_ms=data.get("duration_ms", 0.0),
+            input_args=data.get("input_args", {}),
+            output=data.get("output", ""),
+            error=data.get("error"),
+            metadata=data.get("metadata", {}),
+        )
 
 
 @dataclass(frozen=True)
@@ -639,7 +652,7 @@ class ToolRegistry:
             WorkspaceWriteTool(),
         ]
         for tool in tools:
-            self.register(tool.to_spec())
+            self.register(tool.specify())
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
         logger.info("Registered tool: %s", spec.name, extra={"tag": "MODEL"})
@@ -777,7 +790,7 @@ class ToolModel:
     parameters: tuple[dict[str, Any], ...] = ()
 
     @classmethod
-    def from_tool(cls, tool: Tool) -> "ToolModel":
+    def build_tool(cls, tool: Tool) -> "ToolModel":
         return cls(
             name=tool.name,
             description=tool.description,
@@ -793,7 +806,7 @@ class ToolModel:
         )
 
     @classmethod
-    def from_spec(cls, spec: ToolSpec) -> "ToolModel":
+    def build_spec(cls, spec: ToolSpec) -> "ToolModel":
         return cls(
             name=spec.name,
             description=spec.description,
@@ -808,7 +821,7 @@ class ToolModel:
             ),
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -855,8 +868,8 @@ class ToolInstance:
         self._extensions.append(fn)
         return self
 
-    def to_spec(self) -> ToolSpec:
-        return self.tool.to_spec()
+    def specify(self) -> ToolSpec:
+        return self.tool.specify()
 
 
 class ToolBuilder:
@@ -1000,8 +1013,8 @@ class AgentToolset:
             merged.add(t)
         return merged
 
-    def to_specs(self) -> list[ToolSpec]:
-        return [t.to_spec() for t in self.all()]
+    def specify_all(self) -> list[ToolSpec]:
+        return [t.specify() for t in self.all()]
 
 
 # List of all tool classes for factory lookup

@@ -874,6 +874,8 @@ class Agent:
                         result = await self._runner.execute(tool_name, args, context)
                     except Exception as e:
                         result = {"success": False, "error": str(e)}
+                    # Standardize: extract ToolEvent from result if present
+                    tool_event = result.get("event") if isinstance(result, dict) else None
                     summary = _result_summary(result)
                     observations.append({"tool": tool_name, "args": args, "summary": summary})
                     tool_results.append({"tool": tool_name, "result": result})
