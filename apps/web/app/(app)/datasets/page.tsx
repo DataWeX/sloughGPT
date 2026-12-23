@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
 import { PageContainer } from '@/components/PageContainer'
+import { EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateAction } from '@/components/composed/EmptyState'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   AlertDialog,
@@ -167,24 +168,22 @@ export default function DatasetsPage() {
           </CardContent>
         </Card>
       ) : filtered.length === 0 ? (
-        <EmptyCard
-          message={
-            allDatasets.filter(isTrainingCorpus).length === 0
-              ? 'No files yet'
-              : 'No files match your search'
-          }
-          description={
-            allDatasets.filter(isTrainingCorpus).length === 0
+        <EmptyState>
+          <EmptyStateIcon><IconPlus className="h-5 w-5" /></EmptyStateIcon>
+          <EmptyStateTitle>
+            {allDatasets.filter(isTrainingCorpus).length === 0 ? 'No files yet' : 'No files match your search'}
+          </EmptyStateTitle>
+          <EmptyStateDescription>
+            {allDatasets.filter(isTrainingCorpus).length === 0
               ? 'Drop a PDF or text file above to start chatting with it.'
-              : 'Try a different search term.'
-          }
-          icon={<IconPlus className="h-5 w-5" />}
-          action={
+              : 'Try a different search term.'}
+          </EmptyStateDescription>
+          <EmptyStateAction>
             <Button size="sm" className="h-7 text-xs" onClick={() => setImportOpen(true)}>
               Add file
             </Button>
-          }
-        />
+          </EmptyStateAction>
+        </EmptyState>
       ) : (
         <div className="grid gap-2 max-h-[60vh] overflow-y-auto overscroll-contain">
           {filtered.map((ds) => (
