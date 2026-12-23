@@ -40,10 +40,7 @@ from domain.agents._internal.tools import (  # noqa: F401
     get_tool_registry,
 )
 
-from domain.agents._internal.tool_framework import (  # noqa: F401
-    ToolFramework,
-    get_framework,
-)
+# Framework is the architecture, not a concrete class.
 
 __all__ = [
     "Agent",
