@@ -925,8 +925,39 @@ class ToolModel:
         )
 
 
+class AgentToolset:
+    """A collection of tool instances bound to an agent."""
+
+    def __init__(self, tools: list[Tool] | None = None):
+        self._tools: dict[str, Tool] = {}
+        for t in (tools or []):
+            self._tools[t.name] = t
+
+    def add(self, tool: Tool) -> "AgentToolset":
+        self._tools[tool.name] = tool
+        return self
+
+    def get(self, name: str) -> Tool | None:
+        return self._tools.get(name)
+
+    def all(self) -> list[Tool]:
+        return list(self._tools.values())
+
+    def names(self) -> list[str]:
+        return list(self._tools.keys())
+
+    def merge(self, other: "AgentToolset") -> "AgentToolset":
+        merged = AgentToolset(list(self._tools.values()))
+        for t in other.all():
+            merged.add(t)
+        return merged
+
+    def specify_all(self) -> list[ToolSpec]:
+        return [t.specify() for t in self.all()]
+
+
 class ToolFactory:
-    """Factory that creates ToolSpecs from tool names."""
+    """Factory that creates Tool instances from tool names."""
 
     _tools: dict[str, type[Tool]] = {}
 
@@ -935,14 +966,18 @@ class ToolFactory:
         cls._tools[tool_cls.name] = tool_cls
 
     @classmethod
-    def create(cls, name: str) -> ToolSpec | None:
+    def create(cls, name: str) -> Tool | None:
         tool_cls = cls._tools.get(name)
         if tool_cls is None:
             return None
-        return tool_cls().specify()
+        return tool_cls()
 
     @classmethod
-    def all(cls) -> list[ToolSpec]:
+    def all(cls) -> list[Tool]:
+        return [tc() for tc in cls._tools.values()]
+
+    @classmethod
+    def all_specs(cls) -> list[ToolSpec]:
         return [tc().specify() for tc in cls._tools.values()]
 
 
