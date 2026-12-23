@@ -32,11 +32,15 @@ logger = logging.getLogger("slo.tools")
 # ── Tool type system ──────────────────────────────────────────────────────────
 
 
-class CalculatorTool(Tool):
+class CalculatorTool(ComputationTool):
     name = "calculator"
     description = "Evaluate a mathematical expression"
     tool_type = ToolType.COMPUTATION
     requires_approval = False
+    parameters = [
+        ToolParam("expression", "string", "The mathematical expression to evaluate", required=True),
+    ]
+    pattern = re.compile(r"^(?:calculate|calc|math|what is|what's)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, expression: str = "", **kw: Any) -> dict[str, Any]:
         try:
@@ -49,11 +53,15 @@ class CalculatorTool(Tool):
             return {"output": "", "error": str(e)}
 
 
-class CurrentTimeTool(Tool):
+class CurrentTimeTool(InformationTool):
     name = "current_time"
     description = "Get the current date and time"
     tool_type = ToolType.INFORMATION
     requires_approval = False
+    parameters = [
+        ToolParam("timezone", "string", "Timezone (optional, default local)", required=False),
+    ]
+    pattern = re.compile(r"^(?:time|date|what time|what date|what's the time|current time)\s*$", re.IGNORECASE)
 
     async def execute(self, timezone: str = "", **kw: Any) -> dict[str, Any]:
         now = datetime.datetime.now()
@@ -68,11 +76,16 @@ class CurrentTimeTool(Tool):
         return {"output": now.strftime("%Y-%m-%d %H:%M:%S %Z")}
 
 
-class WebSearchTool(Tool):
+class WebSearchTool(InformationTool):
     name = "web_search"
     description = "Search the web for information"
     tool_type = ToolType.INFORMATION
     requires_approval = True
+    parameters = [
+        ToolParam("query", "string", "What to search for", required=True),
+        ToolParam("num_results", "number", "Number of results to return (default 3)", required=False),
+    ]
+    pattern = re.compile(r"^(?:search|look up|find|google|web search)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, query: str = "", num_results: int = 3, **kw: Any) -> dict[str, Any]:
         try:
@@ -86,11 +99,16 @@ class WebSearchTool(Tool):
             return {"output": "", "error": str(e)}
 
 
-class RunCodeTool(Tool):
+class RunCodeTool(ExecutionTool):
     name = "run_code"
     description = "Execute Python or shell code safely"
     tool_type = ToolType.EXECUTION
     requires_approval = True
+    parameters = [
+        ToolParam("language", "string", "Code language: python or bash", required=True),
+        ToolParam("code", "string", "The code to execute", required=True),
+    ]
+    pattern = re.compile(r"^```(\w+)?\n(.+?)\n```$", re.DOTALL)
 
     async def execute(self, language: str = "python", code: str = "", **kw: Any) -> dict[str, Any]:
         from domain.agents._internal.code_guard import is_allowed
@@ -130,11 +148,15 @@ class RunCodeTool(Tool):
                 pass
 
 
-class FileReadTool(Tool):
+class FileReadTool(FileSystemTool):
     name = "file_read"
     description = "Read contents of a file"
     tool_type = ToolType.FILE_SYSTEM
     requires_approval = False
+    parameters = [
+        ToolParam("path", "string", "File path to read", required=True),
+    ]
+    pattern = re.compile(r"^(?:read|open|show|cat|view)\s+(?:file\s+)?(.+)$", re.IGNORECASE)
 
     async def execute(self, path: str = "", **kw: Any) -> dict[str, Any]:
         from domain.agents._internal.path_guard import path_violation
@@ -155,11 +177,15 @@ class FileReadTool(Tool):
             return {"output": "", "error": str(e)}
 
 
-class KnowledgeRetrievalTool(Tool):
+class KnowledgeRetrievalTool(InformationTool):
     name = "knowledge_retrieval"
     description = "Search knowledge base for relevant information"
     tool_type = ToolType.INFORMATION
     requires_approval = False
+    parameters = [
+        ToolParam("query", "string", "What to search for in the knowledge base", required=True),
+    ]
+    pattern = re.compile(r"^(?:knowledge|recall|remember|look up in docs?)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, query: str = "", **kw: Any) -> dict[str, Any]:
         import glob
@@ -185,11 +211,16 @@ class KnowledgeRetrievalTool(Tool):
         return {"output": "No relevant documents found."}
 
 
-class MemoryTool(Tool):
+class MemoryTool(MemoryToolBase):
     name = "memory"
     description = "Agent long-term memory — store or retrieve facts"
     tool_type = ToolType.MEMORY
     requires_approval = False
+    parameters = [
+        ToolParam("operation", "string", "Either 'store' or 'retrieve'", required=True),
+        ToolParam("content", "string", "The fact or query", required=True),
+        ToolParam("topic", "string", "Optional topic label (default 'agent')", required=False),
+    ]
 
     async def execute(self, operation: str = "retrieve", content: str = "", topic: str = "agent", **kw: Any) -> dict[str, Any]:
         try:
@@ -217,61 +248,90 @@ class MemoryTool(Tool):
             return {"output": "", "error": f"unknown memory operation: {operation!r}"}
 
 
-class ImageAnalysisTool(Tool):
+class ImageAnalysisTool(InformationTool):
     name = "image_analysis"
     description = "Analyze an image and describe its contents"
     tool_type = ToolType.INFORMATION
     requires_approval = False
+    parameters = [
+        ToolParam("image_path", "string", "Path or URL of the image to analyze", required=True),
+    ]
+    pattern = re.compile(r"^(?:analyze|describe|what's in|look at)\s+(?:image|photo|picture)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, image_path: str = "", **kw: Any) -> dict[str, Any]:
         return {"output": f"Image analysis not yet implemented for: {image_path}"}
 
 
-class DataAnalysisTool(Tool):
+class DataAnalysisTool(InformationTool):
     name = "data_analysis"
     description = "Analyze a dataset and compute statistics"
     tool_type = ToolType.INFORMATION
     requires_approval = False
+    parameters = [
+        ToolParam("data_path", "string", "Path to the data file (CSV, JSON, JSONL)", required=True),
+        ToolParam("operation", "string", "Analysis to perform: summary, statistics, columns, head, or a custom expression", required=False),
+    ]
+    pattern = re.compile(r"^(?:analyze|stats|summarize|describe)\s+(?:data|dataset|csv|json)\s+(.+)$", re.IGNORECASE)
 
     async def execute(self, data_path: str = "", operation: str = "summary", **kw: Any) -> dict[str, Any]:
         return {"output": f"Data analysis ({operation}) not yet implemented for: {data_path}"}
 
 
-class ImageGenTool(Tool):
+class ImageGenTool(GenerationTool):
     name = "image_gen"
     description = "Generate an image from a text description"
     tool_type = ToolType.GENERATION
     requires_approval = False
+    parameters = [
+        ToolParam("prompt", "string", "What to depict in the image", required=True, aliases=("query",)),
+        ToolParam("style", "string", "Art style: realistic, cartoon, watercolor, sketch, or fantasy", required=False),
+    ]
 
     async def execute(self, prompt: str = "", style: str = "realistic", **kw: Any) -> dict[str, Any]:
         return {"output": f"Image generation not yet implemented for: {prompt}"}
 
 
-class FileQATool(Tool):
+class FileQATool(InformationTool):
     name = "file_qa"
     description = "Answer a question from a specific file"
     tool_type = ToolType.INFORMATION
     requires_approval = False
+    parameters = [
+        ToolParam("query", "string", "What to find in the file or knowledge base", required=True),
+        ToolParam("path", "string", "File to read excerpts from (optional)", required=False),
+    ]
 
     async def execute(self, query: str = "", path: str = "", **kw: Any) -> dict[str, Any]:
         return {"output": f"File QA not yet implemented for: {query} in {path}"}
 
 
-class WorkspaceScaffoldTool(Tool):
+class WorkspaceScaffoldTool(WorkspaceTool):
     name = "workspace_scaffold"
     description = "Create a project on disk from a template"
     tool_type = ToolType.WORKSPACE
     requires_approval = False
+    parameters = [
+        ToolParam("name", "string", "Project slug", required=True, aliases=("project", "project_name")),
+        ToolParam("template", "string", "One of: static, vite-react, fastapi", required=True, aliases=("type", "kind")),
+        ToolParam("title", "string", "Human title shown on the page", required=False),
+        ToolParam("tagline", "string", "One-line subtitle", required=False),
+        ToolParam("sections", "string", "Comma-separated section headings", required=False),
+    ]
 
     async def execute(self, name: str = "", template: str = "static", **kw: Any) -> dict[str, Any]:
         return {"output": f"Workspace scaffold not yet implemented for: {name} ({template})"}
 
 
-class WorkspaceWriteTool(Tool):
+class WorkspaceWriteTool(WorkspaceTool):
     name = "workspace_write"
     description = "Write or replace one file inside an existing project"
     tool_type = ToolType.WORKSPACE
     requires_approval = False
+    parameters = [
+        ToolParam("project", "string", "Project slug", required=True, aliases=("name", "project_name")),
+        ToolParam("path", "string", "Relative file path", required=True),
+        ToolParam("content", "string", "Full file content", required=True),
+    ]
 
     async def execute(self, project: str = "", path: str = "", content: str = "", **kw: Any) -> dict[str, Any]:
         return {"output": f"Workspace write not yet implemented for: {project}/{path}"}
@@ -295,7 +355,9 @@ class Tool(ABC):
     """Base class for all tools — standardized OOP interface.
 
     Subclasses must implement ``execute()`` and declare class-level
-    ``name``, ``description``, and ``tool_type``.
+    ``name``, ``description``, and ``tool_type``.  Optional: ``parameters``
+    (list of ToolParam), ``pattern`` (regex), ``requires_approval``,
+    ``idempotent``.
     """
 
     name: str
@@ -305,6 +367,8 @@ class Tool(ABC):
     idempotent: bool = False
     version: str = "1"
     auth_scope: str = "public"
+    parameters: list[ToolParam] = []
+    pattern: re.Pattern | None = None
 
     @abstractmethod
     async def execute(self, **kwargs: Any) -> dict[str, Any]:
@@ -327,13 +391,45 @@ class Tool(ABC):
         return ToolSpec(
             name=self.name,
             description=self.description,
-            parameters=[],
+            parameters=list(self.parameters),
             execute=self.run,
+            pattern=self.pattern,
             requires_approval=self.requires_approval,
             idempotent=self.idempotent,
             version=self.version,
             auth_scope=self.auth_scope,
         )
+
+
+# ── Category base classes ─────────────────────────────────────────────────────
+
+
+class ComputationTool(Tool):
+    tool_type = ToolType.COMPUTATION
+
+
+class InformationTool(Tool):
+    tool_type = ToolType.INFORMATION
+
+
+class ExecutionTool(Tool):
+    tool_type = ToolType.EXECUTION
+
+
+class FileSystemTool(Tool):
+    tool_type = ToolType.FILE_SYSTEM
+
+
+class MemoryToolBase(Tool):
+    tool_type = ToolType.MEMORY
+
+
+class GenerationTool(Tool):
+    tool_type = ToolType.GENERATION
+
+
+class WorkspaceTool(Tool):
+    tool_type = ToolType.WORKSPACE
 
 
 @dataclass
