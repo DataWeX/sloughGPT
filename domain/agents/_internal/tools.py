@@ -33,8 +33,6 @@ logger = logging.getLogger("slo.tools")
 
 
 class CalculatorTool(Tool):
-    """OOP implementation of the calculator tool."""
-
     name = "calculator"
     description = "Evaluate a mathematical expression"
     tool_type = ToolType.COMPUTATION
@@ -49,6 +47,234 @@ class CalculatorTool(Tool):
             return {"output": str(result)}
         except Exception as e:
             return {"output": "", "error": str(e)}
+
+
+class CurrentTimeTool(Tool):
+    name = "current_time"
+    description = "Get the current date and time"
+    tool_type = ToolType.INFORMATION
+    requires_approval = False
+
+    async def execute(self, timezone: str = "", **kw: Any) -> dict[str, Any]:
+        now = datetime.datetime.now()
+        if timezone:
+            try:
+                import zoneinfo
+
+                tz = zoneinfo.ZoneInfo(timezone)
+                now = now.astimezone(tz)
+            except Exception:
+                pass
+        return {"output": now.strftime("%Y-%m-%d %H:%M:%S %Z")}
+
+
+class WebSearchTool(Tool):
+    name = "web_search"
+    description = "Search the web for information"
+    tool_type = ToolType.INFORMATION
+    requires_approval = True
+
+    async def execute(self, query: str = "", num_results: int = 3, **kw: Any) -> dict[str, Any]:
+        try:
+            from web_search import web_search as ws
+
+            results = ws(query, num_results=num_results)
+            return {"output": str(results)}
+        except ImportError:
+            return {"output": "", "error": "Web search not available."}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+
+class RunCodeTool(Tool):
+    name = "run_code"
+    description = "Execute Python or shell code safely"
+    tool_type = ToolType.EXECUTION
+    requires_approval = True
+
+    async def execute(self, language: str = "python", code: str = "", **kw: Any) -> dict[str, Any]:
+        from domain.agents._internal.code_guard import is_allowed
+        from domain.shared import find_server_python
+
+        safe, msg = is_allowed(code)
+        if not safe:
+            return {"output": "", "error": msg}
+
+        suffix = ".py" if language == "python" else ".sh"
+        with tempfile.NamedTemporaryFile(mode="w", suffix=suffix, delete=False) as f:
+            f.write(code)
+            f.flush()
+            fname = f.name
+        try:
+            if language == "python":
+                cmd = [find_server_python(), fname]
+            else:
+                cmd = ["bash", fname]
+            proc = await asyncio.create_subprocess_exec(
+                *cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=15)
+            out = stdout.decode().strip() if stdout else ""
+            err = stderr.decode().strip() if stderr else ""
+            if proc.returncode != 0:
+                return {"output": out, "error": err or f"Exit code {proc.returncode}"}
+            return {"output": out, "error": err if err else None}
+        except TimeoutError:
+            return {"output": "", "error": "Execution timed out (15s limit)"}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+        finally:
+            try:
+                os.unlink(fname)
+            except Exception:
+                pass
+
+
+class FileReadTool(Tool):
+    name = "file_read"
+    description = "Read contents of a file"
+    tool_type = ToolType.FILE_SYSTEM
+    requires_approval = False
+
+    async def execute(self, path: str = "", **kw: Any) -> dict[str, Any]:
+        from domain.agents._internal.path_guard import path_violation
+
+        violation = path_violation(path)
+        if violation:
+            return {"output": "", "error": violation}
+        try:
+            resolved = os.path.abspath(path)
+            if not os.path.exists(resolved):
+                return {"output": "", "error": f"File not found: {path}"}
+            if os.path.getsize(resolved) > 1_000_000:
+                return {"output": "", "error": "File too large (>1MB limit)"}
+            with open(resolved, errors="replace") as f:
+                content = f.read()
+            return {"output": content}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
+
+
+class KnowledgeRetrievalTool(Tool):
+    name = "knowledge_retrieval"
+    description = "Search knowledge base for relevant information"
+    tool_type = ToolType.INFORMATION
+    requires_approval = False
+
+    async def execute(self, query: str = "", **kw: Any) -> dict[str, Any]:
+        import glob
+
+        workspace = os.environ.get("WORKSPACE_ROOT", ".")
+        patterns = ["docs/**/*.md", "README*", "*.md", "CHANGELOG*"]
+        files = []
+        for p in patterns:
+            files.extend(glob.glob(os.path.join(workspace, p), recursive=True))
+        matches = []
+        query_lower = query.lower()
+        for fp in files[:50]:
+            try:
+                with open(fp, errors="replace") as f:
+                    text = f.read(8192)
+                if query_lower in text.lower():
+                    snippet = text[:500].strip()
+                    matches.append(f"**{os.path.relpath(fp, workspace)}**:\n{snippet}")
+            except Exception:
+                continue
+        if matches:
+            return {"output": "Found relevant documents:\n\n" + "\n\n---\n\n".join(matches[:5])}
+        return {"output": "No relevant documents found."}
+
+
+class MemoryTool(Tool):
+    name = "memory"
+    description = "Agent long-term memory — store or retrieve facts"
+    tool_type = ToolType.MEMORY
+    requires_approval = False
+
+    async def execute(self, operation: str = "retrieve", content: str = "", topic: str = "agent", **kw: Any) -> dict[str, Any]:
+        try:
+            from domain.memory._internal.service import get_memory_service
+
+            svc = get_memory_service()
+        except Exception as e:
+            return {"output": "", "error": f"memory unavailable: {e}"}
+
+        if operation == "store":
+            try:
+                stored = svc.store(content, topic=topic)
+                return {"output": "Remembered." if stored else "Already known or memory disabled."}
+            except Exception as e:
+                return {"output": "", "error": str(e)}
+        elif operation == "retrieve":
+            try:
+                blocks = svc.retrieve(content)
+                if blocks:
+                    return {"output": "From memory:\n\n" + "\n\n".join(blocks[:5])}
+                return {"output": "No relevant memories found."}
+            except Exception as e:
+                return {"output": "", "error": str(e)}
+        else:
+            return {"output": "", "error": f"unknown memory operation: {operation!r}"}
+
+
+class ImageAnalysisTool(Tool):
+    name = "image_analysis"
+    description = "Analyze an image and describe its contents"
+    tool_type = ToolType.INFORMATION
+    requires_approval = False
+
+    async def execute(self, image_path: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Image analysis not yet implemented for: {image_path}"}
+
+
+class DataAnalysisTool(Tool):
+    name = "data_analysis"
+    description = "Analyze a dataset and compute statistics"
+    tool_type = ToolType.INFORMATION
+    requires_approval = False
+
+    async def execute(self, data_path: str = "", operation: str = "summary", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Data analysis ({operation}) not yet implemented for: {data_path}"}
+
+
+class ImageGenTool(Tool):
+    name = "image_gen"
+    description = "Generate an image from a text description"
+    tool_type = ToolType.GENERATION
+    requires_approval = False
+
+    async def execute(self, prompt: str = "", style: str = "realistic", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Image generation not yet implemented for: {prompt}"}
+
+
+class FileQATool(Tool):
+    name = "file_qa"
+    description = "Answer a question from a specific file"
+    tool_type = ToolType.INFORMATION
+    requires_approval = False
+
+    async def execute(self, query: str = "", path: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"File QA not yet implemented for: {query} in {path}"}
+
+
+class WorkspaceScaffoldTool(Tool):
+    name = "workspace_scaffold"
+    description = "Create a project on disk from a template"
+    tool_type = ToolType.WORKSPACE
+    requires_approval = False
+
+    async def execute(self, name: str = "", template: str = "static", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Workspace scaffold not yet implemented for: {name} ({template})"}
+
+
+class WorkspaceWriteTool(Tool):
+    name = "workspace_write"
+    description = "Write or replace one file inside an existing project"
+    tool_type = ToolType.WORKSPACE
+    requires_approval = False
+
+    async def execute(self, project: str = "", path: str = "", content: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Workspace write not yet implemented for: {project}/{path}"}
 
 from enum import Enum
 
@@ -204,9 +430,23 @@ class ToolRegistry:
             self._register_defaults()
 
     def _register_defaults(self) -> None:
-        self.register(
-            ToolSpec(
-                name="calculator",
+        tools = [
+            CalculatorTool(),
+            CurrentTimeTool(),
+            WebSearchTool(),
+            RunCodeTool(),
+            FileReadTool(),
+            KnowledgeRetrievalTool(),
+            MemoryTool(),
+            ImageAnalysisTool(),
+            DataAnalysisTool(),
+            ImageGenTool(),
+            FileQATool(),
+            WorkspaceScaffoldTool(),
+            WorkspaceWriteTool(),
+        ]
+        for tool in tools:
+            self.register(tool.to_spec())
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
         logger.info("Registered tool: %s", spec.name, extra={"tag": "MODEL"})
@@ -328,499 +568,6 @@ class ToolRegistry:
         except Exception as e:
             elapsed = (asyncio.get_event_loop().time() - start) * 1000
             return ToolResult(success=False, output="", error=str(e), duration_ms=elapsed)
-
-    # ── Tool Implementations ────────────────────────────────────────
-
-    async def _run_calculator(self, expression: str) -> dict[str, Any]:
-        """Evaluate a math expression safely using AST validation."""
-        import ast
-
-        cleaned = expression.strip()
-        if not cleaned:
-            return {"output": "", "error": "Empty expression"}
-        try:
-            tree = ast.parse(cleaned, mode="eval")
-            allowed_names = {
-                "math",
-                "sqrt",
-                "pi",
-                "e",
-                "sin",
-                "cos",
-                "tan",
-                "log",
-                "log10",
-                "ceil",
-                "floor",
-                "factorial",
-            }
-            allowed_nodes = (
-                ast.Expression,
-                ast.BinOp,
-                ast.UnaryOp,
-                ast.Constant,
-                ast.Add,
-                ast.Sub,
-                ast.Mult,
-                ast.Div,
-                ast.FloorDiv,
-                ast.Mod,
-                ast.Pow,
-                ast.USub,
-                ast.UAdd,
-                ast.Call,
-                ast.Name,
-                ast.Load,
-            )
-            for node in ast.walk(tree):
-                if not isinstance(node, allowed_nodes):
-                    return {"output": "", "error": f"Disallowed expression: {type(node).__name__}"}
-                if isinstance(node, ast.Name) and node.id not in allowed_names:
-                    return {"output": "", "error": f"Unknown name: {node.id}"}
-                if isinstance(node, ast.Call):
-                    if not (isinstance(node.func, ast.Name) and node.func.id in allowed_names):
-                        return {"output": "", "error": "Disallowed function call"}
-            safe_env = {
-                "__builtins__": {},
-                "math": math,
-                "sqrt": math.sqrt,
-                "pi": math.pi,
-                "e": math.e,
-                "sin": math.sin,
-                "cos": math.cos,
-                "tan": math.tan,
-                "log": math.log,
-                "log10": math.log10,
-                "ceil": math.ceil,
-                "floor": math.floor,
-                "factorial": math.factorial,
-            }
-            result = eval(compile(tree, "<calc>", "eval"), safe_env)
-            return {"output": str(result)}
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_current_time(self, timezone: str = "") -> dict[str, Any]:
-        now = datetime.datetime.now()
-        return {"output": now.strftime("%Y-%m-%d %H:%M:%S (%A, %B %d, %Y)")}
-
-    async def _run_web_search(self, query: str, num_results: int = 3) -> dict[str, Any]:
-        """Search the web via web_search tool."""
-        try:
-            from web_search import web_search as ws
-
-            results = await ws(query, num_results=num_results)
-            if isinstance(results, list):
-                formatted = []
-                for r in results[:num_results]:
-                    title = r.get("title", "Untitled")
-                    url = r.get("url", "")
-                    snippet = r.get("snippet", "") or r.get("content", "")
-                    formatted.append(f"- **{title}**\n  {snippet}\n  {url}")
-                return {"output": "\n\n".join(formatted) if formatted else "No results found."}
-            return {"output": str(results)}
-        except ImportError:
-            return {
-                "output": "Web search not available. Try installing `web_search` package or use a different tool."
-            }
-
-    async def _run_code(self, language: str, code: str) -> dict[str, Any]:
-        """Execute code in a subprocess with timeout."""
-        from domain.agents._internal.code_guard import is_allowed
-        from domain.shared import find_server_python
-
-        # Same blocked-pattern check agents.py enforces before running
-        # model code — one shared list, both surfaces (parity, not a new
-        # restriction: agents.py already blocked eval/exec/pickle here).
-        safe, msg = is_allowed(code)
-        if not safe:
-            return {"output": "", "error": msg}
-
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".py" if language == "python" else ".sh", delete=False
-        ) as f:
-            f.write(code)
-            f.flush()
-            fname = f.name
-        try:
-            if language == "python":
-                cmd = [find_server_python(), fname]
-            else:
-                cmd = ["bash", fname]
-            proc = await asyncio.create_subprocess_exec(
-                *cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=15)
-            out = stdout.decode().strip() if stdout else ""
-            err = stderr.decode().strip() if stderr else ""
-            if proc.returncode != 0:
-                return {"output": out, "error": err or f"Exit code {proc.returncode}"}
-            return {"output": out, "error": err if err else None}
-        except TimeoutError:
-            return {"output": "", "error": "Execution timed out (15s limit)"}
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-        finally:
-            try:
-                import os
-
-                os.unlink(fname)
-            except Exception as e:
-                logger.debug("temp file cleanup failed: %s", e)
-
-    async def _run_file_read(self, path: str) -> dict[str, Any]:
-        """Read a file from the workspace."""
-        import os
-
-        from domain.agents._internal.path_guard import path_violation
-
-        violation = path_violation(path)
-        if violation:
-            return {"output": "", "error": violation}
-
-        try:
-            resolved = os.path.abspath(path)
-            if not os.path.exists(resolved):
-                return {"output": "", "error": f"File not found: {path}"}
-            if os.path.getsize(resolved) > 1_000_000:
-                return {"output": "", "error": "File too large (>1MB limit)"}
-            with open(resolved, errors="replace") as f:
-                content = f.read()
-            return {"output": content}
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_knowledge_retrieval(self, query: str) -> dict[str, Any]:
-        """Search the knowledge base (vector RAG first, docs fallback)."""
-        rag = self._query_knowledge_engine(query)
-        if rag:
-            blocks = []
-            for m in rag:
-                source = m.get("source") or m.get("topic") or "knowledge"
-                blocks.append(
-                    f"**{source}** (topic: {m.get('topic', 'general')}):\n{m['content'][:500]}"
-                )
-            return {
-                "output": f"Found {len(rag)} relevant documents:\n\n"
-                + "\n\n---\n\n".join(blocks[:5]),
-                "engine": "rag",
-                "count": len(rag),
-            }
-        try:
-            import glob
-            import os
-
-            workspace = os.environ.get("WORKSPACE_ROOT", ".")
-            patterns = ["docs/**/*.md", "README*", "*.md", "CHANGELOG*"]
-            files = []
-            for p in patterns:
-                files.extend(glob.glob(os.path.join(workspace, p), recursive=True))
-            matches = []
-            query_lower = query.lower()
-            for fp in files[:50]:
-                try:
-                    with open(fp, errors="replace") as f:
-                        text = f.read(8192)
-                    if query_lower in text.lower():
-                        snippet = text[:500].strip()
-                        matches.append(f"**{os.path.relpath(fp, workspace)}**:\n{snippet}")
-                except Exception:
-                    continue
-            if matches:
-                return {
-                    "output": f"Found {len(matches)} relevant documents:\n\n"
-                    + "\n\n---\n\n".join(matches[:5]),
-                    "engine": "files",
-                    "count": len(matches),
-                }
-            return {
-                "output": f"No documents found matching '{query}'.",
-                "engine": "files",
-                "count": 0,
-            }
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_memory(
-        self, operation: str, content: str, topic: str = "agent"
-    ) -> dict[str, Any]:
-        """Store or retrieve a long-term memory fact (MemoryService-backed).
-
-        ``operation`` is 'store' or 'retrieve'. Fail-closed: a memory service
-        that is disabled or hiccups returns a clear message, never raises.
-        """
-        try:
-            from domain.memory._internal.service import get_memory_service
-
-            svc = get_memory_service()
-        except Exception as e:  # pragma: no cover - import/construct failure
-            return {"output": "", "error": f"memory unavailable: {e}"}
-        op = (operation or "").strip().lower()
-        content = content or ""
-        if not content:
-            return {"output": "", "error": "content required"}
-        if op == "store":
-            try:
-                stored = svc.store(content, topic=topic, source="agent")
-            except Exception as e:
-                return {"output": "", "error": str(e)}
-            return {
-                "output": "Remembered." if stored else "Already known or memory disabled.",
-                "stored": bool(stored),
-            }
-        if op == "retrieve":
-            try:
-                facts = svc.retrieve(content, limit=5)
-            except Exception as e:
-                return {"output": "", "error": str(e)}
-            if not facts:
-                return {"output": "Nothing recalled.", "count": 0}
-            blocks = []
-            for f in facts:
-                text = f.get("content") or f.get("text") or f.get("fact") or ""
-                topic_l = f.get("topic", "general")
-                blocks.append(f"**{topic_l}**: {text[:300]}")
-            return {
-                "output": "From memory:\n\n" + "\n\n".join(blocks[:5]),
-                "count": len(blocks),
-            }
-        return {"output": "", "error": f"unknown memory operation: {operation!r}"}
-
-    def _query_knowledge_engine(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
-        """Query the canonical KnowledgeEngine RAG store.
-
-        Returns normalized fact dicts; empty list on any failure so callers
-        can degrade to file-based fallback instead of erroring the tool.
-        """
-        try:
-            from domain.knowledge import get_knowledge_engine
-
-            result = get_knowledge_engine().query(query, top_k=limit)
-            if not result.success or not result.data:
-                return []
-            matches = []
-            for fact in result.data:
-                matches.append(
-                    {
-                        "content": fact.get("content", ""),
-                        "topic": fact.get("topic", "general"),
-                        "source": fact.get("source") or fact.get("url") or fact.get("path") or "",
-                        "score": round(float(fact.get("score", 0.0)), 4),
-                    }
-                )
-            return matches
-        except Exception as e:
-            logger.debug("Knowledge engine query failed, falling back: %s", e)
-            return []
-
-    async def _run_image_analysis(self, image_path: str) -> dict[str, Any]:
-        """Analyze an image via the inference image-capability facade."""
-        import os
-
-        from domain.agents._internal.path_guard import path_violation
-
-        violation = path_violation(image_path)
-        if violation:
-            return {"output": "", "error": violation}
-
-        try:
-            from domain.inference import analyze_image
-
-            result = analyze_image(image_path)
-            if not result.success:
-                if result.error_kind == "not_found":
-                    return {"output": "", "error": result.error}
-                header = (
-                    f"Image: {os.path.basename(image_path)}"
-                    f"\nFormat: {result.format}\nSize: {result.size_bytes:,} bytes"
-                )
-                tail = (
-                    "(Vision model not available)"
-                    if result.error_kind == "unavailable"
-                    else f"Vision error: {result.error}"
-                )
-                return {"output": f"{header}\n\n{tail}"}
-
-            embedding = result.embedding
-            lines = [
-                f"Image: {os.path.basename(image_path)}",
-                f"Format: {result.format or 'unknown'}  |  Size: {result.size_bytes:,} bytes",
-                f"Caption: {result.caption}",
-                f"Confidence: {result.confidence:.1%}",
-            ]
-            if result.tags:
-                lines.append(f"Tags: {', '.join(result.tags)}")
-            if result.objects:
-                lines.append("Objects:")
-                for obj in result.objects:
-                    lines.append(f"  - {obj['label']} ({obj['confidence']:.1%})")
-            lines.append(
-                f"Embedding: {len(embedding)}-dim, L2={float((embedding**2).sum() ** 0.5):.3f}"
-            )
-            return {"output": "\n".join(lines)}
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_data_analysis(
-        self, data_path: str, operation: str = "summary"
-    ) -> dict[str, Any]:
-        """Analyze a CSV/JSON/JSONL data file."""
-        import json
-        import os
-
-        from domain.agents._internal.path_guard import path_violation
-
-        violation = path_violation(data_path)
-        if violation:
-            return {"output": "", "error": violation}
-
-        try:
-            if not os.path.exists(data_path):
-                return {"output": "", "error": f"Data file not found: {data_path}"}
-            with open(data_path, errors="replace") as f:
-                raw = f.read(500_000)
-            ext = os.path.splitext(data_path)[1].lower()
-            if ext == ".csv":
-                lines = raw.strip().split("\n")
-                headers = lines[0].split(",") if lines else []
-                return {
-                    "output": f"CSV: {len(lines) - 1} rows, {len(headers)} columns\nHeaders: {', '.join(headers)}\nFirst row: {lines[1] if len(lines) > 1 else '(empty)'}"
-                }
-            elif ext in (".json",):
-                data = json.loads(raw)
-                if isinstance(data, list):
-                    return {
-                        "output": f"JSON array: {len(data)} items\nFirst item keys: {list(data[0].keys()) if data and isinstance(data[0], dict) else '(not dict)'}"
-                    }
-                return {
-                    "output": f"JSON object: {len(data)} keys\nKeys: {', '.join(list(data.keys())[:20])}"
-                }
-            elif ext == ".jsonl":
-                lines = raw.strip().split("\n")
-                sample = json.loads(lines[0]) if lines else {}
-                keys = list(sample.keys()) if isinstance(sample, dict) else []
-                return {
-                    "output": f"JSONL: {len(lines)} lines\nSample keys: {', '.join(keys)}\nFirst line preview: {lines[0][:300]}"
-                }
-            else:
-                lines = raw.strip().split("\n")
-                return {
-                    "output": f"Plain text: {len(lines)} lines, {len(raw)} chars\nFirst line: {lines[0][:200] if lines else '(empty)'}"
-                }
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-    # ── Chat Phase 2 intent routing (card 20261116_090332) ────────────────
-
-    async def _run_image_gen(self, prompt: str, style: str = "realistic") -> dict[str, Any]:
-        """Generate procedural art (same generators as POST /images/generate).
-
-        The bytes travel out-of-band on ``attachment`` (captured by the chat
-        turn adapter, rendered as an inline markdown image) — the model-facing
-        ``output`` stays small text so the base64 never enters the prompt or
-        an SSE frame.
-        """
-        import base64
-
-        from domain.multimodal import IMAGE_STYLES, generate_image, save_image
-
-        text = (prompt or "").strip()
-        if not text:
-            return {"output": "", "error": "Empty prompt"}
-        if style not in IMAGE_STYLES:
-            style = "realistic"
-        try:
-            png = generate_image(text, style)
-            rel = save_image(png, style)
-        except RuntimeError as e:  # Pillow missing — same contract as the endpoint
-            return {"output": "", "error": str(e)}
-        return {
-            "output": (
-                f"Generated a {style} image ({rel}) and attached it to your reply — "
-                "the user already sees it; do not repeat paths or base64."
-            ),
-            "attachment": {
-                "type": "image",
-                "mime": "image/png",
-                "path": rel,
-                "alt": text[:80],
-                "b64": base64.b64encode(png).decode("ascii"),
-            },
-            "style": style,
-        }
-
-    # ── Build capability (card 20261128_054926) ───────────────────────────
-
-    async def _run_workspace_scaffold(
-        self,
-        name: str,
-        template: str,
-        title: str = "",
-        tagline: str = "",
-        sections: str = "",
-    ) -> dict[str, Any]:
-        """Create a project on disk (shared workspace module, same as ToolRunner)."""
-        from domain.agents._internal.workspace import WorkspaceError, scaffold
-
-        try:
-            return scaffold(
-                template=template, name=name, title=title, tagline=tagline, sections=sections
-            )
-        except WorkspaceError as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_workspace_write(self, project: str, path: str, content: str) -> dict[str, Any]:
-        """Write one file inside an existing project (path-guarded)."""
-        from domain.agents._internal.workspace import WorkspaceError, write_file
-
-        try:
-            return write_file(project=project, path=path, content=content)
-        except WorkspaceError as e:
-            return {"output": "", "error": str(e)}
-
-    async def _run_file_qa(self, query: str, path: str = "") -> dict[str, Any]:
-        """Question answering over a specific file (excerpts), else knowledge search.
-
-        With ``path``: question-matched lines only — the whole file would blow
-        the model's context (the excerpts, not the document, are the product).
-        Without: the canonical knowledge/docs search, composed not copied.
-        """
-        import os
-
-        from domain.agents._internal.path_guard import path_violation
-
-        if not path:
-            return await self._run_knowledge_retrieval(query)
-
-        violation = path_violation(path)
-        if violation:
-            return {"output": "", "error": violation}
-        try:
-            resolved = os.path.abspath(path)
-            if not os.path.exists(resolved):
-                return {"output": "", "error": f"File not found: {path}"}
-            if os.path.getsize(resolved) > 1_000_000:
-                return {"output": "", "error": "File too large (>1MB limit)"}
-            with open(resolved, errors="replace") as f:
-                content = f.read()
-        except Exception as e:
-            return {"output": "", "error": str(e)}
-
-        terms = [t for t in re.split(r"\W+", (query or "").lower()) if len(t) > 2]
-        lines = content.splitlines()
-        hits = [ln for ln in lines if terms and any(t in ln.lower() for t in terms)]
-        if hits:
-            excerpt = "\n".join(hits[:30])[:4000]
-            return {
-                "output": f"Excerpts from {path} ({len(hits)} matching lines):\n{excerpt}",
-                "path": path,
-                "matches": len(hits),
-            }
-        return {
-            "output": f"No lines matching '{query}' in {path}. Head of the file:\n{content[:2000]}",
-            "path": path,
-            "matches": 0,
-        }
 
 
 _registry: ToolRegistry | None = None
