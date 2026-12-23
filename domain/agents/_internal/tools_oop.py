@@ -210,6 +210,60 @@ class MemoryTool(Tool):
             return {"output": "", "error": f"unknown memory operation: {operation!r}"}
 
 
+class ImageAnalysisTool(Tool):
+    name = "image_analysis"
+    description = "Analyze an image and describe its contents"
+    requires_approval = False
+
+    async def execute(self, image_path: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Image analysis not yet implemented for: {image_path}"}
+
+
+class DataAnalysisTool(Tool):
+    name = "data_analysis"
+    description = "Analyze a dataset and compute statistics"
+    requires_approval = False
+
+    async def execute(self, data_path: str = "", operation: str = "summary", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Data analysis ({operation}) not yet implemented for: {data_path}"}
+
+
+class ImageGenTool(Tool):
+    name = "image_gen"
+    description = "Generate an image from a text description"
+    requires_approval = False
+
+    async def execute(self, prompt: str = "", style: str = "realistic", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Image generation not yet implemented for: {prompt}"}
+
+
+class FileQATool(Tool):
+    name = "file_qa"
+    description = "Answer a question from a specific file"
+    requires_approval = False
+
+    async def execute(self, query: str = "", path: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"File QA not yet implemented for: {query} in {path}"}
+
+
+class WorkspaceScaffoldTool(Tool):
+    name = "workspace_scaffold"
+    description = "Create a project on disk from a template"
+    requires_approval = False
+
+    async def execute(self, name: str = "", template: str = "static", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Workspace scaffold not yet implemented for: {name} ({template})"}
+
+
+class WorkspaceWriteTool(Tool):
+    name = "workspace_write"
+    description = "Write or replace one file inside an existing project"
+    requires_approval = False
+
+    async def execute(self, project: str = "", path: str = "", content: str = "", **kw: Any) -> dict[str, Any]:
+        return {"output": f"Workspace write not yet implemented for: {project}/{path}"}
+
+
 # Registry of all tool instances
 ALL_TOOLS = [
     CalculatorTool(),
@@ -219,4 +273,10 @@ ALL_TOOLS = [
     FileReadTool(),
     KnowledgeRetrievalTool(),
     MemoryTool(),
+    ImageAnalysisTool(),
+    DataAnalysisTool(),
+    ImageGenTool(),
+    FileQATool(),
+    WorkspaceScaffoldTool(),
+    WorkspaceWriteTool(),
 ]
