@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic'
  * signature while the page never has to keep five prop lists in sync.
  */
 import { PageContainer } from '@/components/PageContainer'
+import { PageActions } from '@/components/composed/PageActions'
 import { Button, KpiGrid, StatCard } from '@sloughgpt/strui'
 import { useAgentsWorkbench } from './useAgentsWorkbench'
 import { AVAILABLE_TOOLS } from './agents-constants'
@@ -28,32 +29,38 @@ export default function AgentsPage() {
   const { agents, toolCount, importInputRef, handleImport, handleExport } = wb
 
   const headerRight = (
-    <div className="flex items-center gap-2">
-      <input
-        ref={importInputRef}
-        type="file"
-        accept=".json"
-        className="hidden"
-        onChange={handleImport}
-      />
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-6 text-xs"
-        onClick={handleExport}
-        disabled={agents.length === 0}
-      >
-        Export
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-6 text-xs"
-        onClick={() => importInputRef.current?.click()}
-      >
-        Import
-      </Button>
-    </div>
+    <PageActions
+      secondary={
+        <>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={handleImport}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs"
+            onClick={handleExport}
+            disabled={agents.length === 0}
+          >
+            Export
+          </Button>
+        </>
+      }
+      primary={
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-6 text-xs"
+          onClick={() => importInputRef.current?.click()}
+        >
+          Import
+        </Button>
+      }
+    />
   )
 
   return (

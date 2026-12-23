@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
 import { PageContainer } from '@/components/PageContainer'
+import { PageActions } from '@/components/composed/PageActions'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -119,22 +120,26 @@ export default function DatasetsPage() {
       title="My Files"
       subtitle="Drop a file to chat with it — PDF, Word, text"
       headerRight={
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs"
-            onClick={fetchDatasets}
-            disabled={loading}
-          >
-            <Spinner className="h-3 w-3 mr-1" />
-            Refresh
-          </Button>
-          <Button size="sm" className="h-7 text-xs" onClick={() => setImportOpen(true)}>
-            <IconPlus className="h-3.5 w-3.5 mr-1" />
-            Add file
-          </Button>
-        </div>
+        <PageActions
+          secondary={
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={fetchDatasets}
+              disabled={loading}
+            >
+              <Spinner className="h-3 w-3 mr-1" />
+              Refresh
+            </Button>
+          }
+          primary={
+            <Button size="sm" className="h-7 text-xs" onClick={() => setImportOpen(true)}>
+              <IconPlus className="h-3.5 w-3.5 mr-1" />
+              Add file
+            </Button>
+          }
+        />
       }
       toolbar={
         filtered.length > 0 ? (

@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { PageContainer } from '@/components/PageContainer'
+import { PageActions } from '@/components/composed/PageActions'
 import { Card, CardContent, FoldSection } from '@sloughgpt/strui'
 import { Button, Switch } from '@sloughgpt/strui'
 import { Skeleton } from '@sloughgpt/strui'
@@ -473,28 +474,36 @@ export default function SystemHealthPage() {
   }
 
   const headerRight = (
-    <div className="flex items-center gap-3">
-      {lastUpdated && (
-        <span className="text-[11px] text-muted-foreground hidden sm:inline font-mono">
-          Updated {lastUpdated}
-        </span>
-      )}
-      <div className="flex items-center gap-1.5">
-        <label className="text-xs text-muted-foreground">Auto</label>
-        <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} className="scale-75" />
-      </div>
-      <Button variant="outline" size="sm" onClick={handleExportReport} disabled={!loaded}>
-        Export
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => fetchAll(true)}
-        disabled={refreshing || !loaded}
-      >
-        {refreshing ? 'Refreshing...' : 'Refresh'}
-      </Button>
-    </div>
+    <PageActions
+      secondary={
+        <>
+          {lastUpdated && (
+            <span className="text-[11px] text-muted-foreground hidden sm:inline font-mono">
+              Updated {lastUpdated}
+            </span>
+          )}
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-muted-foreground">Auto</label>
+            <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} className="scale-75" />
+          </div>
+        </>
+      }
+      primary={
+        <>
+          <Button variant="outline" size="sm" onClick={handleExportReport} disabled={!loaded}>
+            Export
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchAll(true)}
+            disabled={refreshing || !loaded}
+          >
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </Button>
+        </>
+      }
+    />
   )
 
   return (
