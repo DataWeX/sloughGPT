@@ -1032,6 +1032,90 @@ class AgentToolset:
         return [t.specify() for t in self.all()]
 
 
+# ── Core engineering ──────────────────────────────────────────────────────────
+
+
+class ToolEngine:
+    """Core execution engine for tools.
+
+    Manages rate limiting, concurrency, execution history, and health
+    monitoring.  All tool execution in agentic environments should go
+    through this engine.
+    """
+
+    def __init__(
+        self,
+        registry: ToolRegistry | None = None,
+        max_concurrent: int = 4,
+        rate_limit_per_minute: int = 60,
+    ):
+        self.registry = registry or get_tool_registry()
+        self.max_concurrent = max_concurrent
+        self.rate_limit_per_minute = rate_limit_per_minute
+        self._semaphore = asyncio.Semaphore(max_concurrent)
+        self._executed_count = 0
+        self._last_reset = 0.0
+        self._history: list[ToolEvent] = []
+        self._errors: list[ToolEvent] = []
+
+    async def execute(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        approve: Callable[..., bool] | None = None,
+    ) -> ToolResult:
+        """Execute a tool through the engine with full observability."""
+        import time
+
+        if not self._check_rate_limit():
+            return ToolResult(success=False, output="", error="Rate limit exceeded")
+
+        async with self._semaphore:
+            result = await self.registry.execute(name, args or {}, approve=approve)
+            # Track history
+            if result.metadata and "event" in result.metadata:
+                event = ToolEvent.parse(result.metadata["event"])
+                self._history.append(event)
+                if not result.success:
+                    self._errors.append(event)
+            return result
+
+    def _check_rate_limit(self) -> bool:
+        import time
+
+        now = time.monotonic()
+        if now - self._last_reset > 60:
+            self._executed_count = 0
+            self._last_reset = now
+        if self._executed_count >= self.rate_limit_per_minute:
+            return False
+        self._executed_count += 1
+        return True
+
+    def history(self, limit: int = 50) -> list[ToolEvent]:
+        """Return recent execution events."""
+        return self._history[-limit:]
+
+    def errors(self, limit: int = 50) -> list[ToolEvent]:
+        """Return recent error events."""
+        return self._errors[-limit:]
+
+    def stats(self) -> dict[str, Any]:
+        """Return engine statistics."""
+        return {
+            "total_executions": len(self._history),
+            "total_errors": len(self._errors),
+            "rate_limit_per_minute": self.rate_limit_per_minute,
+            "max_concurrent": self.max_concurrent,
+            "executed_this_minute": self._executed_count,
+        }
+
+    def clear_history(self) -> None:
+        """Clear execution history."""
+        self._history.clear()
+        self._errors.clear()
+
+
 # List of all tool classes for factory lookup
 _ALL_TOOL_CLASSES = [
     CalculatorTool,
