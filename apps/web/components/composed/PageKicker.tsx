@@ -21,7 +21,7 @@ interface PageKickerProps {
 }
 
 const sizeClasses: Record<PageKickerSize, string> = {
-  sm: 'text-[10px] tracking-widest',
+  sm: 'text-[11px] tracking-widest',
   md: 'text-xs tracking-wider',
 }
 
