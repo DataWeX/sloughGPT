@@ -700,3 +700,124 @@ def get_tool_registry() -> ToolRegistry:
     if _registry is None:
         _registry = ToolRegistry()
     return _registry
+
+
+# ── Agentic tool instances ────────────────────────────────────────────────────
+
+
+class ToolInstance:
+    """A runtime instance of a tool, bound to an agent context.
+
+    Wraps a ``Tool`` class with per-agent configuration, allowing the same
+    tool to be extended and passed between agents without sharing mutable
+    state.
+    """
+
+    def __init__(self, tool: Tool, config: dict[str, Any] | None = None):
+        self.tool = tool
+        self.config = dict(config or {})
+        self._extensions: list[Callable[[dict[str, Any]], dict[str, Any]]] = []
+
+    @property
+    def name(self) -> str:
+        return self.tool.name
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        """Run the tool with config merged into kwargs, then apply extensions."""
+        merged = {**self.config, **kwargs}
+        result = await self.tool.run(**merged)
+        for ext in self._extensions:
+            result = ext(result)
+        return result
+
+    def extend(self, fn: Callable[[dict[str, Any]], dict[str, Any]]) -> "ToolInstance":
+        """Add a post-processing extension. Returns self for chaining."""
+        self._extensions.append(fn)
+        return self
+
+    def to_spec(self) -> ToolSpec:
+        return self.tool.to_spec()
+
+
+class ToolFactory:
+    """Factory for creating tool instances for agentic environments."""
+
+    def __init__(self, registry: ToolRegistry | None = None):
+        self.registry = registry or get_tool_registry()
+
+    def create(self, name: str, config: dict[str, Any] | None = None) -> ToolInstance | None:
+        """Create a tool instance by name from the registry."""
+        spec = self.registry.get(name)
+        if spec is None:
+            return None
+        # Find the underlying Tool class
+        for cls in _ALL_TOOL_CLASSES:
+            if cls.name == name:
+                return ToolInstance(cls(), config)
+        return None
+
+    def create_all(self, config: dict[str, Any] | None = None) -> list[ToolInstance]:
+        """Create instances of all registered tools."""
+        instances = []
+        for cls in _ALL_TOOL_CLASSES:
+            instances.append(ToolInstance(cls(), config))
+        return instances
+
+    def create_for_agent(self, tool_names: list[str], config: dict[str, Any] | None = None) -> list[ToolInstance]:
+        """Create tool instances for a specific agent's toolset."""
+        instances = []
+        for name in tool_names:
+            inst = self.create(name, config)
+            if inst is not None:
+                instances.append(inst)
+        return instances
+
+
+class AgentToolset:
+    """A collection of tool instances bound to an agent."""
+
+    def __init__(self, tools: list[ToolInstance] | None = None):
+        self._tools: dict[str, ToolInstance] = {}
+        for t in (tools or []):
+            self._tools[t.name] = t
+
+    def add(self, tool: ToolInstance) -> "AgentToolset":
+        self._tools[tool.name] = tool
+        return self
+
+    def get(self, name: str) -> ToolInstance | None:
+        return self._tools.get(name)
+
+    def all(self) -> list[ToolInstance]:
+        return list(self._tools.values())
+
+    def names(self) -> list[str]:
+        return list(self._tools.keys())
+
+    def merge(self, other: "AgentToolset") -> "AgentToolset":
+        """Merge another toolset into this one (other takes precedence)."""
+        merged = AgentToolset(list(self._tools.values()))
+        for t in other.all():
+            merged.add(t)
+        return merged
+
+    def to_specs(self) -> list[ToolSpec]:
+        return [t.to_spec() for t in self.all()]
+
+
+# List of all tool classes for factory lookup
+_ALL_TOOL_CLASSES = [
+    CalculatorTool,
+    CurrentTimeTool,
+    WebSearchTool,
+    RunCodeTool,
+    FileReadTool,
+    KnowledgeRetrievalTool,
+    MemoryTool,
+    ImageAnalysisTool,
+    DataAnalysisTool,
+    ImageGenTool,
+    FileQATool,
+    WorkspaceScaffoldTool,
+    WorkspaceWriteTool,
+]
