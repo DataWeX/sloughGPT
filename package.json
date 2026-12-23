@@ -26,11 +26,26 @@
     "prepare": "husky"
   },
   "devDependencies": {
+    "@kilocode/cli": "^7.11.2",
     "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
     "prettier": "^3.9.6",
     "turbo": "^2.10.12",
     "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean",
+    "dev:stack": "./scripts/dev-stack.sh",
+    "test:repo-root": "python3 -m pytest tests/test_repo_root_package_json.py -q",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "prepare": "husky",
+    "kilo:setup": "npx kilo debug config"
   },
   "lint-staged": {
     "apps/web/**/*.{ts,tsx}": [
