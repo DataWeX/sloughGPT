@@ -179,6 +179,60 @@ def flow_embeddings() -> Flow:
     )
 
 
+def flow_kanban() -> Flow:
+    def build():
+        return [
+            s_goto("/kanban", verify="Kanban"),
+            s_wait("List"),
+            s_click("3D"),
+            s_any_text(("Loading 3D scene…", "WebGL is not available — staying in DOM view")),
+        ]
+
+    return Flow(
+        "14-kanban",
+        "Manage My Work (Kanban Board)",
+        "/kanban",
+        "### 13. Manage My Work (Kanban Board)",
+        build,
+        features=("### 13. Manage My Work (Kanban Board)",),
+        impl=(
+            "apps/web/app/(app)/kanban/page.tsx",
+            "apps/web/lib/planner-client.ts",
+        ),
+        tests=(
+            "apps/web/app/(app)/kanban/page.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
+def flow_workspace() -> Flow:
+    def build():
+        return [
+            s_goto("/workspace", verify="Workspace"),
+            s_wait("Members, data, usage and settings for your workspace"),
+        ]
+
+    return Flow(
+        "16-workspace",
+        "Workspace & Team",
+        "/workspace",
+        "### Workspace & Team — ux/workspace",
+        build,
+        features=("### Workspace & Team — ux/workspace",),
+        impl=(
+            "apps/web/app/(app)/workspace/page.tsx",
+            "apps/web/components/workspace/WorkspaceTabBar.tsx",
+            "apps/web/components/workspace/workspace-tabs.ts",
+        ),
+        tests=(
+            "apps/web/app/(app)/workspace/page.test.tsx",
+            "apps/web/components/workspace/WorkspaceTabBar.test.tsx",
+        ),
+        owner="web lane",
+    )
+
+
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
@@ -186,6 +240,8 @@ FLOWS: list[Flow] = [
     flow_training(),
     flow_agents_loop(),
     flow_embeddings(),
+    flow_kanban(),
+    flow_workspace(),
 ]
 
 _BY_ID = {f.id: f for f in FLOWS}
