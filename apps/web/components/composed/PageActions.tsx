@@ -11,6 +11,8 @@ interface PageActionsProps {
   secondary?: ReactNode
   /** Additional actions (overflow, far right). */
   trailing?: ReactNode
+  /** Arbitrary children rendered as the primary action area. */
+  children?: ReactNode
   /** Stack vertically on mobile. */
   responsive?: boolean
   className?: string
@@ -34,10 +36,11 @@ export function PageActions({
   primary,
   secondary,
   trailing,
+  children,
   responsive = true,
   className,
 }: PageActionsProps) {
-  if (!primary && !secondary && !trailing) return null
+  if (!primary && !secondary && !trailing && !children) return null
   return (
     <div
       className={cn(
@@ -49,6 +52,7 @@ export function PageActions({
       {secondary && <div className="flex items-center gap-2">{secondary}</div>}
       {primary && <div className="flex items-center gap-2">{primary}</div>}
       {trailing && <div className="flex items-center gap-2 ml-auto">{trailing}</div>}
+      {children && <div className="flex items-center gap-2">{children}</div>}
     </div>
   )
 }

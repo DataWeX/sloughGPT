@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/vite/next-compat/navigation'
 import Link from '@/vite/next-compat/link'
 import { PageContainer } from '@/components/PageContainer'
+import { PageActions } from '@/components/composed/PageActions'
 import { Button, FoldSection, KpiGrid, SectionHeader, StatCard, StatusDot } from '@sloughgpt/strui'
 import { PageSection } from '@/components/composed/PageSection'
 import { datasetController } from '@/lib/controllers'
@@ -187,44 +188,44 @@ export default function TrainingPage() {
       className="items-start"
       loading={checkpoints.loadingJobs && form.allJobs.length === 0}
       headerRight={
-        <div className="flex items-center gap-2">
-          {runningJob && (
-            <StopTrainingButton
-              onStop={async () => {
-                // Phantom optimistic entry: no backend job exists, so broadcast
-                // stop-all (always succeeds) and clear local state instead of 404ing.
-                if (runningJob.id.startsWith('pending-')) {
-                  await trainingJobsController.stopAutoTrain()
-                  form.clearOptimisticJobs()
-                  session.resetTraining()
+        <PageActions
+          secondary={
+            runningJob ? (
+              <StopTrainingButton
+                onStop={async () => {
+                  if (runningJob.id.startsWith('pending-')) {
+                    await trainingJobsController.stopAutoTrain()
+                    form.clearOptimisticJobs()
+                    session.resetTraining()
+                    void checkpoints.fetchJobs()
+                    return
+                  }
+                  try {
+                    await trainingJobsController.stop(runningJob.id)
+                  } catch {
+                    await trainingJobsController.stopAutoTrain()
+                    form.clearOptimisticJobs()
+                    session.resetTraining()
+                  }
                   void checkpoints.fetchJobs()
-                  return
-                }
-                try {
-                  await trainingJobsController.stop(runningJob.id)
-                } catch {
-                  // Job vanished server-side (restart/purge) — still stop-all + reset
-                  // so the UI doesn't stick on "Could not stop training".
-                  await trainingJobsController.stopAutoTrain()
-                  form.clearOptimisticJobs()
-                  session.resetTraining()
-                }
+                }}
+                addToast={addToast}
+              />
+            ) : null
+          }
+          primary={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
                 void checkpoints.fetchJobs()
+                void checkpoints.fetchCheckpoints()
               }}
-              addToast={addToast}
-            />
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              void checkpoints.fetchJobs()
-              void checkpoints.fetchCheckpoints()
-            }}
-          >
-            Refresh
-          </Button>
-        </div>
+            >
+              Refresh
+            </Button>
+          }
+        />
       }
     >
       {/* Hero: live training status — click through to the job's live view */}
