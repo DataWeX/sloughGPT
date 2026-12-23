@@ -399,7 +399,7 @@ class Tool(ABC):
             logger.info(
                 "tool=%s done duration_ms=%s", self.name, result["duration_ms"]
             )
-            result["event"] = complete_event.serialize()
+            result["event"] = asdict(complete_event)
             return result
         except Exception as exc:
             elapsed_ms = (time.monotonic() - start) * 1000
@@ -410,7 +410,7 @@ class Tool(ABC):
                 "error": str(exc),
                 "duration_ms": round(elapsed_ms, 2),
                 "tool": self.name,
-                "event": err_event.serialize(),
+                "event": asdict(err_event),
             }
 
     def specify(self) -> ToolSpec:
@@ -426,22 +426,6 @@ class Tool(ABC):
             version=self.version,
             auth_scope=self.auth_scope,
         )
-
-    def serialize(self) -> dict[str, Any]:
-        """Serialize tool metadata to a plain dict."""
-        return {
-            "name": self.name,
-            "description": self.description,
-            "tool_type": self.tool_type.value,
-            "requires_approval": self.requires_approval,
-            "idempotent": self.idempotent,
-            "version": self.version,
-            "auth_scope": self.auth_scope,
-            "parameters": [
-                {"name": p.name, "type": p.type, "description": p.description, "required": p.required}
-                for p in self.parameters
-            ],
-        }
 
 
 # ── Category base classes ─────────────────────────────────────────────────────
@@ -569,18 +553,6 @@ class ToolEvent:
             duration_ms=duration_ms,
             error=error,
         )
-
-    def serialize(self) -> dict[str, Any]:
-        return {
-            "event_type": self.event_type,
-            "tool_name": self.tool_name,
-            "timestamp": self.timestamp,
-            "duration_ms": self.duration_ms,
-            "input_args": self.input_args,
-            "output": self.output,
-            "error": self.error,
-            "metadata": self.metadata,
-        }
 
     @classmethod
     def parse(cls, data: dict[str, Any]) -> "ToolEvent":
@@ -792,7 +764,7 @@ class ToolRegistry:
             return ToolResult(success=False, output="", error=str(e), duration_ms=elapsed)
 
 
-# ToolModel consolidated into Tool.serialize() below
+# ToolModel removed — use Tool.specify() + asdict() instead
 
 
 _registry: ToolRegistry | None = None
