@@ -7,6 +7,7 @@ import { useSearchParams } from '@/vite/next-compat/navigation'
 import Link from '@/vite/next-compat/link'
 import { PageContainer } from '@/components/PageContainer'
 import { Button, FoldSection, KpiGrid, SectionHeader, StatCard, StatusDot } from '@sloughgpt/strui'
+import { PageSection } from '@/components/composed/PageSection'
 import { datasetController } from '@/lib/controllers'
 import { trainingJobsController } from '@/lib/training-controller'
 import { useTrainingForm } from '@/hooks/useTrainingForm'
@@ -289,7 +290,7 @@ export default function TrainingPage() {
 
       {/* 3-step pipeline */}
       <div id="guided-setup" className="space-y-4 scroll-mt-6">
-        <SectionHeader title="Guided setup" description="Data, configure, train, results." />
+        <PageSection title="Guided setup" description="Data, configure, train, results." spacing="sm">
         <TrainingPipeline
           form={form}
           datasets={datasets}
@@ -302,6 +303,7 @@ export default function TrainingPage() {
           completedSteps={completedSteps}
           onStepComplete={(id) => setCompletedSteps((prev) => new Set(prev).add(id))}
         />
+        </PageSection>
       </div>
 
       {/* Quick train alternative */}
@@ -310,11 +312,9 @@ export default function TrainingPage() {
       </FoldSection>
 
       {/* Live feed + job activity stream */}
-      <SectionHeader
-        title="Live stream"
-        description="Feed arrivals and job activity, as they happen."
-      />
-      <LiveFeedStream />
+      <PageSection title="Live stream" description="Feed arrivals and job activity, as they happen." spacing="md">
+        <LiveFeedStream />
+      </PageSection>
 
       <TestModelDialog
         open={test.testDialogOpen}
