@@ -304,13 +304,13 @@ export default function MultimodalPage() {
   }
 
   const headerRight = (
-    <PageActions
-      primary={
+    <PageActions>
+      <PageActions.Primary>
         <Button variant="outline" size="sm" onClick={fetchAll} disabled={loading}>
           <IconRefresh className="h-4 w-4 mr-1" /> Refresh
         </Button>
-      }
-    />
+      </PageActions.Primary>
+    </PageActions>
   )
 
   useEffect(() => {

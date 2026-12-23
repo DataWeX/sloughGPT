@@ -29,28 +29,26 @@ export default function AgentsPage() {
   const { agents, toolCount, importInputRef, handleImport, handleExport } = wb
 
   const headerRight = (
-    <PageActions
-      secondary={
-        <>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={handleImport}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs"
-            onClick={handleExport}
-            disabled={agents.length === 0}
-          >
-            Export
-          </Button>
-        </>
-      }
-      primary={
+    <PageActions>
+      <PageActions.Secondary>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={handleImport}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-6 text-xs"
+          onClick={handleExport}
+          disabled={agents.length === 0}
+        >
+          Export
+        </Button>
+      </PageActions.Secondary>
+      <PageActions.Primary>
         <Button
           variant="outline"
           size="sm"
@@ -59,8 +57,8 @@ export default function AgentsPage() {
         >
           Import
         </Button>
-      }
-    />
+      </PageActions.Primary>
+    </PageActions>
   )
 
   return (

@@ -38,8 +38,8 @@ export default function DeveloperPage() {
       title="Developer"
       subtitle="Shell, files, VM, voice & API tools"
       headerRight={
-        <PageActions
-          secondary={
+        <PageActions>
+          <PageActions.Secondary>
             <>
               {startupStage && startupStage !== 'ready' && startupStage !== 'background' && (
                 <div className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/[0.06] px-3 py-1.5">
@@ -58,8 +58,8 @@ export default function DeveloperPage() {
                 </div>
               )}
             </>
-          }
-        />
+          </PageActions.Secondary>
+        </PageActions>
       }
     >
       <Tabs value={tab} onValueChange={setTab}>

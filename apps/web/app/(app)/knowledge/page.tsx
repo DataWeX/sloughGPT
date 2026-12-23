@@ -41,7 +41,7 @@ export default function KnowledgePage() {
     <PageContainer
       title="Knowledge"
       subtitle="Manage facts the AI remembers"
-      headerRight={<PageActions><KnowledgeHeaderActions wb={wb} /></PageActions>}
+      headerRight={<PageActions><PageActions.Primary><KnowledgeHeaderActions wb={wb} /></PageActions.Primary></PageActions>}
       toolbar={<KnowledgeToolbar wb={wb} />}
     >
       <ReadMyFilesCard addToast={addToast} onIngested={fetchData} />

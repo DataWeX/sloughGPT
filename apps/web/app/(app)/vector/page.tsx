@@ -113,8 +113,8 @@ export default function VectorPage() {
       title="Vector Store"
       subtitle="Manage embeddings and similarity search"
       headerRight={
-        <PageActions
-          primary={
+        <PageActions>
+          <PageActions.Primary>
             <Button
               size="sm"
               variant="outline"
@@ -125,8 +125,8 @@ export default function VectorPage() {
               <IconRefresh className="h-3 w-3 mr-1" />
               Refresh
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
     >
       <KpiGrid>

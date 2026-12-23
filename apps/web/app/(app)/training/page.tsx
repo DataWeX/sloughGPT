@@ -188,9 +188,9 @@ export default function TrainingPage() {
       className="items-start"
       loading={checkpoints.loadingJobs && form.allJobs.length === 0}
       headerRight={
-        <PageActions
-          secondary={
-            runningJob ? (
+        <PageActions>
+          <PageActions.Secondary>
+            {runningJob && (
               <StopTrainingButton
                 onStop={async () => {
                   if (runningJob.id.startsWith('pending-')) {
@@ -211,9 +211,9 @@ export default function TrainingPage() {
                 }}
                 addToast={addToast}
               />
-            ) : null
-          }
-          primary={
+            )}
+          </PageActions.Secondary>
+          <PageActions.Primary>
             <Button
               size="sm"
               variant="ghost"
@@ -224,8 +224,8 @@ export default function TrainingPage() {
             >
               Refresh
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
     >
       {/* Hero: live training status — click through to the job's live view */}

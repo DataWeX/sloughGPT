@@ -152,13 +152,13 @@ export default function CalendarPage() {
       }
       subtitle={dateLabel}
       headerRight={
-        <PageActions
-          primary={
+        <PageActions>
+          <PageActions.Primary>
             <Button variant="outline" size="sm" onClick={goToToday} className="text-xs">
               Today
             </Button>
-          }
-          secondary={
+          </PageActions.Primary>
+          <PageActions.Secondary>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -193,8 +193,8 @@ export default function CalendarPage() {
                 </svg>
               </Button>
             </div>
-          }
-        />
+          </PageActions.Secondary>
+        </PageActions>
       }
       loading={loading}
       loadingCards={4}

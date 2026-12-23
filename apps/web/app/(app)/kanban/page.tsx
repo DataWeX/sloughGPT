@@ -141,8 +141,8 @@ export default function KanbanPage() {
       error={error}
       onRetry={loadBoard}
       headerRight={
-        <PageActions
-          secondary={
+        <PageActions>
+          <PageActions.Secondary>
             <div
               className="flex items-center rounded-md p-0.5"
               style={{ backgroundColor: 'rgb(var(--muted) / 0.5)' }}
@@ -169,13 +169,13 @@ export default function KanbanPage() {
                 </button>
               ))}
             </div>
-          }
-          primary={
+          </PageActions.Secondary>
+          <PageActions.Primary>
             <Button variant="ghost" size="sm" onClick={loadBoard} aria-label="Refresh board">
               <IconRefresh className="h-4 w-4" />
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
       maxWidth="max-w-7xl"
     >

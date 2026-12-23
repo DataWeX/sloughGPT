@@ -158,13 +158,13 @@ export default function AdaptersPage() {
       title="Adapters"
       subtitle="Per-user LoRA adapter management"
       headerRight={
-        <PageActions
-          primary={
+        <PageActions>
+          <PageActions.Primary>
             <Button size="sm" variant="ghost" onClick={refreshData} aria-label="Refresh">
               <Spinner className="h-4 w-4" />
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
     >
       {aggregateResult && (

@@ -120,8 +120,8 @@ export default function DatasetsPage() {
       title="My Files"
       subtitle="Drop a file to chat with it — PDF, Word, text"
       headerRight={
-        <PageActions
-          secondary={
+        <PageActions>
+          <PageActions.Secondary>
             <Button
               size="sm"
               variant="outline"
@@ -132,14 +132,14 @@ export default function DatasetsPage() {
               <Spinner className="h-3 w-3 mr-1" />
               Refresh
             </Button>
-          }
-          primary={
+          </PageActions.Secondary>
+          <PageActions.Primary>
             <Button size="sm" className="h-7 text-xs" onClick={() => setImportOpen(true)}>
               <IconPlus className="h-3.5 w-3.5 mr-1" />
               Add file
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
       toolbar={
         filtered.length > 0 ? (

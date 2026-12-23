@@ -72,13 +72,13 @@ export default function SoulsPage() {
       title="Souls"
       subtitle={`${souls.length} personalities · ${currentSoul ?? 'none'} active`}
       headerRight={
-        <PageActions
-          primary={
+        <PageActions>
+          <PageActions.Primary>
             <Button size="sm" variant="ghost" onClick={handleRefresh} aria-label="Refresh">
               <IconRefresh className="h-4 w-4" />
             </Button>
-          }
-        />
+          </PageActions.Primary>
+        </PageActions>
       }
     >
       <KpiGrid>

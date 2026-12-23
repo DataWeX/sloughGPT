@@ -474,8 +474,8 @@ export default function SystemHealthPage() {
   }
 
   const headerRight = (
-    <PageActions
-      secondary={
+    <PageActions>
+      <PageActions.Secondary>
         <>
           {lastUpdated && (
             <span className="text-[11px] text-muted-foreground hidden sm:inline font-mono">
@@ -487,8 +487,8 @@ export default function SystemHealthPage() {
             <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} className="scale-75" />
           </div>
         </>
-      }
-      primary={
+      </PageActions.Secondary>
+      <PageActions.Primary>
         <>
           <Button variant="outline" size="sm" onClick={handleExportReport} disabled={!loaded}>
             Export
@@ -502,8 +502,8 @@ export default function SystemHealthPage() {
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
         </>
-      }
-    />
+      </PageActions.Primary>
+    </PageActions>
   )
 
   return (
