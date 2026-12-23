@@ -1,30 +1,30 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { EmptyState } from './EmptyState'
+import { EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateAction } from './EmptyState'
 
 describe('EmptyState', () => {
   it('renders title', () => {
-    render(<EmptyState><EmptyState.Title>No items</EmptyState.Title></EmptyState>)
+    render(<EmptyState><EmptyStateTitle>No items</EmptyStateTitle></EmptyState>)
     expect(screen.getByText('No items')).toBeInTheDocument()
   })
 
   it('renders description', () => {
-    render(<EmptyState><EmptyState.Description>Add your first item</EmptyState.Description></EmptyState>)
+    render(<EmptyState><EmptyStateDescription>Add your first item</EmptyStateDescription></EmptyState>)
     expect(screen.getByText('Add your first item')).toBeInTheDocument()
   })
 
   it('renders action', () => {
-    render(<EmptyState><EmptyState.Action><button>Create</button></EmptyState.Action></EmptyState>)
+    render(<EmptyState><EmptyStateAction><button>Create</button></EmptyStateAction></EmptyState>)
     expect(screen.getByText('Create')).toBeInTheDocument()
   })
 
   it('renders full composition', () => {
     render(
       <EmptyState>
-        <EmptyState.Icon>📭</EmptyState.Icon>
-        <EmptyState.Title>No data</EmptyState.Title>
-        <EmptyState.Description>Import some data to get started</EmptyState.Description>
-        <EmptyState.Action><button>Import</button></EmptyState.Action>
+        <EmptyStateIcon>📭</EmptyStateIcon>
+        <EmptyStateTitle>No data</EmptyStateTitle>
+        <EmptyStateDescription>Import some data to get started</EmptyStateDescription>
+        <EmptyStateAction><button>Import</button></EmptyStateAction>
       </EmptyState>,
     )
     expect(screen.getByText('No data')).toBeInTheDocument()

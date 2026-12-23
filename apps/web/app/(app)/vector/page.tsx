@@ -15,7 +15,7 @@ import {
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { vectorController, type VectorSearchResult } from '@/lib/vector-controller'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
 
@@ -114,7 +114,7 @@ export default function VectorPage() {
       subtitle="Manage embeddings and similarity search"
       headerRight={
         <PageActions>
-          <PageActions.Primary>
+          <PageActionsPrimary>
             <Button
               size="sm"
               variant="outline"
@@ -125,7 +125,7 @@ export default function VectorPage() {
               <IconRefresh className="h-3 w-3 mr-1" />
               Refresh
             </Button>
-          </PageActions.Primary>
+          </PageActionsPrimary>
         </PageActions>
       }
     >

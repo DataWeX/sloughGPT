@@ -1,20 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { PageToolbar } from './PageToolbar'
+import { PageToolbar, PageToolbarSearch, PageToolbarFilters, PageToolbarActions } from './PageToolbar'
 
 describe('PageToolbar', () => {
   it('renders search', () => {
-    render(<PageToolbar><PageToolbar.Search><input placeholder="Search..." /></PageToolbar.Search></PageToolbar>)
+    render(<PageToolbar><PageToolbarSearch><input placeholder="Search..." /></PageToolbarSearch></PageToolbar>)
     expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument()
   })
 
   it('renders filters', () => {
-    render(<PageToolbar><PageToolbar.Filters><button>Filter</button></PageToolbar.Filters></PageToolbar>)
+    render(<PageToolbar><PageToolbarFilters><button>Filter</button></PageToolbarFilters></PageToolbar>)
     expect(screen.getByText('Filter')).toBeInTheDocument()
   })
 
   it('renders actions', () => {
-    render(<PageToolbar><PageToolbar.Actions><button>Delete</button></PageToolbar.Actions></PageToolbar>)
+    render(<PageToolbar><PageToolbarActions><button>Delete</button></PageToolbarActions></PageToolbar>)
     expect(screen.getByText('Delete')).toBeInTheDocument()
   })
 

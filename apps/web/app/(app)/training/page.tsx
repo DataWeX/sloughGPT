@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/vite/next-compat/navigation'
 import Link from '@/vite/next-compat/link'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, FoldSection, KpiGrid, SectionHeader, StatCard, StatusDot } from '@sloughgpt/strui'
 import { PageSection } from '@/components/composed/PageSection'
 import { datasetController } from '@/lib/controllers'
@@ -189,7 +189,7 @@ export default function TrainingPage() {
       loading={checkpoints.loadingJobs && form.allJobs.length === 0}
       headerRight={
         <PageActions>
-          <PageActions.Secondary>
+          <PageActionsSecondary>
             {runningJob && (
               <StopTrainingButton
                 onStop={async () => {
@@ -212,8 +212,8 @@ export default function TrainingPage() {
                 addToast={addToast}
               />
             )}
-          </PageActions.Secondary>
-          <PageActions.Primary>
+          </PageActionsSecondary>
+          <PageActionsPrimary>
             <Button
               size="sm"
               variant="ghost"
@@ -224,7 +224,7 @@ export default function TrainingPage() {
             >
               Refresh
             </Button>
-          </PageActions.Primary>
+          </PageActionsPrimary>
         </PageActions>
       }
     >

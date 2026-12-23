@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Card, CardContent, FoldSection } from '@sloughgpt/strui'
 import { Button, Switch } from '@sloughgpt/strui'
 import { Skeleton } from '@sloughgpt/strui'
@@ -475,7 +475,7 @@ export default function SystemHealthPage() {
 
   const headerRight = (
     <PageActions>
-      <PageActions.Secondary>
+      <PageActionsSecondary>
         <>
           {lastUpdated && (
             <span className="text-[11px] text-muted-foreground hidden sm:inline font-mono">
@@ -487,8 +487,8 @@ export default function SystemHealthPage() {
             <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} className="scale-75" />
           </div>
         </>
-      </PageActions.Secondary>
-      <PageActions.Primary>
+      </PageActionsSecondary>
+      <PageActionsPrimary>
         <>
           <Button variant="outline" size="sm" onClick={handleExportReport} disabled={!loaded}>
             Export
@@ -502,7 +502,7 @@ export default function SystemHealthPage() {
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
         </>
-      </PageActions.Primary>
+      </PageActionsPrimary>
     </PageActions>
   )
 

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
  */
 import { useSearchParams } from '@/vite/next-compat/navigation'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { FoldSection } from '@sloughgpt/strui'
 import { MemoryCard } from '@/components/knowledge/MemoryCard'
 import { ReadMyFilesCard } from '@/components/knowledge/ReadMyFilesCard'
@@ -41,7 +41,7 @@ export default function KnowledgePage() {
     <PageContainer
       title="Knowledge"
       subtitle="Manage facts the AI remembers"
-      headerRight={<PageActions><PageActions.Primary><KnowledgeHeaderActions wb={wb} /></PageActions.Primary></PageActions>}
+      headerRight={<PageActions><PageActionsPrimary><KnowledgeHeaderActions wb={wb} /></PageActionsPrimary></PageActions>}
       toolbar={<KnowledgeToolbar wb={wb} />}
     >
       <ReadMyFilesCard addToast={addToast} onIngested={fetchData} />

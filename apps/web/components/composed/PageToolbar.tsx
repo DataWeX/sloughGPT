@@ -4,33 +4,29 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@sloughgpt/strui'
 
-/* ── Compound sub-components ─────────────────────────────── */
-
-interface SlotProps {
+export interface PageToolbarSlotProps {
   children: ReactNode
   className?: string
 }
 
-function Search({ children, className }: SlotProps) {
+export function PageToolbarSearch({ children, className }: PageToolbarSlotProps) {
   return <div className={cn('flex-1 min-w-0 max-w-xs', className)}>{children}</div>
 }
 
-function Filters({ children, className }: SlotProps) {
+export function PageToolbarFilters({ children, className }: PageToolbarSlotProps) {
   return <div className={cn('flex items-center gap-2 flex-wrap', className)}>{children}</div>
 }
 
-function Actions({ children, className }: SlotProps) {
+export function PageToolbarActions({ children, className }: PageToolbarSlotProps) {
   return <div className={cn('flex items-center gap-2 ml-auto', className)}>{children}</div>
 }
 
-/* ── Root ───────────────────────────────────────────────────── */
-
-interface PageToolbarProps {
+export interface PageToolbarProps {
   children?: ReactNode
   className?: string
 }
 
-function PageToolbarRoot({ children, className }: PageToolbarProps) {
+export function PageToolbar({ children, className }: PageToolbarProps) {
   if (!children) return null
   return (
     <div className={cn('flex items-center gap-3 flex-wrap', className)}>
@@ -38,9 +34,3 @@ function PageToolbarRoot({ children, className }: PageToolbarProps) {
     </div>
   )
 }
-
-export const PageToolbar = Object.assign(PageToolbarRoot, {
-  Search,
-  Filters,
-  Actions,
-})

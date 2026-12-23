@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
  * signature while the page never has to keep five prop lists in sync.
  */
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, KpiGrid, StatCard } from '@sloughgpt/strui'
 import { useAgentsWorkbench } from './useAgentsWorkbench'
 import { AVAILABLE_TOOLS } from './agents-constants'
@@ -30,7 +30,7 @@ export default function AgentsPage() {
 
   const headerRight = (
     <PageActions>
-      <PageActions.Secondary>
+      <PageActionsSecondary>
         <input
           ref={importInputRef}
           type="file"
@@ -47,8 +47,8 @@ export default function AgentsPage() {
         >
           Export
         </Button>
-      </PageActions.Secondary>
-      <PageActions.Primary>
+      </PageActionsSecondary>
+      <PageActionsPrimary>
         <Button
           variant="outline"
           size="sm"
@@ -57,7 +57,7 @@ export default function AgentsPage() {
         >
           Import
         </Button>
-      </PageActions.Primary>
+      </PageActionsPrimary>
     </PageActions>
   )
 

@@ -22,7 +22,7 @@ import {
 } from '@sloughgpt/strui'
 import { IconTrash } from '@sloughgpt/strui'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   userAdaptersController,
   type UserAdapterInfo,
@@ -159,11 +159,11 @@ export default function AdaptersPage() {
       subtitle="Per-user LoRA adapter management"
       headerRight={
         <PageActions>
-          <PageActions.Primary>
+          <PageActionsPrimary>
             <Button size="sm" variant="ghost" onClick={refreshData} aria-label="Refresh">
               <Spinner className="h-4 w-4" />
             </Button>
-          </PageActions.Primary>
+          </PageActionsPrimary>
         </PageActions>
       }
     >

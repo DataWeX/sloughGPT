@@ -1,29 +1,29 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { PageActions } from './PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from './PageActions'
 
 describe('PageActions', () => {
   it('renders primary action', () => {
-    render(<PageActions><PageActions.Primary><button>Create</button></PageActions.Primary></PageActions>)
+    render(<PageActions><PageActionsPrimary><button>Create</button></PageActionsPrimary></PageActions>)
     expect(screen.getByText('Create')).toBeInTheDocument()
   })
 
   it('renders secondary actions', () => {
-    render(<PageActions><PageActions.Secondary><button>Import</button></PageActions.Secondary></PageActions>)
+    render(<PageActions><PageActionsSecondary><button>Import</button></PageActionsSecondary></PageActions>)
     expect(screen.getByText('Import')).toBeInTheDocument()
   })
 
   it('renders trailing actions', () => {
-    render(<PageActions><PageActions.Trailing><button>More</button></PageActions.Trailing></PageActions>)
+    render(<PageActions><PageActionsTrailing><button>More</button></PageActionsTrailing></PageActions>)
     expect(screen.getByText('More')).toBeInTheDocument()
   })
 
   it('renders all action slots', () => {
     render(
       <PageActions>
-        <PageActions.Primary><button>Save</button></PageActions.Primary>
-        <PageActions.Secondary><button>Cancel</button></PageActions.Secondary>
-        <PageActions.Trailing><button>Delete</button></PageActions.Trailing>
+        <PageActionsPrimary><button>Save</button></PageActionsPrimary>
+        <PageActionsSecondary><button>Cancel</button></PageActionsSecondary>
+        <PageActionsTrailing><button>Delete</button></PageActionsTrailing>
       </PageActions>,
     )
     expect(screen.getByText('Save')).toBeInTheDocument()

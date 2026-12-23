@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Card, CardContent, Button, Badge } from '@sloughgpt/strui'
 import { cn } from '@sloughgpt/strui'
 import { addGlobalError } from '@/lib/error-store'
@@ -153,12 +153,12 @@ export default function CalendarPage() {
       subtitle={dateLabel}
       headerRight={
         <PageActions>
-          <PageActions.Primary>
+          <PageActionsPrimary>
             <Button variant="outline" size="sm" onClick={goToToday} className="text-xs">
               Today
             </Button>
-          </PageActions.Primary>
-          <PageActions.Secondary>
+          </PageActionsPrimary>
+          <PageActionsSecondary>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -193,7 +193,7 @@ export default function CalendarPage() {
                 </svg>
               </Button>
             </div>
-          </PageActions.Secondary>
+          </PageActionsSecondary>
         </PageActions>
       }
       loading={loading}

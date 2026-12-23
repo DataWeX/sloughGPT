@@ -5,7 +5,7 @@
 
 import { memo, useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, IconRefresh } from '@sloughgpt/strui'
 import { fetchBoard, transitionCard, type TransitionResult } from '@/lib/planner-client'
 import type { Board, Card, Column } from '@/components/planner/types'
@@ -142,7 +142,7 @@ export default function KanbanPage() {
       onRetry={loadBoard}
       headerRight={
         <PageActions>
-          <PageActions.Secondary>
+          <PageActionsSecondary>
             <div
               className="flex items-center rounded-md p-0.5"
               style={{ backgroundColor: 'rgb(var(--muted) / 0.5)' }}
@@ -169,12 +169,12 @@ export default function KanbanPage() {
                 </button>
               ))}
             </div>
-          </PageActions.Secondary>
-          <PageActions.Primary>
+          </PageActionsSecondary>
+          <PageActionsPrimary>
             <Button variant="ghost" size="sm" onClick={loadBoard} aria-label="Refresh board">
               <IconRefresh className="h-4 w-4" />
             </Button>
-          </PageActions.Primary>
+          </PageActionsPrimary>
         </PageActions>
       }
       maxWidth="max-w-7xl"

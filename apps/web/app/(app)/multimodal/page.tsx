@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
 import { multimodalController } from '@/lib/controllers'
@@ -305,11 +305,11 @@ export default function MultimodalPage() {
 
   const headerRight = (
     <PageActions>
-      <PageActions.Primary>
+      <PageActionsPrimary>
         <Button variant="outline" size="sm" onClick={fetchAll} disabled={loading}>
           <IconRefresh className="h-4 w-4 mr-1" /> Refresh
         </Button>
-      </PageActions.Primary>
+      </PageActionsPrimary>
     </PageActions>
   )
 

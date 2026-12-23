@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
  */
 import { useState } from 'react'
 import { PageContainer } from '@/components/PageContainer'
-import { PageActions } from '@/components/composed/PageActions'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Tabs, TabsList, TabsTrigger, TabsContent, StatusDot } from '@sloughgpt/strui'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
 import { useLiveStatus } from '@/hooks/useLiveStatus'
@@ -39,7 +39,7 @@ export default function DeveloperPage() {
       subtitle="Shell, files, VM, voice & API tools"
       headerRight={
         <PageActions>
-          <PageActions.Secondary>
+          <PageActionsSecondary>
             <>
               {startupStage && startupStage !== 'ready' && startupStage !== 'background' && (
                 <div className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/[0.06] px-3 py-1.5">
@@ -58,7 +58,7 @@ export default function DeveloperPage() {
                 </div>
               )}
             </>
-          </PageActions.Secondary>
+          </PageActionsSecondary>
         </PageActions>
       }
     >
