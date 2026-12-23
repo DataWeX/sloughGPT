@@ -4,7 +4,12 @@ Computer-Use Agent — navigates the sloughGPT web UI via Playwright.
 Provides a high-level API for browser automation with built-in DevTools
 monitoring: captures console logs, network requests, performance metrics,
 and error events during navigation, plus per-step tracking and an
-analytics report (the DevTools follower behavior is built in by default).
+analytics report.
+
+The agent is composable: pass any object with browser methods as
+``backend=`` (a test mock, a ReAct framework's driver, …) and the agent
+calls its methods directly.  When omitted, an internal Playwright backend
+is used.
 
 Usage:
     from domain.agents._internal.computer_use import ComputerUseAgent
@@ -16,7 +21,7 @@ Usage:
         await agent.wait_for_text("Training complete")
         report = agent.devtools_report()
 
-    # Step-tracked actions (follow behavior built in by default)
+    # Step-tracked actions (DevTools follower behavior built in by default)
     async with ComputerUseAgent() as agent:
         await agent.navigate_step("/training")
         await agent.click_step("Train")
@@ -45,6 +50,11 @@ from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("slo.agents.computer_use")
+
+
+# =====================================================================
+# Data shapes
+# =====================================================================
 
 
 @dataclass
@@ -218,6 +228,11 @@ class FollowerReport:
         return json.dumps(data, indent=2)
 
 
+# =====================================================================
+# Default Playwright backend (internal, not part of the public seam)
+# =====================================================================
+
+
 class _PlaywrightBackend:
     """Default Playwright backend. Internal — not part of the public seam."""
 
@@ -319,7 +334,8 @@ class _PlaywrightBackend:
             )
         except Exception as exc:
             return NavigationResult(
-                url=url, status=0, body_length=0, duration_s=time.time() - t0, errors=[str(exc)]
+                url=url, status=0, body_length=0, duration_s=time.time() - t0,
+                errors=[str(exc)],
             )
 
     async def click(self, target: str, kind: str = "button", timeout: int = 5000) -> ClickResult:
@@ -385,6 +401,11 @@ class _PlaywrightBackend:
         self._console_messages.clear()
         self._network_requests.clear()
         self._errors.clear()
+
+
+# =====================================================================
+# ComputerUseAgent — DevTools built in by default
+# =====================================================================
 
 
 class ComputerUseAgent:
@@ -990,7 +1011,7 @@ class ComputerUseAgent:
         self._network_snapshot_idx = 0
         self.clear_logs()
 
-    # ── Framework-agnostic seam ────────────────────────────────
+    # ── Framework-agnostic seam ─────────────────────────────────
 
     def observe(self) -> dict[str, Any]:
         """Return current page state as a plain dict (observe step)."""
@@ -1037,7 +1058,17 @@ class ComputerUseAgent:
             return {"ok": False, "result": {"error": f"unknown action type: {action_type!r}"}}
 
         try:
-            result = asyncio.run(_run())
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None and loop.is_running():
+                # Called from within a running event loop (e.g. ReAct framework
+                # calling act() from sync code).  Run on the loop and block.
+                future = asyncio.run_coroutine_threadsafe(_run(), loop)
+                result = future.result(timeout=30)
+            else:
+                result = asyncio.run(_run())
         except Exception as exc:
             result = {"ok": False, "result": {"error": str(exc)}}
 
@@ -1049,6 +1080,22 @@ class ComputerUseAgent:
         return result
 
 
-# DevToolsFollower is an alias for backward compatibility — the follower
-# behavior is built into ComputerUseAgent by default now.
+# DevToolsFollower is an alias — DevTools follower behavior is built into
+# ComputerUseAgent by default.  Kept for backward compatibility.
 DevToolsFollower = ComputerUseAgent
+
+__all__ = [
+    "ComputerUseAgent",
+    "DevToolsFollower",
+    "DevToolsEntry",
+    "NavigationResult",
+    "ClickResult",
+    "FillResult",
+    "DevToolsReport",
+    "StepRecord",
+    "NetworkAnalytics",
+    "ConsoleAnalytics",
+    "StepPerformance",
+    "FollowerReport",
+    "_PlaywrightBackend",
+]
