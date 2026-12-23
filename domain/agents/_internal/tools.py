@@ -25,9 +25,6 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any
 
-from domain.agents._internal.tool_base import Tool
-from domain.agents._internal.tools_oop import ALL_TOOLS as _OOP_TOOLS
-
 logger = logging.getLogger("slo.tools")
 
 
@@ -125,12 +122,9 @@ class ToolRegistry:
             self._register_defaults()
 
     def _register_defaults(self) -> None:
-        # Use OOP tool instances from tools_oop.py
-        from domain.agents._internal.tools_oop import ALL_TOOLS
-
-        for tool in ALL_TOOLS:
-            self.register(tool.to_spec())
-
+        self.register(
+            ToolSpec(
+                name="calculator",
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
         logger.info("Registered tool: %s", spec.name, extra={"tag": "MODEL"})
