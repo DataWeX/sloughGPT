@@ -11,24 +11,26 @@ import {
   KpiGrid,
   Section,
 } from '@sloughgpt/strui'
-import { PageSection } from '@/components/composed/PageSection'
 
 export default function CardLayoutExample() {
   return (
     <div className="space-y-6">
-      <PageSection
+      <Section
         title="Overview"
         description="Key metrics"
-        action={<Button variant="ghost">View all</Button>}
+        action={<Button variant="ghost" size="sm">View all</Button>}
       >
         <KpiGrid>
           <StatCard label="Active jobs" value={42} trend={{ value: 12, positive: true }} />
           <StatCard label="Failures" value={3} trend={{ value: 3, positive: false, label: 'down' }} variant="metric" />
           <StatCard label="Success rate" value="98%" />
         </KpiGrid>
-      </PageSection>
+      </Section>
 
-      <PageSection title="Recent runs" action={<Button>View all</Button>}>
+      <Section
+        title="Recent runs"
+        action={<Button variant="ghost" size="sm">View all</Button>}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="flex items-center justify-between">
@@ -58,7 +60,7 @@ export default function CardLayoutExample() {
             </CardFooter>
           </Card>
         </div>
-      </PageSection>
+      </Section>
     </div>
   )
 }

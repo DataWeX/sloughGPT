@@ -3,32 +3,40 @@
 import type { ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'
-import { SectionHeader } from '../composed/section-header'
+
+export interface SectionSlotProps {
+  children: ReactNode
+  className?: string
+}
+
+export function SectionTitle({ children, className }: SectionSlotProps) {
+  return <h2 className={cn('text-lg font-semibold tracking-tight text-foreground', className)}>{children}</h2>
+}
+
+export function SectionDescription({ children, className }: SectionSlotProps) {
+  return <p className={cn('text-xs text-muted-foreground mt-0.5', className)}>{children}</p>
+}
+
+export function SectionBody({ children, className }: SectionSlotProps) {
+  return <div className={cn('mt-4', className)}>{children}</div>
+}
+
+export function SectionFooter({ children, className }: SectionSlotProps) {
+  return <div className={cn('mt-3 pt-3 border-t border-border/40', className)}>{children}</div>
+}
 
 export interface SectionProps {
-  /** Section title. */
   title?: string
-  /** Optional description below the title. */
   description?: string
-  /** Optional action cluster (buttons, menus). */
   action?: ReactNode
-  /** Section content. */
   children?: ReactNode
-  /** Spacing between sections. */
   spacing?: 'sm' | 'md' | 'lg'
-  /** Render the body as a bordered, divided list. */
   bordered?: boolean
   className?: string
-  /** Test ID. */
   testId?: string
 }
 
-const spacingClasses = {
-  sm: 'mt-4',
-  md: 'mt-6',
-  lg: 'mt-8',
-}
-
+const spacingClasses = { sm: 'mt-4', md: 'mt-6', lg: 'mt-8' }
 const listBodyClassName = 'overflow-hidden border border-border rounded-lg divide-y divide-border'
 
 /**
@@ -53,9 +61,15 @@ export function Section({
   return (
     <section className={cn(spacingClasses[spacing], className)} data-testid={testId}>
       {title || description || action ? (
-        <SectionHeader title={title} description={description} action={action} border={!bordered} />
+        <div className={cn('flex items-center justify-between gap-2', bordered ? 'mb-3' : 'mb-4')}>
+          <div className="min-w-0">
+            {title && <SectionTitle>{title}</SectionTitle>}
+            {description && <SectionDescription>{description}</SectionDescription>}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
       ) : null}
-      {children && <div className={cn('mt-4', bordered && listBodyClassName)}>{children}</div>}
+      {children && <SectionBody className={bordered ? listBodyClassName : undefined}>{children}</SectionBody>}
     </section>
   )
 }
