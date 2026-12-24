@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -481,7 +482,12 @@ class TaskQueue:
             "tasks": [t.to_dict() for t in self._tasks.values()],
             "pending": self._pending,
         }
-        path.write_text(json.dumps(data, indent=2))
+        # Atomic replace: write a temp sibling, then rename over the target so a
+        # crash mid-write cannot leave a truncated state file.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}")
+        tmp.write_text(json.dumps(data, indent=2))
+        os.replace(tmp, path)
         return path
 
     @classmethod
@@ -493,6 +499,16 @@ class TaskQueue:
             task = Task.from_dict(td)
             q._tasks[task.id] = task
         q._pending = data.get("pending", [])
+        # Re-derive order from the live tasks rather than trusting file order.
+        q._sort_pending()
+        # In-flight tasks were not persisted; requeue them so a crash cannot
+        # silently drop work.
+        for task in q._tasks.values():
+            if task.status == TaskStatus.RUNNING:
+                task.status = TaskStatus.PENDING
+                task.started_at = None
+                q._pending.append(task.id)
+        q._sort_pending()
         return q
 
     def _sort_pending(self) -> None:
