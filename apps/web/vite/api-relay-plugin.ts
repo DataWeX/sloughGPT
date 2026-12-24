@@ -116,14 +116,43 @@ export function classify(req: ClassifyRequest, ctx: ClassifyContext): RelayDecis
   return wantsDocument(req) ? 'vite' : 'relay'
 }
 
+function originProto(origin: string | undefined): string | undefined {
+  if (!origin) return undefined
+  try {
+    return new URL(origin).protocol.replace(':', '')
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Headers for the upstream call. The TCP target is `target`, but the Host
+ * header stays the client's: the backend uses Host+Origin for same-origin
+ * checks (origin_guard) and absolute URLs. Overwriting Host with the upstream
+ * host would make a public-origin browser request look cross-origin and get
+ * 403 E_BAD_ORIGIN on POST/PUT/PATCH/DELETE, while reads still worked.
+ */
+export function buildUpstreamHeaders(
+  req: { headers: Record<string, string | string[] | undefined> },
+  target: string,
+): Record<string, string | string[] | undefined> {
+  const url = new URL(target)
+  const clientHost = header(req, 'host') ?? url.host
+  const headers: Record<string, string | string[] | undefined> = {
+    ...req.headers,
+    host: clientHost,
+    'x-forwarded-host': header(req, 'x-forwarded-host') ?? clientHost,
+  }
+  const proto = header(req, 'x-forwarded-proto') ?? originProto(header(req, 'origin'))
+  if (proto) headers['x-forwarded-proto'] = proto
+  for (const h of HOP_BY_HOP) delete headers[h]
+  return headers
+}
+
 /** Byte-relay one request to `target` — streaming, unbuffered, untimed. */
 function relay(target: string, req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(target)
-  const headers: Record<string, string | string[] | undefined> = {
-    ...req.headers,
-    host: url.host,
-  }
-  for (const h of HOP_BY_HOP) delete headers[h]
+  const headers = buildUpstreamHeaders(req, target)
 
   const upstream = http.request(
     {

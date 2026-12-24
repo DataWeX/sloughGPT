@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { classify } from './api-relay-plugin'
+import { buildUpstreamHeaders, classify } from './api-relay-plugin'
 
 // Gateway kind-rule parity (card 20261123_135845): the SPA and the Python
 // API own the same top-level names (/chat, /models, /training), so *path*
@@ -19,6 +19,36 @@ const ctx = { root: webRoot, publicDir }
 function req(method: string, url: string, headers: Record<string, string> = {}) {
   return { method, url, headers }
 }
+
+describe('api-relay-plugin upstream headers', () => {
+  it('preserves the client Host and adds forwarded headers (origin guard)', () => {
+    const h = buildUpstreamHeaders(
+      {
+        headers: {
+          host: 'four-feet-jam-h2h5.loca.lt',
+          origin: 'https://four-feet-jam-h2h5.loca.lt',
+          accept: '*/*',
+          connection: 'keep-alive',
+        },
+      },
+      'http://127.0.0.1:8000',
+    )
+    expect(h.host).toBe('four-feet-jam-h2h5.loca.lt')
+    expect(h['x-forwarded-host']).toBe('four-feet-jam-h2h5.loca.lt')
+    expect(h['x-forwarded-proto']).toBe('https')
+    expect(h.connection).toBeUndefined()
+  })
+
+  it('falls back to the upstream host when the client sends none', () => {
+    const h = buildUpstreamHeaders(
+      { headers: { origin: 'http://localhost:5173' } },
+      'http://127.0.0.1:8000',
+    )
+    expect(h.host).toBe('127.0.0.1:8000')
+    expect(h['x-forwarded-host']).toBe('127.0.0.1:8000')
+    expect(h['x-forwarded-proto']).toBe('http')
+  })
+})
 
 describe('api-relay-plugin classify', () => {
   it('vite owns real files under root and publicDir (module + asset)', () => {
