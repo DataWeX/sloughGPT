@@ -26,7 +26,7 @@ Environment variables:
     SLO_LOG_LEVEL   — root log level (default: INFO)
     SLO_LOG_FORMAT  — console format: "human" (colored terminal), "json"
                       (legacy structured), "slo" (slo.log v1 typed schema),
-                      or "syslog" (systemd-style, no hostname) (default: human).
+                      or "syslog" (systemd-style, no hostname) (default: json).
                       File logs are always systemd-style syslog lines.
     SLO_LOG_DIR     — directory for log files (default: logs/ relative to repo root)
     SLO_LOG_NO_FILE — set to "1" to disable file logging
@@ -1133,7 +1133,7 @@ def setup_logging(
     Args:
         level:            Log level (default: SLO_LOG_LEVEL env or "INFO")
         format:           Console format: "human", "json", "slo" or "syslog"
-                          (default: SLO_LOG_FORMAT env or "human").
+                          (default: SLO_LOG_FORMAT env or "json").
                           File logs are always systemd-style syslog lines.
         log_dir:          Directory for log files (default: SLO_LOG_DIR env or "logs/")
         enable_file:      Enable file logging (default: SLO_LOG_NO_FILE != "1")
@@ -1147,7 +1147,7 @@ def setup_logging(
     # Resolve config from env / args
     level_name = (level or os.environ.get("SLO_LOG_LEVEL", "INFO")).upper()
     log_level = getattr(logging, level_name, logging.INFO)
-    fmt = (format or os.environ.get("SLO_LOG_FORMAT", "human")).lower()
+    fmt = (format or os.environ.get("SLO_LOG_FORMAT", "json")).lower()
     no_file = os.environ.get("SLO_LOG_NO_FILE", "").strip() == "1"
     use_file = enable_file if enable_file is not None else not no_file
 
