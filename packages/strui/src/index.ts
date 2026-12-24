@@ -185,7 +185,6 @@ export { Divider } from './components/ui/divider'
 export { Descriptions, DescriptionsItem, DescriptionsLabel, DescriptionsContent, type DescriptionsProps, type DescriptionsSlotProps } from './components/ui/descriptions'
 export { CardDeck, type CardDeckProps } from './components/ui/card-deck'
 export { Pagination } from './components/ui/pagination'
-export { SearchField } from './components/ui/search-field'
 export { EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateAction, type EmptyStateProps, type EmptyStateSlotProps } from './components/ui/empty-state'
 export { Form, Field, FormDescription, FormError, FormActions, type FormProps, type FormSlotProps } from './components/ui/form'
 

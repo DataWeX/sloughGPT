@@ -86,7 +86,6 @@ export const FEATURE_VERSIONS: Record<string, FeatureVersion> = {
       'Divider',
       'CardDeck',
       'Pagination',
-      'SearchField',
       'EmptyState',
       'Chip',
       'Chips',
