@@ -5,7 +5,9 @@ capacity rejection, no-op complete/fail for unknown ids, atomic persistence, and
 requeue of in-flight tasks on load.
 """
 
+import json
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -265,6 +267,40 @@ def test_concurrent_saves_no_temp_collision(tmp_queue):
     data = json.loads((tmp_queue / "acceptance.tasks.json").read_text())
     assert data["version"] == 1
     assert len(data["tasks"]) == 4
+
+
+def test_drainer_prevents_strand_with_small_queue(tmp_queue):
+    # Small max_queue + more workers than capacity exercises the drainer:
+    # overflowed tasks must still all complete (no stranded _pending).
+    q = TaskQueue(name="drain", storage_dir=tmp_queue, retention_limit=None)
+    q.register_handler("work", lambda task: "ok")
+    q.start_workers(num_workers=4, max_queue=4)
+    try:
+        ids = [q.submit(Task(name="work")).id for _ in range(200)]
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if all(q.get_task(i).status in (TaskStatus.COMPLETED, TaskStatus.FAILED) for i in ids):
+                break
+            time.sleep(0.02)
+        statuses = [q.get_task(i).status for i in ids]
+        assert all(s == TaskStatus.COMPLETED for s in statuses), [
+            q.get_task(i).status for i in ids if q.get_task(i).status != TaskStatus.COMPLETED
+        ][:5]
+        assert len(q._pending) == 0
+    finally:
+        q.stop_workers(timeout=10)
+
+
+def test_flush_now_captures_in_memory(tmp_queue):
+    # Debounced persistence: submit without waiting for the flusher, then
+    # flush_now() must capture every in-memory task.
+    q = TaskQueue(name="flush", storage_dir=tmp_queue)
+    for i in range(50):
+        q.submit(Task(name=f"t{i}"))
+    q.flush_now()
+    data = json.loads((tmp_queue / "flush.tasks.json").read_text())
+    assert len(data["tasks"]) == 50
+    assert data["version"] == 1
 
 
 class TestTaskQueueStatus:

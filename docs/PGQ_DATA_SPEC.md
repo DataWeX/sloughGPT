@@ -57,7 +57,9 @@ Define a single, versioned data model for queued work and engine configuration s
 
 `name: str`, `_storage_dir: Path | None`, `_max_size: int` (default 10000), `_retention_limit: int | None` (caps `_completed`; `None` = no cap), `_tasks: dict[str, Task]`, `_pending: list[str]`, `_running: dict[str, Task]`, `_completed: list[str]`, `_handlers: dict[str, Callable]`, `_paused: bool`, `_callbacks: list[Callable]`, `_worker_queue: Any | None` (optional `ProducerConsumerQueue[Task]`), `_num_workers: int`.
 
-**Worker pool (optional):** `start_workers(num_workers, max_queue)` starts `ProducerConsumerQueue[Task]` consumers with handler `_execute_task`; tasks submitted after start are dispatched automatically. `_execute_task` removes the id from `_pending`, marks `RUNNING`, looks up the handler by `task.name`, and completes/fails (no handler → `fail`). When the worker queue is full (`put` returns false) the task still lands in `_pending` for manual dispatch, and `_pending` is sorted on every `submit` so order is derived, not trusted.
+**Worker pool (optional):** `start_workers(num_workers, max_queue)` starts `ProducerConsumerQueue[Task]` consumers with handler `_execute_task`; `_pending` is the single source of truth and a background drainer moves `_pending` → worker queue (non-blocking `put_nowait`, peeks under a short lock, pops only on successful put) so overflowed tasks are never stranded. `_execute_task` transitions state under the lock and runs the handler OUTSIDE the lock so CPU-bound work doesn't serialize the pool. `stop_workers` drains, joins the drainer, and flushes. When no workers are running, tasks wait in `_pending` for manual `next()`.
+
+**Persistence (debounced):** canonical state (`_tasks`/`_pending`/`_completed`) lives in memory; `_persist()` only marks `_dirty` and (re)starts a background flusher that writes every `SLO_PGQ_FLUSH_INTERVAL` (default 2s) via `_write_snapshot` → `_atomic_write` (temp + `os.replace`, unique tmp per write). Explicit `save()` and `flush_now()` are synchronous durability points; `stop_workers` flushes final state. Because `_persist` no longer writes on every mutation, a per-submit disk I/O storm is avoided under load.
 
 ### 3.4 `EngineConfig`
 
@@ -117,6 +119,8 @@ Residual risk (accepted, no config): `_completed` list still holds ids only, so 
 - Version test: saved payload carries `version == 1`; loading a payload missing `version` (legacy) still works.
 - Worker test: `start_workers` → submit → task completes via handler with the right result; missing handler with `max_retries=0` → `FAILED`; worker-queue backpressure preserves all submitted tasks and respects `total`.
 - Concurrency test: concurrent `save()` calls on the same queue do not raise `os.replace`/ENOENT on temp files (unique tmp per write).
+- Drainer/starvation test: with `num_workers >= 4` and `max_queue` small, overflowed tasks in `_pending` are all dispatched and complete (no stranded tasks, no worker starvation).
+- Debounced persistence test: after many `submit`s, the on-disk file may lag (dirty) but `save()`/`flush_now()` capture all in-memory tasks; a flusher thread eventually writes.
 
 ## 8. Implementation notes for the next engineer
 

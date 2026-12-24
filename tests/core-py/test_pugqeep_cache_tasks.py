@@ -724,7 +724,12 @@ class TestTaskQueue:
         q = TaskQueue("q", storage_dir=tmp_path)
         t = Task(name="t")
         q.submit(t)
+        # Persistence is debounced: the mutation marks dirty; flush_now is the
+        # explicit durability point that writes the file.
+        q.flush_now()
         assert (tmp_path / "q.tasks.json").exists()
+        data = json.loads((tmp_path / "q.tasks.json").read_text())
+        assert [x["id"] for x in data["tasks"]] == [t.id]
 
     def test_fail_with_storage_persists(self, tmp_path):
         q = TaskQueue("q", storage_dir=tmp_path)
@@ -732,6 +737,7 @@ class TestTaskQueue:
         q.submit(t)
         q.next()
         q.fail(t.id, "err")
+        q.flush_now()  # explicit durability point (persistence is debounced)
         assert (tmp_path / "q.tasks.json").exists()
 
     def test_cancel_with_storage_persists(self, tmp_path):
@@ -739,6 +745,7 @@ class TestTaskQueue:
         t = Task(name="t")
         q.submit(t)
         q.cancel(t.id)
+        q.flush_now()
         assert (tmp_path / "q.tasks.json").exists()
 
     def test_clear_completed_with_storage_persists(self, tmp_path):
@@ -748,6 +755,7 @@ class TestTaskQueue:
         q.next()
         q.complete(t.id)
         q.clear_completed()
+        q.flush_now()
         assert (tmp_path / "q.tasks.json").exists()
 
     def test_persist_failure_is_swallowed(self, tmp_path, monkeypatch):
