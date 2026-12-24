@@ -835,6 +835,19 @@ if __name__ == "__main__":
         "port": bind_port,
         "log_level": cfg.log_level.lower(),
     }
+    # Prefer faster event loop / HTTP parser when available.
+    try:
+        import uvloop  # noqa: F401
+
+        uvicorn_kw["loop"] = "uvloop"
+    except ImportError:
+        pass
+    try:
+        import httptools  # noqa: F401
+
+        uvicorn_kw["http"] = "httptools"
+    except ImportError:
+        pass
     if args.reload:
         uvicorn_kw["reload"] = True
         uvicorn_kw["app"] = "main:app"
