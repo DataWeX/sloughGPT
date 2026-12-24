@@ -13,7 +13,7 @@ import { NAV_SECTIONS } from '@/lib/navigation'
  */
 export function usePageKicker(): string | undefined {
   const pathname = usePathname()
-  const { t } = useLocale()
+  const { t } = useLocale({ optional: true })
 
   for (const section of NAV_SECTIONS) {
     for (const route of section.routes) {

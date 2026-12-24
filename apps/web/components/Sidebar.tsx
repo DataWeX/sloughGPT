@@ -73,6 +73,7 @@ export function Sidebar({
             href="/"
             className="flex min-w-0 flex-1 items-center gap-3 outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('sidebar.home')}
+            prefetch
             onClick={afterNav}
           >
             <BrandMark />
@@ -144,7 +145,7 @@ export function Sidebar({
                         <li key={route.path}>
                           <Link
                             href={route.path}
-                            prefetch={false}
+                            prefetch
                             aria-current={active ? 'page' : undefined}
                             className={navLinkClass(active)}
                             onClick={afterNav}

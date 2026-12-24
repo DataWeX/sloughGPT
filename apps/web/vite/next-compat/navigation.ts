@@ -1,15 +1,29 @@
 import {
   Navigate,
+  UNSAFE_LocationContext,
   useLocation,
   useNavigate,
   useParams as useReactRouterParams,
   useSearchParams as useReactRouterSearchParams,
 } from 'react-router-dom'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useContext, useMemo } from 'react'
 import { revalidateAll } from '../../lib/cache/client'
 
+/**
+ * Current pathname.
+ *
+ * Reads the router location context directly (the same source `useLocation`
+ * uses) and falls back to `window.location` when rendered outside a router —
+ * tests and standalone surfaces mount pages without a Router, and a kicker
+ * or breadcrumb must not throw during render in that case. Inside the app
+ * (BrowserRouter) this is identical to `useLocation().pathname` and stays
+ * reactive to navigation.
+ */
 export function usePathname(): string {
-  return useLocation().pathname
+  const location = useContext(UNSAFE_LocationContext)
+  if (location) return location.location.pathname
+  if (typeof window !== 'undefined') return window.location.pathname
+  return '/'
 }
 
 export function useParams<

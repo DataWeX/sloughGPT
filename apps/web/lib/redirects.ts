@@ -93,3 +93,50 @@ export function splitTarget(target: string): { path: string; search: string } {
   if (q === -1) return { path: target, search: '' }
   return { path: target.slice(0, q), search: target.slice(q) }
 }
+
+export type RedirectIssue =
+  | { source: string; target: string; reason: 'live_source' | 'unknown_target' | 'loop' }
+
+/**
+ * Validate the legacy redirect table against the live route table.
+ *
+ * A redirect must not shadow a live route (the /files regression: the 307 fired
+ * before routing and the page became unreachable), must terminate at a real
+ * route (or at another redirect that does), and must not cycle. Pure and
+ * side-effect free so the browser table and the tests share one checker.
+ */
+export function validateRedirectTable(
+  routes: ReadonlyArray<{ path: string }>,
+  redirects: Record<string, string> = REDIRECTS,
+): RedirectIssue[] {
+  const livePaths = new Set(routes.map((route) => splitTarget(route.path).path))
+  const issues: RedirectIssue[] = []
+
+  const resolveChain = (
+    source: string,
+    seen: string[],
+  ): { target: string; issues: RedirectIssue[] } | null => {
+    if (seen.includes(source)) {
+      return { target: source, issues: [{ source, target: source, reason: 'loop' }] }
+    }
+    const target = redirects[source]
+    if (!target) return null
+    const targetPath = splitTarget(target).path
+    if (livePaths.has(targetPath)) return { target, issues: [] }
+    if (targetPath in redirects) {
+      const result = resolveChain(targetPath, [...seen, source])
+      return result ?? { target, issues: [{ source, target, reason: 'unknown_target' }] }
+    }
+    return { target, issues: [{ source, target, reason: 'unknown_target' }] }
+  }
+
+  for (const source of Object.keys(redirects)) {
+    if (livePaths.has(source)) {
+      issues.push({ source, target: redirects[source], reason: 'live_source' })
+    }
+    const result = resolveChain(source, [])
+    if (result) issues.push(...result.issues)
+  }
+
+  return issues
+}

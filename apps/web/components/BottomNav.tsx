@@ -36,6 +36,7 @@ export function BottomNav() {
           <Link
             key={item.path}
             href={item.path}
+            prefetch
             aria-label={t(item.labelKey)}
             aria-current={active ? 'page' : undefined}
             className={cn('sl-bottom-nav-item', active && 'sl-bottom-nav-item--active')}
