@@ -60,7 +60,6 @@ export const FEATURE_VERSIONS: Record<string, FeatureVersion> = {
       'Badge',
       'Card',
       'Input',
-      'NumberField',
       'PasswordField',
       'Textarea',
       'Label',
