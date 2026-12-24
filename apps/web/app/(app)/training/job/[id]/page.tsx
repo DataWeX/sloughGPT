@@ -1,7 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { Card, CardContent, CardHeader, CardTitle, Skeleton } from '@sloughgpt/strui'
 import {
   AlertDialog,

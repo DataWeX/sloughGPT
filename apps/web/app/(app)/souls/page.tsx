@@ -8,7 +8,7 @@
  * the loading skeleton, the KPI strip, the tab switch (which lazy-loads
  * weights/snapshots on first entry) and the dialog wiring.
  */
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   Card,

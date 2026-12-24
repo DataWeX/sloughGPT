@@ -1,7 +1,7 @@
 'use client'
 
 import { PageErrorHandler } from '@/components/PageErrorHandler'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 
 export default function BenchmarkError({
   error,

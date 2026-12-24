@@ -362,7 +362,7 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ title, subtitle, children }: any) => (
     <div>
       <div>{title}</div>

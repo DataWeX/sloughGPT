@@ -7,7 +7,7 @@ import React, { Suspense, useEffect, useState } from 'react'
 import Link from '@/vite/next-compat/link'
 import { useRouter } from '@/vite/next-compat/navigation'
 
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@sloughgpt/strui'
 import { Button } from '@sloughgpt/strui'
 import { IconChat, IconModels } from '@/components/icons/NavIcons'

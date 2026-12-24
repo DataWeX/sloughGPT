@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
  * here: header chrome, the KPI strip and section wiring.
  */
 import { useSearchParams } from '@/vite/next-compat/navigation'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { FoldSection } from '@sloughgpt/strui'
 import { MemoryCard } from '@/components/knowledge/MemoryCard'

@@ -4,7 +4,7 @@
    renders interactive board with engine-validated transitions. */
 
 import { memo, useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, IconRefresh } from '@sloughgpt/strui'
 import { fetchBoard, transitionCard, type TransitionResult } from '@/lib/planner-client'

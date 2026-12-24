@@ -229,7 +229,13 @@ export function ErrorLifecycle() {
     // error-reporter.ts installs its own window.error + unhandledrejection listeners
     // that batch and POST to /errors/log. We call initErrorReporter() here so it runs
     // exactly once, and its listeners coexist with ours (both fire, no conflict).
-    import('@/lib/error-reporter').then((m) => m.initErrorReporter())
+    // The dynamic import is fire-and-forget but must not reject unhandled — a
+    // reporter failure must never mask app boot.
+    void import('@/lib/error-reporter')
+      .then((m) => m.initErrorReporter())
+      .catch(() => {
+        /* reporter is best-effort — never break boot */
+      })
 
     _log.info('Error lifecycle initialized')
     logStateEvent('error_lifecycle_initialized', {

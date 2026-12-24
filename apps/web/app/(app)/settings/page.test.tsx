@@ -131,7 +131,7 @@ vi.mock('@/components/ThemeProvider', () => ({
   THEMES: [],
 }))
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div data-testid="page-container">
       <h1>{title}</h1>

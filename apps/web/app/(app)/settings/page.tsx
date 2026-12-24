@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
  * `settings-*` siblings next to this file. Only the page shell belongs
  * here: the container and the section order.
  */
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { useSettingsWorkbench } from './useSettingsWorkbench'
 import { SettingsSection } from './settings-ui'
 import { SettingsAppearance } from './settings-appearance'

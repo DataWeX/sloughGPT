@@ -8,7 +8,7 @@
  * their demo state locally). Only the page shell — title, print styles,
  * section order and footer — belongs here.
  */
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { Separator, Badge } from '@sloughgpt/strui'
 import { MagazineHero } from './magazine-hero'
 import { MagazineColorPalette } from './magazine-colors'

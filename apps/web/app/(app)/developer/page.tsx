@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
  * state, the startup-stage header chip, and the Tabs wiring.
  */
 import { useState } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Tabs, TabsList, TabsTrigger, TabsContent, StatusDot } from '@sloughgpt/strui'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'

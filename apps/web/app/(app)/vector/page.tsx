@@ -14,7 +14,7 @@ import {
   Skeleton,
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { vectorController, type VectorSearchResult } from '@/lib/vector-controller'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'

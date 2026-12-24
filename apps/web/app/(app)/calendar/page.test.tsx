@@ -23,7 +23,7 @@ vi.mock('@/components/calendar/MiniCalendar', () => ({
   ),
 }))
 
-vi.mock('@/components/PageContainer', () => {
+vi.mock('@/components/composed/PageContainer', () => {
   const PC = ({ children, title, subtitle, loading, headerRight, toolbar }: any) => (
     <div data-testid="page-container">
       <div data-testid="page-title">{title}</div>

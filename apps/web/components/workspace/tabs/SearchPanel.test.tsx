@@ -33,7 +33,7 @@ vi.mock('@/components/icons/NavIcons', () => ({
   IconSearch: (props: Record<string, unknown>) => <svg data-testid="icon-search" {...props} />,
 }))
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ children, title }: any) => (
     <div data-testid="page-container" data-title={title}>
       <h1>{title}</h1>

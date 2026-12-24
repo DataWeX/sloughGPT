@@ -21,7 +21,7 @@ import {
   Spinner,
 } from '@sloughgpt/strui'
 import { IconTrash } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   userAdaptersController,

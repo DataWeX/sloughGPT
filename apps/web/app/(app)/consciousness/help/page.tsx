@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import {
   Badge,
   Button,

@@ -13,7 +13,7 @@ import {
   KpiGrid,
   Skeleton,
 } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { apiGet, apiPut, apiPost } from '@/lib/http-client'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/dev-log'
