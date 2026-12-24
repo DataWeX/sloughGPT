@@ -61,12 +61,13 @@ _SHARED_ROOT = find_shared_root(_HERE)
 _SERVER_ROOT = _HERE.parent
 _SGLOADER_ROOT = _REPO_ROOT / "packages" / "downcraft"
 _CHARGECTL_ROOT = _REPO_ROOT / "packages" / "chargectl" / "src"
+_GRIB_ROOT = _REPO_ROOT / "packages" / "grib" / "src"
 
 _HF_CACHE = _SHARED_ROOT / "models" / "hf-cache"
 _HF_CACHE.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("HF_HOME", str(_HF_CACHE))
 
-for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _REPO_ROOT):
+for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _GRIB_ROOT, _REPO_ROOT):
     _s = str(_p)
     if _s not in sys.path:
         sys.path.insert(0, _s)
@@ -217,9 +218,15 @@ async def lifespan(app_inst: FastAPI):
                 logger.warning("Idle manager startup failed (non-fatal): %s", e)
 
         # Yield to uvicorn — server is running
-        Path("/tmp/slo-yield-marker").write_text(f"pre-yield {time.time()}\n")
+        try:
+            Path("/tmp/slo-yield-marker").write_text(f"pre-yield {time.time()}\n")
+        except OSError:
+            pass
         yield
-        Path("/tmp/slo-yield-marker").write_text(f"post-yield {time.time()}\n")
+        try:
+            Path("/tmp/slo-yield-marker").write_text(f"post-yield {time.time()}\n")
+        except OSError:
+            pass
 
         # Stop idle manager
         try:
