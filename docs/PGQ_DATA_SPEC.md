@@ -1,87 +1,121 @@
-# PGQ Data Structures — Formal Spec
+# PGQ Data Structures — Formal Specification
 
-Canonical data structures for `domain/infrastructure/_internal/pugqeep/` (task queue and engine configuration). This doc is the source of truth for shape and invariants; code must not add undeclared fields to persisted payloads without updating this spec.
+**Status:** Spec-ready — implementation not yet written to this contract.
+**Owner:** infra (execution) lane.
+**Scope:** `domain/infrastructure/_internal/pugqeep/` — `Task`, `TaskQueue`, `EngineConfig`, and the persistence round-trip.
 
-## 1. `Task` (unit of work)
+This is the working contract for the next engineer: what the objects *are*, what invariants they hold, how state persists, and what must be true when it lands. Anything not stated here is undefined.
 
-| Field | Type | Default | Notes |
+---
+
+## 1. Purpose
+
+Define a single, versioned data model for queued work and engine configuration so that:
+
+1. A `Task` can be serialized and restored without loss.
+2. `TaskQueue` ordering is deterministic and re-derivable from persisted state.
+3. `EngineConfig` is a stable, extensible configuration surface.
+
+## 2. Definitions
+
+- **Task** — an immutable-in-shape unit of work with mutable lifecycle fields.
+- **Queue** — the coordinator that holds tasks, dispatches, and tracks state.
+- **Persistence** — the serialized form used by `save`/`load`.
+- **Round-trip** — `load(save(x)) == x` for the persisted subset.
+
+## 3. Data model
+
+### 3.1 `Task`
+
+| Field | Type | Default | Required in payload |
 |---|---|---|---|
-| `id` | `str` | `uuid4().hex[:12]` | Unique; primary key |
-| `name` | `str` | `""` | Human label |
-| `data` | `Any` | `None` | Payload (opaque) |
-| `status` | `TaskStatus` | `PENDING` | Lifecycle state |
-| `priority` | `TaskPriority` | `NORMAL` | Ordering key |
-| `tree_id` | `str \| None` | `None` | Routing key (tree/instance) |
-| `result` | `Any` | `None` | Set on completion |
-| `error` | `str \| None` | `None` | Set on failure |
-| `created_at` | `float` | `time.time()` | Monotonic-ish ordering tiebreak |
-| `started_at` | `float \| None` | `None` | Set on dispatch |
-| `completed_at` | `float \| None` | `None` | Set on complete/fail |
-| `retries` | `int` | `0` | Attempt count |
-| `max_retries` | `int` | `3` | Retry budget |
-| `metadata` | `dict` | `{}` | Extensible |
-| `_done_event` | `threading.Event` | new | Non-persisted; sync signaling |
+| `id` | `str` | `uuid4().hex[:12]` | yes |
+| `name` | `str` | `""` | yes |
+| `data` | `Any` | `None` | yes (opaque) |
+| `status` | `TaskStatus` | `PENDING` | yes |
+| `priority` | `TaskPriority` | `NORMAL` | yes |
+| `tree_id` | `str \| None` | `None` | yes |
+| `result` | `Any` | `None` | yes |
+| `error` | `str \| None` | `None` | yes |
+| `created_at` | `float` | `time.time()` | yes |
+| `started_at` | `float \| None` | `None` | yes |
+| `completed_at` | `float \| None` | `None` | yes |
+| `retries` | `int` | `0` | yes |
+| `max_retries` | `int` | `3` | yes |
+| `metadata` | `dict[str, Any]` | `{}` | yes |
 
-**Lifecycle:** `PENDING → RUNNING → COMPLETED | FAILED`, or `CANCELLED`. `next()` flips `PENDING → RUNNING`; `complete()`/`fail()` move out of `_running`.
+**Not persisted:** `_done_event` (`threading.Event`). Internal sync signal only.
 
-**Persistence:** `to_dict()` includes all fields except `_done_event` and `result` are serialized as-is. `Task.from_dict()` is the inverse.
-
-## 2. `TaskStatus` / `TaskPriority`
+### 3.2 Enumerations
 
 - `TaskStatus`: `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED` (string values).
-- `TaskPriority`: `LOW=0`, `NORMAL=1`, `HIGH=2`, `URGENT=3`. Higher value = higher priority; `_task_priority_to_int` maps to a worker queue where lower int = higher priority (URGENT=0).
+- `TaskPriority`: `LOW=0`, `NORMAL=1`, `HIGH=2`, `URGENT=3`. Higher wins for queue order.
 
-## 3. `TaskQueue`
+### 3.3 `TaskQueue` fields
 
-| Field | Type | Notes |
-|---|---|---|
-| `name` | `str` | Queue identity |
-| `_storage_dir` | `Path \| None` | `None` = in-memory only |
-| `_max_size` | `int` | Default 10000; submit raises when full |
-| `_tasks` | `dict[str, Task]` | All tasks by id (incl. completed/failed) |
-| `_pending` | `list[str]` | Pending ids, priority-sorted, oldest first |
-| `_running` | `dict[str, Task]` | In-flight |
-| `_completed` | `list[str]` | Completed ids (unbounded — see §6) |
-| `_handlers` | `dict[str, Callable]` | Route by key |
-| `_paused` | `bool` | Pause gate |
-| `_callbacks` | `list[Callable]` | Completion notifications |
-| `_worker_queue` | `Any \| None` | Optional `ProducerConsumerQueue[Task]` |
-| `_num_workers` | `int` | Worker count |
+`name: str`, `_storage_dir: Path | None`, `_max_size: int` (default 10000), `_tasks: dict[str, Task]`, `_pending: list[str]`, `_running: dict[str, Task]`, `_completed: list[str]`, `_handlers: dict[str, Callable]`, `_paused: bool`, `_callbacks: list[Callable]`, `_worker_queue: Any | None`, `_num_workers: int`.
 
-**Invariants:**
-- `_pending` holds ids of tasks with status `PENDING`; entries are popped only by `next()`.
-- `submit()` appends to `_pending` and persists when `storage_dir` is set.
-- `complete()`/`fail()` require the id to be in `_running`, otherwise no-op.
-- Priority ordering: descending `priority.value`, ascending `created_at` (see `_sort_pending`).
+### 3.4 `EngineConfig`
 
-**Persistence format** (`{name}.tasks.json`, atomicity not guaranteed — see §6):
+`name: str` (`"main"`), `max_trees: int` (16), `tree_workers: int` (4), `max_stems: int` (8), `queue_size: int` (128), `poll_interval: float` (0.1), `subprocess: SubprocessConfig`, `restart: RestartPolicy`, `monitor: MonitorConfig`, `retention_limit: int` (`DEFAULT_RETENTION_LIMIT`).
+
+`retention_limit` bounds retained *done processes* before eviction; live processes are never evicted; a dep referenced by a pending dependent is an anchor (0 = evict on report).
+
+## 4. Lifecycle (invariants)
+
+1. `PENDING → RUNNING` on `next()`; `next()` pops the highest-priority, oldest id from `_pending` and skips non-`PENDING`.
+2. `RUNNING → COMPLETED` on `complete()`; `RUNNING → FAILED` on `fail()`; both set `completed_at` and fire callbacks. No-op if id not in `_running`.
+3. `COMPLETED` and `FAILED` are terminal for this queue (no automatic retry loop in this queue).
+4. `submit()` rejects when `len(_tasks) >= _max_size`.
+5. `_pending` contains only ids whose task is `PENDING`.
+
+### 4.1 Ordering
+
+`_pending` is ordered by `(-priority.value, created_at)` ascending (highest priority, then oldest). Any read that changes relative order must re-sort via `_sort_pending()`.
+
+## 5. Persistence
+
+**Format** (`{name}.tasks.json`):
+
 ```json
-{"name": "...", "tasks": [<Task.to_dict()>], "pending": ["<id>", ...]}
+{
+  "name": "…",
+  "tasks": [ { …Task.to_dict()… } ],
+  "pending": ["<id>", …]
+}
 ```
-`save(path=None)` writes to `_storage_dir/{name}.tasks.json`; `load(path)` rebuilds `_tasks`/`_pending` and leaves `_running` empty.
 
-## 4. `EngineConfig`
+Rules:
+- `save(path=None)` writes `_storage_dir/{name}.tasks.json`; `load(path)` rebuilds `_tasks` and `_pending`.
+- `_running` and `_completed` are **not** persisted (see §6).
+- The payload MUST round-trip: `load(save(TaskQueue))` preserves all `Task` fields except `_done_event`.
 
-| Field | Type | Default | Notes |
-|---|---|---|---|
-| `name` | `str` | `"main"` | Engine name |
-| `max_trees` | `int` | `16` | Tree limit |
-| `tree_workers` | `int` | `4` | Workers per tree |
-| `max_stems` | `int` | `8` | Stem limit |
-| `queue_size` | `int` | `128` | Queue capacity |
-| `poll_interval` | `float` | `0.1` | Poll cadence (s) |
-| `subprocess` | `SubprocessConfig` | default | Child process settings |
-| `restart` | `RestartPolicy` | default | Restart policy |
-| `monitor` | `MonitorConfig` | default | Monitor settings |
-| `retention_limit` | `int` | `DEFAULT_RETENTION_LIMIT` | Done-processes retained before eviction (0 = evict on report); live procs never evicted |
+## 6. Known gaps (specced, tracked for the implementation)
 
-## 5. Known gaps (specced, not yet fixed)
+1. **Priority not re-sorted on `load`** — restore must call `_sort_pending()` after reading `_pending` so persisted order is re-derived, not trusted.
+2. **`_completed` unbounded** — needs a retention policy or accept unbounded (documented as a risk).
+3. **Non-atomic, whole-state rewrite** — persist via temp file + `os.replace`; state is rewritten on every change, so crash window exists (mitigated by atomic replace).
+4. **`_running` not persisted** — on load, in-flight tasks are dropped from `_pending`; decide: requeue them as `PENDING` on load (recommended) or explicit loss.
 
-1. **Priority not preserved in pending order on load** — `load()` restores `_pending` verbatim from the file and does not re-sort; if the file is edited the order can drift from `_sort_pending`.
-2. **`_completed` unbounded** — grows forever with no retention limit, unlike `retention_limit` (which applies to processes, not tasks).
-3. **Persistence is whole-state rewrite** — every `submit`/`complete`/`fail` rewrites the full JSON; not append-only and no atomic write (temp+rename), so a crash mid-write can truncate state.
-4. **`_running` not persisted** — a crash loses in-flight tasks; `load()` leaves `_running` empty, so RUNNING tasks vanish from `_pending` and can be dropped.
+## 7. Acceptance criteria
 
-## 6. Acceptance
+- Round-trip test: for a populated queue, `load(save(q))` equals `q` on all persisted fields, with `_pending` order matching `_sort_pending()`.
+- Priority test: submitting URGENT/NORMAL/LOW in that order yields extraction URGENT, HIGH, NORMAL, LOW.
+- Capacity test: submit beyond `_max_size` raises.
+- Non-`_running` complete/fail is a no-op (returns `None`).
+- Atomicity test: simulate write failure, verify prior file intact (or documented fallback).
+- `_running` recovery test: with gap-4 chosen, after load a `RUNNING` task is requeued as `PENDING` (or explicitly dropped and asserted).
 
-Any change to the `Task`/`TaskQueue`/persistence payload MUST update this doc and a parity test asserting `to_dict() == load(save(task).to_dict())` round-trip equality.
+## 8. Implementation notes for the next engineer
+
+- Keep `Task` a dataclass; do not add persisted fields without a version bump in this doc.
+- Reuse `to_dict`/`from_dict` as the single serializer; do not add a second shape.
+- Centralize persistence in one `_persist` path; add atomic write there.
+- Prefer deriving ordering from `_pending` ids via `_sort_pending()` rather than trusting file order.
+- Add tests to the qeep task_queue suite; run `scripts/run_affected.sh` for touched paths.
+
+## 9. Open questions
+
+- Should `_running` recovery requeue or drop? (recommend requeue)
+- Should `_completed` be capped? (recommend cap = `retention_limit` for symmetry)
+- Payload versioning: add `version` field for future migrations? (recommend yes)
