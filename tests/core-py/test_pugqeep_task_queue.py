@@ -5,7 +5,6 @@ capacity rejection, no-op complete/fail for unknown ids, atomic persistence, and
 requeue of in-flight tasks on load.
 """
 
-import os
 import tempfile
 from pathlib import Path
 
@@ -75,6 +74,23 @@ class TestTaskQueueRoundTrip:
         assert q2._tasks[task.id].status == TaskStatus.PENDING
         assert q2._pending == [task.id]
 
+    def test_load_legacy_without_version(self, tmp_queue):
+        q = _filled_queue(tmp_queue)
+        path = tmp_queue / "legacy.tasks.json"
+        # Write a legacy payload (no version) and load it.
+        import json
+
+        legacy = {
+            "name": q.name,
+            "tasks": [t.to_dict() for t in q._tasks.values()],
+            "pending": q._pending,
+        }
+        path.write_text(json.dumps(legacy))
+        q2 = TaskQueue.load(path)
+        assert len(q2._tasks) == len(q._tasks)
+        # All pending still present and sorted.
+        assert set(q2._pending) == set(q._pending)
+
     def test_capacity_rejection(self, tmp_queue):
         q = TaskQueue(name="cap", storage_dir=tmp_queue, max_size=2)
         q.submit(Task(name="a"))
@@ -116,7 +132,8 @@ class TestTaskQueuePersistence:
         data = json.loads(path.read_text())
         assert data["name"] == "acceptance"
         assert len(data["tasks"]) == 4
-        assert set(data.keys()) == {"name", "tasks", "pending"}
+        assert set(data.keys()) == {"name", "version", "tasks", "pending"}
+        assert data["version"] == 1
 
     def test_atomic_replace_leaves_prior_file_on_failure(self, tmp_queue, monkeypatch):
         q = _filled_queue(tmp_queue)
@@ -125,6 +142,7 @@ class TestTaskQueuePersistence:
 
         # Force save to fail after tmp created but before replace.
         orig_write_text = Path.write_text
+
         def boom(self, *a, **k):
             if self == path:
                 raise OSError("disk full")
@@ -136,9 +154,40 @@ class TestTaskQueuePersistence:
         # Prior file unchanged if it existed; new file absent.
         assert path.exists() == (original is not None)
 
+    def test_retention_limit_caps_completed(self, tmp_queue):
+        q = TaskQueue(name="ret", storage_dir=tmp_queue, retention_limit=3)
+        ids = [q.submit(Task(name=f"t{i}")).id for i in range(5)]
+        for tid in ids:
+            running = q.next()
+            assert running is not None
+            q.complete(running.id)
+        assert len(q._completed) == 3
+
+    def test_retention_none_no_cap(self, tmp_queue):
+        q = TaskQueue(name="noretain", storage_dir=tmp_queue, retention_limit=None)
+        ids = [q.submit(Task(name=f"t{i}")).id for i in range(5)]
+        for tid in ids:
+            running = q.next()
+            assert running is not None
+            q.complete(running.id)
+        assert len(q._completed) == 5
+
+    def test_retention_evicts_oldest(self, tmp_queue):
+        q = TaskQueue(name="evict", storage_dir=tmp_queue, retention_limit=2)
+        ids = [q.submit(Task(name=f"t{i}")).id for i in range(4)]
+        for tid in ids:
+            running = q.next()
+            assert running is not None
+            q.complete(running.id)
+        assert len(q._completed) == 2
+        # oldest ids evicted
+        assert ids[0] not in q._completed
+        assert ids[-1] in q._completed
+
 
 class TestTaskQueueStatus:
     def test_status_enum_values(self):
+        assert TaskStatus.PENDING.value == "pending"
         assert TaskStatus.PENDING.value == "pending"
         assert TaskStatus.RUNNING.value == "running"
         assert TaskStatus.COMPLETED.value == "completed"

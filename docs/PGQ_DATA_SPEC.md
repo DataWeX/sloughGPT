@@ -46,6 +46,8 @@ Define a single, versioned data model for queued work and engine configuration s
 
 **Not persisted:** `_done_event` (`threading.Event`). Internal sync signal only.
 
+**Constructor:** `TaskQueue(name, storage_dir, max_size=10000, retention_limit=None)`. `retention_limit` caps `_completed` ids (oldest evicted first); `None` = no cap.
+
 ### 3.2 Enumerations
 
 - `TaskStatus`: `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED` (string values).
@@ -87,15 +89,20 @@ Define a single, versioned data model for queued work and engine configuration s
 
 Rules:
 - `save(path=None)` writes `_storage_dir/{name}.tasks.json`; `load(path)` rebuilds `_tasks` and `_pending`.
+- Payload includes `"version": 1` (format version). `load()` reads it and warns if it exceeds the supported version; missing version defaults to 0 (legacy).
 - `_running` and `_completed` are **not** persisted (see §6).
 - The payload MUST round-trip: `load(save(TaskQueue))` preserves all `Task` fields except `_done_event`.
 
 ## 6. Known gaps (specced, tracked for the implementation)
 
-1. **Priority not re-sorted on `load`** — restore must call `_sort_pending()` after reading `_pending` so persisted order is re-derived, not trusted.
-2. **`_completed` unbounded** — needs a retention policy or accept unbounded (documented as a risk).
-3. **Non-atomic, whole-state rewrite** — persist via temp file + `os.replace`; state is rewritten on every change, so crash window exists (mitigated by atomic replace).
-4. **`_running` not persisted** — on load, in-flight tasks are dropped from `_pending`; decide: requeue them as `PENDING` on load (recommended) or explicit loss.
+All four gaps below were fixed in this revision; they remain here as the historical record and as invariants the acceptance tests guard.
+
+1. **Priority re-sorted on `load`** — fixed: `load()` calls `_sort_pending()` after reading `_pending`, so order is derived from live tasks, not trusted file order.
+2. **`_completed` retention** — fixed: `retention_limit` caps `_completed`, evicting oldest first; `None` disables.
+3. **Atomic persistence** — fixed: writes go to a temp sibling then `os.replace`, so a crash mid-write cannot truncate the state file.
+4. **`_running` recovery** — fixed: on `load()`, tasks left in `RUNNING` are requeued as `PENDING` (cleared `started_at`) so a crash cannot silently drop work.
+
+Residual risk (accepted, no config): `_completed` list still holds ids only, so evicted ids are gone from memory and not persisted in the payload; a full queue can still be large (`_tasks` unbounded by task count beyond `max_size`). If these ever matter, add a per-task timestamp field and an eviction policy rather than growing `_completed` back.
 
 ## 7. Acceptance criteria
 
@@ -105,6 +112,7 @@ Rules:
 - Non-`_running` complete/fail is a no-op (returns `None`).
 - Atomicity test: simulate write failure, verify prior file intact (or documented fallback).
 - `_running` recovery test: with gap-4 chosen, after load a `RUNNING` task is requeued as `PENDING` (or explicitly dropped and asserted).
+- Version test: saved payload carries `version == 1`; loading a payload missing `version` (legacy) still works.
 
 ## 8. Implementation notes for the next engineer
 

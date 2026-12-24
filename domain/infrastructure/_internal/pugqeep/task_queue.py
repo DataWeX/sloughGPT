@@ -108,7 +108,11 @@ class TaskQueue:
     """Priority task queue with persistence, routing, and optional worker pool."""
 
     def __init__(
-        self, name: str = "default", storage_dir: Path | None = None, max_size: int = 10000
+        self,
+        name: str = "default",
+        storage_dir: Path | None = None,
+        max_size: int = 10000,
+        retention_limit: int | None = None,
     ):
         """Initialize task queue.
 
@@ -116,10 +120,13 @@ class TaskQueue:
             name: Queue name.
             storage_dir: Directory for persistence. None = in-memory only.
             max_size: Maximum tasks in queue.
+            retention_limit: Max completed task ids retained (oldest evicted first).
+                None = no cap. Mirrors EngineConfig.retention_limit semantics.
         """
         self.name = name
         self._storage_dir = storage_dir
         self._max_size = max_size
+        self._retention_limit = retention_limit
         self._tasks: dict[str, Task] = {}
         self._pending: list[str] = []  # task ids, sorted by priority
         self._running: dict[str, Task] = {}
@@ -174,6 +181,13 @@ class TaskQueue:
             TaskPriority.LOW: 3,
         }.get(p, 2)
 
+    def _enforce_retention(self) -> None:
+        """Trim `_completed` to `_retention_limit`, evicting oldest first."""
+        if self._retention_limit is None:
+            return
+        while len(self._completed) > self._retention_limit:
+            self._completed.pop(0)
+
     def submit_many(self, tasks: list[Task]) -> list[Task]:
         """Submit multiple tasks."""
         for task in tasks:
@@ -207,6 +221,7 @@ class TaskQueue:
         task.completed_at = time.time()
         task._done_event.set()
         self._completed.append(task_id)
+        self._enforce_retention()
 
         if self._storage_dir:
             self._persist()
@@ -242,6 +257,7 @@ class TaskQueue:
         else:
             task._done_event.set()
             self._completed.append(task_id)
+            self._enforce_retention()
 
         if self._storage_dir:
             self._persist()
@@ -479,6 +495,7 @@ class TaskQueue:
 
         data = {
             "name": self.name,
+            "version": 1,
             "tasks": [t.to_dict() for t in self._tasks.values()],
             "pending": self._pending,
         }
@@ -494,6 +511,14 @@ class TaskQueue:
     def load(cls, path: Path) -> TaskQueue:
         """Load queue from disk."""
         data = json.loads(path.read_text())
+        version = data.get("version", 0)
+        if version > 1:
+            logger.warning(
+                "TaskQueue[%s]: saved format version %d newer than supported (1); "
+                "loading with compatibility assumptions",
+                data.get("name", "unknown"),
+                version,
+            )
         q = cls(name=data["name"])
         for td in data.get("tasks", []):
             task = Task.from_dict(td)

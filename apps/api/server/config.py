@@ -56,6 +56,7 @@ class ServerConfig:
     host: str = "0.0.0.0"
     log_level: str = "INFO"
     reload: bool = False
+    workers: int = 1
 
     autoload_model: str = "Qwen/Qwen2.5-0.5B-Instruct"
     autoload_device: str = "auto"
@@ -135,6 +136,7 @@ class ServerConfig:
             host=os.getenv("SLO_HOST", "0.0.0.0"),
             log_level=os.getenv("SLO_LOG_LEVEL", "INFO").upper(),
             reload=os.getenv("SLO_RELOAD", "").lower() in ("1", "true", "yes"),
+            workers=int(os.getenv("SLO_API_WORKERS", "1") or 1),
             autoload_model=os.getenv("SLO_AUTOLOAD_MODEL", "Qwen/Qwen2.5-0.5B-Instruct").strip(),
             autoload_device=(os.getenv("SLO_AUTOLOAD_DEVICE") or "auto").strip(),
             use_slonet=os.getenv("SLO_USE_SLONET", "0").strip().lower() in ("1", "true", "yes"),

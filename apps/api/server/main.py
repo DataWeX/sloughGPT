@@ -391,7 +391,14 @@ async def export_openapi_spec():
 # /training/export-text, /training/metrics) get compressed for bandwidth savings.
 from infrastructure.compression import SelectiveGZipMiddleware  # noqa: E402
 
-app.add_middleware(SelectiveGZipMiddleware, minimum_size=500)
+# Compression tuning from env (SLO_COMPRESS_MIN_BYTES / SLO_COMPRESS_MAX_BYTES /
+# SLO_COMPRESS_LEVEL). Defaults keep the tuned behavior when unset.
+app.add_middleware(
+    SelectiveGZipMiddleware,
+    minimum_size=int(os.getenv("SLO_COMPRESS_MIN_BYTES", "500")),
+    maximum_size=int(os.getenv("SLO_COMPRESS_MAX_BYTES", str(8 * 1024 * 1024))),
+    compresslevel=int(os.getenv("SLO_COMPRESS_LEVEL", "6")),
+)
 
 # Register structured middleware from the infrastructure package.
 # NOTE: CORSMiddleware is registered LAST (after all other middleware) so it is
@@ -848,6 +855,11 @@ if __name__ == "__main__":
         uvicorn_kw["http"] = "httptools"
     except ImportError:
         pass
+
+    # Multi-worker mode requires uvicorn to own the app import string.
+    if cfg.workers > 1:
+        uvicorn_kw["workers"] = cfg.workers
+        uvicorn_kw["app"] = "main:app"
     if args.reload:
         uvicorn_kw["reload"] = True
         uvicorn_kw["app"] = "main:app"
