@@ -36,6 +36,7 @@ interface CollapsibleRootProps {
   onOpenChange?: (open: boolean) => void
   children: ReactNode
   className?: string
+  id?: string
   disabled?: boolean
 }
 
@@ -45,6 +46,7 @@ function Collapsible({
   onOpenChange,
   children,
   className,
+  id,
   disabled,
 }: CollapsibleRootProps) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
@@ -62,7 +64,7 @@ function Collapsible({
 
   return (
     <CollapsibleContext.Provider value={{ open, onOpenChange: setOpen, disabled }}>
-      <div className={className} data-state={open ? 'open' : 'closed'}>
+      <div id={id} className={className} data-state={open ? 'open' : 'closed'}>
         {children}
       </div>
     </CollapsibleContext.Provider>
