@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { classify } from './api-relay-plugin'
 
 // Gateway kind-rule parity (card 20261123_135845): the SPA and the Python
@@ -67,6 +69,20 @@ describe('api-relay-plugin classify', () => {
     expect(classify(req('GET', '/docs', { accept: 'text/html' }), ctx)).toBe('relay')
     expect(classify(req('GET', '/redoc', { accept: 'text/html' }), ctx)).toBe('relay')
     expect(classify(req('GET', '/openapi.json'), ctx)).toBe('relay')
+  })
+
+  it('treats built assets in the preview outDir as vite-owned', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'api-relay-'))
+    try {
+      mkdirSync(join(dir, 'assets'))
+      writeFileSync(join(dir, 'assets/index-abc.js'), 'console.log(1)')
+      const previewCtx = { ...ctx, staticDirs: [dir] }
+      // the bug: without the outDir the built asset was relayed to Python
+      expect(classify(req('GET', '/assets/index-abc.js'), ctx)).toBe('relay')
+      expect(classify(req('GET', '/assets/index-abc.js'), previewCtx)).toBe('vite')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('never lets traversal escape the root check into vite', () => {
