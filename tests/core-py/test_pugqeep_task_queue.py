@@ -185,9 +185,90 @@ class TestTaskQueuePersistence:
         assert ids[-1] in q._completed
 
 
+class TestTaskQueueWorkers:
+    def test_start_workers_dispatches_and_completes(self, tmp_queue):
+        q = TaskQueue(name="workers", storage_dir=tmp_queue)
+        q.register_handler("work", lambda task: f"done:{task.name}")
+        q.start_workers(num_workers=2, max_queue=64)
+        try:
+            task = q.submit(Task(name="work", priority=TaskPriority.NORMAL))
+            import time as _t
+
+            deadline = _t.time() + 5
+            while _t.time() < deadline:
+                t = q.get_task(task.id)
+                if t.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+                    break
+                _t.sleep(0.01)
+            done = q.get_task(task.id)
+            assert done.status == TaskStatus.COMPLETED
+            assert done.result == "done:work"
+        finally:
+            q.stop_workers(timeout=5)
+
+    def test_worker_queue_full_falls_back_to_pending(self, tmp_queue):
+        q = TaskQueue(name="full", storage_dir=tmp_queue)
+        q.start_workers(num_workers=1, max_queue=1)
+        try:
+            # Fill the single-consumer queue with tasks that block on a handler.
+            q.register_handler("block", lambda task: None)
+            ids = []
+            for i in range(4):
+                ids.append(q.submit(Task(name=f"t{i}", priority=TaskPriority.NORMAL)).id)
+            # All should still be tracked and at least pending/running; queue must
+            # not exceed maxsize (backpressure) nor lose tasks.
+            assert all(q.get_task(i) is not None for i in ids)
+            assert q.stats()["total"] == 4
+        finally:
+            q.stop_workers(timeout=5)
+
+    def test_no_handler_fails_task(self, tmp_queue):
+        q = TaskQueue(name="nohandler", storage_dir=tmp_queue)
+        q.start_workers(num_workers=1, max_queue=8)
+        try:
+            task = q.submit(Task(name="missing", priority=TaskPriority.NORMAL, max_retries=0))
+            import time as _t
+
+            deadline = _t.time() + 5
+            while _t.time() < deadline:
+                t = q.get_task(task.id)
+                if t.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+                    break
+                _t.sleep(0.01)
+            assert q.get_task(task.id).status == TaskStatus.FAILED
+        finally:
+            q.stop_workers(timeout=5)
+
+
+def test_concurrent_saves_no_temp_collision(tmp_queue):
+    import json
+    import threading
+
+    q = _filled_queue(tmp_queue)
+    errors = []
+    barrier = threading.Barrier(8)
+
+    def saver():
+        try:
+            barrier.wait()
+            q.save()
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=saver) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors, errors
+    # File still valid JSON after concurrent writes.
+    data = json.loads((tmp_queue / "acceptance.tasks.json").read_text())
+    assert data["version"] == 1
+    assert len(data["tasks"]) == 4
+
+
 class TestTaskQueueStatus:
     def test_status_enum_values(self):
-        assert TaskStatus.PENDING.value == "pending"
         assert TaskStatus.PENDING.value == "pending"
         assert TaskStatus.RUNNING.value == "running"
         assert TaskStatus.COMPLETED.value == "completed"

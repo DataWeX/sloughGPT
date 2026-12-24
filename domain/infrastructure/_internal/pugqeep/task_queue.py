@@ -151,19 +151,18 @@ class TaskQueue:
         self._tasks[task.id] = task
 
         if self._worker_queue is not None and not self._paused:
-            # Dispatch to worker pool (priority mapped from TaskPriority)
+            # Dispatch to worker pool (priority mapped from TaskPriority).
             priority = self._task_priority_to_int(task.priority)
             dispatched = self._worker_queue.put(task, priority=priority)
             if not dispatched:
                 logger.warning(
                     "TaskQueue[%s]: worker queue full, task %s queued locally", self.name, task.id
                 )
-                self._pending.append(task.id)
-            else:
-                self._pending.append(task.id)
-        else:
-            self._pending.append(task.id)
-            self._sort_pending()
+        # Keep the id in _pending in every case: it is the persistence/recovery
+        # source of truth, and _execute_task removes it on pickup. Sorting once
+        # here keeps _pending ordered whether or not dispatch happened.
+        self._pending.append(task.id)
+        self._sort_pending()
 
         if self._storage_dir:
             self._persist()
@@ -499,12 +498,17 @@ class TaskQueue:
             "tasks": [t.to_dict() for t in self._tasks.values()],
             "pending": self._pending,
         }
-        # Atomic replace: write a temp sibling, then rename over the target so a
-        # crash mid-write cannot leave a truncated state file.
+        # Atomic replace: write a unique temp sibling, then rename over the target so a
+        # crash mid-write cannot leave a truncated state file. The tmp name is
+        # unique per write (pid + uuid) so concurrent saves on the same queue do
+        # not clobber each other's temp file.
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}")
-        tmp.write_text(json.dumps(data, indent=2))
-        os.replace(tmp, path)
+        tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}")
+        try:
+            tmp.write_text(json.dumps(data, indent=2))
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
         return path
 
     @classmethod

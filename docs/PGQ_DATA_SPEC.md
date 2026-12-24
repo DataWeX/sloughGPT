@@ -55,7 +55,9 @@ Define a single, versioned data model for queued work and engine configuration s
 
 ### 3.3 `TaskQueue` fields
 
-`name: str`, `_storage_dir: Path | None`, `_max_size: int` (default 10000), `_tasks: dict[str, Task]`, `_pending: list[str]`, `_running: dict[str, Task]`, `_completed: list[str]`, `_handlers: dict[str, Callable]`, `_paused: bool`, `_callbacks: list[Callable]`, `_worker_queue: Any | None`, `_num_workers: int`.
+`name: str`, `_storage_dir: Path | None`, `_max_size: int` (default 10000), `_retention_limit: int | None` (caps `_completed`; `None` = no cap), `_tasks: dict[str, Task]`, `_pending: list[str]`, `_running: dict[str, Task]`, `_completed: list[str]`, `_handlers: dict[str, Callable]`, `_paused: bool`, `_callbacks: list[Callable]`, `_worker_queue: Any | None` (optional `ProducerConsumerQueue[Task]`), `_num_workers: int`.
+
+**Worker pool (optional):** `start_workers(num_workers, max_queue)` starts `ProducerConsumerQueue[Task]` consumers with handler `_execute_task`; tasks submitted after start are dispatched automatically. `_execute_task` removes the id from `_pending`, marks `RUNNING`, looks up the handler by `task.name`, and completes/fails (no handler → `fail`). When the worker queue is full (`put` returns false) the task still lands in `_pending` for manual dispatch, and `_pending` is sorted on every `submit` so order is derived, not trusted.
 
 ### 3.4 `EngineConfig`
 
@@ -113,6 +115,8 @@ Residual risk (accepted, no config): `_completed` list still holds ids only, so 
 - Atomicity test: simulate write failure, verify prior file intact (or documented fallback).
 - `_running` recovery test: with gap-4 chosen, after load a `RUNNING` task is requeued as `PENDING` (or explicitly dropped and asserted).
 - Version test: saved payload carries `version == 1`; loading a payload missing `version` (legacy) still works.
+- Worker test: `start_workers` → submit → task completes via handler with the right result; missing handler with `max_retries=0` → `FAILED`; worker-queue backpressure preserves all submitted tasks and respects `total`.
+- Concurrency test: concurrent `save()` calls on the same queue do not raise `os.replace`/ENOENT on temp files (unique tmp per write).
 
 ## 8. Implementation notes for the next engineer
 
