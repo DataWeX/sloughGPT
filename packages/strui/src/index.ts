@@ -48,6 +48,7 @@ export { Input, inputFieldClassName, type InputProps } from './components/ui/inp
 // SearchInput (from our input.tsx — overrides composed/search-input)
 export { SearchInput, type SearchInputProps } from './components/ui/input'
 export { PasswordField, type PasswordFieldProps } from './components/ui/password-field'
+export { NumberField, type NumberFieldProps } from './components/ui/number-field'
 
 // Textarea
 export { Textarea, type TextareaProps } from './components/ui/textarea'

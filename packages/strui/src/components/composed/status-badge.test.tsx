@@ -8,9 +8,14 @@ describe('StatusBadge', () => {
     expect(html).toContain('Active')
   })
 
-  it('applies default tone', () => {
+  it('renders as span', () => {
+    const html = renderToStaticMarkup(<StatusBadge>Active</StatusBadge>)
+    expect(html).toContain('<span')
+  })
+
+  it('applies default tone (secondary)', () => {
     const html = renderToStaticMarkup(<StatusBadge>Default</StatusBadge>)
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-secondary')
   })
 
   it('applies success tone', () => {
@@ -28,19 +33,19 @@ describe('StatusBadge', () => {
     expect(html).toContain('bg-destructive/15')
   })
 
-  it('applies info tone', () => {
+  it('applies info tone (primary)', () => {
     const html = renderToStaticMarkup(<StatusBadge tone="info">Info</StatusBadge>)
     expect(html).toContain('bg-primary/15')
   })
 
   it('applies sm size', () => {
     const html = renderToStaticMarkup(<StatusBadge size="sm">SM</StatusBadge>)
-    expect(html).toContain('text-[9px]')
+    expect(html).toContain('text-[10px]')
   })
 
   it('applies md size', () => {
     const html = renderToStaticMarkup(<StatusBadge size="md">MD</StatusBadge>)
-    expect(html).toContain('text-[10px]')
+    expect(html).toContain('text-xs')
   })
 
   it('applies custom className', () => {
