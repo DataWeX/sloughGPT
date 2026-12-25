@@ -46,6 +46,11 @@ from domain.shared import find_repo_root
 
 logger = logging.getLogger("slo.infrastructure.slnc.compiler")
 
+#: Upper bound on bytes materialized for a single tensor while streaming.
+#: Peak RAM stays flat regardless of model/tensor size — the 0.5B embedding
+#: alone is ~544 MB at float32, so a per-tensor buffer would OOM small hosts.
+STREAM_CHUNK_BYTES = 8 * 1024 * 1024
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Block tensor definitions (computation order)
@@ -704,15 +709,78 @@ def _safetensors_raw_to_numpy(
     return arr
 
 
+def _crc32_update(data: bytes, crc: int) -> int:
+    """Incrementally update a CRC32 (equals _crc32 of the concatenation)."""
+    import zlib
+
+    return zlib.crc32(data, crc) & 0xFFFFFFFF
+
+
+def _widen_to_f32(raw: bytes, dtype_str: str) -> np.ndarray:
+    """Widen one chunk of safetensor bytes to float32, matching compile_from_dict.
+
+    BF16 needs the special shift (uint16 -> uint32 << 16 -> float32 view);
+    F16 widens directly; F32 passes through; I64/I32 convert.
+    """
+    arr = np.frombuffer(raw, dtype=_safetensors_dtype_to_numpy(dtype_str))
+    if dtype_str == "BF16":
+        f32 = np.zeros(arr.shape, dtype=np.float32)
+        f32.view(np.uint32)[:] = arr.astype(np.uint32) << 16
+        return f32
+    if dtype_str == "F16":
+        return arr.astype(np.float32)
+    return arr.astype(np.float32, copy=False)
+
+
+def _tied_duplicate(
+    f,
+    header: dict,
+    header_data_offset: int,
+    head: str,
+    emb: str,
+    chunk: int = STREAM_CHUNK_BYTES,
+) -> bool:
+    """Whether two safetensors tensors are byte-identical, streamed in chunks.
+
+    Exact byte comparison (no hashing) with O(chunk) memory — the head and its
+    embedding can each be hundreds of MB (0.5B embed ~544 MB float32), so
+    materializing either one would defeat the streaming memory bound.
+    """
+    a = header[head]["data_offsets"]
+    b = header[emb]["data_offsets"]
+    if (a[1] - a[0]) != (b[1] - b[0]):
+        return False
+    if header[head].get("dtype") != header[emb].get("dtype"):
+        return False
+    if tuple(header[head]["shape"]) != tuple(header[emb]["shape"]):
+        return False
+
+    pos_a = header_data_offset + a[0]
+    pos_b = header_data_offset + b[0]
+    remaining = a[1] - a[0]
+    while remaining > 0:
+        n = min(chunk, remaining)
+        f.seek(pos_a)
+        fa = f.read(n)
+        f.seek(pos_b)
+        fb = f.read(n)
+        if fa != fb:
+            return False
+        pos_a += n
+        pos_b += n
+        remaining -= n
+    return True
+
+
 class StreamingSLNCCompiler(SLNCCompiler):
     """Memory-efficient .slnc compiler that streams tensors one at a time.
 
     The implementation used by ``SLNCCompiler.compile`` /
     ``compile_from_directory`` and by the model loaders, so converting a
-    HuggingFace checkpoint never materializes every tensor. Peak RAM is
-    O(largest single tensor) instead of O(total_model_size): a 0.5B model is
-    ~2 GB at float32, and the old read_weights + compile_from_dict path needed
-    4-6 GB (OOM on constrained hosts).
+    HuggingFace checkpoint never materializes every tensor or even a whole
+    tensor. Peak RAM is O(STREAM_CHUNK_BYTES) instead of O(total_model_size):
+    a 0.5B model is ~2 GB at float32, and the old read_weights +
+    compile_from_dict path needed 4-6 GB (OOM on constrained hosts).
 
     Uses the same layout and encoding as ``compile_from_dict``; the only
     difference is *when* tensor data is materialized (one at a time vs. all
@@ -731,10 +799,11 @@ class StreamingSLNCCompiler(SLNCCompiler):
     ) -> str:
         """Compile a safetensors file to .slnc, streaming one tensor at a time.
 
-        Peak memory is O(largest single tensor) rather than O(all weights).
-        The tied-head dedup optimization is skipped in streaming mode (the
-        output file simply stores a duplicate lm_head, which the loader
-        reconstructs from absence — harmless, just slightly larger).
+        Peak memory is O(STREAM_CHUNK_BYTES) regardless of tensor size: tensor
+        data is read, transformed and written in fixed-size chunks (the 0.5B
+        embedding alone is ~544 MB at float32). A tied LM head is dropped when
+        byte-identical to its embedding (the loader reconstructs the tie from
+        absence), matching ``compile_from_dict``.
         """
         import struct
         import json as _json
@@ -749,20 +818,16 @@ class StreamingSLNCCompiler(SLNCCompiler):
             header = _json.loads(f.read(header_len))
             header_data_offset = 8 + header_len
 
-            def _raw(name: str) -> bytes:
-                info = header[name]
-                start = header_data_offset + info["data_offsets"][0]
-                f.seek(start)
-                return f.read(info["data_offsets"][1] - info["data_offsets"][0])
-
             weight_keys = {k for k in header if not k.startswith("__")}
 
             # Tied-head dedup (card 20261122_085516): a byte-identical LM head
             # is pure duplication — the loader reconstructs the tie from
             # ABSENCE, so drop it and keep the file/load RAM at the real size.
-            # Reading only the head/embeddings keeps peak memory O(head).
+            # Streamed in chunks so a 544 MB embedding never enters RAM.
             for head, emb in self._TIED_HEAD_PAIRS:
-                if head in weight_keys and emb in weight_keys and _raw(head) == _raw(emb):
+                if head in weight_keys and emb in weight_keys and _tied_duplicate(
+                    f, header, header_data_offset, head, emb
+                ):
                     logger.info(
                         "Dropping %s: byte-identical to %s (tied embedding)",
                         head,
@@ -937,30 +1002,63 @@ class StreamingSLNCCompiler(SLNCCompiler):
                     if current_pos < offset:
                         f.write(b"\x00" * (offset - current_pos))
 
-                    # Read raw tensor data from safetensors (one tensor at a time)
+                    # Read raw tensor data from safetensors (one tensor at a time,
+                    # in fixed-size chunks so peak RAM is O(STREAM_CHUNK_BYTES)
+                    # rather than O(tensor size)).
                     st_off, st_size = st_lookup[name]
-                    sf.seek(header_data_offset + st_off)
-                    raw = sf.read(st_size)
                     dtype_str = dtype_lookup[name]
 
-                    if do_quant:
-                        arr = _safetensors_raw_to_numpy(raw, dtype_str, shape_map[name])
-                        arr_f32 = arr.astype(np.float32, copy=False)
-                        max_abs = float(np.max(np.abs(arr_f32))) if arr_f32.size else 0.0
-                        scale_val = max_abs / 127.0 if max_abs > 0 else 1.0
-                        q = encode_round_div(arr_f32, scale_val, -127, 127).astype(np.int8)
-                        tensor_bytes = q.tobytes()
-                        crc = _crc32(tensor_bytes)
-                        scale = scale_val
-                    else:
-                        # Match compile_from_dict: widen F16/BF16 to float32,
-                        # preserve I64/I32/F32, then write the widened bytes.
-                        arr = _safetensors_raw_to_numpy(raw, dtype_str, shape_map[name])
-                        tensor_bytes = arr.tobytes()
-                        crc = _crc32(tensor_bytes)
+                    # Align before writing
+                    current_pos = f.tell()
+                    if current_pos < offset:
+                        f.write(b"\x00" * (offset - current_pos))
+                    elif current_pos > offset:
+                        f.seek(offset)
 
-                    f.write(tensor_bytes)
-                    end_of_data = f.tell()
+                    crc = 0
+                    if do_quant:
+                        # Pass 1: max |value| over the whole tensor (chunked)
+                        max_abs = 0.0
+                        sf.seek(header_data_offset + st_off)
+                        remaining = st_size
+                        while remaining > 0:
+                            raw = sf.read(min(STREAM_CHUNK_BYTES, remaining))
+                            if not raw:
+                                break
+                            arr_f32 = _widen_to_f32(raw, dtype_str)
+                            if arr_f32.size:
+                                max_abs = max(max_abs, float(np.max(np.abs(arr_f32))))
+                            remaining -= len(raw)
+                        scale_val = max_abs / 127.0 if max_abs > 0 else 1.0
+
+                        # Pass 2: quantize chunk-wise and write int8 output
+                        sf.seek(header_data_offset + st_off)
+                        remaining = st_size
+                        while remaining > 0:
+                            raw = sf.read(min(STREAM_CHUNK_BYTES, remaining))
+                            if not raw:
+                                break
+                            arr_f32 = _widen_to_f32(raw, dtype_str)
+                            q = encode_round_div(arr_f32, scale_val, -127, 127).astype(np.int8)
+                            chunk_bytes = q.tobytes()
+                            f.write(chunk_bytes)
+                            crc = _crc32_update(chunk_bytes, crc)
+                            remaining -= len(raw)
+                    else:
+                        # Non-quantized: widen F16/BF16 to float32, copy F32/I64/I32.
+                        sf.seek(header_data_offset + st_off)
+                        remaining = st_size
+                        while remaining > 0:
+                            raw = sf.read(min(STREAM_CHUNK_BYTES, remaining))
+                            if not raw:
+                                break
+                            if dtype_str in ("F16", "BF16"):
+                                chunk_bytes = _widen_to_f32(raw, dtype_str).tobytes()
+                            else:
+                                chunk_bytes = raw  # F32/I64/I32 already the stored dtype
+                            f.write(chunk_bytes)
+                            crc = _crc32_update(chunk_bytes, crc)
+                            remaining -= len(raw)
 
                     # Patch CRC in tensor table (go back, write, return to end)
                     crc_pos = crc_positions[i]
@@ -969,7 +1067,7 @@ class StreamingSLNCCompiler(SLNCCompiler):
                     if is_quant:
                         f.seek(scale_positions[i])
                         f.write(struct.pack("<f", float(scale_val)))
-                    f.seek(end_of_data)
+                    f.seek(offset + data_bytes_size)
 
                     if on_tensor is not None:
                         on_tensor(name, i + 1, len(self._tensor_entries))
