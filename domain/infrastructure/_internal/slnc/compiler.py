@@ -125,6 +125,47 @@ _ARCH_LAYOUTS = {
 }
 
 
+def _detect_arch(weight_keys: set[str]) -> str:
+    """Architecture from tensor key names (HF export / native / GPT-2)."""
+    if (
+        "model.embed_tokens.weight" in weight_keys
+        and "model.layers.0.self_attn.q_proj.weight" in weight_keys
+    ):
+        return "llama"
+    if "tok_emb.weight" in weight_keys:
+        return "native"
+    if "wte.weight" in weight_keys:
+        return "gpt2"
+    return "gpt2"
+
+
+def _ordered_tensor_names(config: dict, available: set[str]) -> list[str]:
+    """Tensor keys in computation order, restricted to those present in *available*.
+
+    Single source of ordering for both the in-memory and streaming compilers:
+    biases follow their weight, an absent tied LM head is omitted (the loader
+    reconstructs the tie from absence), and unknown layouts fall back to GPT-2.
+    """
+    block_layout, non_block_layout, prefix_template = _ARCH_LAYOUTS[_detect_arch(available)]
+
+    names: list[str] = []
+    for layer_idx in range(config.get("n_layer", config.get("num_hidden_layers", 12))):
+        prefix = prefix_template.format(i=layer_idx)
+        for tensor_name in block_layout:
+            key = prefix + tensor_name
+            if key in available:
+                names.append(key)
+            if tensor_name.endswith(".weight"):
+                bias_key = prefix + tensor_name[: -len(".weight")] + ".bias"
+                if bias_key in available and bias_key not in (
+                    prefix + t for t in block_layout
+                ):
+                    names.append(bias_key)
+
+    names.extend(name for name in non_block_layout if name in available)
+    return names
+
+
 class SLNCCompiler:
     """Compiles model weights into .slnc format.
 
@@ -168,8 +209,6 @@ class SLNCCompiler:
         if safetensors_path is None:
             raise FileNotFoundError(f"No .safetensors for {model_id}")
 
-        weights = self.read_weights(safetensors_path)
-
         if output is None:
             repo_root = find_repo_root(Path(__file__).resolve())
             models_dir = repo_root / "models"
@@ -183,7 +222,12 @@ class SLNCCompiler:
         except Exception as e:
             logger.debug("Could not protect .slnc file: %s", e)
 
-        return self.compile_from_dict(config, weights, output, quantize=quantize)
+        # Stream-compile: peak RAM is O(largest tensor) instead of O(all weights).
+        # A 0.5B model is ~2 GB at float32; read_weights + compile_from_dict
+        # needs 4-6 GB and OOMs on constrained hosts.
+        return StreamingSLNCCompiler().compile_from_safetensors(
+            safetensors_path, config, output, quantize=quantize
+        )
 
     def compile_from_directory(
         self,
@@ -210,11 +254,14 @@ class SLNCCompiler:
         safetensors_path = _find_safetensors(directory)
         if safetensors_path is None:
             raise FileNotFoundError(f"No .safetensors in {model_dir}")
-        weights = self.read_weights(safetensors_path)
 
         out_path = Path(output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        return self.compile_from_dict(config, weights, str(out_path), quantize=quantize)
+
+        # Stream-compile: peak RAM is O(largest tensor) instead of O(all weights).
+        return StreamingSLNCCompiler().compile_from_safetensors(
+            safetensors_path, config, str(out_path), quantize=quantize
+        )
 
     def read_weights(
         self,
@@ -540,47 +587,16 @@ class SLNCCompiler:
         self, config: dict, weights: dict[str, np.ndarray]
     ) -> list[tuple[str, np.ndarray]]:
         """Order tensors in computation order. Auto-detects GPT-2 vs LLaMA/Qwen."""
-        n_layer = config.get("n_layer", config.get("num_hidden_layers", 12))
-        result = []
-
         weight_keys = set(weights.keys())
-        if (
-            "model.embed_tokens.weight" in weight_keys
-            and "model.layers.0.self_attn.q_proj.weight" in weight_keys
-        ):
-            arch = "llama"
-        elif "tok_emb.weight" in weight_keys:
-            arch = "native"
-        elif "wte.weight" in weight_keys:
-            arch = "gpt2"
-        else:
-            arch = "gpt2"
+        result = [(name, weights[name]) for name in _ordered_tensor_names(config, weight_keys)]
 
-        block_layout, non_block_layout, prefix_template = _ARCH_LAYOUTS[arch]
-
-        # Block tensors
-        for layer_idx in range(n_layer):
-            prefix = prefix_template.format(i=layer_idx)
-            for tensor_name in block_layout:
-                key = prefix + tensor_name
-                if key in weights:
-                    result.append((key, weights[key]))
-                if tensor_name.endswith(".weight"):
-                    bias_key = prefix + tensor_name[: -len(".weight")] + ".bias"
-                    if bias_key in weights and bias_key not in (prefix + t for t in block_layout):
-                        result.append((bias_key, weights[bias_key]))
-
-        # Non-block tensors
-        for tensor_name in non_block_layout:
-            if tensor_name in weights:
-                result.append((tensor_name, weights[tensor_name]))
-            elif tensor_name == "model.lm_head.weight":
-                if "model.embed_tokens.weight" in weights:
-                    result.append((tensor_name, weights["model.embed_tokens.weight"]))
-            elif tensor_name == "lm_head.weight" and "tok_emb.weight" in weights:
-                # Tied LM head — synthesize from token embedding when absent
-                if "lm_head.weight" not in weights:
-                    result.append((tensor_name, weights["tok_emb.weight"]))
+        # Tied LM head synthesized from the token embedding when the source
+        # omits it; _dedup_tied_head then drops the duplicate so the file
+        # stores one copy (the loader reconstructs the tie from absence).
+        if "model.lm_head.weight" not in weight_keys and "model.embed_tokens.weight" in weight_keys:
+            result.append(("model.lm_head.weight", weights["model.embed_tokens.weight"]))
+        elif "lm_head.weight" not in weight_keys and "tok_emb.weight" in weight_keys:
+            result.append(("lm_head.weight", weights["tok_emb.weight"]))
 
         return result
 
@@ -639,3 +655,323 @@ def _xxhash64(data: bytes) -> int:
         return xxhash.xxh64(data).intdigest()
     except ImportError:
         return _crc32(data) | (_crc32(data[::-1]) << 32)
+
+
+# Safetensors dtype string -> (numpy dtype, itemsize)
+_SAFETENSORS_DTYPES: dict[str, tuple[Any, int]] = {
+    "F32": (np.float32, 4),
+    "F16": (np.float16, 2),
+    "BF16": (np.uint16, 2),  # widened to float32 below
+    "I64": (np.int64, 8),
+    "I32": (np.int32, 4),
+}
+
+
+def _safetensors_dtype_to_numpy(dtype_str: str) -> np.dtype:
+    """Map a safetensors dtype string to a numpy dtype (storage dtype, no widening)."""
+    np_dtype, _ = _SAFETENSORS_DTYPES.get(dtype_str, (np.float32, 4))
+    return np.dtype(np_dtype)
+
+
+def _safetensors_storage_dtype(dtype_str: str) -> np.dtype:
+    """dtype actually stored in the .slnc for a safetensors tensor.
+
+    Matches ``compile_from_dict``: F16/BF16 are widened to float32, I64/I32
+    are preserved, everything else is the storage dtype. The width must match
+    what is written, or offsets drift and the file fails to parse.
+    """
+    if dtype_str in ("F16", "BF16"):
+        return np.dtype(np.float32)
+    return _safetensors_dtype_to_numpy(dtype_str)
+
+
+def _safetensors_raw_to_numpy(
+    raw: bytes, dtype_str: str, shape: tuple[int, ...]
+) -> np.ndarray:
+    """Convert raw safetensor bytes to a numpy array.
+
+    BF16/F16 are widened to float32 to match the existing compiler behavior
+    (the .slnc file stores float32 when not quantized). I64/I32 are preserved.
+    """
+    np_dtype, _ = _SAFETENSORS_DTYPES.get(dtype_str, (np.float32, 4))
+    arr = np.frombuffer(raw, dtype=np_dtype).reshape(shape)
+    if dtype_str == "BF16":
+        f32 = np.zeros(arr.shape, dtype=np.float32)
+        f32.view(np.uint32)[:][:] = arr.astype(np.uint32) << 16
+        return f32
+    if dtype_str == "F16":
+        return arr.astype(np.float32)
+    return arr
+
+
+class StreamingSLNCCompiler(SLNCCompiler):
+    """Memory-efficient .slnc compiler that streams tensors one at a time.
+
+    The implementation used by ``SLNCCompiler.compile`` /
+    ``compile_from_directory`` and by the model loaders, so converting a
+    HuggingFace checkpoint never materializes every tensor. Peak RAM is
+    O(largest single tensor) instead of O(total_model_size): a 0.5B model is
+    ~2 GB at float32, and the old read_weights + compile_from_dict path needed
+    4-6 GB (OOM on constrained hosts).
+
+    Uses the same layout and encoding as ``compile_from_dict``; the only
+    difference is *when* tensor data is materialized (one at a time vs. all
+    at once). A tied LM head is dropped when byte-identical to its embedding
+    (the loader reconstructs the tie from absence), matching
+    ``compile_from_dict``.
+    """
+
+    def compile_from_safetensors(
+        self,
+        safetensors_path: Path,
+        config: dict,
+        output: str,
+        quantize: bool | str = False,
+        on_tensor: Callable[[str, int, int], None] | None = None,
+    ) -> str:
+        """Compile a safetensors file to .slnc, streaming one tensor at a time.
+
+        Peak memory is O(largest single tensor) rather than O(all weights).
+        The tied-head dedup optimization is skipped in streaming mode (the
+        output file simply stores a duplicate lm_head, which the loader
+        reconstructs from absence — harmless, just slightly larger).
+        """
+        import struct
+        import json as _json
+
+        do_quant = quantize is True or (
+            isinstance(quantize, str) and quantize.lower() == "int8"
+        )
+
+        # ── Pass 1: read safetensors header only (metadata, no tensor data) ──
+        with open(str(safetensors_path), "rb") as f:
+            header_len = struct.unpack("<Q", f.read(8))[0]
+            header = _json.loads(f.read(header_len))
+            header_data_offset = 8 + header_len
+
+            def _raw(name: str) -> bytes:
+                info = header[name]
+                start = header_data_offset + info["data_offsets"][0]
+                f.seek(start)
+                return f.read(info["data_offsets"][1] - info["data_offsets"][0])
+
+            weight_keys = {k for k in header if not k.startswith("__")}
+
+            # Tied-head dedup (card 20261122_085516): a byte-identical LM head
+            # is pure duplication — the loader reconstructs the tie from
+            # ABSENCE, so drop it and keep the file/load RAM at the real size.
+            # Reading only the head/embeddings keeps peak memory O(head).
+            for head, emb in self._TIED_HEAD_PAIRS:
+                if head in weight_keys and emb in weight_keys and _raw(head) == _raw(emb):
+                    logger.info(
+                        "Dropping %s: byte-identical to %s (tied embedding)",
+                        head,
+                        emb,
+                        extra={"tag": "INFRA"},
+                    )
+                    weight_keys.discard(head)
+
+        # Ordered tensor metadata (name, shape, dtype_str, st_offset, st_size),
+        # sharing the single ordering implementation with compile_from_dict.
+        tensor_meta: list[tuple[str, tuple[int, ...], str, int, int]] = []
+        for name in _ordered_tensor_names(config, weight_keys):
+            info = header[name]
+            offs = info["data_offsets"]
+            tensor_meta.append(
+                (name, tuple(info["shape"]), info["dtype"], offs[0], offs[1] - offs[0])
+            )
+
+        if len(tensor_meta) > MAX_TENSOR_COUNT:
+            raise ValueError(f"Too many tensors: {len(tensor_meta)} (max {MAX_TENSOR_COUNT})")
+
+        # Validate ndim
+        for name, shape, _, _, _ in tensor_meta:
+            if len(shape) > MAX_NDIM:
+                raise ValueError(f"Tensor {name} has {len(shape)} dims (max {MAX_NDIM})")
+
+        # Build shape lookup
+        shape_map = {name: shape for name, shape, _, _, _ in tensor_meta}
+
+        # ── Compute layout ──
+        config_json = json.dumps(config, sort_keys=True).encode()
+        header_size = compute_header_size(config_json)
+
+        # Compute tensor entry sizes (for table sizing)
+        entries_for_size = []
+        for name, shape, dtype_str, _, _ in tensor_meta:
+            ndim = len(shape)
+            if do_quant:
+                dummy_size = int(np.prod(shape))  # int8
+            else:
+                storage_dtype = _safetensors_storage_dtype(dtype_str)
+                dummy_size = int(np.prod(shape)) * storage_dtype.itemsize
+            entries_for_size.append((name, 0, dummy_size, ndim, None, 0))
+
+        tensor_table_size = compute_tensor_table_size(entries_for_size, quantized=do_quant)
+
+        # Compute offsets
+        data_start = _align(header_size + tensor_table_size)
+        current_offset = data_start
+
+        self._tensor_entries: list[tuple[str, int, int, np.dtype, int, int, float]] = []
+        for name, shape, dtype_str, _, _ in tensor_meta:
+            ndim = len(shape)
+            if do_quant:
+                stor_dtype = np.dtype(np.int8)
+                tensor_bytes_size = int(np.prod(shape))
+            else:
+                stor_dtype = _safetensors_storage_dtype(dtype_str)
+                tensor_bytes_size = int(np.prod(shape)) * stor_dtype.itemsize
+
+            if self._config.align_tensors:
+                current_offset = _align_offset(current_offset)
+            self._tensor_entries.append(
+                (name, current_offset, tensor_bytes_size, stor_dtype, ndim, 0, 1.0)
+            )
+            current_offset += tensor_bytes_size
+
+        # Compute flags
+        flags = self._config.to_flags()
+        if do_quant:
+            flags |= FLAG_QUANTIZED_INT8
+
+        # ── Write file ──
+        with open(output, "wb") as f:
+            # Header: magic + version + flags
+            f.write(MAGIC)
+            f.write(struct.pack("<I", VERSION))
+            f.write(struct.pack("<I", flags))
+
+            # Model metadata (64 bytes)
+            n_layer_val = config.get("n_layer", config.get("num_hidden_layers", 0))
+            n_embd = config.get("n_embd", config.get("hidden_size", 0))
+            n_head = config.get("n_head", config.get("num_attention_heads", 0))
+            n_inner = config.get("n_inner", config.get("intermediate_size", n_embd * 4))
+            vocab_size = config.get("vocab_size", 0)
+            n_positions = config.get("n_positions", config.get("max_position_embeddings", 1024))
+            block_count = n_layer_val
+            tensor_count = len(tensor_meta)
+
+            f.write(struct.pack("<I", n_layer_val))
+            f.write(struct.pack("<I", n_embd))
+            f.write(struct.pack("<I", n_head))
+            f.write(struct.pack("<I", n_inner))
+            f.write(struct.pack("<I", vocab_size))
+            f.write(struct.pack("<I", n_positions))
+            f.write(struct.pack("<I", block_count))
+            f.write(struct.pack("<I", self._compute_block_size(config)))
+            f.write(struct.pack("<I", tensor_count))
+            f.write(struct.pack("<I", data_start))
+
+            # Reserved region (24 bytes)
+            reserved_start_pos = f.tell()
+            f.write(b"\x00" * 24)  # placeholder for header CRC
+
+            # Config JSON
+            f.write(struct.pack("<I", len(config_json)))
+            f.write(config_json)
+
+            # Pad to alignment
+            current = f.tell()
+            if current < header_size:
+                f.write(b"\x00" * (header_size - current))
+
+            # Write header CRC
+            if self._config.write_header_crc:
+                f_pos = f.tell()
+                f.seek(0)
+                header_data = f.read(header_size)
+                f.seek(f_pos)
+                header_crc = _crc32(header_data)
+                f.seek(reserved_start_pos)
+                f.write(struct.pack("<I", header_crc))
+                f.seek(f_pos)
+
+            # Tensor table (with crc=0 and scale=1.0 placeholders; both patched
+            # after each tensor is streamed so peak memory stays O(tensor))
+            is_quant = bool(flags & FLAG_QUANTIZED_INT8)
+            crc_positions: list[int] = []  # file position of each crc field
+            scale_positions: list[int] = []  # file position of each quant scale
+            for entry in self._tensor_entries:
+                name, offset, data_bytes, dtype, ndim, crc, scale = entry
+                name_bytes = name.encode()
+                if len(name_bytes) > MAX_NAME_LEN:
+                    raise ValueError(
+                        f"Tensor name too long: {name} ({len(name_bytes)} > {MAX_NAME_LEN})"
+                    )
+
+                f.write(struct.pack("<I", len(name_bytes)))
+                f.write(name_bytes)
+                f.write(struct.pack("<Q", offset))
+                f.write(struct.pack("<I", data_bytes))
+                f.write(struct.pack("<I", ndim))
+                shape = shape_map[name]
+                for dim in shape:
+                    f.write(struct.pack("<I", dim))
+                f.write(struct.pack("<I", dtype_to_code(dtype)))
+                crc_positions.append(f.tell())  # position of crc field
+                f.write(struct.pack("<I", crc))  # crc=0 placeholder
+                if is_quant:
+                    scale_positions.append(f.tell())
+                    f.write(struct.pack("<f", float(scale)))
+
+            # Pad to data start
+            current = f.tell()
+            if current < data_start:
+                f.write(b"\x00" * (data_start - current))
+
+            # ── Tensor data — stream one tensor at a time ──
+            header_data_offset = 8 + header_len
+            end_of_data = data_start
+
+            with open(str(safetensors_path), "rb") as sf:
+                # Build lookups: name -> (st_offset, st_size) and name -> dtype_str
+                st_lookup = {name: (st_off, st_size) for name, _, _, st_off, st_size in tensor_meta}
+                dtype_lookup = {name: dtype_str for name, _, dtype_str, _, _ in tensor_meta}
+
+                for i, entry in enumerate(self._tensor_entries):
+                    name, offset, data_bytes_size, dtype, ndim, _, scale = entry
+
+                    # Align before writing
+                    current_pos = f.tell()
+                    if current_pos < offset:
+                        f.write(b"\x00" * (offset - current_pos))
+
+                    # Read raw tensor data from safetensors (one tensor at a time)
+                    st_off, st_size = st_lookup[name]
+                    sf.seek(header_data_offset + st_off)
+                    raw = sf.read(st_size)
+                    dtype_str = dtype_lookup[name]
+
+                    if do_quant:
+                        arr = _safetensors_raw_to_numpy(raw, dtype_str, shape_map[name])
+                        arr_f32 = arr.astype(np.float32, copy=False)
+                        max_abs = float(np.max(np.abs(arr_f32))) if arr_f32.size else 0.0
+                        scale_val = max_abs / 127.0 if max_abs > 0 else 1.0
+                        q = encode_round_div(arr_f32, scale_val, -127, 127).astype(np.int8)
+                        tensor_bytes = q.tobytes()
+                        crc = _crc32(tensor_bytes)
+                        scale = scale_val
+                    else:
+                        # Match compile_from_dict: widen F16/BF16 to float32,
+                        # preserve I64/I32/F32, then write the widened bytes.
+                        arr = _safetensors_raw_to_numpy(raw, dtype_str, shape_map[name])
+                        tensor_bytes = arr.tobytes()
+                        crc = _crc32(tensor_bytes)
+
+                    f.write(tensor_bytes)
+                    end_of_data = f.tell()
+
+                    # Patch CRC in tensor table (go back, write, return to end)
+                    crc_pos = crc_positions[i]
+                    f.seek(crc_pos)
+                    f.write(struct.pack("<I", crc))
+                    if is_quant:
+                        f.seek(scale_positions[i])
+                        f.write(struct.pack("<f", float(scale_val)))
+                    f.seek(end_of_data)
+
+                    if on_tensor is not None:
+                        on_tensor(name, i + 1, len(self._tensor_entries))
+
+        return output
