@@ -30,8 +30,10 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { configureTransport } from '../../lib/ports'
+import { _globalInterceptors } from '../../lib/state'
 import { PUBLIC_API_URL } from './config'
 import { useAuthStore } from './auth'
+import { notify } from './notify'
 import { installRuntimeConfigGuards } from './runtime-config'
 
 // Host → transport wiring. Every read in apps/lib is at call time, and this
@@ -46,6 +48,19 @@ import { installRuntimeConfigGuards } from './runtime-config'
 configureTransport({
   getBaseUrl: () => PUBLIC_API_URL,
   getToken: () => useAuthStore.getState().token,
+})
+
+// 401 auth interceptor — when the gateway or Python returns 401, clear the
+// stale token so subsequent requests don't carry it, and notify the user.
+// The envelope is returned unchanged so the ApiError still propagates to the
+// caller (which may show its own error UI). Registered at this seam so it
+// runs before any request can be made (import precedes first use).
+_globalInterceptors.response.use((envelope) => {
+  if (envelope.status === 401) {
+    useAuthStore.getState().logout()
+    notify.toast('Session expired — please log in again', { type: 'error' })
+  }
+  return envelope
 })
 
 // Config-drift guards (card 20261108_222308): every unsafe request presents
