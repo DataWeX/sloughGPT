@@ -1,4 +1,4 @@
-"""TurnCallbacks: the typed contract around InferenceEngine's twelve axes.
+"""TurnCallbacks: the typed contract around GenerateEngine's twelve axes.
 
 Proves the bundle is the single construction surface, that every axis fires
 at its documented point in a real turn, and that the per-axis failure modes
@@ -15,7 +15,7 @@ import pytest
 
 from domain.agents._internal.tools import ToolRegistry
 from domain.generate._internal.turn_callbacks import AXES, TurnCallbacks
-from domain.generate.engine import InferenceEngine, TurnRequest
+from domain.generate.engine import GenerateEngine, TurnRequest
 from domain.infrastructure._internal.errors import AppError
 
 
@@ -217,7 +217,7 @@ def test_axes_cover_every_field_exactly_once():
 def test_legacy_kwargs_build_the_same_bundle():
     provider = lambda: None  # noqa: E731
     status = lambda: {"ready": True}  # noqa: E731
-    engine = InferenceEngine(get_provider=provider, get_model_status=status)
+    engine = GenerateEngine(get_provider=provider, get_model_status=status)
     assert isinstance(engine._callbacks, TurnCallbacks)
     assert engine._callbacks.get_provider is provider
     assert engine._callbacks.get_model_status is status
@@ -226,12 +226,12 @@ def test_legacy_kwargs_build_the_same_bundle():
 
 def test_bundle_and_kwargs_are_mutually_exclusive():
     with pytest.raises(ValueError, match="not both"):
-        InferenceEngine(
+        GenerateEngine(
             callbacks=TurnCallbacks(get_provider=lambda: None),
             get_model_status=lambda: {"ready": True},
         )
     with pytest.raises(ValueError, match="not both"):
-        InferenceEngine(
+        GenerateEngine(
             callbacks=TurnCallbacks(get_provider=lambda: None),
             post_gen_extra=(1,),
         )
@@ -248,7 +248,7 @@ def test_bundle_rejects_non_callable_optional():
 
 
 def test_max_context_length_kept_with_bundle():
-    engine = InferenceEngine(
+    engine = GenerateEngine(
         callbacks=TurnCallbacks(get_provider=lambda: None),
         max_context_length=128,
     )
@@ -258,7 +258,7 @@ def test_max_context_length_kept_with_bundle():
 async def test_every_axis_fires_at_its_documented_point():
     events: list[tuple] = []
     callbacks, provider, memory, rag, sentinel = _bundle(events)
-    engine = InferenceEngine(callbacks=callbacks)
+    engine = GenerateEngine(callbacks=callbacks)
 
     req = _request(use_rag=True, use_consciousness=True)
     result = await _result(engine, req)
@@ -307,7 +307,7 @@ async def test_every_axis_fires_at_its_documented_point():
 async def test_rag_service_is_fetched_when_ready():
     events: list[tuple] = []
     callbacks, provider, memory, rag, sentinel = _bundle(events, is_rag_service_ready=lambda: True)
-    engine = InferenceEngine(callbacks=callbacks)
+    engine = GenerateEngine(callbacks=callbacks)
 
     req = _request(use_rag=True)
     result = await _result(engine, req)
@@ -338,7 +338,7 @@ async def test_observational_failures_are_fail_open():
         is_rag_service_ready=lambda: True,
         get_rag_service=sync_boom,
     )
-    engine = InferenceEngine(callbacks=callbacks)
+    engine = GenerateEngine(callbacks=callbacks)
 
     req = _request(use_rag=True, use_consciousness=True)
     result = await _result(engine, req)
@@ -369,7 +369,7 @@ async def test_observational_failures_are_fail_open():
 )
 async def test_gates_reject_the_turn(overrides, match):
     callbacks = TurnCallbacks(get_provider=lambda: FakeProvider(), **overrides)
-    engine = InferenceEngine(callbacks=callbacks)
+    engine = GenerateEngine(callbacks=callbacks)
     with pytest.raises(AppError, match=match):
         await _result(engine, _request())
 
@@ -378,7 +378,7 @@ async def test_circuit_breaker_apperror_rejects():
     def breaker(provider):
         raise AppError(message="breaker open", code="E_BREAKER", http_status=503)
 
-    engine = InferenceEngine(
+    engine = GenerateEngine(
         callbacks=TurnCallbacks(get_provider=lambda: FakeProvider(), check_circuit_breaker=breaker)
     )
     with pytest.raises(AppError, match="breaker open"):

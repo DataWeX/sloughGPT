@@ -563,7 +563,7 @@ def _consciousness_post_process(user_msg: str, full_response: str) -> dict[str, 
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# InferenceEngine — concrete ChatEngine implementation backed by a
+# GenerateEngine — concrete ChatEngine implementation backed by a
 # ModelProvider. Owns the full generate pipeline; the API layer only calls
 # stream() / fold(stream()).
 #
@@ -573,7 +573,7 @@ def _consciousness_post_process(user_msg: str, full_response: str) -> dict[str, 
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-class InferenceEngine:
+class GenerateEngine:
     """Generate engine backed by a ``ModelProvider``.
 
     Implements ``ChatEngine.stream``: yields raw tokens then a final

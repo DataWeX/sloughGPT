@@ -1,4 +1,4 @@
-"""Typed callback contract for ``InferenceEngine`` turns.
+"""Typed callback contract for ``GenerateEngine`` turns.
 
 The engine owns the generate pipeline; router/app concerns are injected as
 callbacks so the domain stays free of app/state imports. This module is the
@@ -42,7 +42,7 @@ AwaitableCallback = Callable[..., Awaitable[Any]]
 
 @dataclass(frozen=True)
 class TurnCallbacks:
-    """The full injection surface for one ``InferenceEngine``.
+    """The full injection surface for one ``GenerateEngine``.
 
     Every field is optional except ``get_provider``. Callbacks resolve at call
     time (the engine stores the callable, not its result), so the router can
@@ -51,7 +51,7 @@ class TurnCallbacks:
 
     Payload / timing / failure mode per field is documented on the axis table
     above and in each field docstring; the engine invokes them at the points
-    in ``InferenceEngine.stream``.
+    in ``GenerateEngine.stream``.
     """
 
     #: Returns the current provider (or None). Called once per turn before the

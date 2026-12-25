@@ -436,7 +436,7 @@ from domain.generate.app_scope import (  # noqa: E402
     resolve_scope,
 )
 from domain.generate.engine import (  # noqa: E402
-    InferenceEngine,
+    GenerateEngine,
     TurnRequest,
     TurnResult,
     fold,
@@ -1066,8 +1066,8 @@ class InferenceRouter:
         # app-specific callbacks (provider lookup, gates, scope, post-gen,
         # token counting) as lambdas so they resolve at call time and stay
         # patchable by tests. Everything else — the full generate pipeline —
-        # lives in domain.generate.engine.InferenceEngine. ──
-        self._engine = InferenceEngine(
+        # lives in domain.generate.engine.GenerateEngine. ──
+        self._engine = GenerateEngine(
             get_provider=lambda: get_provider("default"),
             get_model_status=lambda: _get_model_status(),
             check_memory_pressure=lambda: _check_memory_pressure(),
@@ -2202,7 +2202,7 @@ class InferenceRouter:
         (POST /chat, the web client).
 
         The generate pipeline now lives on the engine side
-        (``domain.generate.engine.InferenceEngine``); this router only
+        (``domain.generate.engine.GenerateEngine``); this router only
         delegates to it so every caller (POST /chat, regenerate, handle_chat)
         reads the same output through the engine port.
         """
