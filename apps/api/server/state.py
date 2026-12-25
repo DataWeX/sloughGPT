@@ -19,7 +19,7 @@ from threading import Lock
 from typing import Any
 
 from domain.infrastructure.server_state import get_server_state
-from domain.infrastructure._internal.model_registry import ModelRegistry
+from domain.infrastructure.model_registry import get_model_registry
 
 # Names that map directly to ServerState AtomicRef fields
 _DIRECT_REFS = frozenset(
@@ -52,20 +52,15 @@ _DEPRECATED = frozenset(
     }
 )
 
-# Lazy singleton: the ModelRegistry is the source of truth for loaded model
-# containers. server_state.model falls back to it when the AtomicRef is None.
-_registry: ModelRegistry | None = None
+# Lazy singleton: the process-wide ModelRegistry is the source of truth for
+# loaded model containers. server_state.model falls back to it when the
+# AtomicRef is None.
 _registry_lock = Lock()
 
 
-def _get_registry() -> ModelRegistry:
-    """Return the module-level ModelRegistry singleton."""
-    global _registry
-    if _registry is None:
-        with _registry_lock:
-            if _registry is None:
-                _registry = ModelRegistry()
-    return _registry
+def _get_registry() -> "ModelRegistry":
+    """Return the process-wide ModelRegistry singleton."""
+    return get_model_registry()
 
 
 def __getattr__(name: str) -> Any:

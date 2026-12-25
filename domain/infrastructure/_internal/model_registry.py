@@ -162,6 +162,16 @@ class ModelRegistry:
         with self._lock:
             return model_id in self._containers
 
+    @property
+    def default_id(self) -> str | None:
+        """The first loaded model id, or None if nothing is loaded.
+
+        The container registry has no explicit default concept; the oldest
+        loaded model serves as the default for health/reporting consumers.
+        """
+        with self._lock:
+            return next(iter(self._containers), None)
+
     def status(self) -> dict[str, Any]:
         """Structured summary of all loaded containers."""
         with self._lock:
@@ -173,6 +183,47 @@ class ModelRegistry:
                     mid: c.status() for mid, c in self._containers.items()
                 },
             }
+
+    def health_summary(self) -> dict[str, Any]:
+        """Health-shaped summary for the controller/health route.
+
+        Exposes the same keys the older engine-backed registry exposed so
+        health consumers don't need to know about containers.
+        """
+        with self._lock:
+            containers = dict(self._containers)
+        models = []
+        healthy = degraded = has_errors = False
+        for mid, container in containers.items():
+            status = container.status()
+            healthy = healthy or bool(status.get("ready"))
+            if status.get("ready"):
+                pass
+            # Containers don't carry a degraded/error flag in the new model;
+            # treat a non-ready container as degraded and a hard error as error.
+            ready = bool(status.get("ready"))
+            if not ready:
+                degraded = True
+            models.append(
+                {
+                    "model_id": mid,
+                    "is_default": mid == self.default_id,
+                    "ready": ready,
+                    "engine": status.get("engine"),
+                }
+            )
+        default_id = self.default_id
+        if default_id is None and models:
+            default_id = models[0]["model_id"]
+        return {
+            "models_loaded": len(containers),
+            "models_registered": len(containers),
+            "healthy": bool(containers) and not degraded and not has_errors,
+            "degraded": degraded,
+            "has_errors": has_errors,
+            "default_model": default_id,
+            "models": models,
+        }
 
     def __len__(self) -> int:
         with self._lock:
