@@ -103,7 +103,7 @@ wait_for_port() {
 start_api() {
   log_api "Starting (port $SLO_API_PORT, startup profile: quick)..."
   local py="$ROOT/scripts/python"
-  SLO_STARTUP_PROFILE=quick "$py" -m apps.api.server.main 2>&1 &
+  SLO_STARTUP_PROFILE=quick SLO_AUTH_REQUIRED=true "$py" -m apps.api.server.main 2>&1 &
   API_PID=$!
 
   if wait_for_health "$SLO_API_PORT" "api"; then

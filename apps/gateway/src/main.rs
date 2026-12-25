@@ -122,6 +122,8 @@ struct RouteConfig {
     concurrency_limit: usize,
     /// True when the route is SSE/WebSocket streaming — no edge timeout.
     streaming: bool,
+    /// True when the route requires an Authorization/x-api-key header (401 if missing).
+    auth_required: bool,
 }
 
 /// Rate limiter defaults.
@@ -170,47 +172,53 @@ fn route_class(path: &str) -> RouteClass {
 /// Route-specific config table. Timeout of 0 means "no edge timeout"
 /// (Python owns the timeout — used for streaming).
 const ROUTE_CONFIGS: [RouteConfig; 6] = [
-    // Health — fast fail.
+    // Health — fast fail, public.
     RouteConfig {
         timeout_secs: 5,
         body_cap_bytes: 64 * 1024,
         concurrency_limit: 0,
         streaming: false,
+        auth_required: false,
     },
-    // Static — served by Vite/dist-vite, no Python.
+    // Static — served by Vite/dist-vite, no Python, public.
     RouteConfig {
         timeout_secs: 10,
         body_cap_bytes: 1 * 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
+        auth_required: false,
     },
-    // Chat — JSON request/response, moderate bodies.
+    // Chat — JSON request/response, moderate bodies, requires auth.
     RouteConfig {
         timeout_secs: 60,
         body_cap_bytes: 4 * 1024 * 1024,
         concurrency_limit: 32,
         streaming: false,
+        auth_required: true,
     },
-    // Generation — LLM streaming, long-running, GPU-bound.
+    // Generation — LLM streaming, long-running, GPU-bound, requires auth.
     RouteConfig {
         timeout_secs: 0, // no edge timeout; Python owns it
         body_cap_bytes: 16 * 1024 * 1024,
         concurrency_limit: 8,
         streaming: true,
+        auth_required: true,
     },
-    // Multimodal — large uploads/downloads.
+    // Multimodal — large uploads/downloads, requires auth.
     RouteConfig {
         timeout_secs: 120,
         body_cap_bytes: 50 * 1024 * 1024,
         concurrency_limit: 4,
         streaming: false,
+        auth_required: true,
     },
-    // Admin — pass-through.
+    // Admin — pass-through, public (docs/openapi are informational).
     RouteConfig {
         timeout_secs: 30,
         body_cap_bytes: 1 * 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
+        auth_required: false,
     },
 ];
 
@@ -1057,6 +1065,7 @@ async fn proxy_to_simple(
 /// anything else without understanding any of it.
 ///
 /// Full infra stack applied per request:
+///   0. Auth presence check (401 on missing Authorization/x-api-key for protected routes)
 ///   1. Rate limiting (per client ID)
 ///   2. Circuit breaker (fast-fail when Python is down)
 ///   3. Concurrency slot acquire/release (GPU overload protection)
@@ -1075,6 +1084,20 @@ async fn proxy_to(
     req: Request,
 ) -> Result<Response, GatewayError> {
     let cfg = route_config(rc);
+
+    // ── 0. Auth presence check ─────────────────────────────────────────
+    // Reject unauthenticated requests to protected routes before consuming
+    // any infra slots (rate limit, circuit breaker, concurrency).
+    if cfg.auth_required {
+        let has_auth = req.headers().get("authorization").is_some()
+            || req.headers().get("x-api-key").is_some();
+        if !has_auth {
+            return Err(GatewayError {
+                status: StatusCode::UNAUTHORIZED,
+                message: "Authentication required — Authorization or x-api-key header missing".into(),
+            });
+        }
+    }
 
     // ── 1. Rate limiting ──────────────────────────────────────────────
     if let Err(retry_after) = state.rate_limiter.check(
@@ -1785,6 +1808,7 @@ mod tests {
                 .uri(path)
                 .method(method)
                 .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .header("authorization", "Bearer test-token")
                 .body(Body::from("{}"))
                 .expect("request");
             let resp = app.clone().oneshot(req).await.expect("call");
