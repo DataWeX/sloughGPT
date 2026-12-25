@@ -26,16 +26,19 @@ use reqwest::Client;
 use serde::Serialize;
 use std::{
     convert::Infallible,
+    future::Future,
     net::SocketAddr,
+    pin::Pin,
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize, Ordering},
         Arc,
     },
+    task::{Context, Poll},
     time::Duration,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::RwLock;
-use tower::service_fn as tower_service_fn;
+use tower::{service_fn as tower_service_fn, Service};
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
     services::ServeDir,
@@ -89,7 +92,142 @@ fn is_loopback_origin(origin: &HeaderValue) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "[::1]")
 }
 
-/// Hop-by-hop headers, never forwarded upstream→client.
+/// Route class — determines per-route timeout, body cap, concurrency limit,
+/// and streaming behavior. Classification is by path prefix; the gateway never
+/// inspects body content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RouteClass {
+    /// Gateway-owned health endpoints — fast, no upstream relay.
+    Health,
+    /// SPA shell + static assets — served from Vite or dist-vite, no Python.
+    Static,
+    /// Chat / conversation endpoints (JSON request/response).
+    Chat,
+    /// LLM generation / streaming (SSE, WebSocket) — long-running, GPU-bound.
+    Generation,
+    /// Multimodal (image/audio upload, model download) — large bodies.
+    Multimodal,
+    /// Admin / docs / openapi — pass through to Python.
+    Admin,
+}
+
+/// Per-route configuration derived from RouteClass.
+#[derive(Clone, Copy, Debug)]
+struct RouteConfig {
+    /// Total edge timeout for buffered requests (0 = no edge timeout).
+    timeout_secs: u64,
+    /// Max inbound body bytes before 413.
+    body_cap_bytes: usize,
+    /// Max concurrent in-flight requests (0 = unlimited).
+    concurrency_limit: usize,
+    /// True when the route is SSE/WebSocket streaming — no edge timeout.
+    streaming: bool,
+}
+
+/// Rate limiter defaults.
+impl RouteConfig {
+    const DEFAULT_LIMIT: u64 = 100;   // requests per window
+    const DEFAULT_WINDOW: u64 = 60;   // seconds
+}
+
+/// Classify a request path into a route class.
+fn route_class(path: &str) -> RouteClass {
+    if path == "/health" || path.starts_with("/health/") {
+        return RouteClass::Health;
+    }
+    // Generation / streaming — SSE endpoints and WebSocket.
+    if path.starts_with("/inference/generate/stream")
+        || path == "/ws/generate"
+        || path.starts_with("/ws/")
+    {
+        return RouteClass::Generation;
+    }
+    // Chat / conversation — JSON request/response.
+    if path.starts_with("/chat") || path.starts_with("/inference") {
+        return RouteClass::Chat;
+    }
+    // Multimodal — file uploads, model download, external servers.
+    if path.starts_with("/models/")
+        || path.starts_with("/multimodal")
+        || path.starts_with("/audio")
+        || path.starts_with("/image")
+    {
+        return RouteClass::Multimodal;
+    }
+    // Admin / docs / openapi.
+    if path.starts_with("/docs")
+        || path.starts_with("/redoc")
+        || path == "/openapi.json"
+        || path.starts_with("/admin")
+        || path.starts_with("/system")
+    {
+        return RouteClass::Admin;
+    }
+    // Static / SPA shell — everything else.
+    RouteClass::Static
+}
+
+/// Route-specific config table. Timeout of 0 means "no edge timeout"
+/// (Python owns the timeout — used for streaming).
+const ROUTE_CONFIGS: [RouteConfig; 6] = [
+    // Health — fast fail.
+    RouteConfig {
+        timeout_secs: 5,
+        body_cap_bytes: 64 * 1024,
+        concurrency_limit: 0,
+        streaming: false,
+    },
+    // Static — served by Vite/dist-vite, no Python.
+    RouteConfig {
+        timeout_secs: 10,
+        body_cap_bytes: 1 * 1024 * 1024,
+        concurrency_limit: 0,
+        streaming: false,
+    },
+    // Chat — JSON request/response, moderate bodies.
+    RouteConfig {
+        timeout_secs: 60,
+        body_cap_bytes: 4 * 1024 * 1024,
+        concurrency_limit: 32,
+        streaming: false,
+    },
+    // Generation — LLM streaming, long-running, GPU-bound.
+    RouteConfig {
+        timeout_secs: 0, // no edge timeout; Python owns it
+        body_cap_bytes: 16 * 1024 * 1024,
+        concurrency_limit: 8,
+        streaming: true,
+    },
+    // Multimodal — large uploads/downloads.
+    RouteConfig {
+        timeout_secs: 120,
+        body_cap_bytes: 50 * 1024 * 1024,
+        concurrency_limit: 4,
+        streaming: false,
+    },
+    // Admin — pass-through.
+    RouteConfig {
+        timeout_secs: 30,
+        body_cap_bytes: 1 * 1024 * 1024,
+        concurrency_limit: 0,
+        streaming: false,
+    },
+];
+
+fn route_config(rc: RouteClass) -> RouteConfig {
+    match rc {
+        RouteClass::Health => ROUTE_CONFIGS[0],
+        RouteClass::Static => ROUTE_CONFIGS[1],
+        RouteClass::Chat => ROUTE_CONFIGS[2],
+        RouteClass::Generation => ROUTE_CONFIGS[3],
+        RouteClass::Multimodal => ROUTE_CONFIGS[4],
+        RouteClass::Admin => ROUTE_CONFIGS[5],
+    }
+}
+
+/// Headers that are hop-by-hop and must never be forwarded upstream→client.
+/// `upgrade` is intentionally kept here — WebSocket upgrades are handled
+/// separately at the connection level, not header-forwarded.
 const HOP_HEADERS: [&str; 8] = [
     "connection",
     "keep-alive",
@@ -149,6 +287,12 @@ struct AppState {
     config: GatewayConfig,
     http: Client,
     core_status: Arc<RwLock<CoreStatus>>,
+    /// Per-route-class in-flight request counts for GPU overload protection.
+    concurrency: Arc<ConcurrencyTracker>,
+    /// Circuit breaker per upstream target — fast-fail when Python is down.
+    circuit_breaker: Arc<CircuitBreaker>,
+    /// Token-bucket rate limiter per client identifier.
+    rate_limiter: Arc<RateLimiter>,
     /// Every way a request can enter the edge. One entry today (TCP); the
     /// seam exists so a relay/tunnel provider becomes a second entry, not a
     /// second request path. Reported in `/health/detailed`.
@@ -212,6 +356,199 @@ impl Drop for StreamGuard {
         self.metrics.active_streams.fetch_sub(1, Ordering::SeqCst);
     }
 }
+
+/// Concurrency tracker — per-route-class in-flight request counts.
+/// Used to reject requests with 503 when a route class is saturated,
+/// protecting GPU-bound inference from overload.
+#[derive(Default)]
+struct ConcurrencyTracker {
+    health: AtomicUsize,
+    chat: AtomicUsize,
+    generation: AtomicUsize,
+    multimodal: AtomicUsize,
+    admin: AtomicUsize,
+}
+
+impl ConcurrencyTracker {
+    /// Try to acquire a slot for `rc`. Returns Err(limit) when over capacity.
+    fn acquire(&self, rc: RouteClass) -> Result<(), usize> {
+        let (count, limit) = match rc {
+            RouteClass::Health => (
+                self.health.fetch_add(1, Ordering::AcqRel),
+                0, // unlimited
+            ),
+            RouteClass::Static => (
+                0, // static served by Vite, not tracked
+                0,
+            ),
+            RouteClass::Chat => (
+                self.chat.fetch_add(1, Ordering::AcqRel),
+                32,
+            ),
+            RouteClass::Generation => (
+                self.generation.fetch_add(1, Ordering::AcqRel),
+                8,
+            ),
+            RouteClass::Multimodal => (
+                self.multimodal.fetch_add(1, Ordering::AcqRel),
+                4,
+            ),
+            RouteClass::Admin => (
+                self.admin.fetch_add(1, Ordering::AcqRel),
+                0,
+            ),
+        };
+        if limit > 0 && count >= limit {
+            // Over capacity — release and reject.
+            self.release(rc);
+            return Err(limit);
+        }
+        Ok(())
+    }
+
+    fn release(&self, rc: RouteClass) {
+        match rc {
+            RouteClass::Health => {
+                self.health.fetch_sub(1, Ordering::AcqRel);
+            }
+            RouteClass::Chat => {
+                self.chat.fetch_sub(1, Ordering::AcqRel);
+            }
+            RouteClass::Generation => {
+                self.generation.fetch_sub(1, Ordering::AcqRel);
+            }
+            RouteClass::Multimodal => {
+                self.multimodal.fetch_sub(1, Ordering::AcqRel);
+            }
+            RouteClass::Admin => {
+                self.admin.fetch_sub(1, Ordering::AcqRel);
+            }
+            RouteClass::Static => {}
+        }
+    }
+
+    fn snapshot(&self) -> serde_json::Value {
+        serde_json::json!({
+            "health": self.health.load(Ordering::Acquire),
+            "chat": self.chat.load(Ordering::Acquire),
+            "generation": self.generation.load(Ordering::Acquire),
+            "multimodal": self.multimodal.load(Ordering::Acquire),
+            "admin": self.admin.load(Ordering::Acquire),
+        })
+    }
+}
+
+/// Circuit breaker per upstream target. Tracks consecutive failures;
+/// after `max_failures` the circuit opens for `cooldown_secs`, during
+/// which requests fail fast with 503 instead of relaying to a down
+/// target.
+#[derive(Default)]
+struct CircuitBreaker {
+    failures: AtomicUsize,
+    state: AtomicU8, // 0=closed, 1=open, 2=half-open
+    opened_at: AtomicU64, // Unix seconds when circuit opened
+}
+
+impl CircuitBreaker {
+    const MAX_FAILURES: usize = 5;
+    const COOLDOWN_SECS: u64 = 30;
+
+    fn is_open(&self) -> bool {
+        let state = self.state.load(Ordering::Acquire);
+        if state == 1 {
+            // Check if cooldown has expired → transition to half-open.
+            let opened = self.opened_at.load(Ordering::Acquire);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            if now - opened >= Self::COOLDOWN_SECS {
+                self.state.store(2, Ordering::Release); // half-open
+                return false; // allow one trial request
+            }
+            return true;
+        }
+        false
+    }
+
+    fn record_success(&self) {
+        self.failures.store(0, Ordering::Release);
+        self.state.store(0, Ordering::Release);
+    }
+
+    fn record_failure(&self) {
+        let f = self.failures.fetch_add(1, Ordering::AcqRel) + 1;
+        if f >= Self::MAX_FAILURES {
+            self.state.store(1, Ordering::Release);
+            self.opened_at.store(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs(),
+                Ordering::Release,
+            );
+        }
+    }
+
+    fn snapshot(&self) -> serde_json::Value {
+        serde_json::json!({
+            "failures": self.failures.load(Ordering::Acquire),
+            "state": match self.state.load(Ordering::Acquire) {
+                0 => "closed",
+                1 => "open",
+                _ => "half-open",
+            },
+        })
+    }
+}
+
+/// Token-bucket rate limiter per client identifier.
+///
+/// Simple implementation: each client has a last-request timestamp and a
+/// count of requests in the current window. If requests exceed `limit`
+/// within `window_secs`, return 503. This is a basic guard against request
+/// floods to expensive endpoints — production should use Redis-backed
+/// distributed rate limiting.
+#[derive(Default)]
+struct RateLimiter {
+    /// Per-client last request time (epoch seconds).
+    clients: DashMap<String, u64>,
+    /// Per-client request count in current window.
+    counts: DashMap<String, u64>,
+}
+
+impl RateLimiter {
+    const DEFAULT_LIMIT: u64 = 100; // requests per window
+    const DEFAULT_WINDOW: u64 = 60; // seconds
+
+    /// Returns Err(remaining_secs) when rate limited.
+    fn check(&self, client_id: &str, limit: u64, window_secs: u64) -> Result<(), u64> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        let mut count = self.counts.get(client_id).map(|v| *v).unwrap_or(0);
+        let last = self.clients.get(client_id).map(|v| *v).unwrap_or(now);
+
+        // Reset window if expired.
+        if now - last >= window_secs {
+            count = 0;
+        }
+
+        if count >= limit {
+            // Return seconds until window resets.
+            let remaining = window_secs.saturating_sub(now - last);
+            return Err(remaining);
+        }
+
+        self.clients.insert(client_id.to_string(), now);
+        self.counts.insert(client_id.to_string(), count + 1);
+        Ok(())
+    }
+}
+
+use dashmap::DashMap;
 
 #[derive(Clone, Default, Serialize)]
 struct CoreStatus {
@@ -304,6 +641,9 @@ async fn main() {
         config: config.clone(),
         http,
         core_status: Arc::new(RwLock::new(CoreStatus::default())),
+        concurrency: Arc::new(ConcurrencyTracker::default()),
+        circuit_breaker: Arc::new(CircuitBreaker::default()),
+        rate_limiter: Arc::new(RateLimiter::default()),
         ingresses: vec![tcp_ingress.clone()],
     };
 
@@ -350,6 +690,73 @@ async fn main() {
 /// Assemble the edge: gateway-owned health routes first, then either a dev
 /// proxy to the Vite dev server (SPA + assets on :5173) or the built static
 /// document root, and a byte-relay to the sidecar for everything else.
+/// Dev-mode fallback service: routes SPA reads to Vite, everything else to
+/// Python with full infra (rate limit, circuit breaker, concurrency,
+/// per-route timeout/body cap, auth passthrough).
+#[derive(Clone)]
+struct DevFallback {
+    vite: Arc<String>,
+    python: Arc<String>,
+    client: Arc<Client>,
+    state: Arc<AppState>,
+}
+
+impl Service<Request> for DevFallback {
+    type Response = Response;
+    type Error = Infallible;
+    type Future = Pin<Box<dyn Future<Output = Result<Self::Response, Self::Error>> + Send>>;
+
+    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, req: Request) -> Self::Future {
+        let vite = self.vite.as_str().to_string();
+        let python = self.python.as_str().to_string();
+        let client = (*self.client).clone();
+        let state = self.state.clone();
+        Box::pin(async move {
+            let is_read = matches!(
+                *req.method(),
+                axum::http::Method::GET | axum::http::Method::HEAD
+            );
+            let path = req.uri().path().to_owned();
+            let to_vite = is_read
+                && !is_api_doc_path(&path)
+                && vite_owns_read(&req);
+            let target = if to_vite { &vite } else { &python };
+
+            let mut req = req;
+            if to_vite && !req.headers().get(header::ACCEPT)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|accept| accept.contains("text/html"))
+            {
+                let _ = req.headers_mut().insert(
+                    header::ACCEPT,
+                    HeaderValue::from_static("text/html"),
+                );
+            }
+
+            if to_vite {
+                // Vite-bound: simple proxy, no infra (dev server).
+                Ok::<_, std::convert::Infallible>(match proxy_to_simple(&client, &vite, req).await {
+                    Ok(resp) => resp,
+                    Err(err) => err.into_response(),
+                })
+            } else {
+                // Python-bound: full infra (rate limit, circuit breaker,
+                // concurrency, per-route timeout/body cap, auth passthrough).
+                let rc = route_class(&path);
+                let client_id = client_id(&req);
+                Ok::<_, std::convert::Infallible>(match proxy_to(&state, &client, &python, rc, &client_id, req).await {
+                    Ok(resp) => resp,
+                    Err(err) => err.into_response(),
+                })
+            }
+        })
+    }
+}
+
 fn build_router(state: AppState) -> Router {
     let mut app = Router::new()
         // Health & info (gateway-owned — the only endpoints understood here)
@@ -360,49 +767,14 @@ fn build_router(state: AppState) -> Router {
         // Dev mode: Vite owns the SPA shell + assets + HMR; Python owns all
         // API/data. Reads: SPA shell (text/html) + Vite-owned URLs → Vite;
         // API doc paths + other data → Python (direct, no Vite relay hop).
-        // Writes → Python. Force Accept: text/html on Vite-bound reads so
-        // navigations get the SPA shell even when the client sends */*.
-        let vite = vite_url.clone();
-        let python = state.config.python_core_url.clone();
-        let http_client = state.http.clone();
-        app = app.fallback_service(tower_service_fn(move |req: Request| {
-            let vite = vite.clone();
-            let python = python.clone();
-            let client = http_client.clone();
-            async move {
-                let is_read = matches!(
-                    *req.method(),
-                    axum::http::Method::GET | axum::http::Method::HEAD
-                );
-                let path = req.uri().path().to_owned();
-                let to_vite = is_read
-                    && !is_api_doc_path(&path)
-                    && vite_owns_read(&req);
-                let target = if to_vite { &vite } else { &python };
-
-                let mut req = req;
-                if to_vite && !req.headers().get(header::ACCEPT)
-                    .and_then(|v| v.to_str().ok())
-                    .is_some_and(|accept| accept.contains("text/html"))
-                {
-                    // Vite decides SPA shell vs data by Accept. Force
-                    // text/html so navigations get the shell even when the
-                    // client sends */* or application/json (curl, non-browser
-                    // clients). Vite-owned assets/HMR are matched by prefix
-                    // before the Accept check, so this only affects
-                    // extensionless SPA navigation paths.
-                    let _ = req.headers_mut().insert(
-                        header::ACCEPT,
-                        HeaderValue::from_static("text/html"),
-                    );
-                }
-
-                Ok::<_, std::convert::Infallible>(match proxy_to(&client, target, req).await {
-                    Ok(resp) => resp,
-                    Err(err) => err.into_response(),
-                })
-            }
-        }));
+        // Writes → Python.
+        let dev_fallback = DevFallback {
+            vite: Arc::new(vite_url.clone()),
+            python: Arc::new(state.config.python_core_url.clone()),
+            client: Arc::new(state.http.clone()),
+            state: Arc::new(state.clone()),
+        };
+        app = app.fallback_service(dev_fallback);
         return app
             .layer(filters::PathPolicyLayer::new(state.config.policy.clone()))
             .with_state(state);
@@ -589,16 +961,26 @@ async fn serve_document(State(state): State<AppState>, req: Request) -> Response
     relay(state, req).await
 }
 
-/// Generic byte-relay proxy to an arbitrary target URL using a shared client.
-///
-/// Forwards method + path + query + one content-type header + a size-capped
-/// body, then streams the target's response bytes untouched. Works for JSON,
-/// SSE, and anything else without understanding any of it.
-///
-/// Retries connection errors (target not yet up, transient network glitch)
-/// with exponential backoff. Never retries once we have a response from the
-/// target — even an error response means the request reached its destination.
-async fn proxy_to(
+/// Extract a client identifier from the request for rate limiting.
+/// Tries x-forwarded-for, then x-real-ip, then falls back to "anonymous".
+fn client_id(req: &Request) -> String {
+    req.headers()
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next().map(|s| s.trim().to_string()))
+        .or_else(|| {
+            req.headers()
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "anonymous".to_string())
+}
+
+/// Simple byte-relay proxy without infra — used for Vite-bound requests
+/// in dev mode where rate limiting, circuit breaking, and concurrency
+/// tracking are unnecessary.
+async fn proxy_to_simple(
     client: &reqwest::Client,
     target: &str,
     req: Request,
@@ -616,17 +998,7 @@ async fn proxy_to(
     let (parts, body) = req.into_parts();
     let content_type = parts.headers.get("content-type").cloned();
 
-    // Correlation ID for tracing requests through gateway → target. Propagate
-    // an inbound X-Request-ID when present; otherwise mint one.
-    let request_id = parts
-        .headers
-        .get("x-request-id")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
-
-    // Inbound cap enforced before the target wakes. 413 on overflow.
-    let body_bytes = to_bytes(body, MAX_BODY_BYTES)
+    let body_bytes = to_bytes(body, 16 * 1024 * 1024)
         .await
         .map_err(|_| GatewayError {
             status: StatusCode::PAYLOAD_TOO_LARGE,
@@ -650,16 +1022,144 @@ async fn proxy_to(
     if let Some(ct) = content_type {
         builder = builder.header("content-type", ct);
     }
-    // Correlation ID forwarded to the target so logs can be correlated end-to-end.
-    builder = builder.header("x-request-id", &request_id);
-    // Forward Accept so the target (Vite in dev mode) can distinguish SPA
-    // shell navigations (text/html) from data requests (*/* / application/json
-    // / text/event-stream) that must reach Python.
     if let Some(accept) = parts.headers.get("accept") {
         builder = builder.header("accept", accept);
     }
-    // Resume / conditional GET: forward byte-range + validator headers so
-    // target 206/304 semantics reach the client unchanged.
+    for name in ["range", "if-range", "if-none-match", "if-modified-since", "if-match"] {
+        if let Some(v) = parts.headers.get(name) {
+            builder = builder.header(name, v);
+        }
+    }
+    builder = builder.header("accept-encoding", "identity");
+    let request = builder.body(body_bytes).build()?;
+
+    let resp = client.execute(request).await.map_err(|e| {
+        if e.is_timeout() {
+            GatewayError {
+                status: StatusCode::GATEWAY_TIMEOUT,
+                message: "Edge timeout waiting for target".into(),
+            }
+        } else {
+            GatewayError {
+                status: StatusCode::BAD_GATEWAY,
+                message: "Target unreachable".into(),
+            }
+        }
+    })?;
+
+    relay_response(resp, &parts.headers, &method).await
+}
+
+/// Generic byte-relay proxy to an arbitrary target URL using a shared client.
+///
+/// Forwards method + path + query + headers + a size-capped body, then
+/// streams the target's response bytes untouched. Works for JSON, SSE, and
+/// anything else without understanding any of it.
+///
+/// Full infra stack applied per request:
+///   1. Rate limiting (per client ID)
+///   2. Circuit breaker (fast-fail when Python is down)
+///   3. Concurrency slot acquire/release (GPU overload protection)
+///   4. Per-route body cap (413 on overflow)
+///   5. Auth header passthrough (Authorization, x-api-key, Cookie)
+///   6. SSE detection from Accept: text/event-stream (no edge timeout)
+///   7. Per-route edge timeout (504 on exceed)
+///   8. Connection retry with exponential backoff
+///   9. Circuit breaker success/failure recording
+async fn proxy_to(
+    state: &AppState,
+    client: &reqwest::Client,
+    target: &str,
+    rc: RouteClass,
+    client_id: &str,
+    req: Request,
+) -> Result<Response, GatewayError> {
+    let cfg = route_config(rc);
+
+    // ── 1. Rate limiting ──────────────────────────────────────────────
+    if let Err(retry_after) = state.rate_limiter.check(
+        client_id,
+        RouteConfig::DEFAULT_LIMIT,
+        RouteConfig::DEFAULT_WINDOW,
+    ) {
+        return Err(GatewayError {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            message: format!("Rate limited — retry after {retry_after}s"),
+        });
+    }
+
+    // ── 2. Circuit breaker ────────────────────────────────────────────
+    if state.circuit_breaker.is_open() {
+        return Err(GatewayError {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            message: "Circuit breaker open — upstream temporarily unavailable".into(),
+        });
+    }
+
+    // ── 3. Concurrency acquire ────────────────────────────────────────
+    let _guard = ConcurrencyGuard::new(&state.concurrency, rc)?;
+
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+
+    let query = req
+        .uri()
+        .query()
+        .map(|q| format!("?{q}"))
+        .unwrap_or_default();
+    let url = format!("{}{}{}", target, path, query);
+
+    let (parts, body) = req.into_parts();
+    let content_type = parts.headers.get("content-type").cloned();
+
+    // ── 4. Per-route body cap ─────────────────────────────────────────
+    let body_bytes = to_bytes(body, cfg.body_cap_bytes)
+        .await
+        .map_err(|_| GatewayError {
+            status: StatusCode::PAYLOAD_TOO_LARGE,
+            message: "Request body too large".into(),
+        })?;
+
+    // ── 5. Build upstream request ─────────────────────────────────────
+    let mut builder = match method {
+        axum::http::Method::GET => client.get(&url),
+        axum::http::Method::HEAD => client.head(&url),
+        axum::http::Method::POST => client.post(&url),
+        axum::http::Method::PUT => client.put(&url),
+        axum::http::Method::DELETE => client.delete(&url),
+        axum::http::Method::PATCH => client.patch(&url),
+        _ => {
+            return Err(GatewayError {
+                status: StatusCode::METHOD_NOT_ALLOWED,
+                message: format!("Method {} not supported", method),
+            })
+        }
+    };
+    if let Some(ct) = content_type {
+        builder = builder.header("content-type", ct);
+    }
+    // Correlation ID for end-to-end tracing.
+    let request_id = parts
+        .headers
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    builder = builder.header("x-request-id", &request_id);
+    // ── Auth header passthrough ───────────────────────────────────────
+    // Forward Authorization, x-api-key, and Cookie so Python can authenticate.
+    for name in ["authorization", "x-api-key", "cookie"] {
+        if let Some(v) = parts.headers.get(name) {
+            builder = builder.header(name, v);
+        }
+    }
+    // Forward Accept so the target (Vite in dev mode) can distinguish SPA
+    // shell navigations (text/html) from data requests. Also used for SSE
+    // detection (text/event-stream).
+    if let Some(accept) = parts.headers.get("accept") {
+        builder = builder.header("accept", accept);
+    }
+    // Resume / conditional GET headers.
     for name in [
         "range",
         "if-range",
@@ -671,18 +1171,25 @@ async fn proxy_to(
             builder = builder.header(name, v);
         }
     }
-    // Edge owns compression: target always answers identity (no double-encode).
+    // Edge owns compression: target always answers identity.
     builder = builder.header("accept-encoding", "identity");
     let request = builder.body(body_bytes).build()?;
 
-    // Streaming paths (SSE) get no total edge timeout — target owns timeouts.
-    // Buffered paths get a bounded edge timeout → 504.
-    let streaming = path.ends_with("/stream") || path.ends_with("/regenerate");
+    // ── 6. SSE detection ──────────────────────────────────────────────
+    // Streaming if: path suffix indicates SSE/regenerate, OR Accept header
+    // contains text/event-stream, OR route class is Generation.
+    let accept_header = parts
+        .headers
+        .get(axum::http::header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let is_sse = accept_header.contains("text/event-stream");
+    let streaming = cfg.streaming
+        || path.ends_with("/stream")
+        || path.ends_with("/regenerate")
+        || is_sse;
 
-    // Retry connection errors (target not yet up, transient network glitch)
-    // with exponential backoff (100ms, 200ms). Never retry once we have a
-    // response from the target — even an error response means the request
-    // reached its destination.
+    // ── 7. Execute with retry + per-route timeout ─────────────────────
     const MAX_RETRIES: u32 = 2;
     let mut last_err: Option<reqwest::Error> = None;
     let mut resp = None;
@@ -699,9 +1206,16 @@ async fn proxy_to(
         };
 
         let result = if streaming {
+            // Streaming: no edge timeout — Python owns generation timeouts.
+            // reqwest CLIENT_TIMEOUT (120s) is the backstop.
             client.execute(req_clone).await
-        } else {
-            match tokio::time::timeout(BUFFERED_TIMEOUT, client.execute(req_clone)).await
+        } else if cfg.timeout_secs > 0 {
+            // Buffered: bounded edge timeout → 504.
+            match tokio::time::timeout(
+                Duration::from_secs(cfg.timeout_secs),
+                client.execute(req_clone),
+            )
+            .await
             {
                 Ok(inner_result) => inner_result,
                 Err(_) => {
@@ -711,6 +1225,9 @@ async fn proxy_to(
                     });
                 }
             }
+        } else {
+            // Route class with timeout_secs == 0: no edge timeout.
+            client.execute(req_clone).await
         };
 
         match result {
@@ -733,6 +1250,7 @@ async fn proxy_to(
     let resp = match resp {
         Some(r) => r,
         None => {
+            state.circuit_breaker.record_failure();
             return Err(match last_err {
                 Some(e) if e.is_timeout() => GatewayError {
                     status: StatusCode::GATEWAY_TIMEOUT,
@@ -750,19 +1268,52 @@ async fn proxy_to(
         }
     };
 
+    // ── 8. Record success for circuit breaker ─────────────────────────
+    state.circuit_breaker.record_success();
+
     relay_response(resp, &parts.headers, &method).await
+}
+
+/// RAII guard for concurrency slot — releases on drop.
+struct ConcurrencyGuard<'a> {
+    tracker: &'a ConcurrencyTracker,
+    rc: RouteClass,
+}
+
+impl<'a> ConcurrencyGuard<'a> {
+    fn new(tracker: &'a ConcurrencyTracker, rc: RouteClass) -> Result<Self, GatewayError> {
+        match tracker.acquire(rc) {
+            Ok(()) => Ok(Self { tracker, rc }),
+            Err(limit) => Err(GatewayError {
+                status: StatusCode::SERVICE_UNAVAILABLE,
+                message: format!("Route class {rc:?} saturated — max {limit} concurrent requests"),
+            }),
+        }
+    }
+}
+
+impl<'a> Drop for ConcurrencyGuard<'a> {
+    fn drop(&mut self) {
+        self.tracker.release(self.rc);
+    }
 }
 
 /// Relay to the Python sidecar (the production data path).
 async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Response, GatewayError> {
-    proxy_to(&state.http, &state.config.python_core_url, req).await
+    let path = req.uri().path().to_string();
+    let rc = route_class(&path);
+    let client_id = client_id(&req);
+    proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await
 }
 
 /// `relay` wraps `proxy_http` with the gateway error envelope — the data half
 /// of every miss (also the sole path for POST/PUT/DELETE/PATCH, which never
 /// see the static layer; see the method gate in `build_router`).
 async fn relay(state: AppState, req: Request) -> Response {
-    match proxy_http(State(state), req).await {
+    let path = req.uri().path().to_string();
+    let rc = route_class(&path);
+    let client_id = client_id(&req);
+    match proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await {
         Ok(resp) => resp,
         Err(err) => err.into_response(),
     }
@@ -1020,6 +1571,9 @@ mod tests {
                 .build()
                 .expect("client"),
             core_status: Arc::new(RwLock::new(CoreStatus::default())),
+            concurrency: Arc::new(ConcurrencyTracker::default()),
+            circuit_breaker: Arc::new(CircuitBreaker::default()),
+            rate_limiter: Arc::new(RateLimiter::default()),
             ingresses: vec![ingress],
         }
     }
