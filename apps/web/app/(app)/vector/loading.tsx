@@ -1,4 +1,4 @@
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { VectorPageSkeleton } from '@/components/ui/PageSkeletons'
 
 export default function VectorLoading() {

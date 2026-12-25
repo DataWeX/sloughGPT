@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { agentsController, type Agent, type AgentRun } from '@/lib/agents-controller'
 import { VOICE_PRESETS, voiceLabel } from '../agents-constants'
 import {

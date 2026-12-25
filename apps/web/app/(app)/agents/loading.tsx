@@ -1,4 +1,4 @@
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { AgentsPageSkeleton } from '@/components/ui/PageSkeletons'
 
 export default function AgentsLoading() {

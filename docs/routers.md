@@ -8,6 +8,33 @@
 
 All routes are served by the FastAPI application under the base URL (e.g. `http://localhost:8000`). Every public endpoint uses `classify_and_raise(e, source="router.method")` for structured error responses.
 
+
+## Authentication Model
+
+When `SLO_AUTH_REQUIRED=true` (set in `scripts/dev-stack.sh`), the gateway enforces
+auth at the edge before forwarding to Python. Python's `AuthMiddleware` then
+validates the JWT token contents.
+
+| Gateway Class | Path Prefixes | Auth | Notes |
+|---------------|--------------|------|-------|
+| Health | `/health*` | No | Gateway-owned health checks |
+| Static | SPA shell, `/auth/login`, `/auth/register`, `/auth/verify`, `/auth/refresh` | No | Auth-exempt: login/token issuance |
+| Admin | `/docs*`, `/redoc*`, `/openapi.json`, `/admin*`, `/system*`, `/status`, `/ready`, `/live` | No | Public pass-through |
+| Chat | `/chat*`, `/v1*`, `/inference*`, `/session*`, `/knowledge*`, `/memory*`, `/datasets*`, `/models*`, `/souls*`, `/companion*`, `/settings*`, `/workspaces*`, `/users*`, `/config*`, `/tokens*`, `/security*`, `/tools*`, `/plugins*`, `/agents*`, `/voice*`, `/files*`, `/images*`, `/vector*`, `/search*`, `/feedback*`, `/experiments*`, `/benchmark*`, `/contracts*`, `/mobile*`, `/meta-weights*`, `/model-stack*`, `/registry*`, `/openwebui*`, `/personality*`, `/tenants*`, `/test-results*`, `/token-tree*`, `/tokenizer*`, `/user-adapters*`, `/workflow*`, `/recovery*`, `/self-train*`, `/lora-eval*`, `/cloud-training*` | Yes | JSON request/response, 401 without `Authorization`/`x-api-key` |
+| Generation | `/chat` (SSE), `/inference/generate/stream*`, `/ws/generate`, `/ws/*`, `/training/stream*`, `/training/from-sessions-stream*`, `/system/stream`, `/errors/stream`, `/knowledge/rag/query` | Yes | Streaming, no edge timeout |
+| Multimodal | `/audio*`, `/image*`, `/multimodal*`, `/voice/stt`, `/knowledge/ingest-file`, `/knowledge/rag/ingest`, `/*/import/*` | Yes | Large body cap (50MB) |
+
+Routes marked "Yes" require an `Authorization` or `x-api-key` header. The gateway
+returns 401 before forwarding to Python if no auth header is present on a
+protected route. Python's `AuthMiddleware` validates the actual JWT token.
+
+Auth-exempt paths (`/auth/login`, `/auth/register`, `/auth/verify`, `/auth/refresh`)
+are the only `/auth/*` routes that don't require credentials — `/auth/me`,
+`/auth/whoami`, and others require auth.
+
+---
+
+
 ## Health Router (`/health`)
 
 Registered pre-lifespan in `main.py` for startup/load balancer probes.
@@ -782,3 +809,23 @@ curl http://localhost:8000/openapi.json
 ```
 
 The spec includes all routes described above, request/response schemas, and example payloads.
+
+
+## Auth Reference Summary
+
+### Public routes (no auth required)
+- `GET /health*`
+- `POST /auth/login`, `POST /auth/register`, `POST /auth/verify`, `POST /auth/refresh`
+- `GET /docs*`, `GET /redoc*`, `GET /openapi.json`
+- `GET /admin*`, `GET /system*`, `GET /status`, `GET /ready`, `GET /live`
+
+### Auth-required routes (all others)
+Every route not listed above requires `Authorization: Bearer <jwt>` or
+`x-api-key: <key>` header. The gateway returns 401 if missing.
+
+### Auth flow
+1. Client calls `POST /auth/login` with username/password → receives JWT token
+2. Client includes `Authorization: Bearer <token>` on all subsequent requests
+3. Gateway checks header presence on protected routes (401 if missing)
+4. Python `AuthMiddleware` validates JWT token contents (401 if invalid/expired)
+

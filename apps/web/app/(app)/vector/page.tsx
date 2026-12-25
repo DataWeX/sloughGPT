@@ -14,7 +14,8 @@ import {
   Skeleton,
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { vectorController, type VectorSearchResult } from '@/lib/vector-controller'
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut'
 
@@ -112,16 +113,20 @@ export default function VectorPage() {
       title="Vector Store"
       subtitle="Manage embeddings and similarity search"
       headerRight={
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 text-[11px]"
-          onClick={fetchStats}
-          disabled={loading}
-        >
-          <IconRefresh className="h-3 w-3 mr-1" />
-          Refresh
-        </Button>
+        <PageActions>
+          <PageActionsPrimary>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={fetchStats}
+              disabled={loading}
+            >
+              <IconRefresh className="h-3 w-3 mr-1" />
+              Refresh
+            </Button>
+          </PageActionsPrimary>
+        </PageActions>
       }
     >
       <KpiGrid>

@@ -47,6 +47,8 @@ export { Input, inputFieldClassName, type InputProps } from './components/ui/inp
 
 // SearchInput (from our input.tsx — overrides composed/search-input)
 export { SearchInput, type SearchInputProps } from './components/ui/input'
+export { PasswordField, type PasswordFieldProps } from './components/ui/password-field'
+export { NumberField, type NumberFieldProps } from './components/ui/number-field'
 
 // Textarea
 export { Textarea, type TextareaProps } from './components/ui/textarea'
@@ -168,8 +170,13 @@ export {
 // Display components
 export { StatCard } from './components/ui/stat-card'
 export { KpiGrid } from './components/ui/kpi-grid'
-export { ListRow } from './components/ui/list-row'
-export { ListSection } from './components/ui/list-section'
+export { ListRow, ListRowIcon, ListRowLabel, ListRowValue, ListRowAction, type ListRowProps, type ListRowSlotProps } from './components/ui/list-row'
+export { Stack, type StackProps } from './components/ui/stack'
+export { Row, type RowProps } from './components/ui/row'
+export { Region, RegionHeader, RegionBody, RegionFooter, type RegionProps, type RegionSlotProps } from './components/ui/region'
+export { StatusRow, StatusRowLabel, StatusRowValue, StatusRowIcon, type StatusRowProps, type StatusRowSlotProps } from './components/ui/status-row'
+export { Section, SectionTitle, SectionDescription, SectionBody, SectionFooter, type SectionProps, type SectionSlotProps } from './components/ui/section'
+export { ListSection, type ListSectionProps } from './components/ui/list-section'
 export { EmptyCard } from './components/ui/empty-card'
 export { Skeleton } from './components/ui/skeleton'
 export { LoadingDots } from './components/ui/loading-dots'
@@ -178,10 +185,12 @@ export { LoadingDots } from './components/ui/loading-dots'
 export { Avatar, AvatarGroup } from './components/ui/avatar'
 export { Spinner } from './components/ui/spinner'
 export { Divider } from './components/ui/divider'
-export { CardDeck } from './components/ui/card-deck'
-export { Pagination } from './components/ui/pagination'
+export { Descriptions, DescriptionsItem, DescriptionsLabel, DescriptionsContent, type DescriptionsProps, type DescriptionsSlotProps } from './components/ui/descriptions'
+export { CardDeck, type CardDeckProps } from './components/ui/card-deck'
 export { SearchField } from './components/ui/search-field'
-export { EmptyState } from './components/ui/empty-state'
+export { Pagination } from './components/ui/pagination'
+export { EmptyState, EmptyStateIcon, EmptyStateTitle, EmptyStateDescription, EmptyStateAction, type EmptyStateProps, type EmptyStateSlotProps } from './components/ui/empty-state'
+export { Form, Field, FormDescription, FormError, FormActions, type FormProps, type FormSlotProps } from './components/ui/form'
 
 // Tags
 export { Chip, Chips, TagInput } from './components/ui/tags'

@@ -4,7 +4,7 @@ import { notify } from '@/lib/notify'
 export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, useCallback } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import {
   Card,
   CardContent,

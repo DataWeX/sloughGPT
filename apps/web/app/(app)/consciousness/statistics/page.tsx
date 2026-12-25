@@ -2,7 +2,7 @@
 import { notify } from '@/lib/notify'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { consciousnessController } from '@/lib/consciousness-controller'
 import {
   Card,

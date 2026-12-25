@@ -1,4 +1,4 @@
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
 
 export default function FilesLoading() {

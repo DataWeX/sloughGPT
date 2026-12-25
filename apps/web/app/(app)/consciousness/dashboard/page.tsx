@@ -4,7 +4,7 @@
 // logic lives in ./useConsciousnessDashboard; section markup lives in
 // ./components/* (extracted by the page-decomposition refactor).
 
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { useLocale } from '@/hooks/useLocale'
 import { useConsciousnessDashboard } from './useConsciousnessDashboard'
 import { DashboardActions, DashboardHero } from './components/DashboardHero'

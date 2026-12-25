@@ -1963,7 +1963,10 @@ class InferenceRouter:
 
     async def root(self) -> dict:
         try:
-            """root."""
+            """root — formal default response for GET /.
+
+            Lists only endpoints actually registered by the inference router.
+            """
             import state as server_state
 
             soul_name = None
@@ -1983,20 +1986,51 @@ class InferenceRouter:
                     "soul_engine_active": server_state.soul_engine is not None
                     and getattr(server_state.soul_engine, "is_loaded", False),
                     "endpoints": {
-                        "generate": "/generate (POST)",
-                        "v1_infer": "/v1/infer (POST) — SloughGPT Standard v1 envelope",
-                        "generate_stream": "/generate/stream (POST)",
-                        "generate_ws": "/ws/generate (WebSocket)",
-                        "load_soul": "/load-soul (POST) - loads into SloEngine",
-                        "soul": "/soul (GET)",
+                        "inference": {
+                            "generate": "/inference/generate (POST)",
+                            "generate_stream": "/inference/generate/stream (POST)",
+                            "generate_ws": "/ws/generate (WebSocket)",
+                        },
+                        "info": {
+                            "info": "/info (GET)",
+                            "info_soul": "/info/soul (GET)",
+                        },
+                        "chat": {
+                            "tools": "/chat/tools (GET)",
+                            "control": "/chat/control (POST)",
+                            "sessions": "/chat/sessions (GET|POST)",
+                            "session_current": "/chat/sessions/current (GET)",
+                            "session_by_id": "/chat/sessions/{session_id} (GET|PUT|DELETE)",
+                            "session_branch": "/chat/sessions/{session_id}/branch (POST)",
+                            "session_lineage": "/chat/sessions/{session_id}/lineage (GET)",
+                            "session_search": "/chat/sessions/search (GET)",
+                            "suggestions": "/chat/suggestions (GET)",
+                            "voice": "/chat/voice/{session_id} (POST)",
+                            "voice_audio": "/chat/audio/{session_id}/{message_id} (GET)",
+                        },
+                        "context": {
+                            "inspect": "/context/inspect (GET)",
+                            "fact": "/context/fact (POST)",
+                            "facts": "/context/facts (GET)",
+                            "reset": "/context/reset (POST)",
+                        },
+                        "operations": {
+                            "list": "/operations (GET)",
+                            "cancel": "/cancel/{op_id} (POST)",
+                            "cancel_all": "/cancel-all (POST)",
+                            "purge": "/operations/purge (POST)",
+                        },
+                        "providers": "/providers (GET)",
+                        "soul": {
+                            "list": "/souls (GET)",
+                            "switch": "/souls/switch (POST)",
+                        },
                         "models": "/models (GET)",
                         "datasets": "/datasets (GET)",
-                        "train_resolve": "/train/resolve (POST) — preview manifest → data_path",
-                        "info": "/info (GET)",
+                        "health": "/health (GET)",
                     },
                 }
             )
-
         except Exception as e:
             classify_and_raise(e, source="inference.root")
 

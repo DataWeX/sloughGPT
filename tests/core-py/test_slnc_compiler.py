@@ -1,5 +1,6 @@
 """Tests for domain.infrastructure._internal.slnc.compiler — helper functions and SLNCCompiler."""
 
+import json
 import struct
 import tempfile
 from pathlib import Path
@@ -13,6 +14,7 @@ from domain.infrastructure._internal.slnc.compiler import (
     LLAMA_BLOCK_LAYOUT,
     LLAMA_NON_BLOCK_LAYOUT,
     SLNCCompiler,
+    StreamingSLNCCompiler,
     _crc32,
     _xxhash64,
 )
@@ -639,3 +641,227 @@ class TestTiedHeadDedup:
         assert "lm_head.weight" not in state
         plan = build_load_plan(state, n_layer=1, config=SLNCParser(out).config)
         assert ("lm_head.weight", "tok_emb.weight") in plan.tied_weights
+
+
+# ── Streaming compiler (memory fix) ──────────────────────────────────────────
+
+
+def _write_safetensors(path: Path, tensors: dict) -> None:
+    """Write a minimal safetensors file.
+
+    ``tensors`` maps name -> ndarray (stored F32) or (dtype_str, ndarray).
+    """
+    header = {}
+    offset = 0
+    blobs = []
+    for name, value in tensors.items():
+        if isinstance(value, tuple):
+            dtype_str, arr = value
+        else:
+            dtype_str, arr = "F32", value
+        raw = arr.tobytes()
+        header[name] = {
+            "dtype": dtype_str,
+            "shape": list(arr.shape),
+            "data_offsets": [offset, offset + len(raw)],
+        }
+        blobs.append(raw)
+        offset += len(raw)
+    header_bytes = json.dumps(header).encode()
+    with open(path, "wb") as f:
+        f.write(struct.pack("<Q", len(header_bytes)))
+        f.write(header_bytes)
+        f.write(b"".join(blobs))
+
+
+GPT2_CFG = {
+    "n_layer": 2,
+    "n_embd": 32,
+    "n_head": 4,
+    "n_inner": 64,
+    "vocab_size": 200,
+    "n_positions": 128,
+}
+
+
+def _gpt2_weights(seed: int = 0) -> dict[str, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    w = {
+        "h.0.ln_1.weight": rng.standard_normal(32).astype(np.float32),
+        "h.0.attn.c_attn.weight": rng.standard_normal((32, 96)).astype(np.float32),
+        "h.0.attn.c_attn.bias": rng.standard_normal(96).astype(np.float32),
+        "h.0.attn.c_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+        "h.0.attn.c_proj.bias": rng.standard_normal(32).astype(np.float32),
+        "h.0.ln_2.weight": rng.standard_normal(32).astype(np.float32),
+        "h.0.mlp.c_fc.weight": rng.standard_normal((32, 64)).astype(np.float32),
+        "h.0.mlp.c_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
+        "h.1.ln_1.weight": rng.standard_normal(32).astype(np.float32),
+        "h.1.attn.c_attn.weight": rng.standard_normal((32, 96)).astype(np.float32),
+        "h.1.attn.c_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+        "h.1.ln_2.weight": rng.standard_normal(32).astype(np.float32),
+        "h.1.mlp.c_fc.weight": rng.standard_normal((32, 64)).astype(np.float32),
+        "h.1.mlp.c_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
+        "ln_f.weight": rng.standard_normal(32).astype(np.float32),
+        "wte.weight": rng.standard_normal((200, 32)).astype(np.float32),
+        "wpe.weight": rng.standard_normal((128, 32)).astype(np.float32),
+    }
+    # biases the layout knows about
+    w["h.0.attn.c_proj.bias"] = rng.standard_normal(32).astype(np.float32)
+    w["h.0.mlp.c_fc.bias"] = rng.standard_normal(64).astype(np.float32)
+    w["h.0.mlp.c_proj.bias"] = rng.standard_normal(32).astype(np.float32)
+    w["h.1.attn.c_attn.bias"] = rng.standard_normal(96).astype(np.float32)
+    w["h.1.attn.c_proj.bias"] = rng.standard_normal(32).astype(np.float32)
+    w["h.1.mlp.c_fc.bias"] = rng.standard_normal(64).astype(np.float32)
+    w["h.1.mlp.c_proj.bias"] = rng.standard_normal(32).astype(np.float32)
+    return w
+
+
+class TestStreamingSLNCCompiler:
+    """Streaming compile must match the bulk compiler without loading all weights."""
+
+    def _roundtrip(self, weights: dict, cfg: dict, quantize: bool | str = False) -> dict:
+        tmp = Path(tempfile.mkdtemp())
+        st = tmp / "model.safetensors"
+        out = tmp / "model.slnc"
+        _write_safetensors(st, weights)
+        StreamingSLNCCompiler().compile_from_safetensors(
+            st, cfg, str(out), quantize=quantize
+        )
+        return SLNCParser(out).get_weights_dict()
+
+    def test_float32_matches_bulk_compiler(self):
+        weights = _gpt2_weights()
+        streamed = self._roundtrip(weights, GPT2_CFG)
+        ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
+        SLNCCompiler().compile_from_dict(GPT2_CFG, weights, str(ref_out))
+        bulk = SLNCParser(str(ref_out)).get_weights_dict()
+        assert set(streamed) == set(bulk)
+        for name in streamed:
+            np.testing.assert_array_equal(streamed[name], bulk[name], err_msg=name)
+
+    def test_int8_matches_bulk_compiler(self):
+        weights = _gpt2_weights()
+        streamed = self._roundtrip(weights, GPT2_CFG, quantize="int8")
+        ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
+        SLNCCompiler().compile_from_dict(GPT2_CFG, weights, str(ref_out), quantize="int8")
+        bulk = SLNCParser(str(ref_out)).get_weights_dict()
+        assert set(streamed) == set(bulk)
+        for name in streamed:
+            np.testing.assert_array_equal(streamed[name], bulk[name], err_msg=name)
+
+    def test_does_not_load_all_weights(self, monkeypatch):
+        """The OOM regression: streaming must never materialize the weight dict."""
+
+        def _boom(self, safetensors_path, on_tensor=None):
+            raise AssertionError("read_weights must not be called by the streaming path")
+
+        monkeypatch.setattr(SLNCCompiler, "read_weights", _boom)
+        weights = _gpt2_weights()
+        tmp = Path(tempfile.mkdtemp())
+        st = tmp / "model.safetensors"
+        out = tmp / "model.slnc"
+        _write_safetensors(st, weights)
+        StreamingSLNCCompiler().compile_from_safetensors(st, GPT2_CFG, str(out))
+
+        loaded = SLNCParser(str(out)).get_weights_dict()
+        assert set(loaded) == set(weights)
+        for name in weights:
+            np.testing.assert_array_equal(loaded[name], weights[name], err_msg=name)
+
+    def test_tied_head_deduped(self):
+        """llama-style tied head present in source: dropped, loader ties it."""
+        # llama-style tied head: lm_head == embed_tokens, both present
+        llama = {
+            "model.embed_tokens.weight": np.random.randn(200, 32).astype(np.float32),
+            "model.layers.0.input_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.self_attn.q_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.k_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.v_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.o_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.mlp.gate_proj.weight": np.random.randn(32, 64).astype(np.float32),
+            "model.layers.0.mlp.up_proj.weight": np.random.randn(32, 64).astype(np.float32),
+            "model.layers.0.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
+            "model.layers.1.input_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.1.self_attn.q_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.1.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
+            "model.norm.weight": np.random.randn(32).astype(np.float32),
+        }
+        llama["model.lm_head.weight"] = llama["model.embed_tokens.weight"].copy()
+        cfg = {"n_layer": 2, "n_embd": 32, "n_head": 4, "n_inner": 64, "vocab_size": 200}
+        loaded = self._roundtrip(llama, cfg)
+        assert "model.lm_head.weight" not in loaded
+        assert "model.embed_tokens.weight" in loaded
+        np.testing.assert_array_equal(
+            loaded["model.embed_tokens.weight"], llama["model.embed_tokens.weight"]
+        )
+
+    def test_untied_head_stored(self):
+        """A genuinely untied lm_head is not dropped."""
+        llama = {
+            "model.embed_tokens.weight": np.random.randn(200, 32).astype(np.float32),
+            "model.layers.0.input_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.self_attn.q_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.k_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.v_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.self_attn.o_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.mlp.gate_proj.weight": np.random.randn(32, 64).astype(np.float32),
+            "model.layers.0.mlp.up_proj.weight": np.random.randn(32, 64).astype(np.float32),
+            "model.layers.0.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
+            "model.layers.1.input_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.1.self_attn.q_proj.weight": np.random.randn(32, 32).astype(np.float32),
+            "model.layers.1.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
+            "model.norm.weight": np.random.randn(32).astype(np.float32),
+        }
+        llama["model.lm_head.weight"] = np.random.randn(200, 32).astype(np.float32)
+        cfg = {"n_layer": 2, "n_embd": 32, "n_head": 4, "n_inner": 64, "vocab_size": 200}
+        loaded = self._roundtrip(llama, cfg)
+        assert "model.lm_head.weight" in loaded
+        np.testing.assert_array_equal(
+            loaded["model.lm_head.weight"], llama["model.lm_head.weight"]
+        )
+
+    def test_tied_head_parity_with_bulk(self):
+        """Streaming dedups a tied head exactly like the bulk compiler."""
+        rng = np.random.default_rng(7)
+        embed = rng.standard_normal((200, 32)).astype(np.float32)
+        llama = {
+            "model.embed_tokens.weight": embed,
+            "model.lm_head.weight": embed.copy(),  # duplicated tied head
+            "model.layers.0.input_layernorm.weight": rng.standard_normal(32).astype(np.float32),
+            "model.layers.0.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.0.self_attn.k_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.0.self_attn.v_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.0.self_attn.o_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.0.post_attention_layernorm.weight": rng.standard_normal(32).astype(np.float32),
+            "model.layers.0.mlp.gate_proj.weight": rng.standard_normal((32, 64)).astype(np.float32),
+            "model.layers.0.mlp.up_proj.weight": rng.standard_normal((32, 64)).astype(np.float32),
+            "model.layers.0.mlp.down_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
+            "model.layers.1.input_layernorm.weight": rng.standard_normal(32).astype(np.float32),
+            "model.layers.1.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.1.mlp.down_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
+            "model.norm.weight": rng.standard_normal(32).astype(np.float32),
+        }
+        cfg = {"n_layer": 2, "n_embd": 32, "n_head": 4, "n_inner": 64, "vocab_size": 200}
+        streamed = self._roundtrip(llama, cfg)
+        ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
+        SLNCCompiler().compile_from_dict(cfg, llama, str(ref_out))
+        bulk = SLNCParser(str(ref_out)).get_weights_dict()
+        assert set(streamed) == set(bulk)
+        assert "model.lm_head.weight" not in streamed
+        for name in streamed:
+            np.testing.assert_array_equal(streamed[name], bulk[name], err_msg=name)
+
+    def test_unsupported_dtype_widens_like_bulk(self):
+        weights = _gpt2_weights()
+        converted = {k: v.astype(np.float16) for k, v in weights.items()}
+        streamed = self._roundtrip(
+            {k: ("F16", v) for k, v in converted.items()}, GPT2_CFG
+        )
+        ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
+        SLNCCompiler().compile_from_dict(GPT2_CFG, converted, str(ref_out))
+        bulk = SLNCParser(str(ref_out)).get_weights_dict()
+        assert set(streamed) == set(bulk)
+        for name in streamed:
+            np.testing.assert_array_equal(streamed[name], bulk[name], err_msg=name)

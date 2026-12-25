@@ -193,6 +193,11 @@ _SKIP_ENV_KEYS: frozenset[str] = frozenset(
         # Accelerator probe bound — read directly by domain/slolib gpu.py
         # (get_accelerator's per-epoch wait), not by the AppConfig schema.
         "SLO_ACCEL_PROBE_TIMEOUT",
+        # Server-level worker count — read directly by ServerConfig.from_env
+        # (apps/api/server/config.py) which owns uvicorn workers. Excluded from
+        # the AppConfig schema so every boot doesn't log "Unknown config key:
+        # api_workers". (card 20261224_perf_workers)
+        "SLO_API_WORKERS",
     }
 )
 

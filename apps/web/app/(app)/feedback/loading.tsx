@@ -1,4 +1,4 @@
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { FeedbackPageSkeleton } from '@/components/ui/PageSkeletons'
 
 export default function FeedbackLoading() {

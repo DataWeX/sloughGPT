@@ -21,7 +21,8 @@ import {
   Spinner,
 } from '@sloughgpt/strui'
 import { IconTrash } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   userAdaptersController,
   type UserAdapterInfo,
@@ -157,9 +158,13 @@ export default function AdaptersPage() {
       title="Adapters"
       subtitle="Per-user LoRA adapter management"
       headerRight={
-        <Button size="sm" variant="ghost" onClick={refreshData} aria-label="Refresh">
-          <Spinner className="h-4 w-4" />
-        </Button>
+        <PageActions>
+          <PageActionsPrimary>
+            <Button size="sm" variant="ghost" onClick={refreshData} aria-label="Refresh">
+              <Spinner className="h-4 w-4" />
+            </Button>
+          </PageActionsPrimary>
+        </PageActions>
       }
     >
       {aggregateResult && (

@@ -55,11 +55,18 @@ def load_model_weights(
 
 
 def _auto_convert(st_path: Path, slnc_path: Path, model_id: str) -> None:
-    """Convert safetensors to .slnc on first load (float32 file, quantize live if needed)."""
-    from domain.infrastructure._internal.slnc.compiler import SLNCCompiler
+    """Convert safetensors to .slnc on first load (float32 file, quantize live if needed).
 
-    logger.info("Converting %s → .slnc", st_path.name, extra={"tag": "INFRA"})
-    SLNCCompiler().compile(model_id, str(slnc_path))  # default float32, live quantize
+    Streams one tensor at a time so peak RAM stays O(largest tensor) instead of
+    O(all weights) — a 0.5B model is ~2 GB at float32 and the full-weight path
+    needs 4-6 GB, which OOMs on constrained hosts.
+    """
+    from domain.infrastructure._internal.model_resolver import load_model_config
+    from domain.infrastructure._internal.slnc.compiler import StreamingSLNCCompiler
+
+    logger.info("Converting %s → .slnc (streaming)", st_path.name, extra={"tag": "INFRA"})
+    config = load_model_config(model_id)
+    StreamingSLNCCompiler().compile_from_safetensors(st_path, config, str(slnc_path))
     logger.info(
         "Converted to .slnc: %s (%.1f MB)",
         slnc_path.name,

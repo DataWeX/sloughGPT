@@ -622,19 +622,20 @@ class ModelLoader:
 
             config = load_model_config(model_id)
 
-            from domain.infrastructure._internal.slnc.compiler import SLNCCompiler
+            from domain.infrastructure._internal.slnc.compiler import StreamingSLNCCompiler
 
-            compiler = SLNCCompiler()
+            tracker.update(model_id, message="Writing .slnc format (streaming)...")
 
-            weights = compiler.read_weights(
+            # Stream-compile: peak RAM is O(largest tensor) instead of O(all weights).
+            # A 0.5B model is ~2 GB at float32; loading it fully + compiling needs 4-6 GB.
+            StreamingSLNCCompiler().compile_from_safetensors(
                 st_path,
+                config,
+                str(slnc_path),
                 on_tensor=lambda name, done, total: tracker.update(
                     model_id, progress=done / total * 0.7
                 ),
             )
-
-            tracker.update(model_id, message="Writing .slnc format...")
-            compiler.compile_from_dict(config, weights, str(slnc_path))
             tracker.update(model_id, progress=0.85)
 
             # Protect the .slnc file from accidental deletion

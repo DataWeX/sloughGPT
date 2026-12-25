@@ -2,7 +2,7 @@
 import { notify } from '@/lib/notify'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { PUBLIC_API_URL } from '@/lib/config'
 import {
   Badge,

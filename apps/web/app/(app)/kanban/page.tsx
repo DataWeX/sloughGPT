@@ -4,7 +4,8 @@
    renders interactive board with engine-validated transitions. */
 
 import { memo, useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, IconRefresh } from '@sloughgpt/strui'
 import { fetchBoard, transitionCard, type TransitionResult } from '@/lib/planner-client'
 import type { Board, Card, Column } from '@/components/planner/types'
@@ -140,37 +141,41 @@ export default function KanbanPage() {
       error={error}
       onRetry={loadBoard}
       headerRight={
-        <div className="flex items-center gap-2">
-          <div
-            className="flex items-center rounded-md p-0.5"
-            style={{ backgroundColor: 'rgb(var(--muted) / 0.5)' }}
-            role="group"
-            aria-label="Board view mode"
-          >
-            {(['dom', 'immersive'] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => switchMode(mode)}
-                aria-pressed={viewMode === mode}
-                className="rounded px-2.5 py-1 text-xs font-medium transition-colors"
-                style={
-                  viewMode === mode
-                    ? {
-                        backgroundColor: 'rgb(var(--card))',
-                        color: 'rgb(var(--foreground))',
-                        boxShadow: '0 1px 2px rgb(var(--elevation-rgb) / 0.08)',
-                      }
-                    : { color: 'rgb(var(--muted-foreground))' }
-                }
-              >
-                {mode === 'dom' ? 'List' : '3D'}
-              </button>
-            ))}
-          </div>
-          <Button variant="ghost" size="sm" onClick={loadBoard} aria-label="Refresh board">
-            <IconRefresh className="h-4 w-4" />
-          </Button>
-        </div>
+        <PageActions>
+          <PageActionsSecondary>
+            <div
+              className="flex items-center rounded-md p-0.5"
+              style={{ backgroundColor: 'rgb(var(--muted) / 0.5)' }}
+              role="group"
+              aria-label="Board view mode"
+            >
+              {(['dom', 'immersive'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => switchMode(mode)}
+                  aria-pressed={viewMode === mode}
+                  className="rounded px-2.5 py-1 text-xs font-medium transition-colors"
+                  style={
+                    viewMode === mode
+                      ? {
+                          backgroundColor: 'rgb(var(--card))',
+                          color: 'rgb(var(--foreground))',
+                          boxShadow: '0 1px 2px rgb(var(--elevation-rgb) / 0.08)',
+                        }
+                      : { color: 'rgb(var(--muted-foreground))' }
+                  }
+                >
+                  {mode === 'dom' ? 'List' : '3D'}
+                </button>
+              ))}
+            </div>
+          </PageActionsSecondary>
+          <PageActionsPrimary>
+            <Button variant="ghost" size="sm" onClick={loadBoard} aria-label="Refresh board">
+              <IconRefresh className="h-4 w-4" />
+            </Button>
+          </PageActionsPrimary>
+        </PageActions>
       }
       maxWidth="max-w-7xl"
     >

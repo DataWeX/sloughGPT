@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { globToRoutePath, discoveredRoutes, routePathList } from './routes'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  assertUniqueRoutePaths,
+  buildRoute,
+  discoveredRoutes,
+  globToRoutePath,
+  prefetchRoute,
+  resolveRoute,
+  routePathList,
+} from './routes'
+import { REDIRECTS, validateRedirectTable } from '../lib/redirects'
 
 describe('globToRoutePath', () => {
   it('maps App Router paths', () => {
@@ -61,5 +70,58 @@ describe('companion resolution (loading/error wiring)', () => {
     // profile's is its own app/(app)/profile/error.tsx — a different component.
     expect(kanban?.ErrorComponent).toBe(workspace?.ErrorComponent)
     expect(profile?.ErrorComponent).not.toBe(kanban?.ErrorComponent)
+  })
+})
+
+describe('route path contract', () => {
+  it('buildRoute interpolates and encodes params', () => {
+    expect(buildRoute('/training/job/:id', { id: 'a b/c' })).toBe(
+      '/training/job/a%20b%2Fc',
+    )
+  })
+
+  it('buildRoute throws on missing or empty params instead of emitting undefined', () => {
+    expect(() => buildRoute('/training/job/:id')).toThrow(/missing route param\(s\): id/)
+    expect(() => buildRoute('/training/job/:id', { id: '' })).toThrow(/missing/)
+  })
+
+  it('buildRoute output resolves back to the same route with params', () => {
+    const match = resolveRoute(buildRoute('/training/job/:id', { id: 'job_1' }))
+    expect(match?.route.path).toBe('/training/job/:id')
+    expect(match?.params.id).toBe('job_1')
+  })
+
+  it('resolveRoute matches static and dynamic paths', () => {
+    expect(resolveRoute('/training')?.route.path).toBe('/training')
+    const dynamic = resolveRoute('/training/job/job_1')
+    expect(dynamic?.route.path).toBe('/training/job/:id')
+    expect(dynamic?.params.id).toBe('job_1')
+    expect(resolveRoute('/not-a-route')).toBeNull()
+  })
+
+  it('prefetchRoute warms a route chunk once (deduped across params/query)', () => {
+    const route = discoveredRoutes.find((r) => r.path === '/training/job/:id')!
+    const spy = vi.spyOn(route, 'load')
+    prefetchRoute('/training/job/one')
+    prefetchRoute('/training/job/two?tab=1')
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
+
+  it('assertUniqueRoutePaths rejects ambiguous paths with both sources', () => {
+    expect(() =>
+      assertUniqueRoutePaths([
+        { path: '/a', source: 'a/page.tsx' },
+        { path: '/a', source: 'b/page.tsx' },
+      ]),
+    ).toThrow(/Duplicate route path "\/a": a\/page\.tsx and b\/page\.tsx/)
+    expect(() =>
+      assertUniqueRoutePaths([{ path: '/a', source: 'a/page.tsx' }]),
+    ).not.toThrow()
+  })
+
+  it('the real redirect table is consistent with the live routes', () => {
+    // No redirect may shadow a live page, target a missing route, or cycle.
+    expect(validateRedirectTable(discoveredRoutes, REDIRECTS)).toEqual([])
   })
 })

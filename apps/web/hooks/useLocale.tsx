@@ -54,6 +54,15 @@ const translations: Record<Locale, Translations> = {
     'nav.section.ai': 'AI',
     'nav.section.system': 'System',
     'nav.section.tools': 'Tools',
+    'nav.adapters': 'Adapters',
+    'nav.calendar': 'Calendar',
+    'nav.files': 'Files',
+    'nav.kanban': 'Kanban',
+    'nav.magazine': 'Magazine',
+    'nav.multimodal': 'Multimodal',
+    'nav.profile': 'Profile',
+    'nav.tokenizer': 'Tokenizer',
+    'nav.workspaces': 'Workspaces',
     'nav.section.workspace': 'Workspace',
     'nav.workspace_dashboard': 'Overview',
     'nav.members': 'Members',
@@ -5079,6 +5088,17 @@ interface LocaleContextType {
 
 const LocaleContext = createContext<LocaleContextType | undefined>(undefined)
 
+/** Fallback used when a consumer renders outside a LocaleProvider (tests,
+ *  standalone stories): English strings, no-op setter. The app always wraps
+ *  its tree in LocaleProvider; this keeps derived hooks (e.g. the page kicker)
+ *  usable without one instead of throwing during render. */
+const FALLBACK_LOCALE: LocaleContextType = {
+  locale: 'en',
+  setLocale: () => {},
+  t: (key: string) => translations.en?.[key] ?? key,
+  locales: Object.keys(translations) as Locale[],
+}
+
 const LOCALE_KEY = 'man_locale'
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
@@ -5133,9 +5153,15 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useLocale() {
+export interface LocaleUseOptions {
+  /** Render with English fallback outside a LocaleProvider instead of throwing. */
+  optional?: boolean
+}
+
+export function useLocale(options: LocaleUseOptions = {}): LocaleContextType {
   const context = useContext(LocaleContext)
   if (!context) {
+    if (options.optional) return FALLBACK_LOCALE
     throw new Error('useLocale must be used within a LocaleProvider')
   }
   return context

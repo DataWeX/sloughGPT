@@ -566,6 +566,45 @@ export const T = {
 | Chat composer controls inline beside the text field                                                             | Two-row composer (**Chat Composer / Chat Screen**)                                  |
 | Raw spacing/radius/fontSize literals in RN components (`paddingVertical: 7`, `borderRadius: 9`, `fontSize: 13`) | Scales from `src/theme/scales.ts` (**Mobile (React Native / Tamagui)** section)     |
 
+## Component Inheritance vs Composition
+
+When two components both render text, that does not make them siblings. The deciding question is whether text is the component's **primary identity** or **content it contains**.
+
+| | Inherit `Textual` / `Labeled` | Compose `TextPart` / `ContentSlot` |
+|---|---|---|
+| Text is the component's identity | Yes — `Button`, `Tab`, `MenuItem`, `Link` | No |
+| Changing text changes the component's contract | Yes — aria-label, click target, form value | No — it's content |
+| Multiple text regions with different roles | No — one label | Yes — title, subtitle, body, footer |
+| Renders nothing useful without text | Yes — empty button is useless | No — card can hold images, charts, empty |
+
+**Rule:** Ask *"Is this component a piece of text that does X?"* → inheritance. Ask *"Does this component contain text as one of its parts?"* → composition.
+
+**Correct:**
+
+```tsx
+// Button IS a labeled control — it inherits Labeled
+class Button extends Labeled {
+  // text is the button; pressing it fires an action
+}
+
+// Card HAS labeled regions — it composes TextPart
+class Card extends Container {
+  title: TextPart
+  body: ContentSlot
+  footer?: ActionSlot
+  // text lives inside; Card is the bounded surface
+}
+```
+
+**Incorrect:**
+
+```tsx
+// Card does not extend Labeled — a card is not a label
+class Card extends Labeled { ... }   // wrong
+```
+
+**Application:** If `Button` and `Card` both show text, `Button` implements `Textual`; `Card` composes `TextPart` for its title and body. They share text behavior through the `TextPart` slot, not through a shared base class.
+
 ## AI Agent Rules
 
 1. **This design system is locked.** Do not propose changes to colors, fonts, spacing, or component patterns.

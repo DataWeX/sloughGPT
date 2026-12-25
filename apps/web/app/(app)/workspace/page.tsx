@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { SectionErrorBoundary } from '@/components/SectionErrorBoundary'
 import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar'
 import type { WorkspaceTabId } from '@/components/workspace/workspace-tabs'

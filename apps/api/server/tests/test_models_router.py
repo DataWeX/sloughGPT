@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -727,3 +727,754 @@ class TestExternalModelsLoopResponsiveness:
         # off-loop (asyncio.to_thread) and the sleep completes in ~0.1s while
         # the fetch is still in flight.
         assert loop_stayed_free_for < 1.0
+
+
+# ── Download management ────────────────────────────────────────────────────
+
+class TestDownloadStart:
+    def test_start_download_returns_started(self):
+        """Start download returns 'started' message and creates background task."""
+        mgr = MagicMock()
+        mgr.is_cached.return_value = False
+        mgr.is_downloading.return_value = False
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download", json={"model_id": "gpt2"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["model_id"] == "gpt2"
+        assert resp.json()["message"] == "started"
+
+    def test_start_download_already_cached(self):
+        """Already cached model returns 'already_cached' without starting."""
+        mgr = MagicMock()
+        mgr.is_cached.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download", json={"model_id": "gpt2"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "already_cached"
+
+    def test_start_download_already_downloading(self):
+        """Already downloading model returns 'already_downloading'."""
+        mgr = MagicMock()
+        mgr.is_cached.return_value = False
+        mgr.is_downloading.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download", json={"model_id": "gpt2"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "already_downloading"
+
+
+class TestDownloadStatus:
+    def test_get_download_status_returns_progress(self):
+        """Get download status returns progress dict for known download."""
+        mgr = MagicMock()
+        mgr.get_progress.return_value = {
+            "model_id": "gpt2",
+            "status": "downloading",
+            "progress": 50,
+            "downloaded": 500_000_000,
+            "total": 1_000_000_000,
+        }
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.get("/models/download/gpt2")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["model_id"] == "gpt2"
+        assert data["status"] == "downloading"
+        assert data["progress"] == 50
+
+    def test_get_download_status_not_found(self):
+        """Unknown model returns 'not_found' with cached flag."""
+        mgr = MagicMock()
+        mgr.get_progress.return_value = None
+        mgr.is_cached.return_value = False
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.get("/models/download/nonexistent")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "not_found"
+        assert data["cached"] is False
+
+
+class TestListDownloads:
+    def test_list_downloads_returns_all(self):
+        """List downloads returns dict of all active/recent downloads."""
+        mgr = MagicMock()
+        mgr.list_downloads.return_value = {
+            "gpt2": {"status": "downloading", "progress": 50},
+            "qwen": {"status": "complete", "progress": 100},
+        }
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.get("/models/downloads")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "gpt2" in data
+        assert "qwen" in data
+
+    def test_list_downloads_empty(self):
+        """List downloads returns empty dict when no downloads."""
+        mgr = MagicMock()
+        mgr.list_downloads.return_value = {}
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.get("/models/downloads")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data == {}
+
+
+class TestCancelDownload:
+    def test_cancel_download_returns_cancelled(self):
+        """Cancel download returns 'cancelled' message."""
+        mgr = MagicMock()
+        mgr.cancel.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/gpt2/cancel")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "cancelled"
+        mgr.cancel.assert_called_once_with("gpt2")
+
+    def test_cancel_download_returns_not_found(self):
+        """Cancel unknown download returns 'not_found'."""
+        mgr = MagicMock()
+        mgr.cancel.return_value = False
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/nonexistent/cancel")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "not_found"
+
+
+class TestPauseDownload:
+    def test_pause_download_returns_paused(self):
+        """Pause download returns 'paused' message."""
+        mgr = MagicMock()
+        mgr.pause.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/gpt2/pause")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "paused"
+
+    def test_pause_download_returns_not_found(self):
+        """Pause unknown download returns 'not_found'."""
+        mgr = MagicMock()
+        mgr.pause.return_value = False
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/nonexistent/pause")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "not_found"
+
+
+class TestResumeDownload:
+    def test_resume_download_returns_resumed(self):
+        """Resume download returns 'resumed' message."""
+        mgr = MagicMock()
+        mgr.resume.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/gpt2/resume")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "resumed"
+
+    def test_resume_download_returns_not_found(self):
+        """Resume unknown download returns 'not_found'."""
+        mgr = MagicMock()
+        mgr.resume.return_value = False
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/nonexistent/resume")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "not_found"
+
+
+class TestVerifyDownload:
+    def test_verify_download_returns_verified(self):
+        """Verify download returns verified status with file info."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            cache_dir = Path(td) / "gpt2"
+            (cache_dir / "refs" / "main").mkdir(parents=True)
+            with (
+                patch("domain.infrastructure.hf_hub.get_cache_dir", return_value=cache_dir),
+                patch("domain.infrastructure.hf_hub.verify_model", return_value=True),
+                patch("domain.infrastructure.hf_hub.list_missing_files", return_value=[]),
+                patch("domain.infrastructure.model_size.compute_model_size_gb", return_value=0.5),
+                patch("domain.infrastructure.model_size.format_size_gb", return_value="512.0 MB"),
+            ):
+                resp = client.post("/models/download/gpt2/verify")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["status"] == "verified"
+        assert data["verified"] is True
+        assert data["missing_files_count"] == 0
+
+    def test_verify_download_not_cached(self):
+        """Verify returns not_cached when no refs/main exists."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            cache_dir = Path(td) / "gpt2"
+            cache_dir.mkdir()  # but no refs/main
+            with patch("domain.infrastructure.hf_hub.get_cache_dir", return_value=cache_dir):
+                resp = client.post("/models/download/gpt2/verify")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["status"] == "not_cached"
+
+
+class TestRetryDownload:
+    def test_retry_download_starts_fresh(self):
+        """Retry download cleans up and restarts."""
+        mgr = MagicMock()
+        mgr.is_downloading.return_value = False
+        with (
+            patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr),
+            patch("domain.infrastructure.download_manager.is_download_complete", return_value=False),
+            patch("domain.infrastructure.download_manager.cleanup_incomplete"),
+        ):
+            resp = client.post("/models/download/gpt2/retry")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "started"
+
+    def test_retry_download_already_downloading(self):
+        """Retry when already downloading returns 'already_downloading'."""
+        mgr = MagicMock()
+        mgr.is_downloading.return_value = True
+        with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
+            resp = client.post("/models/download/gpt2/retry")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert resp.json()["message"] == "already_downloading"
+
+
+
+# ── Quantize / dequantize / precision / visual-load ────────────────────────
+
+class TestVisualModelLoad:
+    def test_visual_model_load_with_dir(self):
+        """Visual model load with model_dir calls ctrl.load_model_path."""
+        mock_ctrl = MagicMock()
+        mock_ctrl.load_model_path.return_value = {
+            "status": "loaded",
+            "model_id": "gpt2-finetuned",
+            "type": "slonet",
+            "device": "cpu",
+        }
+        with patch("routers.models.get_models_controller", return_value=mock_ctrl):
+            resp = client.post(
+                "/models/visual-load?model_dir=models/gpt2-finetuned",
+            )
+        assert resp.status_code == 200
+        mock_ctrl.load_model_path.assert_called_once_with("models/gpt2-finetuned")
+
+    def test_visual_model_load_with_id(self):
+        """Visual model load with model_id calls ctrl.load_model."""
+        mock_ctrl = MagicMock()
+        mock_ctrl.load_model.return_value = {
+            "status": "loaded",
+            "model_id": "gpt2",
+            "type": "slonet",
+            "device": "cpu",
+        }
+        with patch("routers.models.get_models_controller", return_value=mock_ctrl):
+            resp = client.post(
+                "/models/visual-load?model_id=gpt2",
+            )
+        assert resp.status_code == 200
+        mock_ctrl.load_model.assert_called_once_with("gpt2")
+
+    def test_visual_model_load_no_args_returns_400(self):
+        """Visual model load without model_dir or model_id returns 400."""
+        resp = client.post("/models/visual-load")
+        assert resp.status_code == 400
+
+
+class TestQuantizeModel:
+    def test_quantize_model_reports_result(self):
+        """Quantize model returns quantization report."""
+        mock_provider = MagicMock()
+        mock_provider._model = MagicMock()
+        mock_provider._model_path = "/tmp/model"
+        mock_provider._quant_engine = None
+
+        with patch("domain.models.get_provider", return_value=mock_provider):
+            with patch("domain.infrastructure.quantization.walk_slo_linears", return_value={}):
+                with patch("domain.infrastructure.quantization.Quantine") as mock_engine_class:
+                    mock_engine = MagicMock()
+                    mock_engine.summary.return_value = {"bits": 8}
+                    mock_engine.error_report.return_value = {}
+                    mock_engine_class.return_value = mock_engine
+                    resp = client.post("/models/quantize", json={"bits": 8, "mode": "symmetric"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["quantized"] is True
+        assert data["bits"] == 8
+        assert data["mode"] == "symmetric"
+
+
+class TestQuantizeModelNoModel:
+    def test_quantize_no_model_returns_400(self):
+        """Quantize with no model loaded returns 400."""
+        with patch("domain.models.get_provider", return_value=None):
+            resp = client.post("/models/quantize", json={"bits": 8, "mode": "symmetric"})
+        assert resp.status_code == 400
+
+
+class TestDequantizeModel:
+    def test_dequantize_model_reports_result(self):
+        """Dequantize model returns dequantization report."""
+        mock_provider = MagicMock()
+        mock_provider._model = MagicMock()
+        mock_provider._quant_engine = None
+
+        with patch("domain.models.get_provider", return_value=mock_provider):
+            with patch("domain.infrastructure.quantization.walk_slo_linears", return_value={"layer1": MagicMock()}):
+                resp = client.post("/models/dequantize")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["dequantized"] is True
+        assert data["layers_reset"] == 1
+
+
+class TestDequantizeModelNoModel:
+    def test_dequantize_no_model_returns_400(self):
+        """Dequantize with no model loaded returns 400."""
+        with patch("domain.models.get_provider", return_value=None):
+            resp = client.post("/models/dequantize")
+        assert resp.status_code == 400
+
+
+class TestSetPrecision:
+    def test_set_precision_fp32(self):
+        """Set precision to fp32."""
+        resp = client.post("/models/precision", json={"mode": "fp32"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "precision" in data
+        assert "accelerator" in data
+        assert "device_type" in data
+
+    def test_set_precision_invalid_mode_returns_422(self):
+        """Set precision with invalid mode returns 422."""
+        resp = client.post("/models/precision", json={"mode": "invalid"})
+        assert resp.status_code == 422
+
+
+# ── /infer/* and /registry/* ────────────────────────────────────────────────
+
+class TestInferGeneration:
+    def test_infer_returns_generated_text(self):
+        """POST /infer returns generated text from provider."""
+        mock_provider = MagicMock()
+        mock_provider.chat = AsyncMock(return_value="The quick brown fox")
+        with patch("domain.models.get_provider", return_value=mock_provider):
+            with patch("routers.inference._get_model_status", return_value={"ready": True}):
+                with patch("domain.inference.get_response_cache", return_value=MagicMock()):
+                    resp = client.post("/infer", json={"prompt": "Say hello"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["text"] == "The quick brown fox"
+        assert data["tokens_generated"] >= 0
+        mock_provider.chat.assert_called_once()
+
+    def test_infer_no_model_returns_503(self):
+        """POST /infer with no model ready returns 503."""
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+            resp = client.post("/infer", json={"prompt": "Say hello"})
+        assert resp.status_code == 503
+
+
+class TestInferStream:
+    def test_infer_stream_no_model_returns_sse_error(self):
+        """POST /infer/stream with no model returns SSE error event."""
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model loaded", "code": "E_NO_MODEL", "status": 503}):
+            resp = client.post("/infer/stream", json={"prompt": "Say hello"})
+        assert resp.status_code == 200
+        text = resp.text
+        assert "E_NO_MODEL" in text or "no model loaded" in text
+
+
+class TestInferEmbed:
+    def test_infer_embed_no_model_ngram_fallback(self):
+        """POST /infer/embed with no model falls back to n-gram."""
+        with patch("routers.models._infer_instance._get_model_interface", return_value=None):
+            resp = client.post("/infer/embed", json={"text": "hello world"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "embedding" in data
+        assert "dimensions" in data
+        assert data["dimensions"] > 0
+        assert data["model"] == "ngram-tfidf"
+
+    def test_infer_embed_with_model(self):
+        """POST /infer/embed with a model uses model.embed."""
+        mock_model = MagicMock()
+        mock_model.embed.return_value = [0.1, 0.2, 0.3]
+        mock_model.model_id = "embed-model"
+        with patch("routers.models._infer_instance._get_model_interface", return_value=mock_model):
+            resp = client.post("/infer/embed", json={"text": "hello world"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["embedding"] == [0.1, 0.2, 0.3]
+        assert data["dimensions"] == 3
+        assert data["model"] == "embed-model"
+        mock_model.embed.assert_called_once_with("hello world")
+
+
+class TestInferTokenize:
+    def test_infer_tokenize_no_model_byte_level(self):
+        """POST /infer/tokenize with no model uses byte-level fallback."""
+        with patch("routers.models._infer_instance._get_model_interface", return_value=None):
+            resp = client.post("/infer/tokenize", json={"text": "ab"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["tokens"] == ["b97", "b98"]
+        assert data["ids"] == [97, 98]
+        assert data["count"] == 2
+
+
+class TestInferDetokenize:
+    def test_infer_detokenize_no_model_byte_level(self):
+        """POST /infer/detokenize with no model uses byte-level fallback."""
+        with patch("routers.models._infer_instance._get_model_interface", return_value=None):
+            resp = client.post("/infer/detokenize", json={"ids": [97, 98]})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["text"] == "ab"
+        assert data["count"] == 2
+
+
+class TestInferHealth:
+    def test_infer_health_no_model(self):
+        """GET /infer/health with no model returns no_model status."""
+        with patch("routers.models._infer_instance._get_model_interface", return_value=None):
+            resp = client.get("/infer/health")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["status"] == "no_model"
+        assert data["model_loaded"] is False
+
+
+class TestInferInfo:
+    def test_infer_info_no_model_returns_error(self):
+        """GET /infer/info with no model ready returns error."""
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+            resp = client.get("/infer/info")
+        assert resp.status_code == 503
+
+
+# ── Registry ────────────────────────────────────────────────────────────────
+
+class TestRegistryList:
+    def test_registry_list_models(self):
+        """GET /registry/models lists registered models."""
+        mock_reg = MagicMock()
+        mock_reg.list_models.return_value = [
+            {"model_id": "gpt2", "parameters": 124_000_000},
+            {"model_id": "qwen", "parameters": 500_000_000},
+        ]
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/models")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["count"] == 2
+        assert len(data["models"]) == 2
+
+    def test_registry_list_models_empty(self):
+        """GET /registry/models returns empty list."""
+        mock_reg = MagicMock()
+        mock_reg.list_models.return_value = []
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/models")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["count"] == 0
+        assert data["models"] == []
+
+
+class TestRegistryGet:
+    def test_registry_get_model_found(self):
+        """GET /registry/models/{id} returns model details."""
+        mock_reg = MagicMock()
+        mock_reg.list_models.return_value = [
+            {"model_id": "gpt2", "parameters": 124_000_000},
+        ]
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/models/gpt2")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["model_id"] == "gpt2"
+
+    def test_registry_get_model_not_found(self):
+        """GET /registry/models/{id} unknown returns 404."""
+        mock_reg = MagicMock()
+        mock_reg.list_models.return_value = []
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/models/nonexistent")
+        assert resp.status_code == 404
+
+
+class TestRegistryBest:
+    def test_registry_best_model(self):
+        """GET /registry/best returns health summary."""
+        mock_reg = MagicMock()
+        mock_reg.health_summary.return_value = {"best_model": "gpt2", "score": 0.95}
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/best")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["best_model"] == "gpt2"
+
+
+class TestRegistryStats:
+    def test_registry_stats(self):
+        """GET /registry/stats returns health summary."""
+        mock_reg = MagicMock()
+        mock_reg.health_summary.return_value = {"total_models": 3, "healthy": 2}
+        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+            resp = client.get("/registry/stats")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["total_models"] == 3
+
+
+class TestRegistryArtifacts:
+    def test_registry_artifacts_list(self):
+        """GET /registry/artifacts lists artifacts."""
+        with patch("domain.infrastructure.artifact_registry.list_artifacts", return_value=[{"id": "a1"}, {"id": "a2"}]):
+            resp = client.get("/registry/artifacts")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["count"] == 2
+        assert len(data["artifacts"]) == 2
+
+    def test_registry_artifacts_unknown_kind_400(self):
+        """GET /registry/artifacts with unknown kind returns 400."""
+        resp = client.get("/registry/artifacts?kind=bogus")
+        assert resp.status_code == 400
+
+
+class TestRegistryVerify:
+    def test_registry_verify(self):
+        """GET /registry/verify returns integrity report."""
+        with patch("domain.infrastructure.artifact_registry.verify", return_value={"summary": {"ok": 5, "bad": 0}}):
+            resp = client.get("/registry/verify")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["summary"]["ok"] == 5
+
+    def test_registry_verify_unknown_kind_400(self):
+        """GET /registry/verify with unknown kind returns 400."""
+        resp = client.get("/registry/verify?kind=bogus")
+        assert resp.status_code == 400
+
+
+# ── Remaining untested handlers ─────────────────────────────────────────────
+
+class TestGetModelLogs:
+    def test_get_model_logs_returns_logs(self):
+        """GET /models/logs returns request logs from state logger."""
+        mock_logger = MagicMock()
+        mock_logger.get_logs.return_value = [{"model": "gpt2", "ts": 1}]
+        mock_logger.get_stats.return_value = {"count": 1}
+        with patch("state.model_request_logger", mock_logger):
+            resp = client.get("/models/logs?limit=10")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert len(data) == 1
+        assert data[0]["model"] == "gpt2"
+
+    def test_get_model_logs_no_logger_returns_empty(self):
+        """GET /models/logs with no logger returns empty."""
+        with patch("state.model_request_logger", None):
+            resp = client.get("/models/logs")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data == []
+
+
+class TestExportModel:
+    def test_export_no_model_returns_404(self):
+        """POST /models/export with no model returns 404."""
+        resp = client.post("/models/export", json={"output_path": "/tmp/out.sou", "format": "sou"})
+        assert resp.status_code == 404
+
+    def test_export_with_model_returns_exported(self):
+        """POST /models/export with model calls do_export."""
+        import state as _state
+
+        mock_model = MagicMock()
+        original = _state.model
+        _state.model = mock_model
+        try:
+            with patch("state.model_type", "slonet"):
+                with patch("state.tokenizer", None):
+                    with patch("domain.training.export_model", return_value=["/tmp/out.sou"]) as mock_do_export:
+                        resp = client.post(
+                            "/models/export",
+                            json={"output_path": "/tmp/out.sou", "format": "sou", "include_tokenizer": False},
+                        )
+        finally:
+            _state.model = original
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["format"] == "sou"
+        assert data["files"] == ["/tmp/out.sou"]
+        assert resp.json()["message"] == "exported"
+        mock_do_export.assert_called_once()
+
+
+class TestDownloadHistory:
+    def test_download_history_returns_entries(self):
+        """GET /models/history returns parsed history entries."""
+        mock_buffer = MagicMock()
+        mock_buffer.recent.return_value = [
+            {"category": "DOWNLOAD", "message": "gpt2 download complete", "ts": 100},
+            {"category": "DOWNLOAD", "message": "qwen download failed", "ts": 200},
+            {"category": "OTHER", "message": "something else", "ts": 300},
+        ]
+        with patch("domain.infrastructure.event_buffer.get_event_buffer", return_value=mock_buffer):
+            resp = client.get("/models/history?limit=10")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["total"] == 2
+        assert len(data["history"]) == 2
+        assert data["history"][0]["status"] == "failed"
+        assert data["history"][1]["status"] == "completed"
+
+
+class TestListBackends:
+    def test_list_backends_returns_all(self):
+        """GET /models/backends lists download backends."""
+        resp = client.get("/models/backends")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "hf" in data
+        assert "external" in data
+        assert "git" in data
+        assert "local" in data
+
+
+class TestGetActiveBackend:
+    def test_get_active_backend_returns_backend(self):
+        """GET /models/backends/active returns active backend."""
+        resp = client.get("/models/backends/active")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "type" in data
+        assert "class" in data
+
+
+class TestGetCatalog:
+    def test_get_catalog_returns_all(self):
+        """GET /models/catalog returns catalog entries."""
+        mock_catalog = MagicMock()
+        mock_catalog.list_all.return_value = [{"model_id": "gpt2"}, {"model_id": "qwen"}]
+        with patch("domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog):
+            resp = client.get("/models/catalog")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert len(data) == 2
+
+
+class TestGetCatalogStats:
+    def test_get_catalog_stats(self):
+        """GET /models/catalog/stats returns stats."""
+        mock_catalog = MagicMock()
+        mock_catalog.stats.return_value = {"total": 5, "converted": 2}
+        with patch("domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog):
+            resp = client.get("/models/catalog/stats")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["total"] == 5
+
+
+class TestGetConversionStatus:
+    def test_get_conversion_status_all(self):
+        """GET /models/conversion-status returns active conversions."""
+        mock_tracker = MagicMock()
+        mock_tracker.get_active.return_value = {"gpt2": {"stage": "done"}}
+        with patch("domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker):
+            resp = client.get("/models/conversion-status")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data == {"gpt2": {"stage": "done"}}
+
+    def test_get_conversion_status_specific_idle(self):
+        """GET /models/conversion-status?model_id=unknown returns idle."""
+        mock_tracker = MagicMock()
+        mock_tracker.get.return_value = None
+        with patch("domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker):
+            resp = client.get("/models/conversion-status?model_id=unknown")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["stage"] == "idle"
+        assert data["progress"] == 0
+
+
+class TestGetEngineStatus:
+    def test_get_engine_status_disabled(self):
+        """GET /models/engine/status returns disabled when no engine."""
+        resp = client.get("/models/engine/status")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["enabled"] is False
+        assert data["alive"] is False
+
+
+class TestReloadEngine:
+    def test_reload_engine_no_engine_returns_error(self):
+        """POST /models/engine/reload with no engine returns error in data."""
+        resp = client.post("/models/engine/reload", json={"model_id": "gpt2"})
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert "error" in data
+        assert data["error"] == "Inference engine not active"
+
+
+class TestDebugProviders:
+    def test_debug_providers_returns_provider_info(self):
+        """GET /models/debug/providers returns provider chain status."""
+        with patch("state.model", None):
+            with patch("state.model_type", None):
+                with patch("state.tokenizer", None):
+                    with patch("state.provider", None):
+                        with patch("domain.models.list_providers", return_value=[]):
+                            with patch("startup_progress.STARTUP_PHASE", {"phase": "ready"}):
+                                resp = client.get("/models/debug/providers")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["providers"] == {}
+        assert data["startup_phase"] == "ready"
+
+
+class TestMemoryCleanup:
+    def test_memory_cleanup_returns_result(self):
+        """POST /models/memory-cleanup returns cleanup result."""
+        mock_monitor = MagicMock()
+        mock_monitor.force_cleanup.return_value = {"freed_mb": 100}
+        mock_monitor.stats.return_value = {"level": "NORMAL"}
+        with patch("domain.infrastructure.memory_pressure.get_memory_pressure_monitor", return_value=mock_monitor):
+            resp = client.post("/models/memory-cleanup")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["cleanup"]["freed_mb"] == 100
+        assert data["stats"]["level"] == "NORMAL"
+
+
+class TestMemoryPressure:
+    def test_memory_pressure_returns_stats(self):
+        """GET /models/memory-pressure returns monitor stats."""
+        mock_monitor = MagicMock()
+        mock_monitor.stats.return_value = {"level": "NORMAL", "thresholds": {}}
+        with patch("domain.infrastructure.memory_pressure.get_memory_pressure_monitor", return_value=mock_monitor):
+            resp = client.get("/models/memory-pressure")
+        assert resp.status_code == 200
+        data = _data(resp)
+        assert data["level"] == "NORMAL"

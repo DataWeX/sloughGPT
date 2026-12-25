@@ -139,7 +139,7 @@ vi.mock('@/lib/notify', () => ({
   useToastStore: (sel: any) => sel({ addToast: mockAddToast }),
 }))
 vi.mock('@/lib/config', () => ({ PUBLIC_API_URL: 'http://test-api' }))
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ title, children, loading, error, onRetry, headerRight }: any) => (
     <div>
       <h1>{title}</h1>

@@ -1,7 +1,16 @@
 'use client'
 
-import { type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+
 import { cn } from '../../lib/cn'
+import { Card, CardContent } from './card'
+import {
+  EmptyState,
+  EmptyStateAction,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from './empty-state'
 
 interface EmptyCardProps {
   message?: string
@@ -9,19 +18,37 @@ interface EmptyCardProps {
   action?: ReactNode
   icon?: ReactNode
   className?: string
+  /** Surface variant. Default 'empty' (dashed border). */
+  variant?: 'empty' | 'solid'
 }
 
-export function EmptyCard({ message = 'No items', description, action, icon, className }: EmptyCardProps) {
+/**
+ * Empty card — a `Card` surface variant for empty states. Composes `Card`
+ * instead of forking its own bound.
+ */
+export function EmptyCard({
+  message = 'No items',
+  description,
+  action,
+  icon,
+  className,
+  variant = 'empty',
+}: EmptyCardProps) {
+  const surface =
+    variant === 'solid'
+      ? 'border border-border rounded-lg bg-card'
+      : 'border border-dashed border-border rounded-lg'
+
   return (
-    <div className={cn('flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-border rounded-lg', className)}>
-      {icon && (
-        <div className="mb-3 flex items-center justify-center w-10 h-10 rounded-xl bg-muted/50 text-muted-foreground">
-          {icon}
-        </div>
-      )}
-      <p className="text-sm font-semibold text-foreground">{message}</p>
-      {description && <p className="text-xs text-muted-foreground mt-1 max-w-xs">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
-    </div>
+    <Card className={cn(surface, className)}>
+      <CardContent className="p-4">
+        <EmptyState>
+          {icon && <EmptyStateIcon>{icon}</EmptyStateIcon>}
+          <EmptyStateTitle>{message}</EmptyStateTitle>
+          {description && <EmptyStateDescription>{description}</EmptyStateDescription>}
+          {action && <EmptyStateAction>{action}</EmptyStateAction>}
+        </EmptyState>
+      </CardContent>
+    </Card>
   )
 }

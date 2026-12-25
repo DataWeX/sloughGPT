@@ -13,6 +13,44 @@ import {
 } from './retry'
 import { _globalInterceptors, _globalCircuitBreaker, _globalHooks } from './state'
 
+/**
+ * Best-effort error reporting (fire-and-forget).
+ *
+ * The dynamic imports keep the error/monitor stores out of the static graph,
+ * but their promises must never reject unhandled: a rejection there would
+ * surface as a global "Unhandled Rejection" even though the request failure
+ * itself is handled by the caller. Every hop is guarded.
+ */
+const reportApiError = (
+  apiErr: ApiError,
+  opts: { source: string; title: string; requestId?: string },
+): void => {
+  void import('../web/lib/error-store')
+    .then(({ useErrorStore }) => {
+      useErrorStore.getState().addError(apiErr, opts)
+    })
+    .catch(() => {
+      /* reporter is best-effort — never break the caller */
+    })
+}
+
+const recordApiMonitorFailure = (failure: {
+  endpoint: string
+  error: string
+  status: number
+  timeoutMs: number
+  timestamp: number
+  kind: 'timeout' | 'connection_refused' | 'unknown'
+}): void => {
+  void import('../web/lib/api-monitor-store')
+    .then(({ useApiMonitor }) => {
+      useApiMonitor.getState().addFailure(failure)
+    })
+    .catch(() => {
+      /* monitor is best-effort — never break the caller */
+    })
+}
+
 export async function request<T>(
   method: string,
   url: string,
@@ -239,13 +277,11 @@ export async function request<T>(
         }
 
         if (!opts?.silent) {
-          import('../web/lib/error-store').then(({ useErrorStore }) => {
-            useErrorStore.getState().addError(apiErr, {
-              source: url,
-              title:
-                status >= 500 ? 'Server Error' : status >= 400 ? `HTTP ${status}` : 'API Error',
-              requestId,
-            })
+          reportApiError(apiErr, {
+            source: url,
+            title:
+              status >= 500 ? 'Server Error' : status >= 400 ? `HTTP ${status}` : 'API Error',
+            requestId,
           })
         }
         throw apiErr
@@ -308,21 +344,14 @@ export async function request<T>(
       }
 
       if (!opts?.silent) {
-        import('../web/lib/error-store').then(({ useErrorStore }) => {
-          useErrorStore.getState().addError(apiErr, {
-            source: url,
-            title: 'Connection Error',
-          })
-        })
-        import('../web/lib/api-monitor-store').then(({ useApiMonitor }) => {
-          useApiMonitor.getState().addFailure({
-            endpoint: url,
-            error: message,
-            status: 0,
-            timeoutMs,
-            timestamp: Date.now(),
-            kind,
-          })
+        reportApiError(apiErr, { source: url, title: 'Connection Error' })
+        recordApiMonitorFailure({
+          endpoint: url,
+          error: message,
+          status: 0,
+          timeoutMs,
+          timestamp: Date.now(),
+          kind,
         })
       }
 

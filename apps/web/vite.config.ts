@@ -46,6 +46,15 @@ export default defineConfig({
       'X-Slo-Web-Tree': webTreeId,
     },
   },
+  preview: {
+    host: true,
+    port: 5173,
+    strictPort: false,
+    allowedHosts: true,
+    headers: {
+      'X-Slo-Web-Tree': webTreeId,
+    },
+  },
   resolve: {
     alias: [
       { find: /^@\//, replacement: path.resolve(dirname) + '/' },

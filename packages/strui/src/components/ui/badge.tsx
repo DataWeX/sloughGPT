@@ -34,14 +34,17 @@ const badgeVariants = cva(
 export interface BadgeProps
   extends HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof badgeVariants> {
+  /** Render as a different element (e.g. 'span'). Defaults to 'div'. */
+  as?: 'div' | 'span'
   label?: string
 }
 
-function Badge({ className, variant, size, label, children, ...props }: BadgeProps) {
+function Badge({ as = 'div', className, variant, size, label, children, ...props }: BadgeProps) {
+  const Tag = as
   return (
-    <div className={cn(badgeVariants({ variant, size }), className)} {...props}>
+    <Tag className={cn(badgeVariants({ variant, size }), className)} {...props}>
       {label ?? children}
-    </div>
+    </Tag>
   )
 }
 

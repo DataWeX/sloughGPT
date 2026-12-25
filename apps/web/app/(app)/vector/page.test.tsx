@@ -96,7 +96,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
 })
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ children, title, subtitle }: any) => (
     <div data-testid="page-container">
       <h1>{title}</h1>

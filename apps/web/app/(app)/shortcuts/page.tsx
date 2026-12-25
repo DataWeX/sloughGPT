@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic'
 
 import { Card, CardHeader, CardTitle, CardContent } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import {
   Keyboard, RefreshCw, Plus, Search, Command, ArrowUp,
   MessageSquare, Settings, Zap, Database, Brain, GraduationCap

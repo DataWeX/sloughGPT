@@ -14,13 +14,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   Card,
+  CardContent,
   CardHeader,
   CardTitle,
-  CardContent,
   Badge,
   Button,
-  Skeleton,
   FoldSection,
+  ListRow,
+  Skeleton,
 } from '@sloughgpt/strui'
 import { useRouter } from '@/vite/next-compat/navigation'
 import { apiGet } from '@/lib/http-client'
@@ -224,9 +225,9 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm">
-                      <Row label="Depth" value={detail.queue_depth_total ?? 0} />
-                      <Row label="Served" value={detail.queue_served ?? 0} />
-                      <Row
+                      <ListRow label="Depth" value={detail.queue_depth_total ?? 0} />
+                      <ListRow label="Served" value={detail.queue_served ?? 0} />
+                      <ListRow
                         label="Avg Wait"
                         value={
                           detail.queue_avg_wait_ms
@@ -234,7 +235,7 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                             : '—'
                         }
                       />
-                      <Row
+                      <ListRow
                         label="Max Wait"
                         value={
                           detail.queue_max_wait_ms
@@ -252,8 +253,8 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm">
-                      <Row label="State" value={detail.circuit_breaker} />
-                      <Row
+                      <ListRow label="State" value={detail.circuit_breaker} />
+                      <ListRow
                         label="Warmup"
                         value={detail.warmup_completed ? 'Complete' : 'Pending'}
                       />
@@ -261,7 +262,7 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                         <div className="text-xs text-destructive mt-2">{detail.warmup_error}</div>
                       )}
                       {detail.last_request_at && (
-                        <Row
+                        <ListRow
                           label="Last Request"
                           value={new Date(detail.last_request_at).toLocaleString()}
                         />
@@ -323,14 +324,5 @@ function MetricCard({
         <div className="text-base font-bold">{value}</div>
       </CardContent>
     </Card>
-  )
-}
-
-function Row({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-normal">{value}</span>
-    </div>
   )
 }

@@ -280,19 +280,42 @@ class TestModelLoaderConversion:
         assert loader._try_convert_to_slnc(tmp_path, "gpt2") is None
 
     def test_try_convert_success_all_dtypes(self, tmp_path, monkeypatch):
-        """Full conversion walks a real safetensors file with mixed dtypes."""
+        """Full conversion walks a real safetensors file with mixed dtypes.
+
+        Exercises the streaming compiler end to end: F16/BF16 are widened to
+        float32 in the .slnc, and the output parses back with the right
+        values — the memory fix is verified without loading every tensor.
+        """
+        gpt2_config = {
+            "n_layer": 1,
+            "n_embd": 16,
+            "n_head": 2,
+            "n_inner": 32,
+            "vocab_size": 100,
+            "n_positions": 128,
+        }
         st_path = tmp_path / "model.safetensors"
         _write_safetensors(
             st_path,
             {
-                "w_f32": ("F32", np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)),
-                "w_f16": ("F16", np.array([1.0, 0.5], dtype=np.float16)),
-                "w_bf16": ("BF16", np.array([0x3F80, 0x4000], dtype=np.uint16)),
-                "w_i64": ("I64", np.array([1, 2], dtype=np.int64)),
-                "w_i32": ("I32", np.array([1, 2], dtype=np.int32)),
-                "w_other": ("U8", np.array([1, 2], dtype=np.uint32)),
+                "h.0.ln_1.weight": ("F32", np.ones(16, dtype=np.float32)),
+                # BF16 raw bits for 1.0 and 2.0 (0x3F80, 0x4000)
+                "h.0.ln_1.bias": ("BF16", np.array([0x3F80, 0x4000], dtype=np.uint16)),
+                "h.0.attn.c_attn.weight": ("F16", np.ones((16, 48), dtype=np.float16)),
+                "h.0.attn.c_attn.bias": ("F16", np.zeros(48, dtype=np.float16)),
+                "h.0.attn.c_proj.weight": ("F32", np.ones((16, 16), dtype=np.float32)),
+                "h.0.attn.c_proj.bias": ("F32", np.zeros(16, dtype=np.float32)),
+                "h.0.ln_2.weight": ("F32", np.ones(16, dtype=np.float32)),
+                "h.0.ln_2.bias": ("F32", np.zeros(16, dtype=np.float32)),
+                "h.0.mlp.c_fc.weight": ("F32", np.ones((16, 32), dtype=np.float32)),
+                "h.0.mlp.c_fc.bias": ("F32", np.zeros(32, dtype=np.float32)),
+                "h.0.mlp.c_proj.weight": ("F32", np.ones((32, 16), dtype=np.float32)),
+                "h.0.mlp.c_proj.bias": ("F32", np.zeros(16, dtype=np.float32)),
+                "ln_f.weight": ("F32", np.ones(16, dtype=np.float32)),
+                "ln_f.bias": ("F32", np.zeros(16, dtype=np.float32)),
+                "wte.weight": ("F32", np.ones((100, 16), dtype=np.float32)),
+                "wpe.weight": ("F32", np.ones((128, 16), dtype=np.float32)),
             },
-            metadata={"format": "pt"},
         )
         monkeypatch.setattr(
             "domain.infrastructure._internal.model_resolver.find_safetensors",
@@ -300,17 +323,7 @@ class TestModelLoaderConversion:
         )
         monkeypatch.setattr(
             "domain.infrastructure._internal.model_resolver.load_model_config",
-            lambda model_id: {"model_type": "gpt2"},
-        )
-        compiled = {}
-
-        def _compile(compiler, config, weights, path):
-            compiled["config"] = config
-            compiled["weights"] = weights
-            compiled["path"] = path
-
-        monkeypatch.setattr(
-            "domain.infrastructure._internal.slnc.compiler.SLNCCompiler.compile_from_dict", _compile
+            lambda model_id: gpt2_config,
         )
         monkeypatch.setattr(
             "domain.infrastructure._internal.model_protector.protect_model",
@@ -319,15 +332,35 @@ class TestModelLoaderConversion:
         loader = ModelLoader()
         result = loader._try_convert_to_slnc(tmp_path, "gpt2")
         assert result == tmp_path / "model.slnc"
-        assert compiled["config"] == {"model_type": "gpt2"}
-        assert compiled["path"] == str(tmp_path / "model.slnc")
-        assert compiled["weights"]["w_f32"].dtype == np.float32
-        assert compiled["weights"]["w_f16"].dtype == np.float32
-        assert compiled["weights"]["w_bf16"].dtype == np.float32
-        np.testing.assert_allclose(compiled["weights"]["w_bf16"], [1.0, 2.0], rtol=1e-3)
-        assert compiled["weights"]["w_i64"].dtype == np.int64
-        assert compiled["weights"]["w_i32"].dtype == np.int32
-        assert compiled["weights"]["w_other"].dtype == np.float32
+
+        from domain.infrastructure._internal.slnc.parser import SLNCParser
+
+        loaded = SLNCParser(str(result)).get_weights_dict()
+        assert set(loaded) == {
+            "h.0.ln_1.weight",
+            "h.0.ln_1.bias",
+            "h.0.attn.c_attn.weight",
+            "h.0.attn.c_attn.bias",
+            "h.0.attn.c_proj.weight",
+            "h.0.attn.c_proj.bias",
+            "h.0.ln_2.weight",
+            "h.0.ln_2.bias",
+            "h.0.mlp.c_fc.weight",
+            "h.0.mlp.c_fc.bias",
+            "h.0.mlp.c_proj.weight",
+            "h.0.mlp.c_proj.bias",
+            "ln_f.weight",
+            "ln_f.bias",
+            "wte.weight",
+            "wpe.weight",
+        }
+        assert loaded["h.0.attn.c_attn.weight"].dtype == np.float32
+        np.testing.assert_allclose(
+            loaded["h.0.attn.c_attn.weight"], np.ones((16, 48), dtype=np.float32)
+        )
+        assert loaded["h.0.ln_1.bias"].dtype == np.float32
+        np.testing.assert_allclose(loaded["h.0.ln_1.bias"], np.array([1.0, 2.0], dtype=np.float32))
+        assert loaded["h.0.ln_1.weight"].dtype == np.float32
 
     def test_try_convert_returns_none_on_corrupt_file(self, tmp_path, monkeypatch):
         bad = tmp_path / "model.safetensors"

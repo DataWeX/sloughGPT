@@ -5,8 +5,10 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/vite/next-compat/navigation'
 import Link from '@/vite/next-compat/link'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Button, FoldSection, KpiGrid, SectionHeader, StatCard, StatusDot } from '@sloughgpt/strui'
+import { PageSection } from '@/components/composed/PageSection'
 import { datasetController } from '@/lib/controllers'
 import { trainingJobsController } from '@/lib/training-controller'
 import { useTrainingForm } from '@/hooks/useTrainingForm'
@@ -186,44 +188,44 @@ export default function TrainingPage() {
       className="items-start"
       loading={checkpoints.loadingJobs && form.allJobs.length === 0}
       headerRight={
-        <div className="flex items-center gap-2">
-          {runningJob && (
-            <StopTrainingButton
-              onStop={async () => {
-                // Phantom optimistic entry: no backend job exists, so broadcast
-                // stop-all (always succeeds) and clear local state instead of 404ing.
-                if (runningJob.id.startsWith('pending-')) {
-                  await trainingJobsController.stopAutoTrain()
-                  form.clearOptimisticJobs()
-                  session.resetTraining()
+        <PageActions>
+          <PageActionsSecondary>
+            {runningJob && (
+              <StopTrainingButton
+                onStop={async () => {
+                  if (runningJob.id.startsWith('pending-')) {
+                    await trainingJobsController.stopAutoTrain()
+                    form.clearOptimisticJobs()
+                    session.resetTraining()
+                    void checkpoints.fetchJobs()
+                    return
+                  }
+                  try {
+                    await trainingJobsController.stop(runningJob.id)
+                  } catch {
+                    await trainingJobsController.stopAutoTrain()
+                    form.clearOptimisticJobs()
+                    session.resetTraining()
+                  }
                   void checkpoints.fetchJobs()
-                  return
-                }
-                try {
-                  await trainingJobsController.stop(runningJob.id)
-                } catch {
-                  // Job vanished server-side (restart/purge) — still stop-all + reset
-                  // so the UI doesn't stick on "Could not stop training".
-                  await trainingJobsController.stopAutoTrain()
-                  form.clearOptimisticJobs()
-                  session.resetTraining()
-                }
+                }}
+                addToast={addToast}
+              />
+            )}
+          </PageActionsSecondary>
+          <PageActionsPrimary>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
                 void checkpoints.fetchJobs()
+                void checkpoints.fetchCheckpoints()
               }}
-              addToast={addToast}
-            />
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              void checkpoints.fetchJobs()
-              void checkpoints.fetchCheckpoints()
-            }}
-          >
-            Refresh
-          </Button>
-        </div>
+            >
+              Refresh
+            </Button>
+          </PageActionsPrimary>
+        </PageActions>
       }
     >
       {/* Hero: live training status — click through to the job's live view */}
@@ -289,7 +291,7 @@ export default function TrainingPage() {
 
       {/* 3-step pipeline */}
       <div id="guided-setup" className="space-y-4 scroll-mt-6">
-        <SectionHeader title="Guided setup" description="Data, configure, train, results." />
+        <PageSection title="Guided setup" description="Data, configure, train, results." spacing="sm">
         <TrainingPipeline
           form={form}
           datasets={datasets}
@@ -302,6 +304,7 @@ export default function TrainingPage() {
           completedSteps={completedSteps}
           onStepComplete={(id) => setCompletedSteps((prev) => new Set(prev).add(id))}
         />
+        </PageSection>
       </div>
 
       {/* Quick train alternative */}
@@ -310,11 +313,9 @@ export default function TrainingPage() {
       </FoldSection>
 
       {/* Live feed + job activity stream */}
-      <SectionHeader
-        title="Live stream"
-        description="Feed arrivals and job activity, as they happen."
-      />
-      <LiveFeedStream />
+      <PageSection title="Live stream" description="Feed arrivals and job activity, as they happen." spacing="md">
+        <LiveFeedStream />
+      </PageSection>
 
       <TestModelDialog
         open={test.testDialogOpen}

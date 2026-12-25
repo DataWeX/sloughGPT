@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic'
 
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { Button, Input, KpiGrid, StatCard, SectionHeader } from '@sloughgpt/strui'
 import { Download, Search, X, Tag, Trash2, Star } from 'lucide-react'
 import { useTrainingRuns } from '@/hooks/useTrainingRuns'

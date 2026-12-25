@@ -177,7 +177,7 @@ vi.mock('@/vite/next-compat/dynamic', () => ({
   default: () => () => <div data-testid="import-modal" />,
 }))
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ title, children, loading, loadingContent, headerRight }: any) => (
     <div className="sl-page mx-auto max-w-4xl">
       <h1>{loading ? '...' : title}</h1>

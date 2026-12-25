@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useSearchParams } from '@/vite/next-compat/navigation'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { ModelsPanel } from '@/components/models/ModelsPanel'
 
 /**

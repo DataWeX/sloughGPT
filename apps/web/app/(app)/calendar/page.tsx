@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import { Card, CardContent, Button, Badge } from '@sloughgpt/strui'
 import { cn } from '@sloughgpt/strui'
 import { addGlobalError } from '@/lib/error-store'
@@ -151,45 +152,49 @@ export default function CalendarPage() {
       }
       subtitle={dateLabel}
       headerRight={
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={goToToday} className="text-xs">
-            Today
-          </Button>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigateDay(-1)}
-              className="h-8 w-8 p-0"
-              aria-label="Previous day"
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
+        <PageActions>
+          <PageActionsPrimary>
+            <Button variant="outline" size="sm" onClick={goToToday} className="text-xs">
+              Today
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigateDay(1)}
-              className="h-8 w-8 p-0"
-              aria-label="Next day"
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-            </Button>
-          </div>
-        </div>
+          </PageActionsPrimary>
+          <PageActionsSecondary>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigateDay(-1)}
+                className="h-8 w-8 p-0"
+                aria-label="Previous day"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 19l-7-7 7-7"
+                  />
+                </svg>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigateDay(1)}
+                className="h-8 w-8 p-0"
+                aria-label="Next day"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5l7 7-7 7"
+                  />
+                </svg>
+              </Button>
+            </div>
+          </PageActionsSecondary>
+        </PageActions>
       }
       loading={loading}
       loadingCards={4}

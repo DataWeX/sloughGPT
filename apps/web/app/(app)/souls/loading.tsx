@@ -1,4 +1,4 @@
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { Card, CardContent, Skeleton } from '@sloughgpt/strui'
 
 export default function SoulsLoading() {

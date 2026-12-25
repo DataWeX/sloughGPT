@@ -58,7 +58,7 @@ vi.mock('lucide-react', () => {
   }
 })
 
-vi.mock('@/components/PageContainer', () => ({
+vi.mock('@/components/composed/PageContainer', () => ({
   PageContainer: ({ children, title, subtitle, loading, loadingCards, headerRight }: any) => (
     <div
       data-testid="page-container"

@@ -7,7 +7,7 @@
  * `useDocsWorkbench`. Only the page shell belongs here: the flex frame
  * around the category sidebar and the endpoint list.
  */
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import { useDocsWorkbench } from './useDocsWorkbench'
 import { DocsSidebar } from './docs-sidebar'
 import { DocsEndpointList } from './docs-endpoint-list'

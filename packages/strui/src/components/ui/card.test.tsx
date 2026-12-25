@@ -58,7 +58,7 @@ describe('CardHeader', () => {
 
   it('has padding', () => {
     const html = renderToStaticMarkup(<CardHeader>X</CardHeader>)
-    expect(html).toContain('p-5')
+    expect(html).toContain('p-4')
   })
 })
 
@@ -107,7 +107,7 @@ describe('CardContent', () => {
 
   it('has padding', () => {
     const html = renderToStaticMarkup(<CardContent>X</CardContent>)
-    expect(html).toContain('p-5')
+    expect(html).toContain('p-4')
   })
 })
 
@@ -119,7 +119,7 @@ describe('CardFooter', () => {
 
   it('has padding and flex', () => {
     const html = renderToStaticMarkup(<CardFooter>X</CardFooter>)
-    expect(html).toContain('p-5')
+    expect(html).toContain('p-4')
     expect(html).toContain('flex')
   })
 })

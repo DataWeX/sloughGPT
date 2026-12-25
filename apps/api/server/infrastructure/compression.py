@@ -78,10 +78,12 @@ class SelectiveGZipMiddleware(BaseHTTPMiddleware):
         app: ASGIApp,
         minimum_size: int = _MIN_SIZE,
         maximum_size: int = _MAX_SIZE,
+        compresslevel: int = 6,
     ):
         super().__init__(app)
         self.minimum_size = minimum_size
         self.maximum_size = maximum_size
+        self.compresslevel = compresslevel
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         response = await call_next(request)
@@ -122,7 +124,7 @@ class SelectiveGZipMiddleware(BaseHTTPMiddleware):
             return self._identity_response(response, body, content_type)
 
         # Compress at the seam: never run gzip synchronously on the event loop
-        compressed = await asyncio.to_thread(gzip.compress, body, 6)
+        compressed = await asyncio.to_thread(gzip.compress, body, self.compresslevel)
 
         # Only use compressed version if it's actually smaller
         if len(compressed) >= len(body):

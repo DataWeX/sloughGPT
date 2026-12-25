@@ -8,7 +8,7 @@
  * belongs here: the loading skeleton and the Tabs wiring.
  */
 import { useState } from 'react'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import {
   Card,
   CardHeader,

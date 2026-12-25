@@ -1,7 +1,22 @@
 'use client'
 
 import { type ReactNode } from 'react'
+
 import { cn } from '../../lib/cn'
+import { Badge, type BadgeProps } from '../ui/badge'
+
+const toneToVariant: Record<string, BadgeProps['variant']> = {
+  default: 'secondary',
+  success: 'success',
+  warning: 'warning',
+  destructive: 'error',
+  info: 'primary',
+}
+
+const toneToSize: Record<string, BadgeProps['size']> = {
+  sm: 'sm',
+  md: 'default',
+}
 
 export interface StatusBadgeProps {
   /** Status label text */
@@ -14,48 +29,14 @@ export interface StatusBadgeProps {
   className?: string
 }
 
-const toneClasses = {
-  default: 'bg-muted text-muted-foreground',
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  destructive: 'bg-destructive/15 text-destructive',
-  info: 'bg-primary/15 text-primary',
-}
-
-const sizeClasses = {
-  sm: 'text-[9px] px-1.5 py-0.5',
-  md: 'text-[10px] px-2 py-0.5',
-}
-
 /**
- * Status badge with tone-based coloring.
- *
- * Renders a small pill-shaped badge with consistent styling
- * for status indicators, labels, and tags.
- *
- * @example
- * ```tsx
- * <StatusBadge tone="success">Active</StatusBadge>
- * <StatusBadge tone="warning" size="sm">Degraded</StatusBadge>
- * <StatusBadge tone="destructive">Error</StatusBadge>
- * ```
+ * Status badge — a `Badge` with status-toned coloring. Composes `Badge`
+ * rather than forking its own class set.
  */
-export function StatusBadge({
-  children,
-  tone = 'default',
-  size = 'sm',
-  className,
-}: StatusBadgeProps) {
+export function StatusBadge({ children, tone = 'default', size = 'sm', className }: StatusBadgeProps) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full font-medium',
-        toneClasses[tone],
-        sizeClasses[size],
-        className
-      )}
-    >
+    <Badge as="span" variant={toneToVariant[tone]} size={toneToSize[size]} className={className}>
       {children}
-    </span>
+    </Badge>
   )
 }

@@ -25,7 +25,7 @@ import type { Plugin } from 'vite'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import http from 'node:http'
 import { statSync } from 'node:fs'
-import { join, normalize } from 'node:path'
+import { join, normalize, resolve } from 'node:path'
 
 export type RelayDecision = 'vite' | 'relay'
 
@@ -38,6 +38,8 @@ export interface ClassifyRequest {
 export interface ClassifyContext {
   root: string
   publicDir: string
+  /** Build output dir (preview) — built assets are Vite-owned too. */
+  staticDirs?: string[]
 }
 
 /** Gateway API_DOC_PATHS — the docs are Python's, even as navigations. */
@@ -75,7 +77,7 @@ function wantsDocument(req: ClassifyRequest): boolean {
 function isViteFile(pathname: string, ctx: ClassifyContext): boolean {
   const rel = normalize(pathname).replace(/^[/\\]+/, '')
   if (!rel || rel.startsWith('..')) return false // traversal never escapes
-  for (const base of [ctx.root, ctx.publicDir]) {
+  for (const base of [ctx.root, ctx.publicDir, ...(ctx.staticDirs ?? [])]) {
     for (const ext of FILE_EXTS) {
       try {
         if (statSync(join(base, rel + ext)).isFile()) return true
@@ -114,14 +116,43 @@ export function classify(req: ClassifyRequest, ctx: ClassifyContext): RelayDecis
   return wantsDocument(req) ? 'vite' : 'relay'
 }
 
+function originProto(origin: string | undefined): string | undefined {
+  if (!origin) return undefined
+  try {
+    return new URL(origin).protocol.replace(':', '')
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Headers for the upstream call. The TCP target is `target`, but the Host
+ * header stays the client's: the backend uses Host+Origin for same-origin
+ * checks (origin_guard) and absolute URLs. Overwriting Host with the upstream
+ * host would make a public-origin browser request look cross-origin and get
+ * 403 E_BAD_ORIGIN on POST/PUT/PATCH/DELETE, while reads still worked.
+ */
+export function buildUpstreamHeaders(
+  req: { headers: Record<string, string | string[] | undefined> },
+  target: string,
+): Record<string, string | string[] | undefined> {
+  const url = new URL(target)
+  const clientHost = header(req, 'host') ?? url.host
+  const headers: Record<string, string | string[] | undefined> = {
+    ...req.headers,
+    host: clientHost,
+    'x-forwarded-host': header(req, 'x-forwarded-host') ?? clientHost,
+  }
+  const proto = header(req, 'x-forwarded-proto') ?? originProto(header(req, 'origin'))
+  if (proto) headers['x-forwarded-proto'] = proto
+  for (const h of HOP_BY_HOP) delete headers[h]
+  return headers
+}
+
 /** Byte-relay one request to `target` — streaming, unbuffered, untimed. */
 function relay(target: string, req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(target)
-  const headers: Record<string, string | string[] | undefined> = {
-    ...req.headers,
-    host: url.host,
-  }
-  for (const h of HOP_BY_HOP) delete headers[h]
+  const headers = buildUpstreamHeaders(req, target)
 
   const upstream = http.request(
     {
@@ -173,5 +204,42 @@ export function apiRelayPlugin(): Plugin {
         relay(target, req, res)
       })
     },
+    // `configureServer` does not run under `vite preview`. The
+    // `configurePreviewServer` post-hook's `.use()` lands behind the SPA
+    // fallback, which treats `Accept: */*` (what fetch sends) as a document —
+    // so API calls get the shell (HTML where JSON is expected -> "could not
+    // connect to backend"), and unshifting the app stack had no effect because
+    // that stack is not the serving stack. Compose the HTTP request listener
+    // instead: relay data before Vite sees it, hand document/static requests
+    // to Vite unchanged. `classify` keeps the gateway's kind-over-path rule;
+    // built assets (the preview outDir) count as Vite-owned.
+    configurePreviewServer(server) {
+      ctx = {
+        root: server.config.root,
+        publicDir: server.config.publicDir,
+        staticDirs: [resolve(server.config.root, server.config.build.outDir)],
+      }
+      const http = server.httpServer as unknown as import('node:http').Server
+      const listeners = http.listeners('request')
+      if (listeners.length !== 1) {
+        console.warn('[api-relay] preview request-listener shape changed; relay not installed')
+        return
+      }
+      const base = listeners[0] as typeof server.middlewares
+      const compose = (req: IncomingMessage, res: ServerResponse) => {
+        const decision = classify(
+          { method: req.method, url: req.url, headers: req.headers },
+          ctx,
+        )
+        if (decision === 'vite') {
+          base(req, res, () => {})
+          return
+        }
+        relay(target, req, res)
+      }
+      http.removeListener('request', base)
+      http.on('request', compose)
+    },
+
   }
 }

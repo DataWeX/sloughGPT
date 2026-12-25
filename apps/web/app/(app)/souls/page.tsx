@@ -8,7 +8,8 @@
  * the loading skeleton, the KPI strip, the tab switch (which lazy-loads
  * weights/snapshots on first entry) and the dialog wiring.
  */
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
+import { PageActions, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from '@/components/composed/PageActions'
 import {
   Card,
   CardContent,
@@ -71,9 +72,13 @@ export default function SoulsPage() {
       title="Souls"
       subtitle={`${souls.length} personalities · ${currentSoul ?? 'none'} active`}
       headerRight={
-        <Button size="sm" variant="ghost" onClick={handleRefresh} aria-label="Refresh">
-          <IconRefresh className="h-4 w-4" />
-        </Button>
+        <PageActions>
+          <PageActionsPrimary>
+            <Button size="sm" variant="ghost" onClick={handleRefresh} aria-label="Refresh">
+              <IconRefresh className="h-4 w-4" />
+            </Button>
+          </PageActionsPrimary>
+        </PageActions>
       }
     >
       <KpiGrid>

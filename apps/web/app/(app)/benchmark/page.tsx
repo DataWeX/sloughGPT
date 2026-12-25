@@ -16,7 +16,7 @@ import {
   Spinner,
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
-import { PageContainer } from '@/components/PageContainer'
+import { PageContainer } from '@/components/composed/PageContainer'
 import {
   benchmarkController,
   type BenchmarkResult,

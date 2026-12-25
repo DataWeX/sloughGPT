@@ -61,12 +61,13 @@ _SHARED_ROOT = find_shared_root(_HERE)
 _SERVER_ROOT = _HERE.parent
 _SGLOADER_ROOT = _REPO_ROOT / "packages" / "downcraft"
 _CHARGECTL_ROOT = _REPO_ROOT / "packages" / "chargectl" / "src"
+_GRIB_ROOT = _REPO_ROOT / "packages" / "grib" / "src"
 
 _HF_CACHE = _SHARED_ROOT / "models" / "hf-cache"
 _HF_CACHE.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("HF_HOME", str(_HF_CACHE))
 
-for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _REPO_ROOT):
+for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _GRIB_ROOT, _REPO_ROOT):
     _s = str(_p)
     if _s not in sys.path:
         sys.path.insert(0, _s)
@@ -217,9 +218,15 @@ async def lifespan(app_inst: FastAPI):
                 logger.warning("Idle manager startup failed (non-fatal): %s", e)
 
         # Yield to uvicorn — server is running
-        Path("/tmp/slo-yield-marker").write_text(f"pre-yield {time.time()}\n")
+        try:
+            Path("/tmp/slo-yield-marker").write_text(f"pre-yield {time.time()}\n")
+        except OSError:
+            pass
         yield
-        Path("/tmp/slo-yield-marker").write_text(f"post-yield {time.time()}\n")
+        try:
+            Path("/tmp/slo-yield-marker").write_text(f"post-yield {time.time()}\n")
+        except OSError:
+            pass
 
         # Stop idle manager
         try:
@@ -384,7 +391,14 @@ async def export_openapi_spec():
 # /training/export-text, /training/metrics) get compressed for bandwidth savings.
 from infrastructure.compression import SelectiveGZipMiddleware  # noqa: E402
 
-app.add_middleware(SelectiveGZipMiddleware, minimum_size=500)
+# Compression tuning from env (SLO_COMPRESS_MIN_BYTES / SLO_COMPRESS_MAX_BYTES /
+# SLO_COMPRESS_LEVEL). Defaults keep the tuned behavior when unset.
+app.add_middleware(
+    SelectiveGZipMiddleware,
+    minimum_size=int(os.getenv("SLO_COMPRESS_MIN_BYTES", "500")),
+    maximum_size=int(os.getenv("SLO_COMPRESS_MAX_BYTES", str(8 * 1024 * 1024))),
+    compresslevel=int(os.getenv("SLO_COMPRESS_LEVEL", "6")),
+)
 
 # Register structured middleware from the infrastructure package.
 # NOTE: CORSMiddleware is registered LAST (after all other middleware) so it is
@@ -828,6 +842,24 @@ if __name__ == "__main__":
         "port": bind_port,
         "log_level": cfg.log_level.lower(),
     }
+    # Prefer faster event loop / HTTP parser when available.
+    try:
+        import uvloop  # noqa: F401
+
+        uvicorn_kw["loop"] = "uvloop"
+    except ImportError:
+        pass
+    try:
+        import httptools  # noqa: F401
+
+        uvicorn_kw["http"] = "httptools"
+    except ImportError:
+        pass
+
+    # Multi-worker mode requires uvicorn to own the app import string.
+    if cfg.workers > 1:
+        uvicorn_kw["workers"] = cfg.workers
+        uvicorn_kw["app"] = "main:app"
     if args.reload:
         uvicorn_kw["reload"] = True
         uvicorn_kw["app"] = "main:app"
