@@ -86,7 +86,7 @@ class VectorRouter:
                 provider=self._vector_store_type, **kwargs
             )
             try:
-                from routers.inference import set_vector_store_ref
+                from routers.generate import set_vector_store_ref
 
                 set_vector_store_ref(self._vector_store)
             except Exception as e:
@@ -105,7 +105,7 @@ class VectorRouter:
                 provider="in_memory", dimension=config.dimension
             )
             try:
-                from routers.inference import set_vector_store_ref
+                from routers.generate import set_vector_store_ref
 
                 set_vector_store_ref(self._vector_store)
             except Exception as e:

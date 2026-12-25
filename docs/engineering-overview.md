@@ -180,7 +180,7 @@ Async priority queue with worker pool. Pause/resume/cancel. Retries. SSE events.
 
 ### Prompt Assembly (layer contract)
 
-One funnel, many writers: **`stream_turn`** (`apps/api/server/routers/inference.py`) is the single composition point for every prompt the model sees. This subsection is the declared map — writers, placement, precedence, budgets, and the gate that proves each layer. Audited 2026-11-24.
+One funnel, many writers: **`stream_turn`** (`apps/api/server/routers/generate.py`) is the single composition point for every prompt the model sees. This subsection is the declared map — writers, placement, precedence, budgets, and the gate that proves each layer. Audited 2026-11-24.
 
 ```
 TurnRequest (wire fields)

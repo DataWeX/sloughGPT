@@ -61,7 +61,7 @@ def section_rag() -> dict:
     raw = svc.query(RAG_PROMPT, 5)
     query_ms = (time.perf_counter() - t0) * 1000
 
-    from routers.inference import _build_rag_block
+    from routers.generate import _build_rag_block
 
     t0 = time.perf_counter()
     block = _build_rag_block(raw)
@@ -195,7 +195,7 @@ def section_model(slnc: Path, model_id: str) -> dict:
     short = "hello world"
     ms_short, n_short = prefill_ms(short)
 
-    from routers.inference import _build_rag_block
+    from routers.generate import _build_rag_block
 
     from domain.core import get_rag_service
 

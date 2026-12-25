@@ -219,7 +219,7 @@ _JSON_TO_TS = {
 def session_types_source() -> str:
     """Project the session-metadata wire model into TS interfaces.
 
-    ``routers.inference.SessionModel`` is the single Python declaration of
+    ``routers.generate.SessionModel`` is the single Python declaration of
     ``GET /chat/sessions``' row shape; this renders it as ``SessionMeta`` in
     every consumer artifact on the same freshness gate as ``CONTRACTS`` — the
     frontend derives ``Conversation`` from this instead of hand-writing a
@@ -229,7 +229,7 @@ def session_types_source() -> str:
     their own interfaces first, referenced by name — the ``ts-rs`` precedent
     applied to a nested model.
     """
-    from routers.inference import SessionModel  # noqa: PLC0415 — after sys.path bootstrap
+    from routers.generate import SessionModel  # noqa: PLC0415 — after sys.path bootstrap
 
     schema = SessionModel.model_json_schema()
 
@@ -266,7 +266,7 @@ def session_types_source() -> str:
     return (
         "\n"
         "// ── Session-metadata contract — projection of\n"
-        "// routers/inference.py SessionModel. One declaration, one interface:\n"
+        "// routers/generate.py SessionModel. One declaration, one interface:\n"
         "// edit the Pydantic model, then regenerate — never edit here.\n"
         "\n"
         "/** One row of GET /chat/sessions — exactly the `SessionModel` wire shape. */\n"

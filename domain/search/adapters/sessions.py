@@ -1,5 +1,5 @@
 """Chat-sessions adapter — full-text over the session corpus via the
-shared in-memory index (extracted from routers/inference.py so the
+shared in-memory index (extracted from routers/generate.py so the
 legacy ``GET /chat/sessions/search`` endpoint and this adapter read
 one cache, not two)."""
 

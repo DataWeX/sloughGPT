@@ -1,4 +1,4 @@
-"""In-memory session search index — extracted from routers/inference.py.
+"""In-memory session search index — extracted from routers/generate.py.
 
 Caches session file contents for fast full-text search; only re-reads
 files whose mtime changed since the last build. Thread-safe for

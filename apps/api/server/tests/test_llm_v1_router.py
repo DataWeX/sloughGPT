@@ -87,11 +87,11 @@ def _engine(
     monitor.check.return_value = pressure or PressureLevel.NORMAL
     with ExitStack() as stack:
         stack.enter_context(
-            patch("routers.inference._get_model_status", return_value=status or {"ready": True})
+            patch("routers.generate._get_model_status", return_value=status or {"ready": True})
         )
         # /v1/models reads the materialization probe directly; without this the
         # suite's answer would depend on whatever a prior test left loaded.
-        stack.enter_context(patch("routers.inference._model_ready", return_value=model_ready))
+        stack.enter_context(patch("routers.generate._model_ready", return_value=model_ready))
         stack.enter_context(
             patch(
                 "domain.infrastructure.memory_pressure.get_memory_pressure_monitor",

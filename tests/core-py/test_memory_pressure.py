@@ -308,7 +308,7 @@ class TestMemoryPressureMonitor:
 class TestLastReading:
     """The monitor must own the sample that produced the level.
 
-    Regression: `routers/inference.py` re-read `psutil.virtual_memory()`
+    Regression: `routers/generate.py` re-read `psutil.virtual_memory()`
     when building its EMERGENCY message, so the text quoted a *fresh*
     reading (56%) while the classification that blocked the request came
     from an earlier one (96.1%). The monitor is the single source of

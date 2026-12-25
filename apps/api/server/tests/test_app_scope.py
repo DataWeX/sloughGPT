@@ -15,7 +15,7 @@ Contracts proven here (server layer):
 import uuid
 
 from infrastructure.contract import REGISTRY
-from routers.inference import AppScopeDelta, SessionModel, UpsertSessionRequest, _instance
+from routers.generate import AppScopeDelta, SessionModel, UpsertSessionRequest, _instance
 
 from apps.api.server.tests.test_support import get_test_client
 from domain.generate.app_scope import AppScope
@@ -70,7 +70,7 @@ class TestChatSessionsUpdateDescriptor:
         assert entry["name"] == "chat.sessions.update"
         assert entry["auth_scope"] == "authenticated"
         assert entry["idempotent"] is True  # PUT is idempotent by HTTP semantics
-        assert entry["module"] == "routers.inference"
+        assert entry["module"] == "routers.generate"
 
     def test_params_match_upsert_request_body(self):
         """Honesty: declared params == the body fields the route validates."""

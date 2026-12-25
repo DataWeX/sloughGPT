@@ -7,10 +7,10 @@ one module among them). This file lives at ``domain/generate/engine.py``.
 Dependency direction (the whole point of this module):
 
     routers/chat.py      ──imports──▶  this port
-    routers/inference.py ──registers─▶ this port
+    routers/generate.py ──registers─▶ this port
 
 Neither router imports the other. This is the generate *capability*, so it
-lives alongside its adapter (routers/inference.py is the domain's
+lives alongside its adapter (routers/generate.py is the domain's
 model-facing implementation). It stays app-import-free: no pydantic, no
 FastAPI — the wire contracts live in ``schemas`` and the transport (SSE
 framing) lives at the edge; both translate at the boundary, never into the core.
@@ -208,7 +208,7 @@ def get_chat_engine() -> ChatEngine:
     """Return the registered engine (raises if unwired)."""
     if _engine is None:
         raise RuntimeError(
-            "No chat engine registered. routers.inference must register one at boot."
+            "No chat engine registered. routers.generate must register one at boot."
         )
     return _engine
 

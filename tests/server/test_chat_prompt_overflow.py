@@ -35,7 +35,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from apps.api.server.routers.inference import _instance as _inference_router
+from apps.api.server.routers.generate import _instance as _inference_router
 from domain.agents import ToolParam, ToolSpec
 from domain.agents._internal.tools import ToolRegistry
 from domain.generate.engine import TurnRequest, TurnResult
@@ -68,8 +68,8 @@ def _no_real_data_writes():
     stream, never the capture.
     """
     with (
-        patch("apps.api.server.routers.inference.capture"),
-        patch("apps.api.server.routers.inference.get_response_tracker"),
+        patch("apps.api.server.routers.generate.capture"),
+        patch("apps.api.server.routers.generate.get_response_tracker"),
     ):
         yield
 
@@ -90,7 +90,7 @@ def registry_with_contract():
             execute=_echo,
         )
     )
-    with patch("apps.api.server.routers.inference.get_tool_registry", return_value=reg):
+    with patch("apps.api.server.routers.generate.get_tool_registry", return_value=reg):
         yield reg
 
 
@@ -144,7 +144,7 @@ async def test_overflow_before_yield_drops_tool_contract_and_retries(
     """Rung 0 overflows -> retry without the contract -> the turn streams."""
     provider, calls = _scripted_provider([["raise"], ["ok"]])
 
-    with patch("apps.api.server.routers.inference.get_provider", return_value=provider):
+    with patch("apps.api.server.routers.generate.get_provider", return_value=provider):
         req = TurnRequest(
             messages=[{"role": "user", "content": "hi"}],
             session_id="sess-overflow-contract",
@@ -170,7 +170,7 @@ async def test_overflow_after_yield_propagates_without_retry(registry_with_contr
     """A turn that already yielded must never replay — propagate instead."""
     provider, calls = _scripted_provider([["partial", "raise"]])
 
-    with patch("apps.api.server.routers.inference.get_provider", return_value=provider):
+    with patch("apps.api.server.routers.generate.get_provider", return_value=provider):
         req = TurnRequest(
             messages=[{"role": "user", "content": "hi"}],
             session_id="sess-overflow-after-yield",
@@ -191,7 +191,7 @@ async def test_second_overflow_strips_volatile_context(registry_with_contract):
     """Rung 1 still overflows -> rung 2 strips the volatile tail -> streams."""
     provider, calls = _scripted_provider([["raise"], ["raise"], ["ok"]])
 
-    with patch("apps.api.server.routers.inference.get_provider", return_value=provider):
+    with patch("apps.api.server.routers.generate.get_provider", return_value=provider):
         req = TurnRequest(
             messages=[{"role": "user", "content": "hi"}],
             knowledge=["fact " * 400],
@@ -218,7 +218,7 @@ async def test_exhausted_ladder_propagates(registry_with_contract):
     """Every rung overflows -> the original error propagates after 3 attempts."""
     provider, calls = _scripted_provider([["raise"]])
 
-    with patch("apps.api.server.routers.inference.get_provider", return_value=provider):
+    with patch("apps.api.server.routers.generate.get_provider", return_value=provider):
         req = TurnRequest(
             messages=[{"role": "user", "content": "hi"}],
             session_id="sess-overflow-exhausted",

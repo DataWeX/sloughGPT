@@ -431,15 +431,15 @@ def test_post_chat_renders_turn_result_sideband_before_close(client, manager):
     assert body.index('"phase": "MEMORY"') < closing, "stage frames must precede the closing frame"
 
 
-def test_chat_router_does_not_import_inference_router():
+def test_chat_router_does_not_import_generate_router():
     """Layering pin: the chat surface must read the engine via its port, never
-    by importing the sibling inference router (routers must not import routers)."""
+    by importing the sibling generate router (routers must not import routers)."""
     import inspect
 
     import apps.api.server.routers.chat as chat_mod
 
     src = inspect.getsource(chat_mod)
-    assert "from routers.inference" not in src, (
-        "chat.py must not import routers.inference — use domain.generate.engine's port"
+    assert "from routers.generate" not in src, (
+        "chat.py must not import routers.generate — use domain.generate.engine's port"
     )
-    assert "from apps.api.server.routers.inference" not in src
+    assert "from apps.api.server.routers.generate" not in src

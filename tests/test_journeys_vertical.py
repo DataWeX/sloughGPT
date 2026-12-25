@@ -23,10 +23,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from infrastructure.exception_handlers import register_all_handlers
 
-from apps.api.server.routers.inference import (
+from apps.api.server.routers.generate import (
     _instance as _inference_router,
 )
-from apps.api.server.routers.inference import (
+from apps.api.server.routers.generate import (
     get_chat_control,
 )
 from apps.api.server.routers.system import router as session_router

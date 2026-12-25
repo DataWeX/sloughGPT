@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from apps.api.server.routers.inference import (
+from apps.api.server.routers.generate import (
     _consciousness_post_process,
     _run_post_gen_tasks,
 )
@@ -62,7 +62,7 @@ class TestRunPostGenTasksReturnsConsciousness:
         process and breaks later stream tests, and there is no running loop for
         the fire-and-forget tasks anyway.
         """
-        import apps.api.server.routers.inference as inference_mod
+        import apps.api.server.routers.generate as inference_mod
 
         _ce(1, tmp_path)
         monkeypatch.setattr(inference_mod, "capture", lambda *a, **k: None)
@@ -103,7 +103,7 @@ class TestRunPostGenTasksReturnsConsciousness:
         ``Hello!`` health check must neither increment the episode store nor
         surface a reflection narrative. Same stubs as the sibling test above.
         """
-        import apps.api.server.routers.inference as inference_mod
+        import apps.api.server.routers.generate as inference_mod
 
         ce = _ce(1, tmp_path)
         before = ce.get_status()["episodes"]

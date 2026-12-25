@@ -42,7 +42,7 @@ both shells at the same endpoints, never by giving one shell a private path.
 1. **Translate at the edge, never in the core.** A shell (web or mobile) may _shape_
    responses (trim fields, paginate, re-envelope into its own DTO). It must never
    reach past the endpoint layer into `domain/` singletons. `apps/api/server/routers/mobile.py`
-   is the one known violation (it imports `controllers.*`, `routers.inference._instance`,
+   is the one known violation (it imports `controllers.*`, `routers.generate._instance`,
    `get_training_engine()`, etc. directly) and is being re-pointed onto shared handlers.
 2. **One transport agreement for everything.** All API traffic goes through the
    `http-client.ts` family (`apiGet/apiPost/.../streamSSE`) on web and `api-client.ts`

@@ -317,7 +317,7 @@ MOBILE_FLOWS: list[Flow] = [
             "apps/mobile/src/stores/chat-store.ts",
             "apps/mobile/src/components/MessageBubble.tsx",
             "apps/mobile/src/components/ChatBottomSheets.tsx",
-            "apps/api/server/routers/inference.py",
+            "apps/api/server/routers/generate.py",
         ),
         (
             "apps/mobile/src/components/__tests__/journeys/conversation-branch.test.tsx",

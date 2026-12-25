@@ -55,7 +55,7 @@ if _s_root not in sys.path:
 # ``apps.api.server.*`` instead, and Python then loads it TWICE: two module
 # objects, two ``_instance`` singletons, two ``register_chat_engine`` calls.
 # Whichever copy executes last owns the global chat engine, while a
-# ``patch("apps.api.server.routers.inference.get_provider")`` patches the other
+# ``patch("apps.api.server.routers.generate.get_provider")`` patches the other
 # copy — the turn reaches the real (empty) provider registry and dies at
 # ``provider is None`` / "Model not loaded". That is how 11
 # ``test_inference_router`` tests went red only in the full run: every one of

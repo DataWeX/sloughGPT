@@ -11,9 +11,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from infrastructure.exception_handlers import register_all_handlers
 
-from apps.api.server.routers import inference as _inf
+from apps.api.server.routers import generate as _inf
 from apps.api.server.routers.chat import router as _chat_router
-from apps.api.server.routers.inference import _instance as _inference_router
+from apps.api.server.routers.generate import _instance as _inference_router
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ class TestGenerate:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_generate_success(self, mock_get_provider, client):
         mock_prov = MagicMock()
         mock_prov.chat = AsyncMock(return_value="Hello world")
@@ -98,7 +98,7 @@ class TestGenerate:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_generate_provider_failure(self, mock_get_provider, client):
         mock_prov = MagicMock()
         mock_prov.chat = AsyncMock(side_effect=RuntimeError("inference failed"))
@@ -139,7 +139,7 @@ class TestGenerate:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_generate_custom_params(self, mock_get_provider, client):
         mock_prov = MagicMock()
         mock_prov.chat = AsyncMock(return_value="Response")
@@ -165,7 +165,7 @@ class TestGenerateStream:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_generate_stream_success(self, mock_get_provider, client):
         mock_prov = MagicMock()
 
@@ -193,7 +193,7 @@ class TestGenerateStream:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider", return_value=None)
+    @patch("apps.api.server.routers.generate.get_provider", return_value=None)
     def test_generate_stream_no_provider(self, mock_get_provider, client):
         resp = client.post("/inference/generate/stream", json={"prompt": "Hi"})
         assert resp.status_code == 200
@@ -229,9 +229,9 @@ class TestChatErrorFrames:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider", return_value=None)
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider", return_value=None)
     def test_chat_no_provider_frame(self, mock_get_provider, mock_rag, mock_enrich, client):
         mock_rag.return_value.stats.return_value = {"total_chunks": 0}
         resp = client.post(
@@ -264,9 +264,9 @@ class TestChatStreamCancel:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_cancel_event_reaches_provider(self, mock_get_provider, mock_rag, mock_enrich, client):
         import threading
 
@@ -315,14 +315,14 @@ class TestStreamTurnBareProbeGates:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider")
     @patch(
-        "apps.api.server.routers.inference._apply_consciousness_reflection",
+        "apps.api.server.routers.generate._apply_consciousness_reflection",
         new_callable=AsyncMock,
     )
-    @patch("apps.api.server.routers.inference._build_context_frame", new_callable=AsyncMock)
+    @patch("apps.api.server.routers.generate._build_context_frame", new_callable=AsyncMock)
     def test_bare_probe_flags_skip_context_and_consciousness(
         self, mock_frame, mock_reflect, mock_get_provider, mock_rag, mock_enrich, client
     ):
@@ -542,38 +542,38 @@ class TestStreamTurnResponseSequence:
                 )
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference._get_model_status", new=_status)
+                patch("apps.api.server.routers.generate._get_model_status", new=_status)
             )
             stack.enter_context(
                 patch(
-                    "apps.api.server.routers.inference._check_memory_pressure",
+                    "apps.api.server.routers.generate._check_memory_pressure",
                     new=_pressure,
                 )
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference._build_context_frame", new=_frame)
+                patch("apps.api.server.routers.generate._build_context_frame", new=_frame)
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference._enrich_knowledge", new=_enrich)
+                patch("apps.api.server.routers.generate._enrich_knowledge", new=_enrich)
             )
             stack.enter_context(
                 patch(
-                    "apps.api.server.routers.inference._apply_consciousness_reflection",
+                    "apps.api.server.routers.generate._apply_consciousness_reflection",
                     new=_reflect,
                 )
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference.get_rag_service", new=_rag_service)
+                patch("apps.api.server.routers.generate.get_rag_service", new=_rag_service)
             )
             stack.enter_context(patch("domain.cognition.is_rag_service_ready", new=_rag_ready))
             stack.enter_context(
-                patch("apps.api.server.routers.inference.get_memory_service", new=_memory_service)
+                patch("apps.api.server.routers.generate.get_memory_service", new=_memory_service)
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference.get_provider", new=_get_provider)
+                patch("apps.api.server.routers.generate.get_provider", new=_get_provider)
             )
             stack.enter_context(
-                patch("apps.api.server.routers.inference._run_post_gen_tasks", new=_post_gen)
+                patch("apps.api.server.routers.generate._run_post_gen_tasks", new=_post_gen)
             )
             stack.enter_context(patch.object(_inference_router, "_resolve_turn_scope", new=_scope))
             stack.enter_context(patch.object(_inference_router, "_get_context_core", new=_ctx_core))
@@ -673,7 +673,7 @@ class TestChat:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_chat_success(self, mock_get_provider, client):
         # POST /chat streams the engine's raw tokens (streaming is the endpoint's
         # only state), so the seam to fake is the provider's chat_stream.
@@ -908,7 +908,7 @@ class TestContextFactsQuery:
 class TestSearchSessions:
     """GET /chat/sessions/search"""
 
-    @patch("apps.api.server.routers.inference._search_sessions_sync")
+    @patch("apps.api.server.routers.generate._search_sessions_sync")
     def test_search_sessions(self, mock_search, client):
         mock_search.return_value = [
             {
@@ -1131,13 +1131,13 @@ class TestCachedReplayChunking:
     """
 
     def test_concat_is_exact_for_awkward_whitespace(self):
-        from apps.api.server.routers.inference import _chunk_replay
+        from apps.api.server.routers.generate import _chunk_replay
 
         text = "line one\n\nline two    indented\n\tend "
         assert "".join(_chunk_replay(text)) == text
 
     def test_chunks_are_bounded_and_nonempty(self):
-        from apps.api.server.routers.inference import _chunk_replay
+        from apps.api.server.routers.generate import _chunk_replay
 
         chunks = _chunk_replay("x" * 250)
         assert len(chunks) > 1
@@ -1145,7 +1145,7 @@ class TestCachedReplayChunking:
         assert all(len(c) <= 40 for c in chunks)
 
     def test_empty_text_yields_no_chunks(self):
-        from apps.api.server.routers.inference import _chunk_replay
+        from apps.api.server.routers.generate import _chunk_replay
 
         assert _chunk_replay("") == []
 
@@ -1153,8 +1153,8 @@ class TestCachedReplayChunking:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_coalescer")
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_coalescer")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_generate_stream_replay_preserves_whitespace(
         self, mock_get_provider, mock_get_coalescer, client
     ):
@@ -1210,10 +1210,10 @@ class TestChatPostGenTasks:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider")
-    @patch("apps.api.server.routers.inference._run_post_gen_tasks")
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider")
+    @patch("apps.api.server.routers.generate._run_post_gen_tasks")
     def test_chat_runs_post_gen_tasks(
         self, mock_post_gen, mock_get_provider, mock_rag, mock_enrich, client
     ):
@@ -1232,10 +1232,10 @@ class TestChatPostGenTasks:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider")
-    @patch("apps.api.server.routers.inference._run_post_gen_tasks")
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider")
+    @patch("apps.api.server.routers.generate._run_post_gen_tasks")
     def test_post_gen_receives_the_turn_it_belongs_to(
         self, mock_post_gen, mock_get_provider, mock_rag, mock_enrich, client
     ):
@@ -1262,9 +1262,9 @@ class TestChatPostGenTasks:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
-    @patch("apps.api.server.routers.inference.capture")
-    @patch("apps.api.server.routers.inference._run_post_gen_tasks")
+    @patch("apps.api.server.routers.generate.get_provider")
+    @patch("apps.api.server.routers.generate.capture")
+    @patch("apps.api.server.routers.generate._run_post_gen_tasks")
     def test_no_inline_capture_alongside_post_gen(
         self, mock_post_gen, mock_capture, mock_get_provider, client
     ):
@@ -1284,11 +1284,11 @@ class TestChatPostGenTasks:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference._enrich_knowledge", return_value={"facts": []})
-    @patch("apps.api.server.routers.inference.get_rag_service")
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate._enrich_knowledge", return_value={"facts": []})
+    @patch("apps.api.server.routers.generate.get_rag_service")
+    @patch("apps.api.server.routers.generate.get_provider")
     @patch(
-        "apps.api.server.routers.inference._run_post_gen_tasks",
+        "apps.api.server.routers.generate._run_post_gen_tasks",
         side_effect=RuntimeError("post-gen exploded"),
     )
     def test_post_gen_failure_does_not_fail_the_turn(
@@ -1345,7 +1345,7 @@ class TestModelStateReadiness:
             core.model.set(saved_core_model)
 
     def test_failed_autoload_reports_the_real_cause(self, no_materialized_model):
-        from apps.api.server.routers.inference import _get_model_status
+        from apps.api.server.routers.generate import _get_model_status
 
         no_materialized_model.update(
             status="failed",
@@ -1364,7 +1364,7 @@ class TestModelStateReadiness:
         assert "SLO_BOOTSTRAP_HF" in ms["reason"]
 
     def test_in_flight_load_still_reports_still_loading(self, no_materialized_model):
-        from apps.api.server.routers.inference import _get_model_status
+        from apps.api.server.routers.generate import _get_model_status
 
         no_materialized_model.update(status="loading", error=None)
 
@@ -1376,7 +1376,7 @@ class TestModelStateReadiness:
 
     def test_ready_phase_with_no_failure_keeps_the_waiting_answer(self, no_materialized_model):
         """Pending (no load started) + phase ready stays E_MODEL_LOADING."""
-        from apps.api.server.routers.inference import _get_model_status
+        from apps.api.server.routers.generate import _get_model_status
 
         ms = _get_model_status()
 
@@ -1396,7 +1396,7 @@ class TestMemoryPressureMessage:
     """
 
     def test_message_quotes_the_classifying_reading(self):
-        from apps.api.server.routers import inference as inf
+        from apps.api.server.routers import generate as inf
         from domain.infrastructure._internal.memory_pressure import PressureLevel
 
         monitor = MagicMock()
@@ -1437,7 +1437,7 @@ class TestAppendVolatileContext:
 
     @staticmethod
     def _fn():
-        from apps.api.server.routers import inference as inf
+        from apps.api.server.routers import generate as inf
 
         return inf._append_volatile_context
 
@@ -1498,7 +1498,7 @@ class TestAppendVolatileContext:
 
     def test_trim_budget_counts_the_volatile_block(self):
         """Attach before trimming, or the trimmer spends budget it cannot see."""
-        from apps.api.server.routers import inference as inf
+        from apps.api.server.routers import generate as inf
 
         messages = [
             {"role": "system", "content": "sys"},
@@ -1543,7 +1543,7 @@ class TestTraitSteeringReachesThePrompt:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_steering_rides_the_system_turn_not_the_user_turn(self, mock_get_provider, client):
         captured: dict = {}
 
@@ -1556,7 +1556,7 @@ class TestTraitSteeringReachesThePrompt:
         mock_get_provider.return_value = provider
 
         with patch(
-            "apps.api.server.routers.inference._build_context_frame",
+            "apps.api.server.routers.generate._build_context_frame",
             AsyncMock(return_value=(self._frame(), {})),
         ):
             client.post(
@@ -1577,7 +1577,7 @@ class TestTraitSteeringReachesThePrompt:
         "sys.modules",
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
-    @patch("apps.api.server.routers.inference.get_provider")
+    @patch("apps.api.server.routers.generate.get_provider")
     def test_steering_creates_a_system_turn_when_the_caller_sent_none(
         self, mock_get_provider, client
     ):
@@ -1592,7 +1592,7 @@ class TestTraitSteeringReachesThePrompt:
         mock_get_provider.return_value = provider
 
         with patch(
-            "apps.api.server.routers.inference._build_context_frame",
+            "apps.api.server.routers.generate._build_context_frame",
             AsyncMock(return_value=(self._frame(), {})),
         ):
             client.post("/chat", json={"messages": [{"role": "user", "content": "hi"}]})
@@ -1615,7 +1615,7 @@ class TestFrameBuildsWithoutFacts:
     def test_empty_memory_still_builds_the_frame_with_layers_off(self):
         from unittest.mock import AsyncMock as _AsyncMock
 
-        from apps.api.server.routers import inference as inf
+        from apps.api.server.routers import generate as inf
 
         core = MagicMock()
         core.build_context_frame = _AsyncMock(return_value=MagicMock(layers=[], system_extra="x"))
@@ -1639,7 +1639,7 @@ class TestFrameBuildsWithoutFacts:
     def test_facts_keep_both_layers_on(self):
         from unittest.mock import AsyncMock as _AsyncMock
 
-        from apps.api.server.routers import inference as inf
+        from apps.api.server.routers import generate as inf
 
         core = MagicMock()
         core.build_context_frame = _AsyncMock(return_value=MagicMock(layers=[], system_extra=""))

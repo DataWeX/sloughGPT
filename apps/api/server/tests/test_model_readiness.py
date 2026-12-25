@@ -24,7 +24,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from routers.inference import _get_model_status
+from routers.generate import _get_model_status
 from startup_progress import MODEL_LOAD_STATE, STARTUP_PHASE
 
 
@@ -65,12 +65,12 @@ class TestGetModelStatusVerdict:
     """_get_model_status must tell starting, failed, and in-flight apart."""
 
     def test_ready_short_circuits(self):
-        with patch("routers.inference._model_ready", return_value=True):
+        with patch("routers.generate._model_ready", return_value=True):
             assert _get_model_status() == {"ready": True}
 
     def test_autoload_disabled_is_no_model(self):
         with (
-            patch("routers.inference._model_ready", return_value=False),
+            patch("routers.generate._model_ready", return_value=False),
             patch("config.ServerConfig.from_env") as mock_cfg,
         ):
             mock_cfg.return_value = SimpleNamespace(autoload_model="none", default_model="qwen")
@@ -83,7 +83,7 @@ class TestGetModelStatusVerdict:
     def test_phase_not_ready_is_starting(self):
         STARTUP_PHASE.update(phase="config", step=3, total=9, message="Validating config...")
         with (
-            patch("routers.inference._model_ready", return_value=False),
+            patch("routers.generate._model_ready", return_value=False),
             patch("config.ServerConfig.from_env") as mock_cfg,
         ):
             mock_cfg.return_value = SimpleNamespace(autoload_model="Qwen/Qwen2.5-0.5B-Instruct")
@@ -100,7 +100,7 @@ class TestGetModelStatusVerdict:
         )
         STARTUP_PHASE.update(phase="ready")
         with (
-            patch("routers.inference._model_ready", return_value=False),
+            patch("routers.generate._model_ready", return_value=False),
             patch("config.ServerConfig.from_env") as mock_cfg,
         ):
             mock_cfg.return_value = SimpleNamespace(autoload_model="Qwen/Qwen2.5-0.5B-Instruct")
@@ -114,7 +114,7 @@ class TestGetModelStatusVerdict:
         """E_MODEL_LOADING stays for a real in-flight load (nothing terminal)."""
         STARTUP_PHASE.update(phase="ready")
         with (
-            patch("routers.inference._model_ready", return_value=False),
+            patch("routers.generate._model_ready", return_value=False),
             patch("config.ServerConfig.from_env") as mock_cfg,
         ):
             mock_cfg.return_value = SimpleNamespace(autoload_model="Qwen/Qwen2.5-0.5B-Instruct")
