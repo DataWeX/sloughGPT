@@ -42,6 +42,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 use tracing::info;
+use uuid::Uuid;
 
 mod compression;
 mod filters;
@@ -259,12 +260,18 @@ impl From<reqwest::Error> for GatewayError {
         if e.is_timeout() {
             return GatewayError {
                 status: StatusCode::GATEWAY_TIMEOUT,
-                message: "Sidecar timed out".into(),
+                message: "Edge timeout waiting for target".into(),
+            };
+        }
+        if e.is_connect() {
+            return GatewayError {
+                status: StatusCode::BAD_GATEWAY,
+                message: "Target unreachable".into(),
             };
         }
         GatewayError {
             status: StatusCode::BAD_GATEWAY,
-            message: format!("Sidecar error: {}", e),
+            message: "Target error".into(),
         }
     }
 }
@@ -587,6 +594,10 @@ async fn serve_document(State(state): State<AppState>, req: Request) -> Response
 /// Forwards method + path + query + one content-type header + a size-capped
 /// body, then streams the target's response bytes untouched. Works for JSON,
 /// SSE, and anything else without understanding any of it.
+///
+/// Retries connection errors (target not yet up, transient network glitch)
+/// with exponential backoff. Never retries once we have a response from the
+/// target — even an error response means the request reached its destination.
 async fn proxy_to(
     client: &reqwest::Client,
     target: &str,
@@ -605,12 +616,21 @@ async fn proxy_to(
     let (parts, body) = req.into_parts();
     let content_type = parts.headers.get("content-type").cloned();
 
+    // Correlation ID for tracing requests through gateway → target. Propagate
+    // an inbound X-Request-ID when present; otherwise mint one.
+    let request_id = parts
+        .headers
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+
     // Inbound cap enforced before the target wakes. 413 on overflow.
     let body_bytes = to_bytes(body, MAX_BODY_BYTES)
         .await
         .map_err(|_| GatewayError {
             status: StatusCode::PAYLOAD_TOO_LARGE,
-            message: format!("Request body too large (limit {} bytes)", MAX_BODY_BYTES),
+            message: "Request body too large".into(),
         })?;
 
     let mut builder = match method {
@@ -630,6 +650,8 @@ async fn proxy_to(
     if let Some(ct) = content_type {
         builder = builder.header("content-type", ct);
     }
+    // Correlation ID forwarded to the target so logs can be correlated end-to-end.
+    builder = builder.header("x-request-id", &request_id);
     // Forward Accept so the target (Vite in dev mode) can distinguish SPA
     // shell navigations (text/html) from data requests (*/* / application/json
     // / text/event-stream) that must reach Python.
@@ -656,16 +678,78 @@ async fn proxy_to(
     // Streaming paths (SSE) get no total edge timeout — target owns timeouts.
     // Buffered paths get a bounded edge timeout → 504.
     let streaming = path.ends_with("/stream") || path.ends_with("/regenerate");
-    let resp = if streaming {
-        client.execute(request).await?
-    } else {
-        tokio::time::timeout(BUFFERED_TIMEOUT, client.execute(request))
-            .await
-            .map_err(|_| GatewayError {
-                status: StatusCode::GATEWAY_TIMEOUT,
-                message: "Edge timeout waiting for target".into(),
-            })??
+
+    // Retry connection errors (target not yet up, transient network glitch)
+    // with exponential backoff (100ms, 200ms). Never retry once we have a
+    // response from the target — even an error response means the request
+    // reached its destination.
+    const MAX_RETRIES: u32 = 2;
+    let mut last_err: Option<reqwest::Error> = None;
+    let mut resp = None;
+
+    for attempt in 0..=MAX_RETRIES {
+        let req_clone = match request.try_clone() {
+            Some(r) => r,
+            None => {
+                return Err(GatewayError {
+                    status: StatusCode::INTERNAL_SERVER_ERROR,
+                    message: "Cannot clone request".into(),
+                });
+            }
+        };
+
+        let result = if streaming {
+            client.execute(req_clone).await
+        } else {
+            match tokio::time::timeout(BUFFERED_TIMEOUT, client.execute(req_clone)).await
+            {
+                Ok(inner_result) => inner_result,
+                Err(_) => {
+                    return Err(GatewayError {
+                        status: StatusCode::GATEWAY_TIMEOUT,
+                        message: "Edge timeout waiting for target".into(),
+                    });
+                }
+            }
+        };
+
+        match result {
+            Ok(r) => {
+                resp = Some(r);
+                break;
+            }
+            Err(e) if e.is_connect() && attempt < MAX_RETRIES => {
+                last_err = Some(e);
+                let backoff = Duration::from_millis(100 * (2u64.pow(attempt)));
+                tokio::time::sleep(backoff).await;
+            }
+            Err(e) => {
+                last_err = Some(e);
+                break;
+            }
+        }
+    }
+
+    let resp = match resp {
+        Some(r) => r,
+        None => {
+            return Err(match last_err {
+                Some(e) if e.is_timeout() => GatewayError {
+                    status: StatusCode::GATEWAY_TIMEOUT,
+                    message: "Edge timeout waiting for target".into(),
+                },
+                Some(_) => GatewayError {
+                    status: StatusCode::BAD_GATEWAY,
+                    message: "Target unreachable".into(),
+                },
+                None => GatewayError {
+                    status: StatusCode::BAD_GATEWAY,
+                    message: "Target unreachable".into(),
+                },
+            });
+        }
     };
+
     relay_response(resp, &parts.headers, &method).await
 }
 
