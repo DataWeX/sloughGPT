@@ -80,6 +80,9 @@ class _Metrics:
         self.completion_tokens = 0
         self.total_tokens = 0
         self.total_time = 0.0
+        self.requests_total = 0
+        self.requests_completed = 0
+        self.tokens_generated_total = 0
 
 
 class ModelRegistry:
@@ -237,7 +240,13 @@ class ModelRegistry:
             "ModelRegistry: registered '%s' (timeout=%ss)",
             model_id, generate_timeout, extra={"tag": "MODEL"},
         )
-        self._emit_event("model.registered", model_id, replaced=model_id in self._containers)
+        replaced = model_id in self._containers or model_id in self._servers
+        self._emit_event(
+            "model.registered",
+            model_id,
+            replaced=replaced,
+            device="auto",
+        )
         return adapter
 
     def register_engine(
@@ -347,53 +356,6 @@ class ModelRegistry:
                 return existing
 
         return self.load(model_id, tokenizer=tokenizer, verify=verify, replace=True)
-
-    async def generate(
-        self, prompt: str, model_id: str | None = None, **kwargs: Any
-    ) -> dict[str, Any]:
-        """Generate using the specified or default registered engine/entry.
-
-        Delegates generation to the registered engine (``SloNetChatProvider``
-        or similar) or container. Generation is owned by the engine — the
-        registry only routes to it.
-        """
-        entry = self.get(model_id)
-        if entry is None:
-            raise RuntimeError(
-                "No model registered"
-                + (f" (requested '{model_id}')" if model_id else "")
-            )
-        if isinstance(entry, ModelContainer):
-            # Container is loader-only; delegate generation to SloNetChatProvider
-            # built from the container's compiled .slnc artifact.
-            slnc_path = entry.slnc_path
-            if slnc_path is None:
-                raise RuntimeError(
-                    f"Container '{model_id or self._default_id}' has no .slnc path"
-                )
-            from domain.inference._internal.slonet_provider import SloNetChatProvider
-
-            provider = SloNetChatProvider.from_slnc(
-                slnc_path,
-                model_id=entry.model_id or "unknown",
-                tokenizer=entry.tokenizer,
-            )
-            result = provider.generate(prompt, **kwargs)
-            if hasattr(result, "__await__"):
-                result = await result
-            if isinstance(result, dict):
-                return result
-            return {"text": str(result), "tokens_generated": 0}
-        if hasattr(entry, "generate"):
-            result = entry.generate(prompt, **kwargs)
-            if hasattr(result, "__await__"):
-                result = await result
-            if isinstance(result, dict):
-                return result
-            return {"text": str(result), "tokens_generated": 0}
-        raise RuntimeError(
-            f"Entry '{model_id or self._default_id}' has no generation path"
-        )
 
     def _emit_event(self, event_name: str, model_id: str, **extra: Any) -> None:
         """Emit a model registry event; never raises."""

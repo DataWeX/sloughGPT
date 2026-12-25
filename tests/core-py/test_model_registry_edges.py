@@ -1,6 +1,5 @@
 """Edge-case tests for ModelRegistry (fast, no server)."""
 
-import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -26,16 +25,6 @@ class _FakeProvider:
 
 
 class TestRegistryEdges:
-    def test_generate_without_model_raises(self):
-        reg = ModelRegistry()
-        with pytest.raises(RuntimeError, match="No model registered"):
-            asyncio.run(reg.generate("hello"))
-
-    def test_generate_with_unknown_model_raises(self):
-        reg = ModelRegistry()
-        with pytest.raises(RuntimeError, match="requested 'nope'"):
-            asyncio.run(reg.generate("hello", model_id="nope"))
-
     def test_register_engine_makes_first_default(self):
         reg = ModelRegistry()
         reg.register_engine("eng1", _FakeProvider())
@@ -543,18 +532,6 @@ class TestHealthSummaryExtra:
         h = reg.health_summary()
         assert h["models_registered"] == 0
         assert h["healthy"] is False
-
-
-# ---------------------------------------------------------------------------
-# generate — additional cases
-# ---------------------------------------------------------------------------
-
-
-class TestGenerateExtra:
-    def test_generate_error_includes_model_id(self):
-        reg = ModelRegistry()
-        with pytest.raises(RuntimeError, match="requested 'x'"):
-            asyncio.run(reg.generate("hello", model_id="x"))
 
 
 # ---------------------------------------------------------------------------
