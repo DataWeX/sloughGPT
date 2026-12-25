@@ -101,9 +101,9 @@ wait_for_port() {
 
 # ── Start API ──────────────────────────────────────────────────
 start_api() {
-  log_api "Starting (port $SLO_API_PORT)..."
+  log_api "Starting (port $SLO_API_PORT, startup profile: quick)..."
   local py="$ROOT/scripts/python"
-  "$py" -m apps.api.server.main 2>&1 &
+  SLO_STARTUP_PROFILE=quick "$py" -m apps.api.server.main 2>&1 &
   API_PID=$!
 
   if wait_for_health "$SLO_API_PORT" "api"; then
