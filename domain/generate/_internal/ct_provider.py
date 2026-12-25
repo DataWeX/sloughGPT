@@ -49,18 +49,11 @@ class CTransformProvider:
         cls, slnc_path: str, model_id: str = "c-model", seq_capacity: int = 2048
     ) -> CTransformProvider:
         """Load from .slnc file via the NativeEngine."""
-        from domain.infrastructure._internal.slnc.parser import SLNCParser
-
         from .native.engine import NativeEngine
 
-        parser = SLNCParser(slnc_path)
-        config = parser.config
-        tensors = parser.get_weights_dict()
+        engine = NativeEngine.load_slnc_file(slnc_path, seq_capacity=seq_capacity)
 
-        engine = NativeEngine()
-        info = engine.load_from_slnc(tensors, config, seq_capacity=seq_capacity)
-
-        logger.info("CTransformProvider loaded %s via NativeEngine: %s", model_id, info)
+        logger.info("CTransformProvider loaded %s via NativeEngine", model_id)
         return cls(engine, model_id=model_id)
 
     @classmethod

@@ -453,6 +453,58 @@ def convert_hf_to_slonet(
     return result if result is not None else {}
 
 
+def _read_slnc_header(slnc_path):
+    """Read only the .slnc header (config + tensor table) and close it.
+
+    Shared by the eager and lazy load paths so both observe the same config
+    keys, position capacity, parameter count and file size; no weight pages
+    are faulted into memory.
+    """
+    from domain.infrastructure._internal.slnc.parser import SLNCParser
+
+    parser = SLNCParser(slnc_path)
+    try:
+        return {
+            "config": parser.config,
+            "n_positions": parser.n_positions,
+            "total_params": parser.param_count,
+            "file_size": parser.file_size,
+        }
+    finally:
+        parser.close()
+
+
+def _init_slnc_instance(
+    cls,
+    *,
+    model_id,
+    model=None,
+    parser=None,
+    quant_engine=None,
+    slnc_path=None,
+    tokenizer=None,
+    kv_max_sessions,
+):
+    """Build the provider instance shared by the .slnc/.soul entry points.
+
+    One field contract: identity, resident model/parser/quant engine, tokenizer
+    (set by the caller when it has a backend-specific tokenizer), and the
+    per-session KV manager. Lazy mode's deferred-load state is added by
+    ``lazy_from_slnc`` itself so the header-only path stays explicit.
+    """
+    instance = cls.__new__(cls)
+    instance._hf_model_id = model_id
+    instance._model_id = model_id
+    instance._device = "cpu"
+    instance._model = model
+    instance._parser = parser  # keep mmap alive
+    instance._quant_engine = quant_engine
+    instance._slnc_path = slnc_path
+    instance._tokenizer = tokenizer
+    instance._kv_manager = SessionKVManager(kv_ttl=3600.0, kv_max_sessions=kv_max_sessions)
+    return instance
+
+
 class SloNetChatProvider:
     """Pure NumPy inference via SloTransformer.
 
@@ -660,15 +712,18 @@ class SloNetChatProvider:
             extra={"op": "model.load", "model": {"id": model_id}},
         )
 
-        # Create instance (bypass __init__)
-        instance = cls.__new__(cls)
-        instance._hf_model_id = model_id
-        instance._model_id = model_id
-        instance._device = "cpu"
-        instance._model = model
-        instance._parser = parser  # keep mmap alive
-        instance._quant_engine = None
-        instance._slnc_path = slnc_path  # stored for unload/reload
+        # Create instance (bypass __init__) through the shared field contract
+        # so eager/from_soul/lazy all start from the same attribute set.
+        instance = _init_slnc_instance(
+            cls,
+            model_id=model_id,
+            model=model,
+            parser=parser,  # keep mmap alive
+            quant_engine=None,
+            slnc_path=slnc_path,  # stored for unload/reload
+            tokenizer=None,
+            kv_max_sessions=kv_max_sessions,
+        )
 
         # Apply quantization if requested.
         #
@@ -976,29 +1031,26 @@ class SloNetChatProvider:
         Returns:
             Lazy SloNetChatProvider. ``_model`` is None until first use.
         """
-        from domain.infrastructure._internal.slnc.parser import SLNCParser
+        header = _read_slnc_header(slnc_path)
+        config = header["config"]
+        vocab_size = config.get("vocab_size", 50257)
+        n_layer = config.get("n_layer", config.get("num_hidden_layers", 12))
+        n_embed = config.get("n_embd", config.get("hidden_size", 768))
+        n_head = config.get("n_head", config.get("num_attention_heads", 12))
+        n_positions = header["n_positions"]
+        total_params = header["total_params"]
 
-        parser = SLNCParser(slnc_path)
-        try:
-            config = parser.config
-            vocab_size = config.get("vocab_size", 50257)
-            n_layer = config.get("n_layer", config.get("num_hidden_layers", 12))
-            n_embed = config.get("n_embd", config.get("hidden_size", 768))
-            n_head = config.get("n_head", config.get("num_attention_heads", 12))
-            n_positions = parser.n_positions
-            total_params = parser.param_count
-        finally:
-            parser.close()
-
-        instance = cls.__new__(cls)
-        instance._hf_model_id = model_id
-        instance._model_id = model_id
-        instance._device = "cpu"
-        instance._model = None
-        instance._parser = None
-        instance._quant_engine = None
+        instance = _init_slnc_instance(
+            cls,
+            model_id=model_id,
+            model=None,
+            parser=None,
+            quant_engine=None,
+            slnc_path=str(slnc_path),
+            tokenizer=None,
+            kv_max_sessions=kv_max_sessions,
+        )
         instance._tokenizer = instance._load_tokenizer(Path(slnc_path).parent, config)
-        instance._slnc_path = str(slnc_path)
         instance._load_kwargs = {
             "quantize": quantize,
             "quant_bits": quant_bits,
@@ -1033,7 +1085,7 @@ class SloNetChatProvider:
         logger.info(
             "SloNetChatProvider.lazy_from_slnc: %s (%.1f MB file, %d params) — weights deferred",
             slnc_path,
-            parser.file_size / 1e6,
+            header["file_size"] / 1e6,
             total_params,
             extra={"tag": "INF"},
         )
@@ -1153,14 +1205,17 @@ class SloNetChatProvider:
                 extra={"tag": "INF"},
             )
 
-        # Create instance (bypass __init__)
-        instance = cls.__new__(cls)
-        instance._hf_model_id = model_id
-        instance._model_id = model_id
-        instance._device = "cpu"
-        instance._model = model
-        instance._parser = None
-        instance._quant_engine = None
+        # Create instance (bypass __init__) through the shared field contract.
+        instance = _init_slnc_instance(
+            cls,
+            model_id=model_id,
+            model=model,
+            parser=None,
+            quant_engine=None,
+            slnc_path=None,
+            tokenizer=None,
+            kv_max_sessions=kv_max_sessions,
+        )
 
         # Apply ResourceManager compute limits
         try:

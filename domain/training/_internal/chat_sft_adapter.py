@@ -19,7 +19,7 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from ...inference._internal.prompt_engine import ROLE_MARKERS, role_marker
+from ...generate._internal.prompt_engine import ROLE_MARKERS, role_marker
 from .adapter_registry import AdapterSpec, register
 
 #: Rendered role markers — one declaration for the whole stack. The same

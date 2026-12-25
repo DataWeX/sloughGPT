@@ -275,6 +275,40 @@ class NativeEngine:
         return {"model_type": self._model_type, "layers": n_layers, "hidden": hidden}
 
     @classmethod
+    def _load_slnc_file(
+        cls,
+        slnc_path: str,
+        seq_capacity: int,
+        hf_model_id: str | None,
+    ) -> NativeEngine:
+        """Shared .slnc → C-engine load: parse, map, load weights, init KV cache."""
+        from domain.infrastructure._internal.slnc.parser import SLNCParser
+
+        parser = SLNCParser(slnc_path)
+        try:
+            config = parser.config
+            tensors = parser.get_weights_dict()
+            engine = cls()
+            engine.load_from_slnc(
+                tensors,
+                config,
+                seq_capacity=seq_capacity,
+                hf_model_id=hf_model_id,
+            )
+            return engine
+        finally:
+            parser.close()
+
+    @classmethod
+    def load_slnc_file(cls, slnc_path: str, seq_capacity: int = 2048) -> NativeEngine:
+        """Load a .slnc into the C engine without resolving an HF tokenizer.
+
+        Used by ``CTransformProvider``: the artifact's own config supplies the
+        tokenizer, and no HuggingFace id is inferred from the path.
+        """
+        return cls._load_slnc_file(slnc_path, seq_capacity, None)
+
+    @classmethod
     def from_slnc_file(
         cls, slnc_path: str, hf_model_id: str = None, seq_capacity: int = 2048
     ) -> NativeEngine:
@@ -295,22 +329,9 @@ class NativeEngine:
         Side effects:
             - mmap-allocates the weight file and copies it into the C weight block
         """
-        from domain.infrastructure._internal.slnc.parser import SLNCParser
-
-        parser = SLNCParser(slnc_path)
-        try:
-            config = parser.config
-            tensors = parser.get_weights_dict()
-            engine = cls()
-            engine.load_from_slnc(
-                tensors,
-                config,
-                seq_capacity=seq_capacity,
-                hf_model_id=hf_model_id or _hf_id_from_slnc_path(slnc_path),
-            )
-            return engine
-        finally:
-            parser.close()
+        if hf_model_id is None:
+            hf_model_id = _hf_id_from_slnc_path(slnc_path)
+        return cls._load_slnc_file(slnc_path, seq_capacity, hf_model_id)
 
     def generate(
         self,
