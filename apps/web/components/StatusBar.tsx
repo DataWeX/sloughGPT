@@ -157,17 +157,43 @@ export function StatusBar() {
 
   // health_flow's throughput verdict ('Slow — 12 tok/s.', possibly
   // model-prefixed) rides the same summary line as a perfectly healthy
-  // CONNECTION — so a green dot + green "live" badge next to "Slow" read as
-  // a contradiction. Amber follows the verdict wherever it is shown.
+  // CONNECTION. The dot and badge now share ONE weighted health level
+  // computed from measured signals (verdict, score, throughput, latency,
+  // connection state, failures) instead of each reading a different slice
+  // of the same data — no more green "live" badge beside an amber dot.
   const isSlow = /\b(?:very\s+)?slow\b/i.test(statusText)
-
-  // The verdict outranks the score. `health_status` is the composite score's
-  // own reading, and a booting server scores well on counters it has not
-  // produced yet — the exact "green dot while Starting" lie this fixes.
   const verdict = health?.verdict ?? 'unknown'
   const booting = health?.lifecycle ? !health.lifecycle.is_running : false
-
   const score = health?.health_score
+  const tokensPerSec = health?.tokens_per_sec ?? 0
+  const p95Latency = health?.p95_latency_ms ?? 0
+
+  /** Weighted health level: combines verdict, score, throughput, latency,
+   *  connection state, and failure accumulation into a single level.
+   *  Thresholds: >=50 unhealthy, >=20 degraded, else live. */
+  let weight = 0
+  if (connectionStatus === 'offline' || connectionStatus === 'error') weight += 40
+  else if (connectionStatus === 'reloading') weight += 30
+  else if (connectionStatus === 'connecting') weight += 20
+
+  if (verdict === 'unhealthy') weight += 30
+  else if (verdict === 'degraded') weight += 20
+
+  if (score != null && score < 50) weight += 20
+  else if (score != null && score < 80) weight += 10
+
+  if (isSlow) weight += 20
+  if (tokensPerSec > 0 && tokensPerSec < 10) weight += 10
+  if (p95Latency > 2000) weight += 10
+  if (failureCount > 0) weight += 10
+  if (errorCount > 5) weight += 10
+
+  const level = weight >= 50 ? 'unhealthy' : weight >= 20 ? 'degraded' : 'live'
+
+  const hasFailures = failureCount > 0 && connectionStatus !== 'connected'
+  const isOffline = connectionStatus === 'offline'
+  const isOnline = connectionStatus === 'connected' && health !== null
+
   const dotColor =
     connectionStatus === 'connecting'
       ? 'bg-muted-foreground/50'
@@ -177,52 +203,34 @@ export function StatusBar() {
           ? 'bg-destructive'
           : connectionStatus === 'reloading'
             ? 'bg-destructive animate-pulse'
-            : verdict === 'unhealthy'
+            : level === 'unhealthy'
               ? 'bg-destructive'
-              : verdict === 'degraded'
+              : level === 'degraded'
                 ? 'bg-warning'
-                : verdict === 'healthy'
-                  ? isSlow
-                    ? 'bg-warning'
-                    : 'bg-success'
-                  : score != null && score < 50
-                    ? 'bg-destructive'
-                    : isSlow || (score != null && score < 80)
-                      ? 'bg-warning'
-                      : health?.model_loaded
-                        ? 'bg-success'
-                        : 'bg-warning'
-
-  const hasFailures = failureCount > 0 && connectionStatus !== 'connected'
-  const isOffline = connectionStatus === 'offline'
-  const isOnline = connectionStatus === 'connected' && health !== null
+                : 'bg-success'
 
   const badgeLabel =
-    verdict === 'unhealthy'
+    level === 'unhealthy'
       ? 'unhealthy'
-      : verdict === 'degraded'
+      : level === 'degraded'
         ? booting
           ? 'starting'
           : 'degraded'
-        : isSlow
-          ? 'degraded'
-          : 'live'
+        : 'live'
   const badgeTone =
-    verdict === 'unhealthy'
+    level === 'unhealthy'
       ? 'sl-badge-destructive'
-      : verdict === 'degraded' || isSlow
+      : level === 'degraded'
         ? 'sl-badge-warning'
         : 'sl-badge-success'
   const badgeTitle =
-    verdict === 'unhealthy'
+    level === 'unhealthy'
       ? 'Connected, but the server reports unhealthy'
-      : verdict === 'degraded'
+      : level === 'degraded'
         ? booting
           ? 'Connected — the server is still starting'
           : 'Connected, but the server reports degraded'
-        : isSlow
-          ? 'Connected, but throughput is degraded'
-          : undefined
+        : undefined
 
   return (
     <div className="sl-status-bar" role="status" aria-live="polite" aria-atomic="true">
