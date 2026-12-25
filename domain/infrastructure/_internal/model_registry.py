@@ -180,3 +180,18 @@ class ModelRegistry:
 
     def __contains__(self, model_id: str) -> bool:
         return self.is_loaded(model_id)
+
+
+# Module-level singleton
+_registry_instance = None
+_registry_lock = threading.Lock()
+
+
+def get_model_registry():
+    """Return the process-wide ModelRegistry singleton."""
+    global _registry_instance
+    if _registry_instance is None:
+        with _registry_lock:
+            if _registry_instance is None:
+                _registry_instance = ModelRegistry()
+    return _registry_instance
