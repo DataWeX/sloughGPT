@@ -1088,6 +1088,7 @@ class InferenceRouter:
                 "domain.cognition", fromlist=["is_rag_service_ready"]
             ).is_rag_service_ready(),
             get_memory_service=lambda: get_memory_service(),
+            tool_registry=lambda: get_tool_registry(),
             post_gen_extra=(self._bg_tasks_lock, self._BG_TASKS, self._bg_tasks_lock_discard),
             max_context_length=_gen_config.max_context_length,
         )

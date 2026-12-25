@@ -602,6 +602,10 @@ class InferenceEngine:
         get_model_type: Optional callback returning the active model type.
         check_circuit_breaker: Optional callback(provider) that raises when
             the provider's circuit breaker is open.
+        tool_registry: Optional callback returning the tool registry for the
+            round trip (rung 0). Defaults to the process-default registry
+            resolved at call time; injecting it keeps the tool round-trip an
+            explicit contract point instead of a global lookup inside the loop.
     """
 
     def __init__(
@@ -623,6 +627,7 @@ class InferenceEngine:
         get_rag_service: Callable[[], Any] | None = None,
         is_rag_service_ready: Callable[[], bool] | None = None,
         get_memory_service: Callable[[], Any] | None = None,
+        tool_registry: Callable[[], Any] | None = None,
         post_gen_extra: tuple[Any, ...] = (),
     ) -> None:
         self._get_provider = get_provider
@@ -645,16 +650,65 @@ class InferenceEngine:
             lambda: False
         )
         self._get_memory_service = get_memory_service
+        self._tool_registry = tool_registry
         self._post_gen_extra = post_gen_extra
 
     # ── public seam ──
+
+    def _tools_for_rung(self, rung: int) -> Any:
+        """Tool contract for an overflow rung: rung 0 uses the injected (or
+        process-default) registry; rung 1+ the empty contract. Resolved per
+        attempt so a registry swap mid-turn is observed, not frozen at
+        construction."""
+        if rung > 0:
+            return _get_no_tool_contract()
+        if self._tool_registry is not None:
+            return self._tool_registry()
+        from domain.agents import get_tool_registry
+
+        return get_tool_registry()
+
+    def _pack_response(
+        self,
+        *,
+        text_augmented: str,
+        tokens: int,
+        collected: list[str],
+        model: str,
+        session_id: str,
+        elapsed: float,
+        consciousness: dict[str, Any] | None,
+        memory: dict[str, Any] | None,
+    ) -> TurnResult:
+        """The single response-packing boundary.
+
+        Everything the provider/tool loop produced (tokens incl. any
+        kernel-appended image markdown, token count, consciousness narrative,
+        memory ingest) is assembled here into the one structured ``TurnResult``
+        the edge reads — so the output shape has one owner.
+        """
+        return TurnResult(
+            text=text_augmented,
+            session_id=session_id,
+            done=True,
+            model=model,
+            usage={"completion_tokens": tokens, "total_tokens": tokens},
+            elapsed_ms=elapsed,
+            finish_reason="stop",
+            tokens=collected,
+            consciousness=consciousness,
+            memory=memory,
+        )
 
     async def stream(self, req: TurnRequest) -> AsyncIterator[Any]:
         """The single engine method: yield raw tokens, then the final ``TurnResult``.
 
         Streaming is baked in — there is no non-streaming backend and no
-        ``stream: bool`` toggle. Edges fold this stream when they need a
-        complete response.
+        ``stream: bool`` toggle. This one method owns the whole generate
+        round-trip: context/RAG assembly, the provider call, the tool/function
+        loop (agentic_stream — model call → execute → re-inject → repeat), and
+        the single response packing at the end (``_pack_response``). Edges fold
+        this stream when they need a complete response.
         """
         _chat_t0 = time.monotonic()
         _chat_start_dt = datetime.datetime.now()
@@ -836,10 +890,10 @@ class InferenceEngine:
         # so a retry costs no generation; after any yield the turn never
         # replays.
         while True:
-            tools = get_tool_registry() if rung == 0 else _get_no_tool_contract()
+            tools = self._tools_for_rung(rung)
             attempt = base_messages if rung >= 2 else messages
             try:
-                from domain.agents import agentic_stream, get_tool_registry
+                from domain.agents import agentic_stream
 
                 async for item in agentic_stream(attempt, tools=tools, stream_fn=_round_stream):
                     if isinstance(item, dict):
@@ -910,22 +964,22 @@ class InferenceEngine:
             except Exception as e:
                 logger.debug("Auto-memory remember failed: %s", e)
 
-        yield TurnResult(
-            text=text_augmented,
-            session_id=session_id,
-            done=True,
+        consciousness = (
+            {
+                "level": _post_gen.get("level", 0),
+                "self_insight": _post_gen.get("narrative", ""),
+            }
+            if _post_gen.get("narrative")
+            else None
+        )
+
+        yield self._pack_response(
+            text_augmented=text_augmented,
+            tokens=tokens,
+            collected=collected,
             model=model,
-            usage={"completion_tokens": tokens, "total_tokens": tokens},
-            elapsed_ms=elapsed,
-            finish_reason="stop",
-            tokens=collected,
-            consciousness=(
-                {
-                    "level": _post_gen.get("level", 0),
-                    "self_insight": _post_gen.get("narrative", ""),
-                }
-                if _post_gen.get("narrative")
-                else None
-            ),
+            session_id=session_id,
+            elapsed=elapsed,
+            consciousness=consciousness,
             memory=_memory,
         )
