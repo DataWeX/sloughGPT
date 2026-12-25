@@ -704,7 +704,7 @@ class InferenceEngine:
         """The single engine method: yield raw tokens, then the final ``TurnResult``.
 
         Streaming is baked in — there is no non-streaming backend and no
-        ``stream: bool`` toggle. This one method owns the whole generate
+        ``stream: bool`` toggle. ``stream()`` owns the whole generate
         round-trip: context/RAG assembly, the provider call, the tool/function
         loop (agentic_stream — model call → execute → re-inject → repeat), and
         the single response packing at the end (``_pack_response``). Edges fold
