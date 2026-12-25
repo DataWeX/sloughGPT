@@ -1,283 +1,182 @@
-"""
-Model registry — composable registry for serving multiple models.
+"""Model registry — manages multiple ModelContainer instances.
 
-Provides ``ModelRegistry``, a thread-safe registry that wraps ``ModelServer``
-instances. The registry acts as the single frontend for all model operations:
-loading, unloading, generation, listing, and health checking.
+Modular interoperability layer: keyed by model_id, it owns load / unload /
+switch lifecycle across containers so callers (API, CLI, background jobs)
+share a single runtime model instance instead of each re-loading weights.
+
+Thread-safe: all mutating operations hold ``_lock``. Iteration/versioning is
+left to grib.
 
 Usage::
 
-    registry = get_model_registry()
-    registry.load("gpt2", model, tokenizer)
-    result = await registry.generate("gpt2", "Hello", max_new_tokens=50)
-    metrics = registry.get_metrics()
+    registry = ModelRegistry()
+    engine = registry.load("gpt2").engine  # or container.generate(...)
+    text = registry.get("gpt2").generate("Hello", max_new_tokens=20)
+    registry.unload("gpt2")
 """
 
 from __future__ import annotations
 
 import logging
-from threading import Lock
+import threading
 from typing import Any
 
-from .constants import DEFAULT_GENERATE_TIMEOUT
-from .model_server import ModelServer, ModelStatus
+from .model_container import ModelContainer
 
 logger = logging.getLogger("slo.infrastructure.model_registry")
 
-DEFAULT_MODEL_ID = "default"
-
 
 class ModelRegistry:
-    """Thread-safe registry for composable model serving.
+    """Registry of loaded model containers.
 
-    Supports multiple named model instances, each with its own concurrency
-    semaphore, circuit breaker, and metrics collection.
+    Owns one ``ModelContainer`` per model_id. Loads are serialized so two
+    callers asking for the same model share one container; different models
+    can coexist until explicitly unloaded.
     """
 
     def __init__(self) -> None:
-        self._servers: dict[str, ModelServer | Any] = {}
-        self._lock = Lock()
-        self._default_id: str | None = None
+        self._containers: dict[str, ModelContainer] = {}
+        self._lock = threading.Lock()
+        self._loading: set[str] = set()
 
-    def _emit_event(self, event: str, model_id: str, **extra: Any) -> None:
-        try:
-            from .event_bus import get_event_bus
+    # ── lifecycle ──────────────────────────────────────────────────────
 
-            bus = get_event_bus()
-            bus.emit_sync(event, {"model_id": model_id, **extra}, source="model_registry")
-        except Exception as exc:
-            logger.warning(
-                "EventBus emit failed for %s/%s: %s", event, model_id, exc, extra={"tag": "INFRA"}
-            )
-
-    # --- Registration ---
-
-    def register(
+    def load(
         self,
         model_id: str,
-        model: Any,
-        tokenizer: Any,
-        make_default: bool = False,
-        max_concurrent: int | None = None,
-        generate_timeout: float = DEFAULT_GENERATE_TIMEOUT,
-        enable_circuit_breaker: bool = True,
-        process_guard: Any | None = None,
-        idle_timeout_s: float = 0.0,
-    ) -> ModelServer:
-        """Register a model with the registry.
+        tokenizer: Any = None,
+        verify: bool = False,
+        replace: bool = False,
+    ) -> ModelContainer:
+        """Return a loaded container for *model_id*, loading if needed.
+
+        If a container is already loaded for *model_id*, it is returned
+        (callers share the instance). If *replace* is True, any existing
+        container is unloaded first and a fresh one loaded.
 
         Args:
-            model_id: Unique identifier for this model instance.
-            model: The HuggingFace model object.
-            tokenizer: The corresponding tokenizer.
-            make_default: If True, this model becomes the default for
-                unqualified ``generate()`` calls.
-            max_concurrent: Maximum concurrent generation requests.
-            generate_timeout: Per-generation timeout in seconds.
-            enable_circuit_breaker: Whether to enable circuit breaker.
-            process_guard: Optional ``ProcessGuard`` for subprocess isolation.
-                When set, ``_generate_sync()`` delegates to the guard and
-                crash/restart callbacks are wired to the circuit breaker.
-            idle_timeout_s: Auto-unload after this many seconds of inactivity.
-                0 = disabled.
+            model_id: Model identifier.
+            tokenizer: Optional tokenizer passed to the container.
+            verify: Run a trivial forward pass to verify the load.
+            replace: Unload any existing container before loading.
 
         Returns:
-            The created ModelServer instance.
-        """
-        server = ModelServer(
-            model=model,
-            tokenizer=tokenizer,
-            model_id=model_id,
-            max_concurrent=max_concurrent,
-            generate_timeout=generate_timeout,
-            enable_circuit_breaker=enable_circuit_breaker,
-            process_guard=process_guard,
-            idle_timeout_s=idle_timeout_s,
-        )
-        with self._lock:
-            old = self._servers.get(model_id)
-            self._servers[model_id] = server
-            if make_default or self._default_id is None:
-                self._default_id = model_id
+            The loaded ``ModelContainer``.
 
-        # Clean up old server if replacing
-        if old is not None and old is not server:
-            old.set_status(ModelStatus.UNLOADED)
-            logger.info("ModelRegistry: replaced model '%s'", model_id, extra={"tag": "MODEL"})
-
-        replaced = old is not None
-        logger.info(
-            "ModelRegistry: registered '%s' (device=%s, timeout=%ss, concurrent=%s)",
-            model_id,
-            server._device,
-            generate_timeout,
-            max_concurrent if max_concurrent is not None else "default",
-            extra={"tag": "MODEL"},
-        )
-        self._emit_event(
-            "model.registered",
-            model_id,
-            device=server._device,
-            replaced=replaced,
-            make_default=make_default,
-        )
-        return server
-
-    def register_engine(
-        self,
-        engine_id: str,
-        provider: Any,
-        make_default: bool = False,
-    ) -> None:
-        """Register an inference engine provider.
-
-        The provider is expected to implement ``get_metrics_snapshot()``
-        and ``metadata``.
-
-        Args:
-            engine_id: Unique identifier for this engine.
-            provider: The provider instance (e.g. ``SloNetChatProvider``).
-            make_default: If True, this becomes the default.
+        Raises:
+            RuntimeError: If the model fails to load.
         """
         with self._lock:
-            self._servers[engine_id] = provider  # type: ignore[assignment]
-            if make_default or self._default_id is None:
-                self._default_id = engine_id
-        logger.info(
-            "ModelRegistry: registered engine '%s' (make_default=%s)",
-            engine_id,
-            make_default,
-            extra={"tag": "MODEL"},
-        )
-        self._emit_event("model.registered", engine_id, engine=True, make_default=make_default)
+            existing = self._containers.get(model_id)
+            if existing is not None and not replace:
+                logger.debug(
+                    "ModelRegistry: reusing container for %s", model_id,
+                    extra={"tag": "MODEL"},
+                )
+                return existing
 
-    def unregister(self, model_id: str) -> bool:
-        """Unregister a model and clean up resources."""
+            if replace and existing is not None:
+                self._unload_locked(model_id)
+
+            # Avoid duplicate concurrent loads of the same model.
+            if model_id in self._loading:
+                raise RuntimeError(f"Model {model_id} is already being loaded")
+
+            self._loading.add(model_id)
+
+        try:
+            container = ModelContainer()
+            ok = container.load(model_id, tokenizer=tokenizer, verify=verify)
+            if not ok:
+                raise RuntimeError(f"ModelContainer.load({model_id}) returned False")
+        finally:
+            with self._lock:
+                self._loading.discard(model_id)
+                if ok:
+                    self._containers[model_id] = container
+
+            logger.info(
+                "ModelRegistry: loaded %s (total loaded=%d)",
+                model_id, len(self._containers), extra={"tag": "MODEL"},
+            )
+            return container
+
+    def get(self, model_id: str) -> ModelContainer | None:
+        """Return the loaded container for *model_id*, or None if not loaded."""
         with self._lock:
-            server = self._servers.pop(model_id, None)
-            if server is None:
-                return False
-            server.set_status(ModelStatus.UNLOADED)
-            if self._default_id == model_id:
-                self._default_id = next(iter(self._servers)) if self._servers else None
-        logger.info("ModelRegistry: unregistered '%s'", model_id, extra={"tag": "MODEL"})
-        self._emit_event("model.unregistered", model_id)
+            return self._containers.get(model_id)
+
+    def unload(self, model_id: str) -> bool:
+        """Unload the container for *model_id*. Returns True if one was unloaded."""
+        with self._lock:
+            return self._unload_locked(model_id)
+
+    def _unload_locked(self, model_id: str) -> bool:
+        """Unload assuming the caller holds ``_lock``."""
+        container = self._containers.pop(model_id, None)
+        if container is None:
+            return False
+        container.unload()
+        logger.debug(
+            "ModelRegistry: unloaded %s", model_id, extra={"tag": "MODEL"},
+        )
         return True
 
-    # --- Access ---
-
-    def get(self, model_id: str | None = None) -> ModelServer | None:
-        """Get a ModelServer by ID, or the default if not specified."""
+    def unload_all(self) -> int:
+        """Unload every loaded container. Returns count unloaded."""
         with self._lock:
-            mid = model_id or self._default_id
-            if mid is None:
-                logger.debug("model_registry: no model_id and no default set")
-                return None
-            server = self._servers.get(mid)
-            if server is None:
-                logger.debug(
-                    "model_registry: model '%s' not found (available: %s)",
-                    mid,
-                    list(self._servers.keys()),
-                )
-            return server
+            count = len(self._containers)
+            for model_id in list(self._containers):
+                self._containers[model_id].unload()
+            self._containers.clear()
+        logger.info(
+            "ModelRegistry: unloaded all (%d)", count, extra={"tag": "MODEL"},
+        )
+        return count
 
-    def iter_servers(self):
-        """Yield (model_id, ModelServer) for all registered models.
+    def switch(self, model_id: str, tokenizer: Any = None, verify: bool = False) -> ModelContainer:
+        """Unload all other models and load *model_id* as the active one.
 
-        Safe to call under memory pressure — takes a snapshot of the
-        server dict under the lock so callers can iterate without
-        holding the lock.
+        Useful when only one model can be resident in memory at a time.
+        Returns the newly loaded container.
         """
         with self._lock:
-            return list(self._servers.items())
+            others = [mid for mid in self._containers if mid != model_id]
+            for mid in others:
+                self._containers[mid].unload()
+                self._containers.pop(mid, None)
+            existing = self._containers.get(model_id)
+            if existing is not None:
+                return existing
 
-    def list_models(self) -> list[dict]:
-        """List all registered models with their status and metrics."""
+        return self.load(model_id, tokenizer=tokenizer, verify=verify, replace=True)
+
+    # ── status ─────────────────────────────────────────────────────────
+
+    def list_loaded(self) -> list[str]:
+        """Return model IDs of currently loaded containers."""
         with self._lock:
-            servers = list(self._servers.items())
-            default_id = self._default_id
-        result = []
-        for mid, server in servers:
-            entry = server.get_metrics_snapshot()
-            entry["model_id"] = mid
-            entry["is_default"] = mid == default_id
-            result.append(entry)
-        return result
+            return sorted(self._containers.keys())
 
-    @property
-    def default_id(self) -> str | None:
+    def is_loaded(self, model_id: str) -> bool:
         with self._lock:
-            return self._default_id
+            return model_id in self._containers
 
-    @default_id.setter
-    def default_id(self, model_id: str) -> None:
+    def status(self) -> dict[str, Any]:
+        """Structured summary of all loaded containers."""
         with self._lock:
-            if model_id in self._servers:
-                self._default_id = model_id
+            return {
+                "loaded_count": len(self._containers),
+                "loaded_models": sorted(self._containers.keys()),
+                "loading": sorted(self._loading),
+                "containers": {
+                    mid: c.status() for mid, c in self._containers.items()
+                },
+            }
 
-    # --- Generation ---
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._containers)
 
-    async def generate(
-        self,
-        prompt: str,
-        model_id: str | None = None,
-        **kwargs: Any,
-    ) -> dict:
-        """Generate text using the specified or default model.
-
-        Args:
-            prompt: Input text.
-            model_id: Model to use (uses default if None).
-            **kwargs: Passed through to ModelServer.generate().
-
-        Returns:
-            Generation result dict with ``text`` and ``tokens_generated``.
-        """
-        server = self.get(model_id)
-        if server is None:
-            raise RuntimeError(
-                "No model registered" + (f" (requested '{model_id}')" if model_id else "")
-            )
-        return await server.generate(prompt, **kwargs)
-
-    # --- Health ---
-
-    def health_summary(self) -> dict:
-        """Return a summary suitable for the /health endpoint."""
-        models = self.list_models()
-        loaded_count = sum(1 for m in models if m.get("status") in ("ready", "degraded"))
-        degraded = any(m.get("status") == "degraded" for m in models)
-        errors = [m for m in models if m.get("status") == "error"]
-        return {
-            "models_loaded": loaded_count,
-            "models_registered": len(models),
-            "healthy": loaded_count > 0 and not degraded,
-            "degraded": degraded,
-            "has_errors": len(errors) > 0,
-            "default_model": self.default_id,
-            "models": models,
-        }
-
-    def reset_metrics(self) -> None:
-        """Reset all metrics counters."""
-        servers = self.list_models()
-        for s in servers:
-            server = self.get(s["model_id"])
-            if server:
-                server.metrics = type(server.metrics)()
-                server.set_status(ModelStatus.READY)
-
-
-_registry: ModelRegistry | None = None
-_registry_lock = Lock()
-
-
-def get_model_registry() -> ModelRegistry:
-    """Get (or create) the singleton ModelRegistry."""
-    global _registry
-    if _registry is None:
-        with _registry_lock:
-            if _registry is None:
-                _registry = ModelRegistry()
-    return _registry
+    def __contains__(self, model_id: str) -> bool:
+        return self.is_loaded(model_id)
