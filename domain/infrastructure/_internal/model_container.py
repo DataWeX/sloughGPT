@@ -1,15 +1,16 @@
 """Model container — owns one loaded model's lifecycle.
 
 Single door: safetensors weights → .slnc container (compiled by the streaming
-compiler, one tensor at a time) → mmap zero-copy load via ``NumpyEngine``.
-The container takes charge of file handling and operates the engine, never the
-provider. Iteration/versioning is left to grib.
+compiler, one tensor at a time) → exposes the .slnc path + config for the
+serving engine (SloNetChatProvider) to consume. The container is loader /
+compiler only — it never loads an engine and never generates text.
+Iteration/versioning is left to grib.
 
 Usage::
 
     container = ModelContainer()
     container.load("gpt2")
-    text = container.generate("Hello world", max_new_tokens=20)
+    slnc = container.slnc_path   # → provider = SloNetChatProvider.from_slnc(slnc)
     container.unload()
 """
 
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, AsyncGenerator
+from typing import Any
 
 from .model_resolver import find_safetensors, get_model_dir, load_model_config
 from .slnc.compiler import StreamingSLNCCompiler
@@ -26,17 +27,20 @@ logger = logging.getLogger("slo.infrastructure.model_container")
 
 
 class ModelContainer:
-    """Container for a single loaded model instance.
+    """Container for a single loaded model's compiled artifact.
 
     Owns the load → ready → unload lifecycle. File handling (safetensors →
-    .slnc conversion) is delegated to the streaming compiler; the engine is
-    ``NumpyEngine`` (mmap, zero-copy), never a chat provider.
+    .slnc conversion via the streaming compiler) is the container's
+    responsibility. The serving engine (``SloNetChatProvider``) consumes the
+    produced ``.slnc`` path and config — the container never loads weights or
+    generates text itself.
     """
 
     def __init__(self) -> None:
-        self._engine: Any = None
+        self._slnc_path: str | None = None
         self._model_id: str | None = None
         self._config: dict | None = None
+        self._tokenizer: Any = None
 
     # ── lifecycle ──────────────────────────────────────────────────────
 
@@ -49,17 +53,18 @@ class ModelContainer:
         """Load *model_id* into this container.
 
         Resolves ``model.safetensors``, compiles to ``model.slnc`` if missing
-        (one tensor at a time via the streaming compiler), then loads the
-        mmap'd ``NumpyEngine``. Returns True on success.
+        (one tensor at a time via the streaming compiler), and stores the
+        resulting ``.slnc`` path + config for the serving engine. Returns True
+        on success.
 
         Args:
             model_id: Model identifier (HF repo id or local dir name).
             tokenizer: Optional tokenizer with ``encode``/``decode``/
-                ``eos_token_id``. If None, NumpyEngine loads MorphTokenizer.
+                ``eos_token_id``. Stored for the serving engine to use.
             verify: Run a trivial forward pass to verify the load.
 
         Returns:
-            True if the model is loaded and ready.
+            True if the model is compiled and ready to serve.
         """
         try:
             model_dir = get_model_dir(model_id)
@@ -71,6 +76,19 @@ class ModelContainer:
 
             st_path = find_safetensors(model_dir)
             if st_path is None:
+                # Check for pre-built .slnc directly
+                slnc_direct = model_dir / "model.slnc"
+                if slnc_direct.exists():
+                    config = load_model_config(model_id)
+                    self._slnc_path = str(slnc_direct)
+                    self._config = config
+                    self._model_id = model_id
+                    self._tokenizer = tokenizer
+                    logger.info(
+                        "ModelContainer loaded pre-built .slnc %s", model_id,
+                        extra={"tag": "MODEL"},
+                    )
+                    return True
                 logger.warning(
                     "No model.safetensors for %s in %s", model_id, model_dir,
                     extra={"tag": "MODEL"},
@@ -90,14 +108,19 @@ class ModelContainer:
                     st_path, config, str(slnc_path)
                 )
 
-            from .numpy_engine import NumpyEngine
-
-            self._engine = NumpyEngine.from_slnc(str(slnc_path), tokenizer=tokenizer)
+            self._slnc_path = str(slnc_path)
             self._config = config
             self._model_id = model_id
+            self._tokenizer = tokenizer
 
             if verify:
-                self._engine.generate("verify", max_new_tokens=1)
+                from domain.inference._internal.slonet_provider import SloNetChatProvider
+
+                _ = SloNetChatProvider.from_slnc(
+                    str(slnc_path),
+                    model_id=model_id,
+                    tokenizer=tokenizer,
+                )
 
             logger.info(
                 "ModelContainer loaded %s (ready=%s)", model_id, self.is_ready,
@@ -109,80 +132,50 @@ class ModelContainer:
                 "ModelContainer.load(%s) failed: %s", model_id, exc,
                 extra={"tag": "MODEL"},
             )
-            self._engine = None
+            self._slnc_path = None
             self._config = None
             self._model_id = None
+            self._tokenizer = None
             return False
 
     def unload(self) -> None:
-        """Release the engine and weights (mmap)."""
-        self._engine = None
+        """Release the .slnc path, config, and tokenizer."""
+        self._slnc_path = None
         self._config = None
         self._model_id = None
+        self._tokenizer = None
         logger.debug("ModelContainer unloaded", extra={"tag": "MODEL"})
 
     # ── caller interface ───────────────────────────────────────────────
 
-    def generate(
-        self,
-        prompt: str,
-        max_new_tokens: int = 50,
-        temperature: float = 0.7,
-        top_k: int = 40,
-        use_kv_cache: bool = True,
-    ) -> str:
-        """Generate text from *prompt* through the engine.
-
-        Raises ``RuntimeError`` if no model is loaded.
-        """
-        if self._engine is None:
-            raise RuntimeError("No model loaded in container; call load() first")
-        return self._engine.generate(
-            prompt,
-            max_new_tokens=max_new_tokens,
-            temperature=temperature,
-            top_k=top_k,
-            use_kv_cache=use_kv_cache,
-        )
-
-    async def generate_stream(
-        self,
-        prompt: str,
-        max_new_tokens: int = 50,
-        temperature: float = 0.7,
-        top_k: int = 40,
-    ) -> AsyncGenerator[str, None]:
-        """Stream generated text token-by-token."""
-        if self._engine is None:
-            raise RuntimeError("No model loaded in container; call load() first")
-        async for token in self._engine.generate_stream(
-            prompt,
-            max_new_tokens=max_new_tokens,
-            temperature=temperature,
-            top_k=top_k,
-        ):
-            yield token
-
-    # ── status ─────────────────────────────────────────────────────────
-
     @property
     def is_ready(self) -> bool:
-        return self._engine is not None
+        return self._slnc_path is not None
 
     @property
     def model_id(self) -> str | None:
         return self._model_id
 
     @property
-    def engine(self) -> Any:
-        """The loaded engine (NumpyEngine), or None if not ready."""
-        return self._engine
+    def slnc_path(self) -> str | None:
+        """Path to the compiled ``.slnc`` file, or None if not loaded."""
+        return self._slnc_path
+
+    @property
+    def config(self) -> dict | None:
+        """Model config dict, or None if not loaded."""
+        return self._config
+
+    @property
+    def tokenizer(self) -> Any:
+        """Tokenizer instance, or None if not set."""
+        return self._tokenizer
 
     def status(self) -> dict[str, Any]:
         """Structured status summary for operator/tooling consumption."""
         return {
             "model_id": self._model_id,
             "ready": self.is_ready,
-            "engine": type(self._engine).__name__ if self._engine else None,
+            "slnc_path": self._slnc_path,
             "config": self._config or {},
         }

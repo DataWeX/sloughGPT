@@ -1,14 +1,13 @@
 """Tests for domain.infrastructure._internal.model_container.ModelContainer.
 
 The container takes charge of file handling (resolve weights → compile to
-.slnc via the streaming compiler → mmap load via NumpyEngine) and exposes a
-structured caller interface (generate / generate_stream / unload / status).
-Iteration is left to grib.
+.slnc via the streaming compiler) and exposes the compiled .slnc path + config
+for the serving engine (SloNetChatProvider) to consume. Iteration is left to
+grib.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import struct
 from pathlib import Path
@@ -98,6 +97,7 @@ class TestModelContainerLifecycle:
         assert container.load("fake/model") is False
         assert container.is_ready is False
         assert container.model_id is None
+        assert container.slnc_path is None
 
     def test_load_ready_status_unload(self, tmp_path: Path, monkeypatch) -> None:
         model_dir = tmp_path / "model"
@@ -118,38 +118,26 @@ class TestModelContainerLifecycle:
         assert container.load("fake/model", tokenizer=_MockTokenizer()) is True
         assert container.is_ready is True
         assert container.model_id == "fake/model"
+        assert container.slnc_path is not None
+        assert container.slnc_path.endswith(".slnc")
+        assert container.tokenizer is not None
 
         st = container.status()
         assert st["ready"] is True
         assert st["model_id"] == "fake/model"
-        assert st["engine"] == "NumpyEngine"
+        assert st["slnc_path"] is not None
 
         container.unload()
         assert container.is_ready is False
         assert container.model_id is None
+        assert container.slnc_path is None
 
-    def test_generate_requires_load(self) -> None:
-        container = ModelContainer()
-        with pytest.raises(RuntimeError, match="No model loaded"):
-            container.generate("prompt")
-
-    def test_generate_stream_requires_load(self) -> None:
-        container = ModelContainer()
-
-        async def _run() -> None:
-            with pytest.raises(RuntimeError):
-                async for _ in container.generate_stream("prompt"):
-                    pass
-
-        asyncio.run(_run())
-
-
-class TestModelContainerGenerate:
-    def test_generate_returns_string(self, tmp_path: Path, monkeypatch) -> None:
+    def test_load_prebuilt_slnc(self, tmp_path: Path, monkeypatch) -> None:
+        """Loading a directory that already has model.slnc should succeed."""
         model_dir = tmp_path / "model"
         model_dir.mkdir()
         (model_dir / "config.json").write_text(json.dumps(GPT2_CFG))
-        _write_safetensors(model_dir / "model.safetensors", _gpt2_weights())
+        (model_dir / "model.slnc").write_bytes(b"fake slnc bytes")
 
         monkeypatch.setattr(
             "domain.infrastructure._internal.model_container.get_model_dir",
@@ -161,7 +149,7 @@ class TestModelContainerGenerate:
         )
 
         container = ModelContainer()
-        assert container.load("fake/model", tokenizer=_MockTokenizer()) is True
-        text = container.generate("hello", max_new_tokens=2)
-        assert isinstance(text, str)
+        assert container.load("fake/model") is True
+        assert container.is_ready is True
+        assert container.slnc_path == str(model_dir / "model.slnc")
         container.unload()

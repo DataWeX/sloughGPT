@@ -218,11 +218,12 @@ class TestModelRegistryStatus:
         assert st["loading"] == []
         assert "containers" in st
         assert st["containers"]["gpt2"]["ready"] is True
-        assert st["containers"]["gpt2"]["engine"] == "NumpyEngine"
+        assert st["containers"]["gpt2"]["slnc_path"] is not None
+        assert st["containers"]["gpt2"]["slnc_path"].endswith(".slnc")
 
 
-class TestModelRegistryGenerate:
-    def test_generate_through_registry(self, tmp_path: Path, monkeypatch) -> None:
+class TestModelRegistryContainerIsLoaderOnly:
+    def test_container_exposes_slnc_path_not_engine(self, tmp_path: Path, monkeypatch) -> None:
         model_dir = tmp_path / "model"
         model_dir.mkdir()
         (model_dir / "config.json").write_text(json.dumps(GPT2_CFG))
@@ -239,6 +240,15 @@ class TestModelRegistryGenerate:
 
         registry = ModelRegistry()
         container = registry.load("gpt2", tokenizer=_MockTokenizer())
-        text = container.generate("hello", max_new_tokens=2)
-        assert isinstance(text, str)
-        assert text == "generated"
+
+        # Container is loader-only: exposes slnc_path + config, not generate/engine.
+        assert container.is_ready is True
+        assert container.slnc_path is not None
+        assert container.slnc_path.endswith(".slnc")
+        assert container.config is not None
+        assert not hasattr(container, "generate")
+        assert not hasattr(container, "engine")
+        assert not hasattr(container, "generate_stream")
+
+        st = registry.status()
+        assert st["containers"]["gpt2"]["slnc_path"] is not None

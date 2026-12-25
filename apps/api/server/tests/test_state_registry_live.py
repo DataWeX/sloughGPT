@@ -124,7 +124,7 @@ class TestRegistryFallbackLive:
 
         import state
 
-        assert state.model is container.engine
+        assert state.model is container
 
     def test_info_reports_registry_model_loaded(self, live_app):
         app, reg, container = live_app

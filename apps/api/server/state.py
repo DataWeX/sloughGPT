@@ -68,8 +68,9 @@ def __getattr__(name: str) -> Any:
 
     ``state.model`` falls back to the ``ModelRegistry``: when the
     ServerState AtomicRef is ``None`` but a model is loaded in the registry
-    under ``state.model_type``, the registry's container engine is returned.
-    This makes server state read from the registry as a source of truth.
+    under ``state.model_type``, the registry's container (loader artifact)
+    is returned. This makes server state read from the registry as a source
+    of truth.
 
     ``state.model_registry`` returns the module-level ModelRegistry singleton.
     """
@@ -85,7 +86,9 @@ def __getattr__(name: str) -> Any:
             if model_type is not None:
                 container = _get_registry().get(model_type)
                 if container is not None and container.is_ready:
-                    return container.engine
+                    # Return the engine when present (legacy behavior),
+                    # otherwise the loader-only container itself.
+                    return getattr(container, "engine", container)
         return None
     if name in _PLAIN_ATTRS:
         return getattr(get_server_state(), name)
