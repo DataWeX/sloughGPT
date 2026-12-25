@@ -50,6 +50,9 @@ export interface Banner {
   sticky?: boolean
   /** Absolute expiry (epoch ms) when created with `ttlMs`. */
   dismissAt?: number
+  /** Priority: a `high` banner displaces any showing banner; a `low` banner
+   *  never displaces a `high` one already in the slot. */
+  priority?: 'low' | 'high'
 }
 
 export interface BannerInput extends Omit<Banner, 'id' | 'sticky' | 'dismissAt'> {

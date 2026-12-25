@@ -204,7 +204,9 @@ export function StatusBar() {
         ? booting
           ? 'starting'
           : 'degraded'
-        : 'live'
+        : isSlow
+          ? 'degraded'
+          : 'live'
   const badgeTone =
     verdict === 'unhealthy'
       ? 'sl-badge-destructive'

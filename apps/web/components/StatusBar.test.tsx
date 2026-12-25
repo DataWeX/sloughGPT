@@ -269,9 +269,9 @@ describe('StatusBar', () => {
     expect(dot?.className).toContain('bg-warning')
     expect(dot?.className).not.toContain('bg-success')
 
-    const live = screen.getByText('live')
-    expect(live.className).toContain('sl-badge-warning')
-    expect(live.className).not.toContain('sl-badge-success')
+    const degraded = screen.getByText('degraded')
+    expect(degraded.className).toContain('sl-badge-warning')
+    expect(degraded.className).not.toContain('sl-badge-success')
 
     // The tok/s pulse follows the same verdict — no green pulse beside "Slow".
     expect(document.querySelector('.sl-status-bar-metric .bg-warning')).not.toBeNull()

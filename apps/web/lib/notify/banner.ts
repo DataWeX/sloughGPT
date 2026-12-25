@@ -28,11 +28,22 @@ const channel = createChannel<Banner, BannerState>({
 
 /** Show a banner (single slot — newest wins). Returns the banner's id. */
 export function banner(input: BannerInput): string {
-  const { ttlMs, ...rest } = input
+  const { ttlMs, priority, ...rest } = input
   const id = `banner_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
   const timed = ttlMs !== undefined && ttlMs > 0
+
+  // Priority guard: a low-priority banner never displaces a high-priority
+  // banner already in the single slot — journey-blockers stay visible.
+  // A high-priority banner displaces anything. When the incoming banner
+  // would be dropped, keep the existing one and return its id.
+  const existing = channel.getState().banners[0]
+  if (existing && existing.priority === 'high' && priority !== 'high') {
+    return existing.id
+  }
+
   channel.put({
     ...rest,
+    priority,
     id,
     sticky: timed ? false : undefined,
     dismissAt: timed ? expiryAt(Date.now(), ttlMs) : undefined,
