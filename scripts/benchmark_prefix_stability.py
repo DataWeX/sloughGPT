@@ -14,7 +14,7 @@ context differs, and reports the shared prefix in tokens for two placements:
   head-fold    per-turn context appended to the system prompt
                (the pre-fix path, also what `messages.insert(0, ...)` did)
   tail-attach  per-turn context appended to the LAST user turn via the real
-               ``routers.generate._append_volatile_context``
+               ``routers.inference._append_volatile_context``
 
 ``head-fold`` is the *generous* baseline: the old RAG path inserted a system
 message at index 0, which changes the very first token and reuses nothing at
@@ -54,7 +54,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from apps.api.server.routers.generate import (  # noqa: E402
+from apps.api.server.routers.inference import (  # noqa: E402
     _append_volatile_context,
     _estimate_tokens,
 )

@@ -1019,7 +1019,7 @@ class InferenceRouter:
     """OOP-style router for inference, chat, sessions, and context endpoints."""
 
     def __init__(self):
-        self.router = APIRouter(prefix="", tags=["generate"])
+        self.router = APIRouter(prefix="", tags=["inference"])
 
         self._BG_TASKS: set = set()
         self._bg_tasks_lock = threading.Lock()

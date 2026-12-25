@@ -701,7 +701,7 @@ class TestMobileSyncOffline:
         mock_chat_resp.model_dump.return_value = {"message": "hi there", "timestamp": 111}
 
         with (
-            patch("routers.generate._instance") as mock_inference,
+            patch("routers.inference._instance") as mock_inference,
             patch.object(
                 MobileRouter,
                 "_get_sessions_list",
@@ -734,7 +734,7 @@ class TestMobileSyncOffline:
         mock_chat_resp.model_dump.return_value = {}
 
         with (
-            patch("routers.generate._instance") as mock_inference,
+            patch("routers.inference._instance") as mock_inference,
             patch.object(MobileRouter, "_get_sessions_list", return_value={}),
         ):
 

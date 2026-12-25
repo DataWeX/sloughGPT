@@ -57,7 +57,7 @@ export const CONTRACTS = {
     "description": "Session-metadata index for the chat sidebar: one row per session with id/name/timestamps/message_count (SessionModel wire shape).",
     "idempotent": true,
     "method": "GET",
-    "module": "routers.generate",
+    "module": "routers.inference",
     "name": "chat.sessions.list",
     "operation_id": "chat.sessions.list.get",
     "params": {
@@ -260,7 +260,7 @@ export const CONTRACTS = {
     "description": "Update session metadata (name/archived/starred/pinned) and/or replace the conversation's AppScope delta (scope: model settings, system prompt, knowledge, context toggles) \u2014 the per-conversation config resolved over global defaults on each turn.",
     "idempotent": true,
     "method": "PUT",
-    "module": "routers.generate",
+    "module": "routers.inference",
     "name": "chat.sessions.update",
     "operation_id": "chat.sessions.update.put",
     "params": {
@@ -937,7 +937,7 @@ export interface ProcessEvent {
 }
 
 // ── Session-metadata contract — projection of
-// routers/generate.py SessionModel. One declaration, one interface:
+// routers/inference.py SessionModel. One declaration, one interface:
 // edit the Pydantic model, then regenerate — never edit here.
 
 /** One row of GET /chat/sessions — exactly the `SessionModel` wire shape. */

@@ -1,6 +1,6 @@
 """Guard: the server suite never writes the checkout's real ``data/`` sinks.
 
-``apps/api/server/routers/generate.py`` schedules ``capture`` (the conversation
+``apps/api/server/routers/inference.py`` schedules ``capture`` (the conversation
 corpus) and ``get_response_tracker().log`` (the response-log shards) as
 background work, so every server test that drives a turn appends to
 ``<checkout>/data/api_conversations/corpus.jsonl``. That file is the skipif

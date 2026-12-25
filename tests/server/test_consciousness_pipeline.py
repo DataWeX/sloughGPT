@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from routers.generate import _apply_consciousness_reflection
+from routers.inference import _apply_consciousness_reflection
 
 # Readiness-gate stand-ins for stream_turn's GATES block: _model_ready reads
 # ``state`` via function-local import, so a sys.modules patch flips it without
@@ -103,7 +103,7 @@ class TestStreamTurnConsciousnessGate:
 
     The probe is ``domain.cognition.get_consciousness`` rather than a router
     attribute: the router module exists under two import aliases
-    (``routers.generate`` / ``apps.api.server.routers.generate``) and import
+    (``routers.inference`` / ``apps.api.server.routers.inference``) and import
     order decides which one registers as the chat engine, while the call sites
     resolve ``from domain.core import get_consciousness`` lazily at call time —
     one patch point that cannot miss.
@@ -116,7 +116,7 @@ class TestStreamTurnConsciousnessGate:
         from infrastructure.exception_handlers import register_all_handlers
 
         from apps.api.server.routers.chat import router as chat_router
-        from apps.api.server.routers.generate import _instance as inference_router
+        from apps.api.server.routers.inference import _instance as inference_router
 
         app = FastAPI()
         register_all_handlers(app)
@@ -131,10 +131,10 @@ class TestStreamTurnConsciousnessGate:
         {"state": MOCK_STATE, "startup_progress": MagicMock(STARTUP_PHASE=MOCK_STARTUP)},
     )
     def test_flag_off_never_touches_consciousness_default_now_skips(self, chat_client, monkeypatch):
-        import routers.generate as inf_top
+        import routers.inference as inf_top
 
         import domain.cognition as cognition
-        from apps.api.server.routers import generate as inf_apps
+        from apps.api.server.routers import inference as inf_apps
 
         # Both router aliases patched: either may be the registered engine.
         touches: list[str] = []

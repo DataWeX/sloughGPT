@@ -324,7 +324,7 @@ class MobileRouter:
     def _get_sessions_list():
         """Get session list from the shared inference read-model."""
         try:
-            from routers.generate import build_session_metadata_index
+            from routers.inference import build_session_metadata_index
 
             return build_session_metadata_index()
         except Exception as exc:
@@ -900,7 +900,7 @@ class MobileRouter:
             Processes queued messages from the offline cache, sends them to the
             chat endpoint, and returns results for each.
             """
-            from routers.generate import ChatRequest, Message, handle_chat
+            from routers.inference import ChatRequest, Message, handle_chat
 
             # Cap batch size to prevent DoS via unbounded inference calls
             MAX_SYNC_MESSAGES = 50

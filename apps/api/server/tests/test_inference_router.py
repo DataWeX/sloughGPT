@@ -219,7 +219,7 @@ class TestSessionCRUD:
         """Extraction invariant: the legacy endpoint and the system-wide
         search adapter must read ONE cache, not two copies of the
         session corpus."""
-        import routers.generate as inference_mod
+        import routers.inference as inference_mod
 
         from domain.search.registry import get_registry
         from domain.search.session_index import get_session_index
@@ -394,7 +394,7 @@ class TestSchemaValidation:
 
 
 class TestContextStoreFact:
-    @patch("routers.generate._instance._get_context_core")
+    @patch("routers.inference._instance._get_context_core")
     def test_store_fact_success(self, mock_get_ctx):
         ctx = MagicMock()
         mock_get_ctx.return_value = ctx
@@ -403,7 +403,7 @@ class TestContextStoreFact:
         assert resp.json()["data"]["stored"] == "capital"
         ctx.store_fact.assert_called_once_with("capital", "London")
 
-    @patch("routers.generate._instance._get_context_core")
+    @patch("routers.inference._instance._get_context_core")
     def test_store_fact_no_context(self, mock_get_ctx):
         mock_get_ctx.return_value = None
         resp = client.post("/context/fact", params={"key": "k", "value": "v"})
@@ -411,7 +411,7 @@ class TestContextStoreFact:
 
 
 class TestContextGetFactsWithQuery:
-    @patch("routers.generate._instance._get_context_core")
+    @patch("routers.inference._instance._get_context_core")
     def test_get_facts_with_query(self, mock_get_ctx):
         ctx = MagicMock()
         ctx.search_semantic.return_value = [{"key": "k1", "score": 0.9}]
@@ -543,7 +543,7 @@ class TestSessionsDescriptorProjection:
         assert entry["name"] == "chat.sessions.list"
         assert entry["auth_scope"] == "authenticated"
         assert entry["idempotent"] is True
-        assert entry["module"] == "routers.generate"
+        assert entry["module"] == "routers.inference"
         # params: JSON Schema projection of the declared query params (archived)
         assert set(entry["params"]["properties"]) == {"archived"}
         # result derives from SessionModel — the five index fields, always present

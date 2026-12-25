@@ -267,7 +267,7 @@ class TestInferInfo:
                 return_value=mock_model,
             ),
             patch(
-                "routers.generate._get_model_status",
+                "routers.inference._get_model_status",
                 return_value={"ready": True},
             ),
         ):

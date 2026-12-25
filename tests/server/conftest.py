@@ -1,6 +1,6 @@
 """Server-suite isolation: no test may write the checkout's real ``data/``.
 
-``apps/api/server/routers/generate.py`` schedules ``capture`` and
+``apps/api/server/routers/inference.py`` schedules ``capture`` and
 ``get_response_tracker().log`` as background work on every turn, so a server
 test that drives one appends to ``<checkout>/data/api_conversations/corpus.jsonl``
 and ``<checkout>/data/response_logs/`` unless those sinks are redirected.

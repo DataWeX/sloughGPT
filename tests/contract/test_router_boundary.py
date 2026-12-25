@@ -5,7 +5,7 @@ router's private ``_instance`` (``from routers.x import _instance``). Doing so
 creates a second, silent coupling to the shared kernel that breaks like the
 ``TrainingEngine.get_executor`` 500 when internals move. Consumers that need a
 router capability must use its public facade (e.g.
-``routers.generate.build_session_metadata_index`` / ``handle_chat``).
+``routers.inference.build_session_metadata_index`` / ``handle_chat``).
 
 BFF endpoints (``routers/mobile.py``) may shape responses for their shell, but
 ride the same shared handlers/accessors the web client calls.
@@ -44,14 +44,14 @@ def test_routers_never_import_another_routers_private_instance() -> None:
     )
 
 
-def test_generate_exposes_public_facades_over_its_instance() -> None:
+def test_inference_exposes_public_facades_over_its_instance() -> None:
     """The sanctioned pattern: public functions delegating to the singleton."""
-    src = (ROUTERS_DIR / "generate.py").read_text(encoding="utf-8")
+    src = (ROUTERS_DIR / "inference.py").read_text(encoding="utf-8")
     for facade in (
         "def build_session_metadata_index()",
         "async def handle_chat(req: ChatRequest)",
     ):
-        assert facade in src, f"generate router must keep the public facade: {facade}"
+        assert facade in src, f"inference router must keep the public facade: {facade}"
 
 
 TESTS_DIR = Path(__file__).resolve().parents[2] / "apps" / "api" / "server" / "tests"

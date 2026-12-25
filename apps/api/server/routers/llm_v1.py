@@ -126,7 +126,7 @@ def _require_engine() -> None:
     except ImportError as exc:
         logger.debug("Memory pressure guard unavailable: %s", exc)
 
-    from routers.generate import _get_model_status
+    from routers.inference import _get_model_status
 
     ms = _get_model_status()
     if not ms["ready"]:
@@ -441,7 +441,7 @@ async def list_models(auth_user: dict = Depends(require_auth_if_enabled)) -> dic
     with an empty list (nothing to serve) instead of 503. Chat and
     embeddings keep the full readiness gate.
     """
-    from routers.generate import _model_ready
+    from routers.inference import _model_ready
 
     if not _model_ready():
         return {"object": "list", "data": []}

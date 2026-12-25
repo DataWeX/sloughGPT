@@ -1074,7 +1074,7 @@ class TestInferGeneration:
         mock_provider = MagicMock()
         mock_provider.chat = AsyncMock(return_value="The quick brown fox")
         with patch("domain.models.get_provider", return_value=mock_provider):
-            with patch("routers.generate._get_model_status", return_value={"ready": True}):
+            with patch("routers.inference._get_model_status", return_value={"ready": True}):
                 with patch("domain.generate.get_response_cache", return_value=MagicMock()):
                     resp = client.post("/infer", json={"prompt": "Say hello"})
         assert resp.status_code == 200
@@ -1085,7 +1085,7 @@ class TestInferGeneration:
 
     def test_infer_no_model_returns_503(self):
         """POST /infer with no model ready returns 503."""
-        with patch("routers.generate._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
             resp = client.post("/infer", json={"prompt": "Say hello"})
         assert resp.status_code == 503
 
@@ -1093,7 +1093,7 @@ class TestInferGeneration:
 class TestInferStream:
     def test_infer_stream_no_model_returns_sse_error(self):
         """POST /infer/stream with no model returns SSE error event."""
-        with patch("routers.generate._get_model_status", return_value={"ready": False, "reason": "no model loaded", "code": "E_NO_MODEL", "status": 503}):
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model loaded", "code": "E_NO_MODEL", "status": 503}):
             resp = client.post("/infer/stream", json={"prompt": "Say hello"})
         assert resp.status_code == 200
         text = resp.text
@@ -1164,7 +1164,7 @@ class TestInferHealth:
 class TestInferInfo:
     def test_infer_info_no_model_returns_error(self):
         """GET /infer/info with no model ready returns error."""
-        with patch("routers.generate._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
             resp = client.get("/infer/info")
         assert resp.status_code == 503
 

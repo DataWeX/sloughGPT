@@ -26,18 +26,18 @@ def test_long_and_short_import_roots_are_the_same_module():
     # Long name FIRST: when the short module is not loaded yet, the finder must
     # import it (the canonical copy) rather than executing the file a second
     # time. That is the direction that used to create the duplicate.
-    long_form = importlib.import_module("apps.api.server.routers.generate")
-    short_form = importlib.import_module("routers.generate")
+    long_form = importlib.import_module("apps.api.server.routers.inference")
+    short_form = importlib.import_module("routers.inference")
 
     assert long_form is short_form, (
-        "apps.api.server.routers.generate is a second copy of routers/generate.py — "
+        "apps.api.server.routers.inference is a second copy of routers/inference.py — "
         "a patch on one would not reach the other"
     )
 
 
 def test_chat_engine_lives_in_the_module_tests_patch():
     """The engine the chat route uses must be the one patches target."""
-    import routers.generate as inference
+    import routers.inference as inference
 
     from domain.generate.engine import get_chat_engine
 
@@ -46,11 +46,11 @@ def test_chat_engine_lives_in_the_module_tests_patch():
         "the registered chat engine is not the router's engine — patches on "
         "the router would not reach the live pipeline"
     )
-    # The engine's callbacks are lambdas defined in routers.generate, so
+    # The engine's callbacks are lambdas defined in routers.inference, so
     # patching that module's globals reaches the live pipeline.
     assert engine._get_model_status.__globals__ is inference.__dict__, (
         "the registered chat engine belongs to a different copy of "
-        "routers/generate.py than the canonical module"
+        "routers/inference.py than the canonical module"
     )
 
 

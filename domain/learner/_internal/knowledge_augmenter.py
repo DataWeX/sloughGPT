@@ -5,7 +5,7 @@ Flow:
     ├─ facts found → inject as [KNOWLEDGE] context
     └─ no facts → trigger live web search → store + re-query
 
-Hooks into the chat pipeline at ``routers/generate.py`` just before generation.
+Hooks into the chat pipeline at ``routers/inference.py`` just before generation.
 Uses the VectorStore-backed KnowledgeMemory for all retrieval — no keyword extraction.
 """
 

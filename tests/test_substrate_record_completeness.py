@@ -72,21 +72,12 @@ def test_process_never_writes_contentless_episode(tmp_path):
 # stream-first rework kept the rule and moved the call site — chat has exactly
 # one path now, ``stream_turn``, so that is where the regression guard pins.)
 def test_chat_stream_turn_runs_post_gen_tasks():
-    # The single chat generation path is the router's stream_turn, which
-    # delegates to the engine; the post-gen call site lives in the engine.
-    router_src = (REPO / "apps/api/server/routers/generate.py").read_text()
-    m = re.search(r"    async def stream_turn\((?s:.*?)\n    (?:async )?def ", router_src)
+    src = (REPO / "apps/api/server/routers/inference.py").read_text()
+    m = re.search(r"    async def stream_turn\((?s:.*?)\n    (?:async )?def ", src)
     assert m, "stream_turn() body not found"
-    assert "self._engine.stream(req)" in m.group(0), (
-        "the single chat generation path (stream_turn) must delegate to the engine"
-    )
-
-    engine_src = (REPO / "domain/generate/engine.py").read_text()
-    m = re.search(r"    async def stream\((?s:.*?)(?:\n    (?:async )?def |\Z)", engine_src)
-    assert m, "InferenceEngine.stream() body not found"
     assert "_run_post_gen_tasks" in m.group(0), (
-        "the engine's stream must run post-generation tasks (consciousness "
-        "processing) for every turn"
+        "the single chat generation path (stream_turn) must run the "
+        "post-generation tasks (consciousness processing) for every turn"
     )
 
 

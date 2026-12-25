@@ -55,7 +55,7 @@ def main() -> None:
     args = parser.parse_args()
 
     import domain.feedback._internal.meta_weights as mw_mod
-    from apps.api.server.routers.generate import (
+    from apps.api.server.routers.inference import (
         _META_WEIGHT_CACHE,
         _apply_meta_weights,
     )

@@ -31,7 +31,7 @@ Mechanism (one check, every action route — no per-route conveyor belt):
     scope (the hash material already excludes description/since).
 
 Layering: ``routers.runtime_config`` is imported lazily at dispatch time —
-the same precedent as ``UnifiedRequestMiddleware``'s ``from routers.generate
+the same precedent as ``UnifiedRequestMiddleware``'s ``from routers.inference
 import _get_model_status`` — so this module stays importable without the full
 app (test apps build their own stacks).
 

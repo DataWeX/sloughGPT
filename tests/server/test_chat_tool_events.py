@@ -42,7 +42,7 @@ from fastapi.testclient import TestClient
 from infrastructure.exception_handlers import register_all_handlers
 
 from apps.api.server.routers.chat import router as _chat_router
-from apps.api.server.routers.generate import _instance as _inference_router
+from apps.api.server.routers.inference import _instance as _inference_router
 from domain.agents import ToolParam, ToolSpec
 from domain.agents._internal.tools import ToolRegistry
 from domain.generate.engine import TurnEvent, TurnRequest, TurnResult
@@ -155,9 +155,9 @@ async def test_stream_turn_yields_tool_events_and_hides_fence():
     provider, calls = _fake_provider([["Let me echo ", FENCE_ECHO], ["Done."]])
 
     with (
-        patch("apps.api.server.routers.generate.get_provider", return_value=provider),
+        patch("apps.api.server.routers.inference.get_provider", return_value=provider),
         patch(
-            "apps.api.server.routers.generate.get_tool_registry",
+            "apps.api.server.routers.inference.get_tool_registry",
             return_value=_echo_registry(),
         ),
     ):
@@ -222,17 +222,17 @@ async def test_stream_turn_attachment_markdown_rides_stream_but_not_memory():
     memory_service = SimpleNamespace(remember_facts_async=_remember)
 
     with (
-        patch("apps.api.server.routers.generate.get_provider", return_value=provider),
+        patch("apps.api.server.routers.inference.get_provider", return_value=provider),
         patch(
-            "apps.api.server.routers.generate.get_tool_registry",
+            "apps.api.server.routers.inference.get_tool_registry",
             return_value=_draw_registry(),
         ),
         patch(
-            "apps.api.server.routers.generate.get_memory_service",
+            "apps.api.server.routers.inference.get_memory_service",
             return_value=memory_service,
         ),
         patch(
-            "apps.api.server.routers.generate._run_post_gen_tasks",
+            "apps.api.server.routers.inference._run_post_gen_tasks",
             side_effect=_post_gen,
         ),
     ):
@@ -383,13 +383,13 @@ async def test_stream_turn_regenerate_skips_counting_side_effects():
     memory_service = SimpleNamespace(remember_facts_async=_remember)
 
     with (
-        patch("apps.api.server.routers.generate.get_provider", return_value=provider),
+        patch("apps.api.server.routers.inference.get_provider", return_value=provider),
         patch(
-            "apps.api.server.routers.generate.get_memory_service",
+            "apps.api.server.routers.inference.get_memory_service",
             return_value=memory_service,
         ),
         patch(
-            "apps.api.server.routers.generate._run_post_gen_tasks",
+            "apps.api.server.routers.inference._run_post_gen_tasks",
             side_effect=_post_gen,
         ) as mock_pg,
     ):
@@ -411,13 +411,13 @@ async def test_stream_turn_regenerate_skips_counting_side_effects():
     # Contrast in the same harness: a fresh turn still counts — the guard
     # is the flag, not a broken default path.
     with (
-        patch("apps.api.server.routers.generate.get_provider", return_value=provider),
+        patch("apps.api.server.routers.inference.get_provider", return_value=provider),
         patch(
-            "apps.api.server.routers.generate.get_memory_service",
+            "apps.api.server.routers.inference.get_memory_service",
             return_value=memory_service,
         ),
         patch(
-            "apps.api.server.routers.generate._run_post_gen_tasks",
+            "apps.api.server.routers.inference._run_post_gen_tasks",
             side_effect=_post_gen,
         ) as mock_pg2,
     ):

@@ -324,11 +324,11 @@ class TestBufferLogHandler:
         assert buf.lines[0].context == {"mode": "explicit"}
 
     def test_mixed_tag_context_and_stray_all_surface(self):
-        # Production shape from e.g. routers/generate.py request logs.
+        # Production shape from e.g. routers/inference.py request logs.
         buf = OutputBuffer()
         handler = BufferLogHandler(buf)
         record = logging.LogRecord(
-            "slo.routers.generate", logging.INFO, "x.py", 1, "generate", (), None
+            "slo.routers.inference", logging.INFO, "x.py", 1, "generate", (), None
         )
         record.tag = "INFO"
         record.context = {"provider": "hf-default"}

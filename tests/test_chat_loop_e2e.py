@@ -87,15 +87,15 @@ def mock_chat_deps():
             patch("domain.models._internal.provider.get_provider", return_value=provider),
             # The chat router owns POST /chat and reaches the engine through its
             # port; the engine's implementation (stream_turn) lives in
-            # routers/generate.py and calls get_provider via a TOP-LEVEL import
+            # routers/inference.py and calls get_provider via a TOP-LEVEL import
             # (inference.py:45), so the _internal-level patch above never reaches
             # it (real registry resolves to None in the test env -> zero tokens,
             # card c59d5be7). Patch the consumer module attr per 2368d4aa3; the
             # chat-manager path still resolves through the _internal patch
             # (function-local import there).
-            patch("routers.generate.get_provider", return_value=provider),
+            patch("routers.inference.get_provider", return_value=provider),
             patch(
-                "routers.generate._enrich_knowledge",
+                "routers.inference._enrich_knowledge",
                 return_value={"source": "none", "facts": [], "topics": []},
             ),
             patch(

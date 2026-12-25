@@ -176,7 +176,7 @@ class TestInferResponseCacheLadder:
         monitor.check.return_value = PressureLevel.NORMAL
         with ExitStack() as stack:
             stack.enter_context(
-                patch("routers.generate._get_model_status", return_value={"ready": True})
+                patch("routers.inference._get_model_status", return_value={"ready": True})
             )
             stack.enter_context(
                 patch(

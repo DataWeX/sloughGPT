@@ -19,7 +19,7 @@ ROUTER_MODULES: list[str] = [
     "experiments",
     "feedback",
     "files",
-    "generate",
+    "inference",
     "kb",
     "llm_v1",
     "memory",

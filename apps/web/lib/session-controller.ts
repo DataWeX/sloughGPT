@@ -37,7 +37,7 @@ export interface SessionInspector {
 
 /**
  * One sidebar conversation — derived from the backend's `SessionMeta`
- * (projection of `routers.generate.SessionModel`, the `GET /chat/sessions`
+ * (projection of `routers.inference.SessionModel`, the `GET /chat/sessions`
  * wire shape). The generated interface owns the server-truth fields; this
  * type only adds frontend-owned presentation/local state. Never restate
  * `id`/`name`/`created_at`/`updated_at`/`message_count` here — edit the

@@ -14,7 +14,7 @@ def client():
     from fastapi import FastAPI
     from infrastructure.exception_handlers import register_all_handlers
 
-    from apps.api.server.routers.generate import router
+    from apps.api.server.routers.inference import router
 
     _app = FastAPI()
     _app.include_router(router)
@@ -55,9 +55,9 @@ def mock_provider():
     provider.model_id = "test-model"
     with (
         # The router binds get_provider from domain.models at import time
-        # (routers/generate.py:45), so only that consumer binding can be
+        # (routers/inference.py:45), so only that consumer binding can be
         # intercepted — patching domain.models._internal.* is inert here.
-        patch("apps.api.server.routers.generate.get_provider", return_value=provider),
+        patch("apps.api.server.routers.inference.get_provider", return_value=provider),
         patch("state.model", MagicMock()),
     ):
         yield provider
@@ -70,7 +70,7 @@ def _clear_meta_weight_cache():
     Without clearing between tests, one test's nudged params leak into the
     next test that happens to reuse the same prompt.
     """
-    from apps.api.server.routers.generate import _META_WEIGHT_CACHE
+    from apps.api.server.routers.inference import _META_WEIGHT_CACHE
 
     _META_WEIGHT_CACHE.clear()
     yield
@@ -162,7 +162,7 @@ class TestGenerateEndpoint:
         monkeypatch.setenv("SLO_META_WEIGHT_NUDGE", "1")
         with (
             patch("domain.feedback.get_meta_weight_manager") as manager,
-            patch("apps.api.server.routers.generate.capture") as capture_mock,
+            patch("apps.api.server.routers.inference.capture") as capture_mock,
         ):
             manager.return_value.get_adjustment.return_value = MetaWeights(temperature=1.05)
             manager.return_value.neutral_weights = MetaWeights()
@@ -181,7 +181,7 @@ class TestGenerateEndpoint:
         # with E_MODEL_LOADING before the no-provider branch is reached.
         with (
             patch("state.model", MagicMock()),
-            patch("apps.api.server.routers.generate.get_provider", return_value=None),
+            patch("apps.api.server.routers.inference.get_provider", return_value=None),
         ):
             response = client.post("/inference/generate", json={"prompt": "Hello"})
         assert response.status_code == 503

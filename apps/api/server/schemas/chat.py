@@ -2,12 +2,12 @@
 
 These are the request/response shapes for the conversation surface (text +
 audio). They live in a neutral home so **neither router imports the other**:
-`routers/chat.py` (the response/frontend handler) and `routers/generate.py`
+`routers/chat.py` (the response/frontend handler) and `routers/inference.py`
 (the generate engine) both project these same contracts.
 
 Historically these lived in ``routers/inference.py``, which forced the chat
 router to import a sibling router (``from routers.inference import ...``) — a
-layering violation. They now live here; ``routers/generate.py`` re-exports
+layering violation. They now live here; ``routers/inference.py`` re-exports
 them for backwards compatibility with existing importers (mobile BFF, tests).
 """
 

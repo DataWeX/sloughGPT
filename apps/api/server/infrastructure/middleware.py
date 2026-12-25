@@ -144,7 +144,7 @@ class ReadinessGateMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # Use the same model-status logic as inference routers
-        from routers.generate import _get_model_status
+        from routers.inference import _get_model_status
 
         ms = _get_model_status()
         if ms["ready"]:

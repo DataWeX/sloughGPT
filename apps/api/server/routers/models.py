@@ -2190,7 +2190,7 @@ class InferRouter:
             logger.debug("Memory pressure guard unavailable: %s", exc)
 
         from domain.models import get_provider
-        from routers.generate import _get_model_status
+        from routers.inference import _get_model_status
 
         ms = _get_model_status()
         if not ms["ready"]:
@@ -2319,7 +2319,7 @@ class InferRouter:
             logger.debug("Memory pressure guard unavailable: %s", exc)
 
         try:
-            from routers.generate import _get_model_status
+            from routers.inference import _get_model_status
 
             ms = _get_model_status()
             if not ms["ready"]:
@@ -2621,7 +2621,7 @@ class InferRouter:
     @endpoint("infer.infer_info")
     async def infer_info(self) -> InferInfoResponse:
         """Metadata about the currently loaded model."""
-        from routers.generate import _get_model_status
+        from routers.inference import _get_model_status
 
         ms = _get_model_status()
         if not ms["ready"]:

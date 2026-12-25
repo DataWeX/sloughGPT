@@ -57,7 +57,7 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
 )
 
 # The chat engine port — the specific seam this gate was written to protect.
-ENGINE_PORT = "domain/generate/engine.py"
+ENGINE_PORT = "domain/inference/engine.py"
 
 
 def _imported_roots(py: Path) -> set[str]:
@@ -116,7 +116,7 @@ def test_domain_imports_no_wire_or_app_layer() -> None:
 def test_engine_port_is_app_import_free() -> None:
     """The chat engine port specifically: stream-only, domain-native, no wire.
 
-    ``routers/chat.py`` imports this port and ``routers/generate.py`` registers
+    ``routers/chat.py`` imports this port and ``routers/inference.py`` registers
     into it; neither router imports the other. That only holds if the port itself
     binds neither pydantic (its inputs are ``TurnRequest``, a dataclass) nor
     fastAPI (its output is tokens and a ``TurnResult``, not a response object).

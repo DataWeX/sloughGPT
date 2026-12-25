@@ -24,7 +24,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from apps.api.server.routers.generate import GenerateRequest, _apply_meta_weights
+from apps.api.server.routers.inference import GenerateRequest, _apply_meta_weights
 
 NEUTRAL = SimpleNamespace(temperature=0.7, top_p=0.85, top_k=40, repetition_penalty=1.15)
 
@@ -119,7 +119,7 @@ class TestMetaWeightClamps:
     def test_bounds_match_generate_request_schema(self):
         # Drift gate: _SCHEMA_BOUNDS must mirror GenerateRequest Fields.
         # (Schema validation only — generation safety is SAFE_BAND's job.)
-        from apps.api.server.routers.generate import _SCHEMA_BOUNDS
+        from apps.api.server.routers.inference import _SCHEMA_BOUNDS
 
         for param, (lo, hi) in _SCHEMA_BOUNDS.items():
             field = GenerateRequest.model_fields[param]
@@ -197,7 +197,7 @@ class TestSafeBandAtTheUseSeam:
         """A cache hit carrying a pre-band nudge still lands in the band."""
         import time
 
-        from apps.api.server.routers.generate import _META_WEIGHT_CACHE
+        from apps.api.server.routers.inference import _META_WEIGHT_CACHE
 
         monkeypatch.setenv("SLO_META_WEIGHT_NUDGE", "1")
         user_id = f"clamp-test-{uuid.uuid4()}"
