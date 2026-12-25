@@ -173,6 +173,11 @@ class ModelContainer:
     def model_id(self) -> str | None:
         return self._model_id
 
+    @property
+    def engine(self) -> Any:
+        """The loaded engine (NumpyEngine), or None if not ready."""
+        return self._engine
+
     def status(self) -> dict[str, Any]:
         """Structured status summary for operator/tooling consumption."""
         return {
