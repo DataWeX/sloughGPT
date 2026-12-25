@@ -4,7 +4,6 @@ Inference Router - Chat and text generation endpoints
 
 from __future__ import annotations
 
-import copy
 import json
 import logging
 import os
@@ -30,7 +29,7 @@ from infrastructure.auth import require_auth_if_enabled
 from infrastructure.chat_response_cache import chunk_replay as _chunk_replay
 from infrastructure.contract import REGISTRY, RouteEntry
 from infrastructure.inference_metrics import count_tokens, record
-from infrastructure.sse_fallback import sse_error, sse_event, sse_token
+from infrastructure.sse_fallback import sse_error, sse_token
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from schemas.common import classify_and_raise, raise_error, safe_audit_log, success_response
 
@@ -39,12 +38,11 @@ from config import gen_config as _gen_config
 from domain.agents import (
     ToolParam,
     ToolSpec,
-    get_agent_system,
     get_tool_registry,
 )
 from domain.cognition import get_rag_service
 from domain.feedback import SAFE_BAND, get_response_tracker
-from domain.infrastructure import AppError, ErrorCode
+from domain.infrastructure import AppError
 from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
 from domain.infrastructure.conversation_log import capture
 from domain.infrastructure.request_coalescer import get_coalescer
@@ -439,7 +437,6 @@ from domain.generate.app_scope import (  # noqa: E402
 )
 from domain.generate.engine import (  # noqa: E402
     InferenceEngine,
-    TurnEvent,
     TurnRequest,
     TurnResult,
     fold,
