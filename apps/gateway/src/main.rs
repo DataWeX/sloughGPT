@@ -350,9 +350,11 @@ fn build_router(state: AppState) -> Router {
         .route("/health/detailed", get(detailed_health));
 
     if let Some(vite_url) = &state.config.dev_vite_url {
-        // Dev mode: Vite owns the SPA + assets (own build/compile/serving on
-        // :5173 with HMR). The gateway proxies reads to Vite and writes +
-        // API surface to Python — FE and BE never talk directly.
+        // Dev mode: Vite owns the SPA shell + assets + HMR; Python owns all
+        // API/data. Reads: SPA shell (text/html) + Vite-owned URLs → Vite;
+        // API doc paths + other data → Python (direct, no Vite relay hop).
+        // Writes → Python. Force Accept: text/html on Vite-bound reads so
+        // navigations get the SPA shell even when the client sends */*.
         let vite = vite_url.clone();
         let python = state.config.python_core_url.clone();
         let http_client = state.http.clone();
@@ -366,11 +368,28 @@ fn build_router(state: AppState) -> Router {
                     axum::http::Method::GET | axum::http::Method::HEAD
                 );
                 let path = req.uri().path().to_owned();
-                let target = if is_read && !is_api_doc_path(&path) {
-                    &vite
-                } else {
-                    &python
-                };
+                let to_vite = is_read
+                    && !is_api_doc_path(&path)
+                    && vite_owns_read(&req);
+                let target = if to_vite { &vite } else { &python };
+
+                let mut req = req;
+                if to_vite && !req.headers().get(header::ACCEPT)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|accept| accept.contains("text/html"))
+                {
+                    // Vite decides SPA shell vs data by Accept. Force
+                    // text/html so navigations get the shell even when the
+                    // client sends */* or application/json (curl, non-browser
+                    // clients). Vite-owned assets/HMR are matched by prefix
+                    // before the Accept check, so this only affects
+                    // extensionless SPA navigation paths.
+                    let _ = req.headers_mut().insert(
+                        header::ACCEPT,
+                        HeaderValue::from_static("text/html"),
+                    );
+                }
+
                 Ok::<_, std::convert::Infallible>(match proxy_to(&client, target, req).await {
                     Ok(resp) => resp,
                     Err(err) => err.into_response(),
@@ -529,6 +548,26 @@ fn wants_document(headers: &HeaderMap, path: &str) -> bool {
         .get(axum::http::header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|accept| accept.contains("text/html"))
+}
+
+/// Vite-owned read: SPA shell navigation (`Accept: text/html`) or a Vite-managed
+/// URL (HMR `__vite`, dependency `@`/`/node_modules`). Everything else is data
+/// and goes straight to Python — Vite must not sit between the gateway and
+/// Python for data traffic.
+fn vite_owns_read(req: &Request) -> bool {
+    const VITE_PREFIXES: [&str; 3] = ["/@", "/node_modules", "/__vite"];
+    let path = req.uri().path();
+    // The root is always a SPA navigation (no data equivalent at "/"), so a
+    // bare `GET /` with no Accept header still gets the SPA shell.
+    if path == "/" {
+        return true;
+    }
+    VITE_PREFIXES.iter().any(|p| path.starts_with(p))
+        || req
+            .headers()
+            .get(header::ACCEPT)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|accept| accept.contains("text/html"))
 }
 
 /// Serve the SPA shell, else relay to the sidecar.
