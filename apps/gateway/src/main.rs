@@ -2017,6 +2017,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn protected_route_without_auth_returns_401() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let app = build_router(test_state(&dir));
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/v1/models")
+                    .header(axum::http::header::ACCEPT, "application/json")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn protected_route_with_auth_proceeds() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let app = build_router(test_state(&dir));
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/v1/models")
+                    .header(axum::http::header::ACCEPT, "application/json")
+                    .header("authorization", "Bearer test-token")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .unwrap();
+        // Sidecar absent → relay attempted (502), not 401.
+        assert_eq!(resp.status(), StatusCode::BAD_GATEWAY);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn auth_exempt_route_without_auth_proceeds() {
+        let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
+        let app = build_router(test_state(&dir));
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/auth/login")
+                    .header(axum::http::header::ACCEPT, "application/json")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .unwrap();
+        // Auth-exempt → not 401, proceeds to relay (502 since sidecar absent).
+        assert_ne!(resp.status(), StatusCode::UNAUTHORIZED);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
     async fn sse_requests_relay_to_the_sidecar() {
         let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
         let app = build_router(test_state(&dir));
