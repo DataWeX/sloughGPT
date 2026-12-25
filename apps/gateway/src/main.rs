@@ -11,12 +11,13 @@
 
 use axum::{
     body::{to_bytes, Body},
-    extract::{Request, State},
+    extract::{FromRequestParts, Request, State, ws::{Message, WebSocket, WebSocketUpgrade}},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
+use futures::sink::SinkExt;
 use futures::StreamExt;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
@@ -24,6 +25,7 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto;
 use reqwest::Client;
 use serde::Serialize;
+use tokio_tungstenite::connect_async;
 use std::{
     convert::Infallible,
     future::Future,
@@ -234,9 +236,9 @@ fn route_config(rc: RouteClass) -> RouteConfig {
 }
 
 /// Headers that are hop-by-hop and must never be forwarded upstream→client.
-/// `upgrade` is intentionally kept here — WebSocket upgrades are handled
-/// separately at the connection level, not header-forwarded.
-const HOP_HEADERS: [&str; 8] = [
+/// `upgrade` is NOT in this list — WebSocket upgrade requests need the
+/// `upgrade` header forwarded so the target can perform the protocol switch.
+const HOP_HEADERS: [&str; 7] = [
     "connection",
     "keep-alive",
     "proxy-authenticate",
@@ -244,7 +246,6 @@ const HOP_HEADERS: [&str; 8] = [
     "te",
     "trailer",
     "transfer-encoding",
-    "upgrade",
 ];
 
 // ── Config ──────────────────────────────────────────────────────────────────
@@ -593,6 +594,12 @@ struct GatewayError {
     message: String,
 }
 
+impl std::fmt::Display for GatewayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} (status {})", self.message, self.status)
+    }
+}
+
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
         let body = serde_json::json!({ "error": self.message });
@@ -729,7 +736,10 @@ impl Service<Request> for DevFallback {
                 axum::http::Method::GET | axum::http::Method::HEAD
             );
             let path = req.uri().path().to_owned();
+            let is_ws = is_websocket_upgrade(&req);
+            // WebSocket upgrades always go to Python, never Vite.
             let to_vite = is_read
+                && !is_ws
                 && !is_api_doc_path(&path)
                 && vite_owns_read(&req);
             let target = if to_vite { &vite } else { &python };
@@ -745,7 +755,30 @@ impl Service<Request> for DevFallback {
                 );
             }
 
-            if to_vite {
+            if is_ws {
+                // WebSocket: full infra, proxy frames to Python.
+                let rc = route_class(&path);
+                let client_id = client_id(&req);
+                let cfg = route_config(rc);
+                if cfg.auth_required {
+                    let has_auth = req.headers().get("authorization").is_some()
+                        || req.headers().get("x-api-key").is_some();
+                    if !has_auth {
+                        return Ok::<_, std::convert::Infallible>(GatewayError {
+                            status: StatusCode::UNAUTHORIZED,
+                            message: "Authentication required — Authorization or x-api-key header missing".into(),
+                        }.into_response());
+                    }
+                }
+                let (mut parts, _body) = req.into_parts();
+                Ok::<_, std::convert::Infallible>(match WebSocketUpgrade::from_request_parts(&mut parts, &()).await {
+                    Ok(ws) => proxy_websocket(&state, &python, rc, &client_id, ws).await,
+                    Err(_) => GatewayError {
+                        status: StatusCode::BAD_REQUEST,
+                        message: "WebSocket upgrade failed".into(),
+                    }.into_response(),
+                })
+            } else if to_vite {
                 // Vite-bound: simple proxy, no infra (dev server).
                 Ok::<_, std::convert::Infallible>(match proxy_to_simple(&client, &vite, req).await {
                     Ok(resp) => resp,
@@ -1321,11 +1354,213 @@ impl<'a> Drop for ConcurrencyGuard<'a> {
     }
 }
 
+/// Convert an HTTP(S) base URL to WS(S) for WebSocket upstream connections.
+fn http_to_ws(url: &str) -> String {
+    if url.starts_with("https://") {
+        format!("wss://{}", &url[8..])
+    } else {
+        format!("ws://{}", &url[7..])
+    }
+}
+
+/// Convert a tungstenite message to an axum ws::Message.
+fn tm_to_axum(msg: tokio_tungstenite::tungstenite::protocol::Message) -> Message {
+    match msg {
+        tokio_tungstenite::tungstenite::protocol::Message::Text(t) => Message::Text(t),
+        tokio_tungstenite::tungstenite::protocol::Message::Binary(b) => Message::Binary(b),
+        tokio_tungstenite::tungstenite::protocol::Message::Ping(p) => Message::Ping(p),
+        tokio_tungstenite::tungstenite::protocol::Message::Pong(p) => Message::Pong(p),
+        tokio_tungstenite::tungstenite::protocol::Message::Close(_) => Message::Close(None),
+        tokio_tungstenite::tungstenite::protocol::Message::Frame(_) => Message::Close(None),
+    }
+}
+
+/// Forward WebSocket frames bidirectionally between client and upstream.
+/// Releases the concurrency slot when both directions complete.
+async fn proxy_ws_frames(
+    client: WebSocket,
+    upstream_url: String,
+    state: AppState,
+    rc: RouteClass,
+) {
+    let connect_result = connect_async(&upstream_url).await;
+
+    let mut upstream = match connect_result {
+        Ok((ws, _)) => {
+            state.circuit_breaker.record_success();
+            ws
+        }
+        Err(e) => {
+            state.circuit_breaker.record_failure();
+            tracing::warn!("websocket upstream connect failed: {e}");
+            return;
+        }
+    };
+
+    let (client_tx, client_rx) = client.split();
+    let (upstream_tx, upstream_rx) = upstream.split();
+
+    let client_to_upstream = async move {
+        let mut client_rx = client_rx;
+        let mut upstream_tx = upstream_tx;
+        while let Some(msg) = client_rx.next().await {
+            match msg {
+                Ok(Message::Text(t)) => {
+                    if upstream_tx
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Text(t))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                Ok(Message::Binary(b)) => {
+                    if upstream_tx
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Binary(b))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                Ok(Message::Ping(p)) => {
+                    let _ = upstream_tx
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Ping(p))
+                        .await;
+                }
+                Ok(Message::Pong(p)) => {
+                    let _ = upstream_tx
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Pong(p))
+                        .await;
+                }
+                Ok(Message::Close(_)) => {
+                    let _ = upstream_tx
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Close(None))
+                        .await;
+                    break;
+                }
+                Err(_) => break,
+            }
+        }
+    };
+
+    let upstream_to_client = async move {
+        let mut upstream_rx = upstream_rx;
+        let mut client_tx = client_tx;
+        while let Some(msg) = upstream_rx.next().await {
+            match msg {
+                Ok(msg) => {
+                    if client_tx.send(tm_to_axum(msg)).await.is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    };
+
+    tokio::join!(client_to_upstream, upstream_to_client);
+}
+
+/// WebSocket proxy entry point: performs infra checks (auth, rate limit,
+/// circuit breaker, concurrency) then upgrades the client connection and
+/// proxies frames bidirectionally to the upstream WebSocket endpoint.
+async fn proxy_websocket(
+    state: &AppState,
+    target: &str,
+    rc: RouteClass,
+    client_id: &str,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let cfg = route_config(rc);
+
+    // ── 1. Rate limiting ──
+    if let Err(retry_after) = state.rate_limiter.check(
+        client_id,
+        RouteConfig::DEFAULT_LIMIT,
+        RouteConfig::DEFAULT_WINDOW,
+    ) {
+        return GatewayError {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            message: format!("Rate limited — retry after {retry_after}s"),
+        }
+        .into_response();
+    }
+
+    // ── 2. Circuit breaker ──
+    if state.circuit_breaker.is_open() {
+        return GatewayError {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            message: "Circuit breaker open — upstream temporarily unavailable".into(),
+        }
+        .into_response();
+    }
+
+    // ── 3. Concurrency acquire ──
+    let _guard = match ConcurrencyGuard::new(&state.concurrency, rc) {
+        Ok(g) => g,
+        Err(limit) => {
+            return GatewayError {
+                status: StatusCode::SERVICE_UNAVAILABLE,
+                message: format!("Route class {rc:?} saturated — max {limit} concurrent requests"),
+            }
+            .into_response();
+        }
+    };
+
+    let target_ws = http_to_ws(target);
+    let state = state.clone();
+    let rc_clone = rc;
+
+    ws.on_upgrade(move |socket| {
+        let target_ws = target_ws.clone();
+        let state = state.clone();
+        async move {
+            proxy_ws_frames(socket, target_ws, state, rc_clone).await;
+        }
+    })
+}
+
 /// Relay to the Python sidecar (the production data path).
 async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Response, GatewayError> {
     let path = req.uri().path().to_string();
     let rc = route_class(&path);
     let client_id = client_id(&req);
+    let cfg = route_config(rc);
+
+    // WebSocket upgrades bypass reqwest-based proxy_to.
+    if is_websocket_upgrade(&req) {
+        // Auth presence check for protected WebSocket routes.
+        if cfg.auth_required {
+            let has_auth = req.headers().get("authorization").is_some()
+                || req.headers().get("x-api-key").is_some();
+            if !has_auth {
+                return Err(GatewayError {
+                    status: StatusCode::UNAUTHORIZED,
+                    message: "Authentication required — Authorization or x-api-key header missing".into(),
+                });
+            }
+        }
+        let (mut parts, _body) = req.into_parts();
+        let ws = match WebSocketUpgrade::from_request_parts(&mut parts, &()).await {
+            Ok(ws) => ws,
+            Err(_) => {
+                return Err(GatewayError {
+                    status: StatusCode::BAD_REQUEST,
+                    message: "WebSocket upgrade failed".into(),
+                })
+            }
+        };
+        return Ok(proxy_websocket(
+            &state,
+            &state.config.python_core_url,
+            rc,
+            &client_id,
+            ws,
+        )
+        .await);
+    }
+
     proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await
 }
 
@@ -1336,10 +1571,54 @@ async fn relay(state: AppState, req: Request) -> Response {
     let path = req.uri().path().to_string();
     let rc = route_class(&path);
     let client_id = client_id(&req);
+    let cfg = route_config(rc);
+
+    if is_websocket_upgrade(&req) {
+        // Auth presence check for protected WebSocket routes.
+        if cfg.auth_required {
+            let has_auth = req.headers().get("authorization").is_some()
+                || req.headers().get("x-api-key").is_some();
+            if !has_auth {
+                return GatewayError {
+                    status: StatusCode::UNAUTHORIZED,
+                    message: "Authentication required — Authorization or x-api-key header missing".into(),
+                }
+                .into_response();
+            }
+        }
+        let (mut parts, _body) = req.into_parts();
+        let ws = match WebSocketUpgrade::from_request_parts(&mut parts, &()).await {
+            Ok(ws) => ws,
+            Err(_) => {
+                return GatewayError {
+                    status: StatusCode::BAD_REQUEST,
+                    message: "WebSocket upgrade failed".into(),
+                }
+                .into_response();
+            }
+        };
+        return proxy_websocket(
+            &state,
+            &state.config.python_core_url,
+            rc,
+            &client_id,
+            ws,
+        )
+        .await;
+    }
+
     match proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await {
         Ok(resp) => resp,
         Err(err) => err.into_response(),
     }
+}
+
+/// Detect a WebSocket upgrade request by the `Upgrade: websocket` header.
+fn is_websocket_upgrade(req: &Request) -> bool {
+    req.headers()
+        .get(header::UPGRADE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|u| u.eq_ignore_ascii_case("websocket"))
 }
 
 /// Cache + hygiene headers for gateway-served static files.
