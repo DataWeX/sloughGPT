@@ -58,8 +58,6 @@ use filters::PathPolicy;
 
 /// Inbound body cap. Oversize → 413 before Python ever wakes.
 const MAX_BODY_BYTES: usize = 1024 * 1024;
-/// Total edge timeout for buffered (non-streaming) requests → 504.
-const BUFFERED_TIMEOUT: Duration = Duration::from_secs(30);
 /// Streaming relays (SSE) have no total timeout here — Python owns generation
 /// timeouts. The reqwest client timeout below remains as a backstop.
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -527,9 +525,6 @@ struct RateLimiter {
 }
 
 impl RateLimiter {
-    const DEFAULT_LIMIT: u64 = 100; // requests per window
-    const DEFAULT_WINDOW: u64 = 60; // seconds
-
     /// Returns Err(remaining_secs) when rate limited.
     fn check(&self, client_id: &str, limit: u64, window_secs: u64) -> Result<(), u64> {
         let now = std::time::SystemTime::now()
@@ -742,7 +737,6 @@ impl Service<Request> for DevFallback {
                 && !is_ws
                 && !is_api_doc_path(&path)
                 && vite_owns_read(&req);
-            let target = if to_vite { &vite } else { &python };
 
             let mut req = req;
             if to_vite && !req.headers().get(header::ACCEPT)
@@ -1381,11 +1375,11 @@ async fn proxy_ws_frames(
     client: WebSocket,
     upstream_url: String,
     state: AppState,
-    rc: RouteClass,
+    _rc: RouteClass,
 ) {
     let connect_result = connect_async(&upstream_url).await;
 
-    let mut upstream = match connect_result {
+    let upstream = match connect_result {
         Ok((ws, _)) => {
             state.circuit_breaker.record_success();
             ws
@@ -1472,8 +1466,6 @@ async fn proxy_websocket(
     client_id: &str,
     ws: WebSocketUpgrade,
 ) -> Response {
-    let cfg = route_config(rc);
-
     // ── 1. Rate limiting ──
     if let Err(retry_after) = state.rate_limiter.check(
         client_id,
@@ -1526,10 +1518,10 @@ async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Respo
     let path = req.uri().path().to_string();
     let rc = route_class(&path);
     let client_id = client_id(&req);
-    let cfg = route_config(rc);
 
     // WebSocket upgrades bypass reqwest-based proxy_to.
     if is_websocket_upgrade(&req) {
+        let cfg = route_config(rc);
         // Auth presence check for protected WebSocket routes.
         if cfg.auth_required {
             let has_auth = req.headers().get("authorization").is_some()
@@ -1571,9 +1563,9 @@ async fn relay(state: AppState, req: Request) -> Response {
     let path = req.uri().path().to_string();
     let rc = route_class(&path);
     let client_id = client_id(&req);
-    let cfg = route_config(rc);
 
     if is_websocket_upgrade(&req) {
+        let cfg = route_config(rc);
         // Auth presence check for protected WebSocket routes.
         if cfg.auth_required {
             let has_auth = req.headers().get("authorization").is_some()
