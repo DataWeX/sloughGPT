@@ -133,43 +133,134 @@ impl RouteConfig {
 }
 
 /// Classify a request path into a route class.
+///
+/// Classification is by path prefix; the gateway never inspects body content.
+/// Order matters: first matching prefix wins. More specific patterns must come
+/// before general ones (e.g. \`/auth/login\` before \`/auth/*\`).
+///
+/// Auth boundary: Health, Static, Admin, and Auth-exempt routes are public.
+/// Chat, Generation, and Multimodal require \`Authorization\` or \`x-api-key\`.
 fn route_class(path: &str) -> RouteClass {
+    // Health — public, fast fail.
     if path == "/health" || path.starts_with("/health/") {
         return RouteClass::Health;
     }
-    // Generation / streaming — SSE endpoints and WebSocket.
-    if path.starts_with("/inference/generate/stream")
+
+    // Auth-exempt — login / token issuance / verification. No credentials needed.
+    if path == "/auth/login"
+        || path == "/auth/register"
+        || path == "/auth/token"
+        || path == "/auth/verify"
+        || path == "/auth/refresh"
+    {
+        return RouteClass::Static; // public, no auth gate
+    }
+
+    // Generation / streaming — SSE endpoints and WebSocket. No edge timeout;
+    // Python owns generation timeouts. Requires auth.
+    if path == "/chat"
+        || path.starts_with("/inference/generate/stream")
         || path == "/ws/generate"
         || path.starts_with("/ws/")
+        || path.starts_with("/training/stream")
+        || path.starts_with("/training/from-sessions-stream")
+        || path == "/system/stream"
+        || path == "/errors/stream"
+        || path.starts_with("/knowledge/rag/query")
     {
         return RouteClass::Generation;
     }
-    // Chat / conversation — JSON request/response.
-    if path.starts_with("/chat") || path.starts_with("/inference") {
+
+    // Chat / conversation — JSON request/response. Requires auth.
+    if path.starts_with("/chat")
+        || path.starts_with("/v1")
+        || path.starts_with("/inference")
+        || path.starts_with("/session")
+        || path.starts_with("/knowledge")
+        || path.starts_with("/memory")
+        || path.starts_with("/datasets")
+        || path.starts_with("/models")
+        || path.starts_with("/souls")
+        || path.starts_with("/companion")
+        || path.starts_with("/settings")
+        || path.starts_with("/workspaces")
+        || path.starts_with("/users")
+        || path.starts_with("/config")
+        || path.starts_with("/tokens")
+        || path.starts_with("/security")
+        || path.starts_with("/tools")
+        || path.starts_with("/plugins")
+        || path.starts_with("/agents")
+        || path.starts_with("/agent-routines")
+        || path.starts_with("/voice")
+        || path.starts_with("/files")
+        || path.starts_with("/images")
+        || path.starts_with("/vector")
+        || path.starts_with("/search")
+        || path.starts_with("/feedback")
+        || path.starts_with("/experiments")
+        || path.starts_with("/benchmark")
+        || path.starts_with("/contracts")
+        || path.starts_with("/mobile")
+        || path.starts_with("/meta-weights")
+        || path.starts_with("/model-stack")
+        || path.starts_with("/registry")
+        || path.starts_with("/openwebui")
+        || path.starts_with("/personality")
+        || path.starts_with("/tenants")
+        || path.starts_with("/test-results")
+        || path.starts_with("/token-tree")
+        || path.starts_with("/tokenizer")
+        || path.starts_with("/user-adapters")
+        || path.starts_with("/workflow")
+        || path.starts_with("/recovery")
+        || path.starts_with("/self-train")
+        || path.starts_with("/lora-eval")
+        || path.starts_with("/cloud-training")
+    {
         return RouteClass::Chat;
     }
-    // Multimodal — file uploads, model download, external servers.
-    if path.starts_with("/models/")
+
+    // Multimodal — large uploads/downloads. Requires auth.
+    // Note: Chat matches `/models*`/`/voice*`/`/files*`/`/images*` first for reads.
+    // This block catches known large-upload paths that need the 50MB body cap.
+    if path.starts_with("/models/load")
+        || path.starts_with("/models/download")
+        || path.starts_with("/models/quantize")
+        || path.starts_with("/models/dequantize")
+        || path.starts_with("/models/precision")
+        || path.starts_with("/models/visual-model")
         || path.starts_with("/multimodal")
         || path.starts_with("/audio")
         || path.starts_with("/image")
+        || path == "/voice/stt"
+        || path.starts_with("/knowledge/ingest-file")
+        || path.starts_with("/knowledge/rag/ingest")
+        || path.contains("/import/")
     {
         return RouteClass::Multimodal;
     }
-    // Admin / docs / openapi.
+
+    // Admin / docs / openapi — public, pass-through to Python.
     if path.starts_with("/docs")
         || path.starts_with("/redoc")
         || path == "/openapi.json"
         || path.starts_with("/admin")
         || path.starts_with("/system")
+        || path == "/status"
+        || path == "/ready"
+        || path == "/live"
     {
         return RouteClass::Admin;
     }
-    // Static / SPA shell — everything else.
+
+    // Static / SPA shell — everything else. Public, served by Vite or dist-vite.
     RouteClass::Static
 }
 
-/// Route-specific config table. Timeout of 0 means "no edge timeout"
+/// Route-specific config table.
+///
+/// Timeout of 0 means "no edge timeout"
 /// (Python owns the timeout — used for streaming).
 const ROUTE_CONFIGS: [RouteConfig; 6] = [
     // Health — fast fail, public.
@@ -1909,7 +2000,14 @@ mod tests {
         let dir = temp_site(&[("index.html", "<html>SPA-SHELL</html>")]);
         let app = build_router(test_state(&dir));
         let resp = app
-            .oneshot(get("/models", "application/json"))
+            .oneshot(
+                Request::builder()
+                    .uri("/models")
+                    .header(axum::http::header::ACCEPT, "application/json")
+                    .header("authorization", "Bearer test-token")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
             .await
             .unwrap();
         // Sidecar absent → the relay must be attempted (502), not shadowed by HTML.
