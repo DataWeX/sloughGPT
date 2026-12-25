@@ -35,6 +35,7 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::RwLock;
+use tower::service_fn as tower_service_fn;
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
     services::ServeDir,
@@ -104,6 +105,7 @@ const HOP_HEADERS: [&str; 8] = [
 #[derive(Clone)]
 struct GatewayConfig {
     python_core_url: String,
+    dev_vite_url: Option<String>,
     static_dir: String,
     listen_addr: SocketAddr,
     policy: PathPolicy,
@@ -118,6 +120,7 @@ impl Default for GatewayConfig {
         Self {
             python_core_url: std::env::var("MAN_CORE_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:8000".into()),
+            dev_vite_url: std::env::var("MAN_DEV_VITE_URL").ok().filter(|s| !s.is_empty()),
             static_dir: std::env::var("MAN_STATIC_DIR")
                 .unwrap_or_else(|_| default_static_dir().into()),
             listen_addr: SocketAddr::from(([0, 0, 0, 0], port)),
@@ -337,15 +340,49 @@ async fn main() {
     run_tcp_ingress(listener, app, tcp_ingress).await;
 }
 
-/// Assemble the edge: gateway-owned health routes first, then the site's
-/// document root when a build exists, and a byte-relay to the sidecar for
-/// everything else. Extracted from `main` so tests can drive the same router.
+/// Assemble the edge: gateway-owned health routes first, then either a dev
+/// proxy to the Vite dev server (SPA + assets on :5173) or the built static
+/// document root, and a byte-relay to the sidecar for everything else.
 fn build_router(state: AppState) -> Router {
     let mut app = Router::new()
         // Health & info (gateway-owned — the only endpoints understood here)
         .route("/health", get(health_check))
         .route("/health/detailed", get(detailed_health));
 
+    if let Some(vite_url) = &state.config.dev_vite_url {
+        // Dev mode: Vite owns the SPA + assets (own build/compile/serving on
+        // :5173 with HMR). The gateway proxies reads to Vite and writes +
+        // API surface to Python — FE and BE never talk directly.
+        let vite = vite_url.clone();
+        let python = state.config.python_core_url.clone();
+        let http_client = state.http.clone();
+        app = app.fallback_service(tower_service_fn(move |req: Request| {
+            let vite = vite.clone();
+            let python = python.clone();
+            let client = http_client.clone();
+            async move {
+                let is_read = matches!(
+                    *req.method(),
+                    axum::http::Method::GET | axum::http::Method::HEAD
+                );
+                let path = req.uri().path().to_owned();
+                let target = if is_read && !is_api_doc_path(&path) {
+                    &vite
+                } else {
+                    &python
+                };
+                Ok::<_, std::convert::Infallible>(match proxy_to(&client, target, req).await {
+                    Ok(resp) => resp,
+                    Err(err) => err.into_response(),
+                })
+            }
+        }));
+        return app
+            .layer(filters::PathPolicyLayer::new(state.config.policy.clone()))
+            .with_state(state);
+    }
+
+    // Prod/static mode: serve the SPA from dist-vite, relay data to Python.
     let static_root = state.config.static_dir.clone();
     let static_path = std::path::Path::new(&static_root);
     if static_path.join("index.html").is_file() {
@@ -361,10 +398,10 @@ fn build_router(state: AppState) -> Router {
         // isn't GET/HEAD *without consulting its fallback*, so every mutating
         // API call (POST/PUT/DELETE/PATCH) would die at the static layer.
         // Reads get the static treatment; writes bypass it and relay.
-        use tower::{service_fn, Service as _};
+        use tower::Service as _;
         let serve_dir = ServeDir::new(&static_root).fallback(spa);
         let gate_state = state.clone();
-        app = app.fallback_service(service_fn(move |req: Request| {
+        app = app.fallback_service(tower_service_fn(move |req: Request| {
             let mut serve_dir = serve_dir.clone();
             let st = gate_state.clone();
             async move {
@@ -506,9 +543,101 @@ async fn serve_document(State(state): State<AppState>, req: Request) -> Response
     relay(state, req).await
 }
 
-/// Byte-relay with the gateway error envelope — the data half of every miss
-/// (also the sole path for POST/PUT/DELETE/PATCH, which never see the static
-/// layer; see the method gate in `build_router`).
+/// Generic byte-relay proxy to an arbitrary target URL using a shared client.
+///
+/// Forwards method + path + query + one content-type header + a size-capped
+/// body, then streams the target's response bytes untouched. Works for JSON,
+/// SSE, and anything else without understanding any of it.
+async fn proxy_to(
+    client: &reqwest::Client,
+    target: &str,
+    req: Request,
+) -> Result<Response, GatewayError> {
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+
+    let query = req
+        .uri()
+        .query()
+        .map(|q| format!("?{q}"))
+        .unwrap_or_default();
+    let url = format!("{}{}{}", target, path, query);
+
+    let (parts, body) = req.into_parts();
+    let content_type = parts.headers.get("content-type").cloned();
+
+    // Inbound cap enforced before the target wakes. 413 on overflow.
+    let body_bytes = to_bytes(body, MAX_BODY_BYTES)
+        .await
+        .map_err(|_| GatewayError {
+            status: StatusCode::PAYLOAD_TOO_LARGE,
+            message: format!("Request body too large (limit {} bytes)", MAX_BODY_BYTES),
+        })?;
+
+    let mut builder = match method {
+        axum::http::Method::GET => client.get(&url),
+        axum::http::Method::HEAD => client.head(&url),
+        axum::http::Method::POST => client.post(&url),
+        axum::http::Method::PUT => client.put(&url),
+        axum::http::Method::DELETE => client.delete(&url),
+        axum::http::Method::PATCH => client.patch(&url),
+        _ => {
+            return Err(GatewayError {
+                status: StatusCode::METHOD_NOT_ALLOWED,
+                message: format!("Method {} not supported", method),
+            })
+        }
+    };
+    if let Some(ct) = content_type {
+        builder = builder.header("content-type", ct);
+    }
+    // Forward Accept so the target (Vite in dev mode) can distinguish SPA
+    // shell navigations (text/html) from data requests (*/* / application/json
+    // / text/event-stream) that must reach Python.
+    if let Some(accept) = parts.headers.get("accept") {
+        builder = builder.header("accept", accept);
+    }
+    // Resume / conditional GET: forward byte-range + validator headers so
+    // target 206/304 semantics reach the client unchanged.
+    for name in [
+        "range",
+        "if-range",
+        "if-none-match",
+        "if-modified-since",
+        "if-match",
+    ] {
+        if let Some(v) = parts.headers.get(name) {
+            builder = builder.header(name, v);
+        }
+    }
+    // Edge owns compression: target always answers identity (no double-encode).
+    builder = builder.header("accept-encoding", "identity");
+    let request = builder.body(body_bytes).build()?;
+
+    // Streaming paths (SSE) get no total edge timeout — target owns timeouts.
+    // Buffered paths get a bounded edge timeout → 504.
+    let streaming = path.ends_with("/stream") || path.ends_with("/regenerate");
+    let resp = if streaming {
+        client.execute(request).await?
+    } else {
+        tokio::time::timeout(BUFFERED_TIMEOUT, client.execute(request))
+            .await
+            .map_err(|_| GatewayError {
+                status: StatusCode::GATEWAY_TIMEOUT,
+                message: "Edge timeout waiting for target".into(),
+            })??
+    };
+    relay_response(resp, &parts.headers, &method).await
+}
+
+/// Relay to the Python sidecar (the production data path).
+async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Response, GatewayError> {
+    proxy_to(&state.http, &state.config.python_core_url, req).await
+}
+
+/// `relay` wraps `proxy_http` with the gateway error envelope — the data half
+/// of every miss (also the sole path for POST/PUT/DELETE/PATCH, which never
+/// see the static layer; see the method gate in `build_router`).
 async fn relay(state: AppState, req: Request) -> Response {
     match proxy_http(State(state), req).await {
         Ok(resp) => resp,
@@ -649,87 +778,6 @@ async fn check_sidecar_health(state: &AppState) {
     status.model_name = model_name;
 }
 
-// ── Generic byte-relay proxy ────────────────────────────────────────────────
-//
-// Forwards method + path + query + one content-type header + a size-capped
-// body, then streams the sidecar's response bytes untouched. Works for JSON,
-// SSE, and anything else without understanding any of it.
-
-async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Response, GatewayError> {
-    let method = req.method().clone();
-    let path = req.uri().path().to_string();
-
-    // Path policy already ran in the router-level layer (`build_router`), so
-    // rejected paths never reach Python — including static-file requests.
-
-    let query = req
-        .uri()
-        .query()
-        .map(|q| format!("?{q}"))
-        .unwrap_or_default();
-    let url = format!("{}{}{}", state.config.python_core_url, path, query);
-
-    let (parts, body) = req.into_parts();
-    let content_type = parts.headers.get("content-type").cloned();
-
-    // Inbound cap enforced before Python wakes. 413 on overflow.
-    let body_bytes = to_bytes(body, MAX_BODY_BYTES)
-        .await
-        .map_err(|_| GatewayError {
-            status: StatusCode::PAYLOAD_TOO_LARGE,
-            message: format!("Request body too large (limit {} bytes)", MAX_BODY_BYTES),
-        })?;
-
-    let mut builder = match method {
-        axum::http::Method::GET => state.http.get(&url),
-        axum::http::Method::HEAD => state.http.head(&url),
-        axum::http::Method::POST => state.http.post(&url),
-        axum::http::Method::PUT => state.http.put(&url),
-        axum::http::Method::DELETE => state.http.delete(&url),
-        axum::http::Method::PATCH => state.http.patch(&url),
-        _ => {
-            return Err(GatewayError {
-                status: StatusCode::METHOD_NOT_ALLOWED,
-                message: format!("Method {} not supported", method),
-            })
-        }
-    };
-    if let Some(ct) = content_type {
-        builder = builder.header("content-type", ct);
-    }
-    // Resume / conditional GET: forward byte-range + validator headers so
-    // sidecar 206/304 semantics reach the client unchanged.
-    for name in [
-        "range",
-        "if-range",
-        "if-none-match",
-        "if-modified-since",
-        "if-match",
-    ] {
-        if let Some(v) = parts.headers.get(name) {
-            builder = builder.header(name, v);
-        }
-    }
-    // Edge owns compression: sidecar always answers identity (no double-encode).
-    builder = builder.header("accept-encoding", "identity");
-    let request = builder.body(body_bytes).build()?;
-
-    // Streaming paths (SSE) get no total edge timeout — Python owns
-    // generation timeouts. Buffered paths get a bounded edge timeout → 504.
-    let streaming = path.ends_with("/stream") || path.ends_with("/regenerate");
-    let resp = if streaming {
-        state.http.execute(request).await?
-    } else {
-        tokio::time::timeout(BUFFERED_TIMEOUT, state.http.execute(request))
-            .await
-            .map_err(|_| GatewayError {
-                status: StatusCode::GATEWAY_TIMEOUT,
-                message: "Edge timeout waiting for sidecar".into(),
-            })??
-    };
-    relay_response(resp, &parts.headers, &method).await
-}
-
 async fn relay_response(
     resp: reqwest::Response,
     req_headers: &HeaderMap,
@@ -839,6 +887,7 @@ mod tests {
                 // Nothing listens on :9, so a relay attempt fails fast (502)
                 // — exactly how these tests tell "proxied" from "served".
                 python_core_url: "http://127.0.0.1:9".into(),
+                dev_vite_url: None,
                 static_dir: dir.to_string_lossy().into(),
                 listen_addr: "127.0.0.1:0".parse().unwrap(),
                 policy,
