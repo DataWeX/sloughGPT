@@ -37,8 +37,10 @@ from collections.abc import AsyncIterator, Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Protocol, runtime_checkable
 
-from domain.infrastructure._internal.errors import AppError, ErrorCode
 from domain.feedback import SAFE_BAND
+from domain.infrastructure._internal.errors import AppError, ErrorCode
+
+from ._internal.turn_callbacks import TurnCallbacks
 
 logger = logging.getLogger("slo.inference.engine")
 
@@ -526,9 +528,7 @@ async def _build_context_frame(
             timeout=5.0,
         )
     except TimeoutError:
-        logger.warning(
-            "CHAT_PIPELINE corr=%s step=CONTEXTCORE_BUILD timeout=5.0s", corr_id
-        )
+        logger.warning("CHAT_PIPELINE corr=%s step=CONTEXTCORE_BUILD timeout=5.0s", corr_id)
         frame = None
 
     if frame is not None:
@@ -606,12 +606,16 @@ class InferenceEngine:
             round trip (rung 0). Defaults to the process-default registry
             resolved at call time; injecting it keeps the tool round-trip an
             explicit contract point instead of a global lookup inside the loop.
+        callbacks: Optional prebuilt :class:`TurnCallbacks`. Pass either this
+            or the individual keyword arguments above (not both); the bundle
+            is the typed contract for the twelve axes.
     """
 
     def __init__(
         self,
-        get_provider: Callable[[], Any],
+        get_provider: Callable[[], Any] | None = None,
         *,
+        callbacks: TurnCallbacks | None = None,
         get_model_status: Callable[[], dict[str, Any]] | None = None,
         check_memory_pressure: Callable[[], str | None] | None = None,
         resolve_turn_scope: Callable[[str, TurnRequest], frozenset[str]] | None = None,
@@ -630,28 +634,78 @@ class InferenceEngine:
         tool_registry: Callable[[], Any] | None = None,
         post_gen_extra: tuple[Any, ...] = (),
     ) -> None:
-        self._get_provider = get_provider
-        self._get_model_status = get_model_status
-        self._check_memory_pressure = check_memory_pressure
-        self._resolve_turn_scope = resolve_turn_scope
-        self._get_context_core = get_context_core
-        self._run_post_gen_tasks = run_post_gen_tasks
-        self._count_tokens = count_tokens
-        self._get_model_type = get_model_type
-        self._check_circuit_breaker = check_circuit_breaker
+        if callbacks is None:
+            callbacks = TurnCallbacks(
+                get_provider=get_provider,
+                get_model_status=get_model_status,
+                check_memory_pressure=check_memory_pressure,
+                resolve_turn_scope=resolve_turn_scope,
+                get_context_core=get_context_core,
+                run_post_gen_tasks=run_post_gen_tasks,
+                count_tokens=count_tokens,
+                get_model_type=get_model_type,
+                check_circuit_breaker=check_circuit_breaker,
+                enrich_knowledge=enrich_knowledge,
+                build_context_frame=build_context_frame,
+                apply_consciousness_reflection=apply_consciousness_reflection,
+                get_rag_service=get_rag_service,
+                is_rag_service_ready=is_rag_service_ready,
+                get_memory_service=get_memory_service,
+                tool_registry=tool_registry,
+                post_gen_extra=post_gen_extra,
+            )
+        else:
+            if get_provider is not None or post_gen_extra != ():
+                raise ValueError(
+                    "pass either callbacks= or the individual keyword arguments, not both"
+                )
+            if any(
+                value is not None
+                for value in (
+                    get_model_status,
+                    check_memory_pressure,
+                    resolve_turn_scope,
+                    get_context_core,
+                    run_post_gen_tasks,
+                    count_tokens,
+                    get_model_type,
+                    check_circuit_breaker,
+                    enrich_knowledge,
+                    build_context_frame,
+                    apply_consciousness_reflection,
+                    get_rag_service,
+                    is_rag_service_ready,
+                    get_memory_service,
+                    tool_registry,
+                )
+            ):
+                raise ValueError(
+                    "pass either callbacks= or the individual keyword arguments, not both"
+                )
+
+        # The bundle is the single source; the private attributes below are
+        # its resolved view so the rest of the engine reads one shape.
+        self._callbacks = callbacks
+        self._get_provider = callbacks.get_provider
+        self._get_model_status = callbacks.get_model_status
+        self._check_memory_pressure = callbacks.check_memory_pressure
+        self._resolve_turn_scope = callbacks.resolve_turn_scope
+        self._get_context_core = callbacks.get_context_core
+        self._run_post_gen_tasks = callbacks.run_post_gen_tasks
+        self._count_tokens = callbacks.count_tokens
+        self._get_model_type = callbacks.get_model_type
+        self._check_circuit_breaker = callbacks.check_circuit_breaker
         self._max_context_length = max_context_length
-        self._enrich_knowledge = enrich_knowledge or _enrich_knowledge
-        self._build_context_frame = build_context_frame or _build_context_frame
+        self._enrich_knowledge = callbacks.enrich_knowledge or _enrich_knowledge
+        self._build_context_frame = callbacks.build_context_frame or _build_context_frame
         self._apply_consciousness_reflection = (
-            apply_consciousness_reflection or _apply_consciousness_reflection
+            callbacks.apply_consciousness_reflection or _apply_consciousness_reflection
         )
-        self._get_rag_service = get_rag_service
-        self._is_rag_service_ready = is_rag_service_ready or (
-            lambda: False
-        )
-        self._get_memory_service = get_memory_service
-        self._tool_registry = tool_registry
-        self._post_gen_extra = post_gen_extra
+        self._get_rag_service = callbacks.get_rag_service
+        self._is_rag_service_ready = callbacks.is_rag_service_ready or (lambda: False)
+        self._get_memory_service = callbacks.get_memory_service
+        self._tool_registry = callbacks.tool_registry
+        self._post_gen_extra = callbacks.post_gen_extra
 
     # ── public seam ──
 
@@ -663,7 +717,13 @@ class InferenceEngine:
         if rung > 0:
             return _get_no_tool_contract()
         if self._tool_registry is not None:
-            return self._tool_registry()
+            try:
+                return self._tool_registry()
+            except Exception as e:
+                logger.warning(
+                    "Tool registry lookup failed; falling back to the default registry: %s",
+                    e,
+                )
         from domain.agents import get_tool_registry
 
         return get_tool_registry()
@@ -750,7 +810,11 @@ class InferenceEngine:
         session_id = req.session_id or "default"
         scope_applied = frozenset()
         if self._resolve_turn_scope is not None:
-            scope_applied = self._resolve_turn_scope(session_id, req)
+            try:
+                scope_applied = self._resolve_turn_scope(session_id, req)
+            except Exception as e:
+                logger.warning("Turn scope resolution failed; using default scope: %s", e)
+                scope_applied = frozenset()
 
         system_prompt = req.system_prompt or ""
 
@@ -776,7 +840,9 @@ class InferenceEngine:
                         else f"[AGENT: {req.agent_id}]\n{agent_instructions}"
                     )
             except Exception:
-                logger.warning("Failed to inject agent instructions", exc_info=True, extra={"tag": "INF"})
+                logger.warning(
+                    "Failed to inject agent instructions", exc_info=True, extra={"tag": "INF"}
+                )
 
         # Context frame — memory/rag layers via ContextCore.
         frame = None
@@ -839,7 +905,10 @@ class InferenceEngine:
 
         # CONSCIOUSNESS_PROC — advisory reflection narrative (volatile tail).
         if req.use_consciousness:
-            messages = await self._apply_consciousness_reflection(messages, "-")
+            try:
+                messages = await self._apply_consciousness_reflection(messages, "-")
+            except Exception as e:
+                logger.warning("Consciousness reflection failed; continuing: %s", e)
 
         gen_params = _apply_meta_weights(
             temperature=req.temperature,
@@ -855,9 +924,7 @@ class InferenceEngine:
 
         messages = _append_volatile_context(messages, "\n\n".join(volatile_blocks))
         if self._max_context_length is not None:
-            messages = _trim_messages_to_budget(
-                messages, self._max_context_length, req.max_tokens
-            )
+            messages = _trim_messages_to_budget(messages, self._max_context_length, req.max_tokens)
 
         if system_prompt:
             messages = [{"role": "system", "content": system_prompt}] + messages
@@ -866,7 +933,14 @@ class InferenceEngine:
         if provider is None:
             raise AppError(message="Model not loaded", code="E_INFRA_REGISTRY", http_status=503)
 
-        model = (self._get_model_type() or req.model) if self._get_model_type is not None else req.model
+        if self._get_model_type is not None:
+            try:
+                model = self._get_model_type() or req.model
+            except Exception as e:
+                logger.warning("Model type lookup failed; using requested model: %s", e)
+                model = req.model
+        else:
+            model = req.model
 
         def _round_stream(prepared: list) -> AsyncIterator[str]:
             return provider.chat_stream(
