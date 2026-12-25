@@ -25,7 +25,7 @@ os.environ.setdefault("OMP_NUM_THREADS", os.environ.get("SLO_OMP_NUM_THREADS", "
 
 import numpy as np
 
-from domain.inference import SloProfile, save_soul
+from domain.generate import SloProfile, save_soul
 from domain.training._internal.slonet import (
     SloAdam,
     SloEmbedding,

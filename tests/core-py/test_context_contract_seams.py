@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from domain.inference._internal.context_contract import ContextPart
+from domain.generate._internal.context_contract import ContextPart
 from domain.models._internal.provider.processors.knowledge import KnowledgeProcessor
 
 

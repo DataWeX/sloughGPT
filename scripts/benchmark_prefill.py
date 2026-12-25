@@ -47,7 +47,7 @@ def _resolve_slnc(model: str) -> Path:
 
 
 def _load_model(slnc: Path, model_id: str):
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
 
     t0 = time.perf_counter()
     provider = SloNetChatProvider.from_slnc(str(slnc), model_id=model_id, quantize=True)

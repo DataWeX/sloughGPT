@@ -22,7 +22,7 @@ gh: null
 - journeys relocation → **083743** (done, `075dc7c49`): `domain/journeys`
   → repo-root `journeys/`.
 - inference-vision facade → **081502** (done by jolly-wizard lane,
-  `4b97f92c2`): `domain.inference.analyze_image` contract, VisionCNN
+  `4b97f92c2`): `domain.generate.analyze_image` contract, VisionCNN
   dedupe — the facade blocker on this lane's roadmap is retired.
 - mobile: user ruling = keep as-is.
 

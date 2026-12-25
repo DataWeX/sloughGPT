@@ -15,13 +15,13 @@ Contracts proven here (domain layer, no I/O — the resolver is pure):
 
 from dataclasses import fields
 
-from domain.inference.app_scope import (
+from domain.generate.app_scope import (
     SCOPE_TRANSPORT_FIELDS,
     AppScope,
     apply_scope,
     resolve_scope,
 )
-from domain.inference.engine import TurnRequest
+from domain.generate.engine import TurnRequest
 from domain.settings import GenerationSettings
 
 

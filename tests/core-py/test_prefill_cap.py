@@ -30,7 +30,7 @@ import importlib
 import numpy as np
 import pytest
 
-from domain.inference._internal.slonet_provider import (
+from domain.generate._internal.slonet_provider import (
     SloNetChatProvider,
     _oldest_droppable,
 )
@@ -326,7 +326,7 @@ class TestConstantsWiring:
         assert slonet_mod.prefill_max_tokens is prefill_max_tokens
 
     def test_provider_reads_the_constant(self):
-        import domain.inference._internal.slonet_provider as prov_mod
+        import domain.generate._internal.slonet_provider as prov_mod
 
         assert prov_mod.prefill_max_tokens is prefill_max_tokens
 

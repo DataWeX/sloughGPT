@@ -246,7 +246,7 @@ def test_lora_ship_journey(journey_env):
     assert (result.get("total_steps") or 0) > 0
 
     # Load adapter into a real provider holding a fresh tiny model.
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
     from domain.infrastructure.server_state import get_server_state
     from domain.training._internal.lora import get_lora_parameters
 

@@ -613,7 +613,7 @@ class LoRAEvaluator:
         Returns:
             Path to the exported .soul file
         """
-        from domain.inference import (
+        from domain.generate import (
             BehavioralTraits,
             CognitiveSignature,
             EmotionalRange,

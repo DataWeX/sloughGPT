@@ -70,7 +70,7 @@ def trained_soul(tmp_path: Path) -> str:
 
 class TestFromSoulNativeArch:
     def test_from_soul_builds_rope_rmsnorm(self, trained_soul: str) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
 
         provider = SloNetChatProvider.from_soul(trained_soul, model_id="goal12-soul")
         model = provider._model
@@ -83,7 +83,7 @@ class TestFromSoulNativeArch:
         assert isinstance(ids, list) and len(ids) > 0
 
     def test_from_soul_generate_runs(self, trained_soul: str) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
 
         provider = SloNetChatProvider.from_soul(trained_soul, model_id="goal12-gen")
         out = provider._model.generate(np.array([[1, 2, 3]], dtype=np.int64), max_new_tokens=4)
@@ -121,7 +121,7 @@ class TestFromSoulTokenizerFailFast:
     """
 
     def test_vocabless_soul_raises_at_load(self, trained_soul: str, tmp_path: Path) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
 
         bad = _strip_vocab(trained_soul, tmp_path / "novocab.soul")
         with pytest.raises(ValueError, match="tokenizer"):
@@ -166,7 +166,7 @@ class TestSoulToSlnc:
     def test_from_slnc_embedded_tokenizer_and_generate(
         self, trained_soul: str, tmp_path: Path
     ) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
 
         slnc_path = soul_to_slnc(trained_soul, tmp_path / "serve.slnc")
@@ -185,7 +185,7 @@ class TestSoulToSlnc:
         assert arr.shape[-1] >= 3
 
     def test_arch_config_native_weight_map(self, trained_soul: str) -> None:
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         _, state_dict = load_soul(trained_soul)
         from domain.infrastructure._internal.arch_config import build_arch
@@ -218,14 +218,14 @@ class TestCrossArtifactGreedyIdentity:
         return np.asarray(arr).reshape(-1)
 
     def test_soul_reload_greedy_deterministic(self, trained_soul: str) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
 
         first = SloNetChatProvider.from_soul(trained_soul, model_id="parity-a")
         second = SloNetChatProvider.from_soul(trained_soul, model_id="parity-b")
         np.testing.assert_array_equal(self._greedy(first._model), self._greedy(second._model))
 
     def test_soul_and_slnc_greedy_identical(self, trained_soul: str, tmp_path: Path) -> None:
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
 
         soul_provider = SloNetChatProvider.from_soul(trained_soul, model_id="parity-soul")

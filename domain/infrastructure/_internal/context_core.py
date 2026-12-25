@@ -18,7 +18,7 @@ logger = logging.getLogger("slo.infrastructure.context_core")
 # Lazy import to avoid heavy deps at module load
 def simple_embed(text: str) -> list[float]:
     """Embed text via the canonical vector_store embedder (SloNet checkpoint -> word n-gram TF-IDF, local-only)."""
-    from domain.inference._internal.vector_store import simple_embed as vs_embed
+    from domain.generate._internal.vector_store import simple_embed as vs_embed
 
     return vs_embed(text)
 
@@ -345,7 +345,7 @@ Be concise, accurate, and helpful."""
         (grandfathered); parts carry FULL text + score/locator so the
         chat-seam budgeter can select without blind char-cuts.
         """
-        from domain.inference._internal.context_contract import ContextPart
+        from domain.generate._internal.context_contract import ContextPart
 
         if not self.rag_enabled:
             return "", []
@@ -661,7 +661,7 @@ def get_context_core() -> ContextCore:
                 vs_provider = os.environ.get("MAN_VECTOR_STORE", "")
                 if vs_provider:
                     try:
-                        from domain.inference._internal.vector_store import create_vector_store
+                        from domain.generate._internal.vector_store import create_vector_store
 
                         kwargs = {}
                         if vs_provider == "pinecone":

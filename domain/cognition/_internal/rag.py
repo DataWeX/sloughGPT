@@ -871,7 +871,7 @@ class ProductionRAG:
         # Context contract: structured parts carry score/rank/locator that
         # the legacy "context" string above throws away. Producers rank,
         # they never truncate — selection happens at the consumer seam.
-        from domain.inference._internal.context_contract import ContextPart
+        from domain.generate._internal.context_contract import ContextPart
 
         parts = [
             ContextPart(

@@ -38,9 +38,7 @@ from config import ServerConfig
 from config import gen_config as _gen_config
 from domain.agents import (
     ToolParam,
-    ToolRegistry,
     ToolSpec,
-    agentic_stream,
     get_agent_system,
     get_tool_registry,
 )
@@ -168,13 +166,6 @@ def _estimate_tokens(text: str) -> int:
 # streamed). ~2000 chars ≈ 500 tokens keeps first-token ~20s worst-case
 # (8.7s measured @196 tok; prefill attention scales ~quadratically).
 _RAG_CONTEXT_MAX_CHARS = 2000
-
-# Empty registry for the overflow ladder's degraded rungs (cards
-# 20261205_073413 / 20261205_074010): ``render_tool_contract([])`` returns
-# "" by contract — no tools, no contract, no prompt pollution — so passing
-# this keeps ONE agentic code path while the contract vanishes from the
-# system message.
-_NO_TOOL_CONTRACT = ToolRegistry(register_defaults=False)
 
 
 def _build_rag_block(
@@ -328,6 +319,32 @@ def _check_memory_pressure() -> str | None:
     return None
 
 
+def _check_circuit_breaker(provider: Any) -> None:
+    """Raise when the provider's circuit breaker is open.
+
+    The ProviderRouter owns the breaker (it wraps the subprocess/server that
+    holds it); the engine must not reach into ProviderRouter internals, so
+    this stays a router callback. Mirrors the old inline check in the
+    generate pipeline: open breaker → 503 before any token work.
+    """
+    server = getattr(provider, "_server", None)
+    if server is None:
+        return
+    breaker = getattr(server, "_circuit_breaker", None)
+    if breaker is None:
+        return
+    try:
+        state = breaker.state.value
+    except Exception:
+        return
+    if state == "open":
+        raise AppError(
+            message="Model is degraded — circuit breaker open. Please wait or reload the model.",
+            code="E_BAD_REQUEST",
+            http_status=503,
+        )
+
+
 class CreateSessionRequest(BaseModel):
     """Schema for creating a new chat session."""
 
@@ -339,7 +356,7 @@ class CreateSessionRequest(BaseModel):
 class AppScopeDelta(BaseModel):
     """Per-conversation configuration delta — the mini-app's own settings.
 
-    Pydantic twin of ``domain.inference.app_scope.AppScope`` (the frozen
+    Pydantic twin of ``domain.generate.app_scope.AppScope`` (the frozen
     domain value object; ``tests/test_app_scope.py`` pins field parity
     between the two). Persisted wholesale on the session record under
     ``scope`` via ``PUT /chat/sessions/{id}``; ``None`` on any field means
@@ -416,11 +433,12 @@ from schemas.chat import (  # noqa: E402
     Message,
 )
 
-from domain.inference.app_scope import (  # noqa: E402
+from domain.generate.app_scope import (  # noqa: E402
     apply_scope,
     resolve_scope,
 )
-from domain.inference.engine import (  # noqa: E402
+from domain.generate.engine import (  # noqa: E402
+    InferenceEngine,
     TurnEvent,
     TurnRequest,
     TurnResult,
@@ -1047,6 +1065,34 @@ class InferenceRouter:
 
         self._background_flush_task: asyncio.Task | None = None
 
+        # ── Generate engine (domain-owned). The router only supplies the
+        # app-specific callbacks (provider lookup, gates, scope, post-gen,
+        # token counting) as lambdas so they resolve at call time and stay
+        # patchable by tests. Everything else — the full generate pipeline —
+        # lives in domain.generate.engine.InferenceEngine. ──
+        self._engine = InferenceEngine(
+            get_provider=lambda: get_provider("default"),
+            get_model_status=lambda: _get_model_status(),
+            check_memory_pressure=lambda: _check_memory_pressure(),
+            resolve_turn_scope=lambda sid, req: self._resolve_turn_scope(sid, req),
+            get_context_core=lambda: self._get_context_core(),
+            enrich_knowledge=lambda *a, **k: _enrich_knowledge(*a, **k),
+            build_context_frame=lambda *a, **k: _build_context_frame(*a, **k),
+            apply_consciousness_reflection=lambda *a, **k: _apply_consciousness_reflection(*a, **k),
+            run_post_gen_tasks=lambda *a, **k: _run_post_gen_tasks(*a, **k),
+            count_tokens=lambda text: _count_tokens(text, __import__("state")),
+            get_model_type=lambda: __import__("state", fromlist=["model_type"]).model_type,
+            check_circuit_breaker=_check_circuit_breaker,
+            get_rag_service=lambda: get_rag_service(),
+            is_rag_service_ready=lambda: __import__(
+                "domain.cognition", fromlist=["is_rag_service_ready"]
+            ).is_rag_service_ready(),
+            get_memory_service=lambda: get_memory_service(),
+            post_gen_extra=(self._bg_tasks_lock, self._BG_TASKS, self._bg_tasks_lock_discard),
+            max_context_length=_gen_config.max_context_length,
+        )
+        register_chat_engine(self._engine)
+
         self._register_routes()
 
     def _bg_tasks_lock_discard(self, task: asyncio.Task) -> None:
@@ -1105,7 +1151,7 @@ class InferenceRouter:
             and self._context_core._vector_store is None
         ):
             try:
-                from domain.inference import simple_embed
+                from domain.generate import simple_embed
 
                 self._context_core.set_vector_store(self._vector_store_ref, simple_embed)
             except Exception as e:
@@ -2157,403 +2203,13 @@ class InferenceRouter:
         complete response (the mobile BFF), or frame the tokens as they arrive
         (POST /chat, the web client).
 
-        Yields:
-            ``str`` raw tokens as they are generated, then a final
-            ``TurnResult`` carrying the details (model, usage, timing,
-            finish_reason, and the full token list).
+        The generate pipeline now lives on the engine side
+        (``domain.generate.engine.InferenceEngine``); this router only
+        delegates to it so every caller (POST /chat, regenerate, handle_chat)
+        reads the same output through the engine port.
         """
-        _chat_t0 = time.monotonic()
-        _chat_start_dt = datetime.datetime.now()
-        import state as _chat_state
-
-        # GATES — reject fast before any provider call.
-        ms = _get_model_status()
-        if not ms["ready"]:
-            raise_error(ms["reason"], ms["code"], status_code=ms["status"])
-
-        mem_err = _check_memory_pressure()
-        if mem_err:
-            raise_error(mem_err, "E_MEMORY_PRESSURE", status_code=503)
-
-        try:
-            _router = get_provider("default")
-            _server = getattr(_router, "_server", None)
-            if _server is not None:
-                _cb = getattr(_server, "_circuit_breaker", None)
-                if _cb is not None and _cb.state.value == "open":
-                    raise_error(
-                        "Model is degraded — circuit breaker open. Please wait or reload the model.",
-                        "E_BAD_REQUEST",
-                        status_code=503,
-                    )
-        except AppError as e:
-            classify_and_raise(e, source="inference.chat")
-        except Exception as e:
-            logger.debug("Circuit breaker check failed: %s", e)
-
-        user_msg = ""
-        messages = [dict(m) for m in req.messages]
-        for m in reversed(messages):
-            if m.get("role") == "user":
-                content = m.get("content")
-                user_msg = content if isinstance(content, str) else str(content)
-                break
-        if not user_msg:
-            raise_error("No user message", "E_BAD_REQUEST", status_code=400)
-
-        # Instance seam: resolve this conversation's AppScope (delta over
-        # global defaults) once, before anything reads the transport fields.
-        session_id = req.session_id or "default"
-        scope_applied = self._resolve_turn_scope(session_id, req)
-
-        system_prompt = req.system_prompt or ""
-
-        if req.images:
-            content_parts = [{"type": "text", "text": user_msg}]
-            for img_data in req.images:
-                content_parts.append({"type": "image_url", "image_url": {"url": img_data}})
-            for i in range(len(messages) - 1, -1, -1):
-                if messages[i].get("role") == "user":
-                    messages[i]["content"] = content_parts
-                    break
-
-        if req.agent_id:
-            try:
-                agent_sys = get_agent_system()
-                agent_instructions = agent_sys.get_instructions(req.agent_id)
-                if agent_instructions:
-                    system_prompt = (
-                        f"{system_prompt}\n\n[AGENT: {req.agent_id}]\n{agent_instructions}"
-                        if system_prompt
-                        else f"[AGENT: {req.agent_id}]\n{agent_instructions}"
-                    )
-            except Exception:
-                logger.warning(
-                    "Failed to inject agent instructions", exc_info=True, extra={"tag": "INF"}
-                )
-
-        # Context frame — memory/rag layers via ContextCore, gated on the wire
-        # flag first (use_context_core was previously honored only by the
-        # non-streaming chat(); stream_turn ignored it — card 20261112_140010),
-        # then on the memory service holding at least one fact (the gate travels
-        # with the frame builder: empty memory means skip the frame entirely).
-        frame = None
-        if req.use_context_core:
-            try:
-                frame, _context_info = await _build_context_frame(
-                    self._get_context_core(), session_id, user_msg, corr_id="stream"
-                )
-            except Exception as e:
-                logger.debug("Context frame build failed: %s", e)
-
-        frame_context = []
-        if frame:
-            for layer in frame.layers:
-                if layer.layer_type in ("memory", "rag") and layer.content:
-                    frame_context.append(layer.content)
-
-        # Trait-weight steering goes in the STABLE HEAD, not the volatile tail.
-        # It is derived from the user's feedback profile, so it changes only
-        # when feedback changes — which keeps the token prefix reusable while
-        # still letting feedback reach the prompt (the one authority: trait
-        # weights -> managers -> frame -> here).
-        if frame and frame.system_extra:
-            system_prompt = (
-                f"{system_prompt}\n{frame.system_extra}" if system_prompt else frame.system_extra
-            )
-
-        # Knowledge enrichment — only when the frame carried no memory/rag
-        # layer content; facts learned live feed the prompt otherwise. Shares
-        # the use_context_core gate: with context off there is no frame to
-        # fall back from, and a bare probe must not pull learned facts either.
-        knowledge_retrieved = []
-        if req.use_context_core and not frame_context:
-            try:
-                enrichment = await asyncio.wait_for(
-                    asyncio.to_thread(_enrich_knowledge, user_msg, False, 5), timeout=10.0
-                )
-                if enrichment.get("facts"):
-                    knowledge_retrieved = enrichment["facts"]
-            except Exception as e:
-                logger.debug("Knowledge enrichment failed: %s", e)
-
-        # Per-turn context accumulates here and rides the LAST user turn (see
-        # _append_volatile_context) — never the system prompt, which is the
-        # token prefix every cross-turn KV reuse matches on.
-        volatile_blocks: list[str] = []
-
-        all_knowledge = knowledge_retrieved + frame_context + (req.knowledge or [])
-        if all_knowledge:
-            k_text = "\n".join(f"- {k}" for k in all_knowledge)
-            volatile_blocks.append(f"Use the following context to answer:\n{k_text}")
-
-        # Production RAG — retrieve relevant context from ingested documents
-        # and attach it to the volatile tail (gated on req.use_rag).
-        if req.use_rag:
-            try:
-                from domain.cognition import is_rag_service_ready
-
-                if is_rag_service_ready():
-                    rag_svc = await asyncio.wait_for(
-                        asyncio.to_thread(get_rag_service), timeout=10.0
-                    )
-                    if rag_svc.stats().get("total_chunks", 0) > 0:
-                        rag_result = await asyncio.wait_for(
-                            asyncio.to_thread(rag_svc.query, user_msg, 5), timeout=15.0
-                        )
-                        rag_block = _build_rag_block(rag_result)
-                        if rag_block is not None:
-                            logger.info(
-                                "RAG context injected: %d chars (budget %d)",
-                                len(rag_block),
-                                _RAG_CONTEXT_MAX_CHARS,
-                            )
-                            volatile_blocks.append(rag_block)
-            except Exception as e:
-                logger.debug("RAG query skipped: %s", e)
-
-        # CONSCIOUSNESS_PROC — advisory reflection narrative (ported from
-        # main's chat-pipeline wiring onto the stream_turn restructure).
-        # Gated on the wire flag: a bare probe (QuickActions "Test model",
-        # use_consciousness=false) must not receive the reflection narrative
-        # at all (card 20261112_140010). When ON it rides the volatile tail —
-        # ConsciousnessProcessor attaches it to the last user turn, framed as
-        # context, the same placement class as the RAG/knowledge blocks below
-        # — never the system head, where the 0.5B model answered it instead
-        # of the user (card 20261114_092948).
-        if req.use_consciousness:
-            messages = await _apply_consciousness_reflection(messages, "-")
-
-        gen_params = _apply_meta_weights(
-            temperature=req.temperature,
-            top_p=req.top_p,
-            top_k=req.top_k,
-            repetition_penalty=req.repetition_penalty,
-            user_message=user_msg,
-            user_id=req.user_id or "default",
-            explicit=req.model_fields_set | scope_applied,
-        )
-        # Snapshot BEFORE the volatile tail rides the last user turn: the
-        # overflow ladder's last rung strips that tail again when it — not
-        # the question — is what blows the window (cards 20261205_073413 /
-        # 20261205_074010). Deep-copy the content: _append_volatile_context
-        # appends to multi-part list content IN PLACE, which a shallow dict
-        # copy would share with the snapshot.
-        base_messages = copy.deepcopy(messages)
-
-        # Attach per-turn context to the last user turn BEFORE the budget trim,
-        # so the trimmer counts those tokens instead of the block arriving
-        # after the budget was already spent.
-        messages = _append_volatile_context(messages, "\n\n".join(volatile_blocks))
-        messages = _trim_messages_to_budget(
-            messages, _gen_config.max_context_length, req.max_tokens
-        )
-
-        if system_prompt:
-            messages = [{"role": "system", "content": system_prompt}] + messages
-            base_messages = [{"role": "system", "content": system_prompt}] + base_messages
-
-        provider = get_provider("default")
-        if provider is None:
-            raise_error("Model not loaded", "E_INFRA_REGISTRY", status_code=503)
-
-        model = _chat_state.model_type or req.model
-
-        # ONE provider round, params bound right here: agentic_stream drives
-        # the loop (fenced tool protocol — model-driven intent routing, card
-        # 20261116_090332) and calls this closure once per round with the
-        # contract-injected messages. The turn's stop flag rides every round:
-        # minted by whoever owns the registry (chat's manager) and delivered
-        # with the request. The provider polls is_set() each token, so a
-        # cancel fired mid-stream stops generation here. None only when the
-        # caller has no registry.
-        def _round_stream(prepared: list) -> AsyncIterator[str]:
-            return provider.chat_stream(
-                prepared,
-                max_tokens=req.max_tokens,
-                cancel_event=req.cancel_event,
-                session_id=session_id,
-                **gen_params,
-            )
-
-        collected: list[str] = []
-        # Degradation ladder (cards 20261205_073413 / 20261205_074010): the
-        # provider holds the tokenizer and is the only honest counter — the
-        # seam's own budgets assume ~4 chars/token, wrong by ~4x on a char
-        # tokenizer. When its verdict is "prompt too long" and NOTHING has
-        # been yielded yet, drop what cannot fit and ask again:
-        #   rung 0 -> 1: no tool contract (2128 chars of protocol on a char
-        #                 tokenizer — larger than the window itself)
-        #   rung 1 -> 2: no volatile context tail (RAG/knowledge block)
-        #   rung 2:      propagate — the pinned question itself does not fit
-        # Each rung fails BEFORE a forward pass (the provider raises in
-        # _build_prompt), so a retry costs no generation. After any yield the
-        # turn must never replay — propagate instead.
-        yielded_any = False
-        rung = 0
-        while True:
-            tools = get_tool_registry() if rung == 0 else _NO_TOOL_CONTRACT
-            attempt = base_messages if rung >= 2 else messages
-            try:
-                async for item in agentic_stream(attempt, tools=tools, stream_fn=_round_stream):
-                    if isinstance(item, dict):
-                        # Loop tool events ride out-of-band BETWEEN tokens; edges
-                        # project them (chat maps them to phase: TOOL frames).
-                        # Never tokens — the raw fence stays in-process.
-                        yielded_any = True
-                        yield TurnEvent(
-                            kind=str(item.get("kind", "tool")), data=item.get("data") or {}
-                        )
-                    elif item:
-                        yielded_any = True
-                        collected.append(item)
-                        yield item
-                break
-            except Exception as e:
-                # PromptTooLongError is an AppError whose code is the public
-                # identity (E_PROMPT_TOO_LONG) — the layer rule keeps routers
-                # off domain._internal, so the ladder keys on that code, not
-                # the concrete class.
-                if (
-                    not isinstance(e, AppError)
-                    or e.code != ErrorCode.E_PROMPT_TOO_LONG
-                    or yielded_any
-                    or rung >= 2
-                ):
-                    logger.error("chat stream failed: %s", e, exc_info=True)
-                    raise
-                dropped = "the tool contract" if rung == 0 else "the volatile context block"
-                logger.warning("prompt overflow — retrying without %s: %s", dropped, e)
-                rung += 1
-
-        # Augmented = tokens as streamed, INCLUDING the kernel-appended image
-        # markdown (chat's cache is built from these tokens and TurnResult.text
-        # is what history stores — a reload must keep the image). Clean =
-        # pre-append text, for token counting and memory ingest, which must
-        # never see the base64 blob.
-        text_augmented = "".join(collected)
-        text = _ATTACH_MD.sub("", text_augmented)
-        elapsed = round((time.monotonic() - _chat_t0) * 1000, 1)
-        try:
-            tokens = _count_tokens(text, _chat_state)
-        except Exception as e:
-            logger.debug("Token count failed: %s", e)
-
-        # One task set, one call site: _run_post_gen_tasks performs the
-        # metrics record and the conversation capture that used to live
-        # inline here, alongside RAG verification, response tracking,
-        # continual-learning ingest, entity extraction, and consciousness
-        # post-processing. Retaining the inline copies would double-count
-        # every turn (audit gap G2's rule, applied to the single path the
-        # stream-first architecture left).
-        _post_gen: dict[str, Any] = {}
-        # Re-run (TurnRequest.regenerate): the generation side above all ran,
-        # but the counting side already recorded the ORIGINAL turn — capture,
-        # response tracking, metrics, continual-learning ingest and
-        # reflection must not count one conversation event twice (audit gap
-        # G2's rule applied to the re-run; card 20261120_150317).
-        if not req.regenerate:
-            try:
-                _post_gen = _run_post_gen_tasks(
-                    text_augmented,
-                    user_msg or "",
-                    session_id,
-                    _chat_start_dt,
-                    req,
-                    # Resolve only when the turn opted into the context stack:
-                    # first resolution wires ContextCore (incl. its consciousness
-                    # engine) — a bare probe must not drag that in (quick-test
-                    # card). None changes nothing downstream: add_response is
-                    # gated on req.use_context_core anyway.
-                    self._get_context_core() if req.use_context_core else None,
-                    self._bg_tasks_lock,
-                    self._BG_TASKS,
-                    self._bg_tasks_lock_discard,
-                    corr_id="stream",
-                )
-            except Exception as e:
-                logger.warning("Post-gen tasks failed: %s", e)
-        if _post_gen.get("narrative"):
-            logger.info(
-                "Chat reflection recorded (level=%s)",
-                _post_gen["level"],
-                extra={"tag": "INF"},
-            )
-
-        _memory: dict | None = None
-        if not req.regenerate:  # counting side — the original turn already ingested
-            try:
-                _memory_facts = await get_memory_service().remember_facts_async(
-                    user_msg or "", text
-                )
-                if _memory_facts:
-                    _memory = {"stored": True, "fact": _memory_facts[0], "facts": _memory_facts}
-            except Exception as e:
-                logger.debug("Auto-memory remember failed: %s", e)
-
-        # Sideband frames the chat edge forwards verbatim before close:
-        # the consciousness reflection surfaced by post-gen, then the
-        # auto-memory store step (main's chat_stream wiring, re-seamed
-        # onto TurnResult — stream_turn yields tokens, not SSE frames).
-        _sideband_events: list[str] = []
-        if _post_gen.get("narrative"):
-            _sideband_events.append(
-                sse_event(
-                    "chat",
-                    "CONSCIOUSNESS",
-                    "complete",
-                    data={
-                        "level": _post_gen["level"],
-                        "self_insight": _post_gen["narrative"],
-                    },
-                    message="Reflection updated",
-                )
-            )
-
-        _memory_stored = False
-        _memory_fact = None
-        _memory_facts: list[str] = []
-        if not req.regenerate:  # ditto: no MEMORY sideband on a re-run
-            try:
-                _memory_facts = await get_memory_service().remember_facts_async(
-                    user_msg or "", text
-                )
-                _memory_stored = len(_memory_facts) > 0
-                if _memory_stored:
-                    _memory_fact = _memory_facts[0]
-            except Exception as e:
-                logger.debug("Auto-memory remember failed: %s", e)
-
-        if _memory_stored:
-            _sideband_events.append(
-                sse_event(
-                    "chat",
-                    "MEMORY",
-                    "success",
-                    data={"stored": True, "fact": _memory_fact, "facts": _memory_facts},
-                    message="New fact remembered",
-                )
-            )
-
-        yield TurnResult(
-            text=text_augmented,
-            session_id=session_id,
-            done=True,
-            model=model,
-            usage={"completion_tokens": tokens, "total_tokens": tokens},
-            elapsed_ms=elapsed,
-            finish_reason="stop",
-            tokens=collected,
-            consciousness=(
-                {
-                    "level": _post_gen.get("level", 0),
-                    "self_insight": _post_gen.get("narrative", ""),
-                }
-                if _post_gen.get("narrative")
-                else None
-            ),
-            memory=_memory,
-        )
+        async for item in self._engine.stream(req):
+            yield item
 
     async def chat(
         self, req: ChatRequest, auth_user: dict = Depends(require_auth_if_enabled)
@@ -3308,24 +2964,6 @@ SESSIONS_UPDATE_SPEC = ToolSpec(
 )
 
 _register_sessions_spec(SESSIONS_UPDATE_SPEC, "PUT", "/chat/sessions/{session_id}")
-
-
-class _GenerationEngine:
-    """Inference-backed implementation of the engine port.
-
-    Registered into ``domain.inference.engine`` so the chat surface reads the
-    engine's output through the port instead of importing this router. The one
-    method is ``stream``: a raw-token generator that yields tokens then the final
-    ``TurnResult``. There is no separate non-streaming backend — surfaces that
-    need a complete response fold this stream at the edge.
-    """
-
-    async def stream(self, req: TurnRequest):
-        async for item in _instance.stream_turn(req):
-            yield item
-
-
-register_chat_engine(_GenerationEngine())
 
 
 def set_vector_store_ref(ref) -> dict:

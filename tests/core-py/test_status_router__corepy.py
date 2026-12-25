@@ -42,7 +42,7 @@ class TestStatus:
     def test_ready(self, monkeypatch):
         # /ready gates on subsystem checks (database, generation); the happy
         # path needs them up. The generation probe reads the transport callables
-        # on domain.inference.generation, so it needs no patch — it is
+        # on domain.generate.generation, so it needs no patch — it is
         # environment-independent by design (no native lib involved).
         monkeypatch.setattr(
             "domain.feedback.get_feedback_db", lambda *a, **k: object(), raising=False

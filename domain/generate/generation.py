@@ -96,7 +96,7 @@ def hosted(
     header); when a key is present it rides the Bearer header and
     nothing else.
     """
-    from domain.inference._internal.api_provider import ApiProvider
+    from domain.generate._internal.api_provider import ApiProvider
 
     kwargs: dict[str, Any] = {}
     if model:
@@ -112,7 +112,7 @@ def hosted(
 
 def soul(soul_path: str) -> LanguageClient:
     """An in-process SloNet checkpoint — our engine, numpy sampling."""
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
 
     return SloNetChatProvider.from_soul(soul_path, model_id=soul_path)
 

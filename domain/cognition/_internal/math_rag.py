@@ -715,7 +715,7 @@ class MathRAG:
 
         # Context contract: keep the merged BM25+TF-IDF score and rank
         # visible to the consumer instead of joining them away.
-        from domain.inference._internal.context_contract import ContextPart
+        from domain.generate._internal.context_contract import ContextPart
 
         parts = [
             ContextPart(

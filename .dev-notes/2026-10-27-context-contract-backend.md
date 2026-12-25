@@ -60,7 +60,7 @@ Web inspector view = follow-up lane (consciousness-bus pattern).
   ContextCore parts incl. full-text preservation).
 - **Regression:** core-py affected set **2098 passed**; server lane
   **1346 passed** (facade reach-in ratchet green after moving imports to
-  `domain.inference`); root-lane affected **565 passed**; `tests/test_rag.py`
+  `domain.generate`); root-lane affected **565 passed**; `tests/test_rag.py`
   9 passed; root CI-equivalent lane 1461 passed — only failures
   `tests/test_integration.py` (503/404 against the live `:8000`, which runs
   a **different worktree** `quick-island`/`fix/model-readiness-verdict`

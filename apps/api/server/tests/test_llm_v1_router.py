@@ -37,7 +37,7 @@ from infrastructure.contract import REGISTRY
 from infrastructure.exception_handlers import register_app_error_handler
 from routers.models import EmbedResponse
 
-from domain.inference._internal import api_provider as api_provider_mod
+from domain.generate._internal import api_provider as api_provider_mod
 from domain.infrastructure.memory_pressure import PressureLevel
 
 _AUTH = {"sub": "u1", "tenant_id": "t1"}
@@ -520,13 +520,13 @@ class TestResponseCacheLadder:
     """
 
     def setup_method(self):
-        from domain.inference._internal.response_cache import reset_response_cache_for_tests
+        from domain.generate._internal.response_cache import reset_response_cache_for_tests
 
         reset_response_cache_for_tests()
 
     @staticmethod
     def _stats() -> dict:
-        from domain.inference._internal.response_cache import get_response_cache
+        from domain.generate._internal.response_cache import get_response_cache
 
         return get_response_cache().get_stats()
 
@@ -604,7 +604,7 @@ class TestResponseCacheLadder:
         assert len(provider.calls) == 1
         assert equivalent.json()["cached"] is True
 
-        from domain.inference._internal.response_cache import (
+        from domain.generate._internal.response_cache import (
             reset_response_cache_for_tests,
         )
 
@@ -629,7 +629,7 @@ class TestResponseCacheLadder:
         assert same.json()["cached"] is True
 
     def test_model_swap_invalidates_the_cache(self):
-        from domain.inference._internal.response_cache import bump_cache_generation
+        from domain.generate._internal.response_cache import bump_cache_generation
 
         provider = _fake_provider()
         app = _build_app()
@@ -686,7 +686,7 @@ class TestCacheObservability:
     def test_snapshot_never_breaks_health(self):
         """A cache that cannot report must not take the status bar down."""
         with patch(
-            "domain.inference._internal.response_cache.get_response_cache",
+            "domain.generate._internal.response_cache.get_response_cache",
             side_effect=RuntimeError("boom"),
         ):
             from routers.health import _response_cache_snapshot

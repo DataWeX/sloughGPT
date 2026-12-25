@@ -11,7 +11,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from domain.inference.generation import extract_json, hosted
+from domain.generate.generation import extract_json, hosted
 
 SEEN: dict = {}
 

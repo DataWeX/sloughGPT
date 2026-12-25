@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 import numpy as np
 
-from domain.inference import (
+from domain.generate import (
     SloProfile,
     load_soul,
     save_soul,
@@ -281,7 +281,7 @@ class SloEngine:
     def _init_semantic_cache(self) -> None:
         """Initialize semantic cache."""
         try:
-            from domain.inference._internal.semantic_cache import SemanticCache
+            from domain.generate._internal.semantic_cache import SemanticCache
 
             self._semantic_cache = SemanticCache(
                 dim=10000,
@@ -1320,7 +1320,7 @@ class SloEngine:
         """
         if not self._semantic_cache:
             try:
-                from domain.inference._internal.semantic_cache import SemanticCache
+                from domain.generate._internal.semantic_cache import SemanticCache
 
                 self._semantic_cache = SemanticCache(
                     dim=10000,

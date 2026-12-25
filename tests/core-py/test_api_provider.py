@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from domain.inference._internal.api_provider import ApiProvider
+from domain.generate._internal.api_provider import ApiProvider
 
 
 class TestApiProviderInit:
@@ -49,7 +49,7 @@ class TestApiProviderInit:
     def test_empty_api_key_allowed_for_keyless_endpoints(self):
         # Keyless local servers (Ollama/LM Studio/vLLM — listed in this
         # module's own docstring) take no Authorization header; the
-        # generation entry (domain.inference.generation) relies on this
+        # generation entry (domain.generate.generation) relies on this
         # so local endpoints work without a key.
         p = ApiProvider(api_key="", api_url="http://localhost:11434/v1")
         assert p.api_key == ""
@@ -129,7 +129,7 @@ class TestApiProviderTokenParam:
             captured["json"] = json
             return mock_response
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.post = AsyncMock(side_effect=fake_post)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -150,7 +150,7 @@ class TestApiProviderChat:
         mock_response.json.return_value = {"choices": [{"message": {"content": "Hello!"}}]}
         mock_response.raise_for_status = MagicMock()
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.post = AsyncMock(return_value=mock_response)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -180,7 +180,7 @@ class TestApiProviderChat:
         mock_stream_ctx.__aenter__ = AsyncMock(return_value=mock_response)
         mock_stream_ctx.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.stream = MagicMock(return_value=mock_stream_ctx)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -201,7 +201,7 @@ class TestApiProviderConnection:
         mock_response.json.return_value = {"data": [{"id": "gpt-4o"}, {"id": "gpt-3.5-turbo"}]}
         mock_response.raise_for_status = MagicMock()
 
-        with patch("domain.inference._internal.api_provider.httpx.Client") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.Client") as MockClient:
             mock_client = MagicMock()
             mock_client.get.return_value = mock_response
             mock_client.__enter__ = MagicMock(return_value=mock_client)
@@ -215,7 +215,7 @@ class TestApiProviderConnection:
     def test_test_connection_failure(self):
         p = ApiProvider(api_key="sk-test", api_url="https://api.openai.com/v1")
 
-        with patch("domain.inference._internal.api_provider.httpx.Client") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.Client") as MockClient:
             mock_client = MagicMock()
             mock_client.get.side_effect = Exception("Connection refused")
             mock_client.__enter__ = MagicMock(return_value=mock_client)
@@ -255,7 +255,7 @@ class TestApiProviderTokenUsage:
         }
         mock_response.raise_for_status = MagicMock()
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.post = AsyncMock(return_value=mock_response)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -274,7 +274,7 @@ class TestApiProviderTokenUsage:
         mock_response.json.return_value = {"choices": [{"message": {"content": "No usage here"}}]}
         mock_response.raise_for_status = MagicMock()
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.post = AsyncMock(return_value=mock_response)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -302,7 +302,7 @@ class TestApiProviderTokenUsage:
         mock_stream_ctx.__aenter__ = AsyncMock(return_value=mock_response)
         mock_stream_ctx.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.stream = MagicMock(return_value=mock_stream_ctx)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -335,7 +335,7 @@ class TestApiProviderTokenUsage:
             captured["json"] = json
             return mock_stream_ctx
 
-        with patch("domain.inference._internal.api_provider.httpx.AsyncClient") as MockClient:
+        with patch("domain.generate._internal.api_provider.httpx.AsyncClient") as MockClient:
             mock_client = AsyncMock()
             mock_client.stream = MagicMock(side_effect=fake_stream)
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)

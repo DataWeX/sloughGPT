@@ -392,7 +392,7 @@ class TestSoulEngineIntegration:
     def test_soul_engine_reasoning(self):
         """Test SloEngine reasoning integration."""
         from domain.core._internal.soul import SloEngine
-        from domain.inference._internal.slo_format import SloProfile
+        from domain.generate._internal.slo_format import SloProfile
 
         soul = SloProfile(name="TestSoul")
         engine = SloEngine(soul=soul)
@@ -407,7 +407,7 @@ class TestSoulEngineIntegration:
     def test_soul_syllogism(self):
         """Test SloEngine syllogism."""
         from domain.core._internal.soul import SloEngine
-        from domain.inference._internal.slo_format import SloProfile
+        from domain.generate._internal.slo_format import SloProfile
 
         soul = SloProfile(name="TestSoul")
         engine = SloEngine(soul=soul)
@@ -423,7 +423,7 @@ class TestSoulEngineIntegration:
     def test_soul_knowledge_base(self):
         """Test SloEngine knowledge base."""
         from domain.core._internal.soul import SloEngine
-        from domain.inference._internal.slo_format import SloProfile
+        from domain.generate._internal.slo_format import SloProfile
 
         soul = SloProfile(name="TestSoul")
         engine = SloEngine(soul=soul)
@@ -438,7 +438,7 @@ class TestSoulEngineIntegration:
     def test_soul_working_memory(self):
         """Test SloEngine working memory."""
         from domain.core._internal.soul import SloEngine
-        from domain.inference._internal.slo_format import SloProfile
+        from domain.generate._internal.slo_format import SloProfile
 
         soul = SloProfile(name="TestSoul")
         engine = SloEngine(soul=soul)

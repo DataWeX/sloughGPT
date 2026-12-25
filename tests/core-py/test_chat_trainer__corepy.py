@@ -1139,7 +1139,7 @@ class TestChatDatasetSignature:
         SloughGPTTrainer, the deferral is over — flip the assertion and
         update the card, don't silently delete it.
         """
-        from domain.inference._internal.slo_format import read_soul_identity
+        from domain.generate._internal.slo_format import read_soul_identity
 
         ckpt = self._train(tmp_path)
         assert self._sig_from_ckpt(ckpt), "hash recorded in nested metadata"

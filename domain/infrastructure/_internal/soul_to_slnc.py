@@ -144,7 +144,7 @@ def soul_to_slnc(
         FileNotFoundError: If ``soul_path`` does not exist.
         ValueError: If the soul file is invalid.
     """
-    from domain.inference._internal.slo_format import load_soul
+    from domain.generate._internal.slo_format import load_soul
     from domain.infrastructure._internal.slnc.compiler import SLNCCompiler
 
     soul_path = Path(soul_path)

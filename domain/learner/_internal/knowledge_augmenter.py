@@ -201,7 +201,7 @@ def enrich_with_knowledge(
         return pairs
 
     def _to_parts(pairs, src):
-        from domain.inference._internal.context_contract import ContextPart
+        from domain.generate._internal.context_contract import ContextPart
 
         return [
             ContextPart(text=c, source=src, layer="memory", score=s, locator=url)

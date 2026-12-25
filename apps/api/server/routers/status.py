@@ -58,16 +58,16 @@ class StatusRouter:
             checks["database"] = False
 
         # Check generation — the product's one language-API contract
-        # (domain.inference.generation: hosted / soul / engine transports).
+        # (domain.generate.generation: hosted / soul / engine transports).
         #
-        # Deliberately NOT `domain.inference.get_engine`: that dlopen()s the
+        # Deliberately NOT `domain.generate.get_engine`: that dlopen()s the
         # platform-native .so/.dylib, which is outside this contract and has
         # no production consumer other than this probe. Gating readiness on it
         # reported not-ready on any host lacking the compiled lib — and the
         # Linux .so is gitignored, so a fresh clone never has it, making
         # /ready permanently false on Linux while generation itself was fine.
         try:
-            from domain.inference import generation as generation_entry
+            from domain.generate import generation as generation_entry
 
             checks["inference"] = all(
                 callable(getattr(generation_entry, name, None))

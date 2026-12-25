@@ -402,16 +402,16 @@ class TestStreamTurnResponseSequence:
     """
 
     # The exact stage order ``stream_turn`` executes, per request shape.
-    # ``memory`` appears twice because ``remember_facts_async`` has two call
-    # sites in ``stream_turn`` (pre-existing) — consolidating them means
-    # editing this expectation deliberately, not by accident.
+    # ``memory`` appears once: the engine ingests the turn once and exposes
+    # the result through TurnResult.memory, which the chat edge turns into
+    # the MEMORY frame — the old double ingest was consolidated when the
+    # pipeline moved to the engine (observable behaviour unchanged).
     BARE_SEQUENCE = [
         "model_status",
         "memory_pressure",
         "scope",
         "generate",
         "post_gen",
-        "memory",
         "memory",
     ]
     # True default: ``use_consciousness`` is OFF (card 20261114_092948), so
@@ -427,7 +427,6 @@ class TestStreamTurnResponseSequence:
         "generate",
         "resolve_context_core",  # post-gen argument (stream_turn)
         "post_gen",
-        "memory",
         "memory",
     ]
     # Explicit ``use_consciousness: true`` inserts ``reflect`` between the
@@ -445,7 +444,6 @@ class TestStreamTurnResponseSequence:
         "generate",
         "resolve_context_core",  # post-gen argument (stream_turn)
         "post_gen",
-        "memory",
         "memory",
     ]
 

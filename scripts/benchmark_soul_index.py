@@ -60,7 +60,7 @@ def main() -> int:
     ap.add_argument("--json", default="", help="write results to this path")
     args = ap.parse_args()
 
-    from domain.inference._internal.slo_manager import SloManager
+    from domain.generate._internal.slo_manager import SloManager
 
     souls_dir = Path(args.souls_dir)
     if not souls_dir.exists():

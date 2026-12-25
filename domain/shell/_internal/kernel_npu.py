@@ -652,12 +652,12 @@ class NPUDevice(DeviceDriver):
         """Load via the numpy-backend provider (file path first, like every
         sibling loader — the old (name, path) order made callers pass the
         model key as the file to open)."""
-        from domain.inference._internal.slonet_provider import SlonetChatProvider
+        from domain.generate._internal.slonet_provider import SlonetChatProvider
 
         return SlonetChatProvider.from_slnc(path, model_id=name)
 
     def _load_c(self, name: str, path: str):
-        from domain.inference._internal.ct_provider import CTransformProvider
+        from domain.generate._internal.ct_provider import CTransformProvider
 
         return CTransformProvider.from_slnc(path, model_id=name)
 

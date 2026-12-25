@@ -26,7 +26,7 @@ from typing import Any
 
 import numpy as np
 
-from domain.inference._internal.soul_meta_slim import (
+from domain.generate._internal.soul_meta_slim import (
     externalize_optimizer_state,
     to_state_manifest,
 )

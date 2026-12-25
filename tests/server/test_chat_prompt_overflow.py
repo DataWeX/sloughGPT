@@ -38,7 +38,7 @@ import pytest
 from apps.api.server.routers.inference import _instance as _inference_router
 from domain.agents import ToolParam, ToolSpec
 from domain.agents._internal.tools import ToolRegistry
-from domain.inference.engine import TurnRequest, TurnResult
+from domain.generate.engine import TurnRequest, TurnResult
 from domain.infrastructure._internal.errors import PromptTooLongError
 
 # Readiness-gate stand-ins for stream_turn's GATES block — same doubles

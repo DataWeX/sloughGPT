@@ -210,7 +210,7 @@ def _ladder(
     ``model_id`` / ``max_tokens`` / ``extra``. The generation token inside
     ``build_key`` covers model load/unload/swap.
     """
-    from domain.inference import ResponseCache
+    from domain.generate import ResponseCache
 
     if stream:
         return None, "stream"
@@ -310,7 +310,7 @@ async def chat_completions(
     prompt_text = "\n".join(m["content"] for m in messages)
     start = datetime.datetime.now()
 
-    from domain.inference import get_response_cache
+    from domain.generate import get_response_cache
 
     cache = get_response_cache()
 

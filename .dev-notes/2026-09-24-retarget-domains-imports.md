@@ -10,7 +10,7 @@ tags: [architecture, migration, dual-tree]
 - 9 files: domain/{core,cognitive,cognition}/_internal/{processor,base,metacognition} — from domains import → from domain import
 - cache/deployment _internal: BaseComponent/ComponentException + ICacheManager try → domain
 - routers: benchmark.py ×3, inference.py ×1 late imports
-- tests: 5 cognitive/domains_init/metacognition files; test_benchmark_router ×11 patch; test_inference_router ×2 patch; test_train_commands ×6 stale no-op patches (→ domain.inference._internal.slo_embedder)
+- tests: 5 cognitive/domains_init/metacognition files; test_benchmark_router ×11 patch; test_inference_router ×2 patch; test_train_commands ×6 stale no-op patches (→ domain.generate._internal.slo_embedder)
 - startup.py: prewarm list 8 entries + -m domains.infrastructure.inference_engine ×2 → singular (fixes shim-__main__ bug)
 - hf_model_worker.py:11 + process_guard.py:850 cls_path strings → domain.infrastructure._internal.hf_model_worker.hf_model_loader
 - benchmark_ml_types_comprehensive.py:220 sys.modules key → singular

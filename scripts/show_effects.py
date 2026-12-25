@@ -169,7 +169,7 @@ def _resolve_slnc(model: str) -> Path:
 
 
 def section_model(slnc: Path, model_id: str) -> dict:
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
 
     print("\n── 3. Prefill + decode (cards 7637f9c7, cad8ccf0) " + "─" * 28)
     t0 = time.perf_counter()

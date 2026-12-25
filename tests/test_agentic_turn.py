@@ -17,7 +17,7 @@ import pytest
 
 from domain.agents._internal.agentic import agentic_stream
 from domain.agents._internal.tools import ToolParam, ToolRegistry, ToolSpec
-from domain.inference.engine import TurnEvent, TurnResult, fold
+from domain.generate.engine import TurnEvent, TurnResult, fold
 
 
 def _registry_with_echo() -> ToolRegistry:

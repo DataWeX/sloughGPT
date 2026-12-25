@@ -63,8 +63,8 @@ def tiny_soul(tmp_path_factory) -> Path:
 class TestSoulToSlncRoundtrip:
     def test_weight_identity_roundtrip(self, tiny_soul: Path, tmp_path: Path) -> None:
         """Every tensor in the soul survives the bridge with bit-identical values."""
-        from domain.inference._internal.slo_format import load_soul
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slo_format import load_soul
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
 
         _, original_sd = load_soul(str(tiny_soul))
@@ -92,8 +92,8 @@ class TestSoulToSlncRoundtrip:
 
     def test_embedded_tokenizer_roundtrip(self, tiny_soul: Path, tmp_path: Path) -> None:
         """Char tokenizer from soul metadata is embedded in slnc and rebuilds."""
-        from domain.inference._internal.slo_format import load_soul
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slo_format import load_soul
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
 
         soul, _ = load_soul(str(tiny_soul))

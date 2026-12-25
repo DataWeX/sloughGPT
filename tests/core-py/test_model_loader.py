@@ -174,7 +174,7 @@ class TestModelLoaderSlncLoad:
             lambda model_id: tmp_path,
         )
         monkeypatch.setattr(
-            "domain.inference._internal.slonet_provider.SloNetChatProvider.from_slnc",
+            "domain.generate._internal.slonet_provider.SloNetChatProvider.from_slnc",
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("corrupt")),
         )
         loader = ModelLoader(models_dir=tmp_path)
@@ -207,7 +207,7 @@ class TestModelLoaderSlncLoad:
         fake_provider._model = fake_model
         fake_provider._tokenizer = MagicMock()
         monkeypatch.setattr(
-            "domain.inference._internal.slonet_provider.SloNetChatProvider.from_slnc",
+            "domain.generate._internal.slonet_provider.SloNetChatProvider.from_slnc",
             lambda *a, **k: fake_provider,
         )
         loader = ModelLoader(models_dir=tmp_path)
@@ -241,7 +241,7 @@ class TestModelLoaderSlncLoad:
         fake_provider._model = MagicMock()
         fake_provider._tokenizer = MagicMock()
         monkeypatch.setattr(
-            "domain.inference._internal.slonet_provider.SloNetChatProvider.from_slnc",
+            "domain.generate._internal.slonet_provider.SloNetChatProvider.from_slnc",
             lambda *a, **k: fake_provider,
         )
         loader = ModelLoader(models_dir=tmp_path)
@@ -259,7 +259,7 @@ class TestModelLoaderSlncLoad:
             lambda model_id: tmp_path,
         )
         monkeypatch.setattr(
-            "domain.inference._internal.slonet_provider.SloNetChatProvider.from_slnc",
+            "domain.generate._internal.slonet_provider.SloNetChatProvider.from_slnc",
             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("corrupt slnc")),
         )
         loader = ModelLoader(models_dir=tmp_path)
@@ -408,7 +408,7 @@ def _write_identity_soul(
     dataset_signature: str = "",
 ) -> str:
     """Write a weights-less ``.soul`` with a given identity; return its hash."""
-    from domain.inference._internal.slo_format import SloProfile, save_soul
+    from domain.generate._internal.slo_format import SloProfile, save_soul
 
     profile = SloProfile(
         name=path.stem,
@@ -447,7 +447,7 @@ class TestModelLoaderSoulResolution:
             return provider
 
         monkeypatch.setattr(
-            "domain.inference._internal.slonet_provider.SloNetChatProvider.from_soul",
+            "domain.generate._internal.slonet_provider.SloNetChatProvider.from_soul",
             _from_soul,
         )
         return ModelLoader(models_dir=tmp_path / "models"), calls
@@ -640,7 +640,7 @@ class TestDatasetSignatureJourney:
     @staticmethod
     def _train_and_save(tmp_path: Path) -> tuple[str, Path]:
         """Train a tiny model for real, save it, return (signature, path)."""
-        from domain.inference._internal.slo_format import read_soul_identity
+        from domain.generate._internal.slo_format import read_soul_identity
         from domain.training._internal.train_pipeline import (
             SloughGPTTrainer,
             TrainerConfig,
@@ -765,7 +765,7 @@ class TestDatasetSignatureJourney:
         """
         signature, soul = self._train_and_save(tmp_path)
 
-        from domain.inference._internal.slo_format import (
+        from domain.generate._internal.slo_format import (
             read_soul_identity,
             update_soul_identity_fields,
         )

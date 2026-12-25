@@ -39,10 +39,16 @@ def test_chat_engine_lives_in_the_module_tests_patch():
     """The engine the chat route uses must be the one patches target."""
     import routers.inference as inference
 
-    from domain.inference.engine import get_chat_engine
+    from domain.generate.engine import get_chat_engine
 
     engine = get_chat_engine()
-    assert engine.stream.__globals__ is inference.__dict__, (
+    assert engine is inference._instance._engine, (
+        "the registered chat engine is not the router's engine — patches on "
+        "the router would not reach the live pipeline"
+    )
+    # The engine's callbacks are lambdas defined in routers.inference, so
+    # patching that module's globals reaches the live pipeline.
+    assert engine._get_model_status.__globals__ is inference.__dict__, (
         "the registered chat engine belongs to a different copy of "
         "routers/inference.py than the canonical module"
     )

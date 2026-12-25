@@ -39,8 +39,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from domain.inference._internal.slo_format import SloProfile, load_soul, save_soul
-from domain.inference._internal.soul_meta_slim import load_state_file
+from domain.generate._internal.slo_format import SloProfile, load_soul, save_soul
+from domain.generate._internal.soul_meta_slim import load_state_file
 from domain.training._internal.slonet import SloAdamW, SloLinear, SloNet, Tensor
 from domain.training._internal.train_pipeline import (
     _build_training_state_metadata,
@@ -312,7 +312,7 @@ class TestExportRoundtripSlim:
     def test_export_embedded_header_strips_state(self):
         """Default export: the .soul header carries the ref, not the moments
         (qt_trained-class headers were 92 MB of inline float text)."""
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
         from domain.training._internal.slonet import export_to_sou
 
         net = SloNet(layers=[SloLinear(2, 2)], soul_name="StripHdr")
@@ -331,7 +331,7 @@ class TestExportRoundtripSlim:
     def test_export_keep_optimizer_embeds_full_state(self):
         """``keep_optimizer=True`` keeps phase-1 export bytes: inline state in
         the header, sidecar slim with the ref."""
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
         from domain.training._internal.slonet import export_to_sou
 
         net = SloNet(layers=[SloLinear(2, 2)], soul_name="KeepExp")

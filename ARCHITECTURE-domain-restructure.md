@@ -97,7 +97,7 @@ Self-contained math functions live in `_internal/embedding.py`:
 from memory._internal.embedding import cosine_similarity, ngram_embed
 ```
 
-No dependency on `domain.inference._internal.vector_store` — the functions are copied because they're pure math with no business logic.
+No dependency on `domain.generate._internal.vector_store` — the functions are copied because they're pure math with no business logic.
 
 ## Migration Strategy
 

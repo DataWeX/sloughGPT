@@ -23,8 +23,8 @@ from typing import Any
 
 import numpy as np
 
-from domain.inference._internal.forward_pass import ForwardPassResult
-from domain.inference._internal.soul_meta_slim import externalize_optimizer_state
+from domain.generate._internal.forward_pass import ForwardPassResult
+from domain.generate._internal.soul_meta_slim import externalize_optimizer_state
 from domain.infrastructure._internal.atomic_write import atomic_write, atomic_writer
 from domain.infrastructure._internal.constants import prefill_max_tokens
 from domain.infrastructure._internal.errors import PromptTooLongError
@@ -5364,7 +5364,7 @@ class SloAdamW(SloAdam):
 # =============================================================================
 
 SOU_MAGIC = b"SOUL"
-SOU_VERSION = 1  # shared with domain.inference._internal.slo_format
+SOU_VERSION = 1  # shared with domain.generate._internal.slo_format
 
 
 def create_optimizer(
@@ -5454,7 +5454,7 @@ def export_to_sou(
                 if not isinstance(v, (dict, list, tuple, str, bytes, bool))
             ]
         # Envelope owned by slo_format — single writer for the v3 layout.
-        from domain.inference._internal.slo_format import _write_soul_v3
+        from domain.generate._internal.slo_format import _write_soul_v3
 
         _write_soul_v3(
             f,

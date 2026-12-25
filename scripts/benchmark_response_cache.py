@@ -39,7 +39,7 @@ for _p in (_REPO, os.path.join(_REPO, "apps/api/server")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from domain.inference._internal.response_cache import (
+from domain.generate._internal.response_cache import (
     ResponseCache,
     reset_response_cache_for_tests,
 )
@@ -91,7 +91,7 @@ def bench_v1_gate(turns: int) -> dict[str, float]:
     """Time the /v1 ladder + replay shaping (no network, no model)."""
     from routers.llm_v1 import ChatBody, _cache_key, _completion, _sampling
 
-    from domain.inference._internal.response_cache import (
+    from domain.generate._internal.response_cache import (
         get_response_cache,
         reset_response_cache_for_tests,
     )

@@ -23,7 +23,7 @@ gh: null
 
 ## What landed (per AGENT_SYNC, jolly-wizard entry)
 
-- Public `domain.inference.analyze_image(path) -> ImageAnalysis` in
+- Public `domain.generate.analyze_image(path) -> ImageAnalysis` in
   `_internal/image_capability.py` (lazy export, error taxonomy
   `not_found|unavailable|failed`, formatter-free — callers keep their own
   presentation shims, output byte-identical before/after).

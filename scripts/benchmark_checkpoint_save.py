@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from domain.inference._internal.slo_format import save_soul
+from domain.generate._internal.slo_format import save_soul
 from domain.infrastructure._internal.atomic_write import atomic_write
 
 # (name, total params) — tiny matches the gate config used in CI.

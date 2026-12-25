@@ -165,7 +165,7 @@ class TestAnalyzeImageSeam:
     def test_uses_configured_trio_provider(self, vision_config, tmp_path):
         vision_config("vlm")
         register_provider("vlm", _TrioVision())
-        from domain.inference import analyze_image
+        from domain.generate import analyze_image
 
         res = analyze_image(_write_image(tmp_path))
         assert res.success is True
@@ -174,7 +174,7 @@ class TestAnalyzeImageSeam:
 
     def test_missing_configured_provider_reports_unavailable(self, vision_config, tmp_path):
         vision_config("vlm")  # nothing registered under it
-        from domain.inference import analyze_image
+        from domain.generate import analyze_image
 
         res = analyze_image(_write_image(tmp_path))
         assert res.success is False

@@ -142,7 +142,7 @@ correction above, only the 4 in that table are confirmed as failures):
 - `domain.agents.system.get_agent_system`, `domain.models.provider.get_provider`
 - `domain.multimodal.manager.get_multimodal_manager`,
   `domain.slolib.gpu.get_accelerator`, `domain.shell.{kernel.Kernel,commands._api_get}`,
-  `domain.inference.vector_store.simple_embed`, `domain.memory.task_memory.*`
+  `domain.generate.vector_store.simple_embed`, `domain.memory.task_memory.*`
 
 Affected files include `tests/server/test_{agents,audit_instrumentation,lora_eval,
 feedback_controller,kb,startup_routers,session,memory,souls}_router.py`,

@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from domain.inference._internal.context_contract import (  # noqa: E402
+from domain.generate._internal.context_contract import (  # noqa: E402
     ContextPart,
     budget_parts,
     render_context_block,

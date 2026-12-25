@@ -147,13 +147,13 @@ class TestInferResponseCacheLadder:
     """
 
     def setup_method(self):
-        from domain.inference._internal.response_cache import reset_response_cache_for_tests
+        from domain.generate._internal.response_cache import reset_response_cache_for_tests
 
         reset_response_cache_for_tests()
 
     @staticmethod
     def _stats() -> dict:
-        from domain.inference._internal.response_cache import get_response_cache
+        from domain.generate._internal.response_cache import get_response_cache
 
         return get_response_cache().get_stats()
 

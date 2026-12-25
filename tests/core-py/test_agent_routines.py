@@ -283,7 +283,7 @@ class TestHandler:
 class TestFastTier:
     @pytest.fixture(autouse=True)
     def _reset_cache(self):
-        from domain.inference._internal.response_cache import (
+        from domain.generate._internal.response_cache import (
             reset_response_cache_for_tests,
         )
 
@@ -292,7 +292,7 @@ class TestFastTier:
         reset_response_cache_for_tests()
 
     def test_fast_tier_serves_repeat_prompt_from_cache(self, agent_sys):
-        from domain.inference._internal.response_cache import get_response_cache
+        from domain.generate._internal.response_cache import get_response_cache
 
         calls: list[str] = []
 

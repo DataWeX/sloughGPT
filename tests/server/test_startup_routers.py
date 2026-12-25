@@ -725,7 +725,7 @@ class TestAutoloadNativeSoul:
         state.provider = None
         with (
             patch.dict("sys.modules", {"state": state}),
-            patch("domain.inference._internal.slonet_provider.SloNetChatProvider") as mock_provider,
+            patch("domain.generate._internal.slonet_provider.SloNetChatProvider") as mock_provider,
         ):
             mock_provider.from_soul.return_value = provider
             from apps.api.server.infrastructure import startup as startup_mod
@@ -1020,7 +1020,7 @@ class TestTryLazyGuardAutoload:
                 "domain.infrastructure.model_resolver.resolve_boot_artifact",
                 return_value=BootArtifact(format="slnc", path=Path("/fake/model.slnc")),
             ),
-            patch.dict("sys.modules", {"domain.inference._internal.slonet_provider": mock_slonet}),
+            patch.dict("sys.modules", {"domain.generate._internal.slonet_provider": mock_slonet}),
         ):
             assert mod._try_lazy_guard_autoload(ServerConfig(autoload_model="gpt2")) is False
 
@@ -1037,7 +1037,7 @@ class TestTryLazyGuardAutoload:
                 "domain.infrastructure.model_resolver.resolve_boot_artifact",
                 return_value=BootArtifact(format="slnc", path=Path("/fake/model.slnc")),
             ),
-            patch.dict("sys.modules", {"domain.inference._internal.slonet_provider": mock_slonet}),
+            patch.dict("sys.modules", {"domain.generate._internal.slonet_provider": mock_slonet}),
             patch(
                 "domain.infrastructure.process_guard.ProcessGuard",
                 side_effect=RuntimeError("boom"),
@@ -1068,7 +1068,7 @@ class TestTryLazyGuardAutoload:
                 "domain.infrastructure.model_resolver.resolve_boot_artifact",
                 return_value=BootArtifact(format="slnc", path=Path("/fake/model.slnc")),
             ),
-            patch.dict("sys.modules", {"domain.inference._internal.slonet_provider": mock_slonet}),
+            patch.dict("sys.modules", {"domain.generate._internal.slonet_provider": mock_slonet}),
             patch(
                 "domain.infrastructure.process_guard.ProcessGuard", return_value=guard
             ) as mock_pg,
@@ -1111,7 +1111,7 @@ class TestTryLazyGuardAutoload:
                 "domain.infrastructure.model_resolver.resolve_boot_artifact",
                 return_value=BootArtifact(format="slnc", path=Path("/fake/model.slnc")),
             ),
-            patch.dict("sys.modules", {"domain.inference._internal.slonet_provider": mock_slonet}),
+            patch.dict("sys.modules", {"domain.generate._internal.slonet_provider": mock_slonet}),
             patch("domain.infrastructure.process_guard.ProcessGuard", return_value=MagicMock()),
             patch(
                 "domain.infrastructure._internal.process_guard.resolve_memory_limit_mb",

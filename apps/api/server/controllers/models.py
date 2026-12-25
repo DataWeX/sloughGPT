@@ -179,7 +179,7 @@ class ModelsController:
                     raise RuntimeError(
                         f"Lazy load requested for {model_id} but ProcessGuard could not be started"
                     )
-                from domain.inference import SloNetChatProvider
+                from domain.generate import SloNetChatProvider
 
                 lazy_provider = SloNetChatProvider.lazy_from_slnc(
                     str(_slnc),

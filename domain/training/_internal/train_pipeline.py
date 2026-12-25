@@ -440,7 +440,7 @@ def backfill_soul_dataset_signature(soul_path, *, data_path=None, block_size=128
     Returns:
         ``{"path", "dataset_signature", "backup_path", "integrity_hash"}``.
     """
-    from domain.inference._internal.slo_format import (
+    from domain.generate._internal.slo_format import (
         read_soul_identity,
         update_soul_identity_fields,
     )
@@ -851,7 +851,7 @@ def _remove_checkpoint_artifacts(stale: Path) -> None:
     never drift between them. All unlinks are ``OSError``-tolerant: a sibling
     that vanished mid-scan is already handled by whoever removed it.
     """
-    from domain.inference._internal.soul_meta_slim import STATE_SUFFIX, STATE_SUFFIX_BIN
+    from domain.generate._internal.soul_meta_slim import STATE_SUFFIX, STATE_SUFFIX_BIN
 
     candidates = [
         stale,
@@ -893,7 +893,7 @@ def _load_soul_checkpoint(path: str) -> dict[str, Any] | None:
         Dict with keys: model_state_dict, step, epoch, optimizer_state_dict (optional),
         scheduler_state_dict (optional), accumulation_step (optional).
     """
-    from domain.inference._internal.slo_format import load_soul
+    from domain.generate._internal.slo_format import load_soul
 
     soul_profile, state_dict = load_soul(path)
     result: dict[str, Any] = {
@@ -997,7 +997,7 @@ def _build_training_state_metadata(
             # old _make_json_safe walk over millions of floats cost ~10 s per
             # periodic save — training-throughput card 20261107).
             if isinstance(opt_state, dict) and isinstance(opt_state.get("state"), dict):
-                from domain.inference._internal.soul_meta_slim import to_state_manifest
+                from domain.generate._internal.soul_meta_slim import to_state_manifest
 
                 opt_state["state"] = to_state_manifest(opt_state["state"])
             state["optimizer"] = _make_json_safe(opt_state)
@@ -1067,7 +1067,7 @@ def _parse_training_state_metadata(metadata: dict, base_dir=None) -> dict:
             and isinstance(ref, dict)
             and base_dir is not None
         ):
-            from domain.inference._internal.soul_meta_slim import load_state_file
+            from domain.generate._internal.soul_meta_slim import load_state_file
 
             loaded = load_state_file(ref, base_dir)
             if loaded is not None:
@@ -1075,7 +1075,7 @@ def _parse_training_state_metadata(metadata: dict, base_dir=None) -> dict:
         # Header-embedded manifests → ndarray (legacy lists pass through to
         # _to_numpy below; a corrupt manifest degrades like a missing ref).
         if isinstance(state, dict) and state:
-            from domain.inference._internal.soul_meta_slim import from_state_manifest
+            from domain.generate._internal.soul_meta_slim import from_state_manifest
 
             decoded = from_state_manifest(state)
             state = decoded if isinstance(decoded, dict) else {}
@@ -3253,8 +3253,8 @@ class SloughGPTTrainer:
 
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
 
-        from domain.inference import create_soul_profile, save_soul
-        from domain.inference._internal.slo_format import PersonalityCore
+        from domain.generate import create_soul_profile, save_soul
+        from domain.generate._internal.slo_format import PersonalityCore
 
         # Honest metadata: only claim a loss that was actually observed. A save
         # before any training step has neither a train loss nor an eval loss,

@@ -545,7 +545,7 @@ class ToolRunner:
         if violation:
             return {"error": violation, "success": False}
         try:
-            from domain.inference import analyze_image
+            from domain.generate import analyze_image
 
             result = analyze_image(image_path)
             if not result.success:

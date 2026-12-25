@@ -432,7 +432,7 @@ class TestMakeJsonSafe:
 
 class TestLoadSoulCheckpoint:
     def _make_profile(self, metadata=None):
-        from domain.inference._internal.slo_format import SloProfile
+        from domain.generate._internal.slo_format import SloProfile
 
         p = SloProfile(name="assistant")
         if metadata is not None:
@@ -440,7 +440,7 @@ class TestLoadSoulCheckpoint:
         return p
 
     def test_full_training_state(self, monkeypatch, tmp_path):
-        from domain.inference._internal import slo_format
+        from domain.generate._internal import slo_format
 
         profile = self._make_profile(
             metadata={
@@ -463,7 +463,7 @@ class TestLoadSoulCheckpoint:
         assert result["scheduler_state_dict"] == {"last_lr": 0.0001}
 
     def test_no_metadata(self, monkeypatch, tmp_path):
-        from domain.inference._internal import slo_format
+        from domain.generate._internal import slo_format
 
         profile = self._make_profile()
         monkeypatch.setattr(slo_format, "load_soul", lambda p: (profile, {"w": 1}))
@@ -474,7 +474,7 @@ class TestLoadSoulCheckpoint:
         assert "scheduler_state_dict" not in result
 
     def test_training_state_not_dict(self, monkeypatch, tmp_path):
-        from domain.inference._internal import slo_format
+        from domain.generate._internal import slo_format
 
         profile = self._make_profile(metadata={"training_state": "nope"})
         monkeypatch.setattr(slo_format, "load_soul", lambda p: (profile, {"w": 1}))
@@ -486,7 +486,7 @@ class TestLoadSoulCheckpoint:
         """Phase-2 default write: the header only holds a ``state_ref`` — the
         loader must resolve it from the soul's own directory (base_dir) or the
         resume silently degrades to fresh momentum."""
-        from domain.inference._internal.slo_format import SloProfile, save_soul
+        from domain.generate._internal.slo_format import SloProfile, save_soul
         from domain.training._internal.slonet import SloLinear, SloNet
 
         fat_state = {
@@ -520,7 +520,7 @@ class TestLoadSoulCheckpoint:
             state["0"]["exp_avg_sq"], [[0.0625, 0.015625], [0.00390625, 0.5]]
         )
         # the ref itself proves the default write stripped the header
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         prof, _ = load_soul(str(soul_path))
         opt = prof.metadata["training_state"]["optimizer"]
@@ -537,7 +537,7 @@ class TestLoadSoulCheckpoint:
         t1.save(str(tmp_path / "periodic"), include_optimizer_state=True)
         periodic = str(tmp_path / "periodic.soul")
 
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         prof, _ = load_soul(periodic)
         opt = prof.metadata["training_state"]["optimizer"]
@@ -1779,7 +1779,7 @@ class TestSaveCheckpoint:
         assert t._last_checkpoint_path is not None
         assert t._last_checkpoint_path.endswith(".soul")
         assert os.path.exists(t._last_checkpoint_path)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(t._last_checkpoint_path)
         assert profile.metadata["vocab_size"] == t.vocab_size
@@ -1796,7 +1796,7 @@ class TestSaveCheckpoint:
     def test_periodic_checkpoint_keeps_optimizer_state(self, data_path, tmp_path):
         t = make_trainer(data_path, tiny_config(tmp_path))
         t.save_checkpoint({"eval_loss": 1.5})
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(t._last_checkpoint_path)
         ts = profile.metadata["training_state"]
@@ -1805,7 +1805,7 @@ class TestSaveCheckpoint:
     def test_final_checkpoint_strips_optimizer_state(self, data_path, tmp_path):
         t = make_trainer(data_path, tiny_config(tmp_path))
         t.save_checkpoint({"eval_loss": 0.1}, is_final=True)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(t._last_checkpoint_path)
         ts = profile.metadata["training_state"]
@@ -1835,7 +1835,7 @@ class TestSaveCheckpoint:
     def test_save_soul_meta_failure_raises_and_leaves_no_sidecar(
         self, data_path, tmp_path, monkeypatch
     ):
-        import domain.inference._internal.slo_format as slo_format
+        import domain.generate._internal.slo_format as slo_format
 
         def boom(*args, **kwargs):
             raise RuntimeError("meta write failed")
@@ -2083,7 +2083,7 @@ class TestSave:
         t.current_epoch = 1
         out = str(tmp_path / "model_ts")
         t.save(out)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(out + ".soul")
         ts = profile.metadata["training_state"]
@@ -2096,7 +2096,7 @@ class TestSave:
         t._last_train_loss = 3.5
         out = str(tmp_path / "model_loss")
         t.save(out)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(out + ".soul")
         assert profile.final_train_loss == 3.5
@@ -2105,7 +2105,7 @@ class TestSave:
         t = make_trainer(data_path, tiny_config(tmp_path))
         out = str(tmp_path / "model_fresh")
         t.save(out)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(out + ".soul")
         assert profile.final_train_loss is None
@@ -2115,7 +2115,7 @@ class TestSave:
         t = make_trainer(data_path, tiny_config(tmp_path))
         out = str(tmp_path / "model_noopt")
         t.save(out, include_optimizer_state=False)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(out + ".soul")
         ts = profile.metadata["training_state"]
@@ -2128,7 +2128,7 @@ class TestSave:
         t.global_step = 5
         out = str(tmp_path / "model_fullopt")
         t.save(out)
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(out + ".soul")
         ts = profile.metadata["training_state"]
@@ -2197,7 +2197,7 @@ class TestTokenizerTraining:
         assert len(text) > 0
 
     def test_save_embeds_tokenizer(self, data_path, tmp_path):
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
         from domain.training._internal.token_tree import TokenTree
 
         tree = TokenTree().train(DATA_TEXT, vocab_size=64, embed_dim=0)
@@ -2211,7 +2211,7 @@ class TestTokenizerTraining:
         assert profile.metadata["vocab_size"] == tree.vocab_size
 
     def test_save_without_tokenizer_no_key(self, data_path, tmp_path):
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         t = make_trainer(data_path, tiny_config(tmp_path))
         out = str(tmp_path / "plain")
@@ -2220,7 +2220,7 @@ class TestTokenizerTraining:
         assert "tokenizer" not in profile.metadata
 
     def test_from_soul_round_trip_tree_tokenizer(self, data_path, tmp_path):
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.training._internal.token_tree import TokenTree
 
         tree = TokenTree().train(DATA_TEXT, vocab_size=64, embed_dim=0)
@@ -2392,7 +2392,7 @@ class TestDatasetSignature:
 
     def test_static_file_records_nonempty_signature(self, data_path, tmp_path):
         """A static corpus yields a signature in the written identity."""
-        from domain.inference._internal.slo_format import read_soul_identity
+        from domain.generate._internal.slo_format import read_soul_identity
 
         t = make_trainer(data_path, tiny_config(tmp_path))
         assert t.dataset_signature, "signature must be computed at init, not at save"
@@ -2434,7 +2434,7 @@ class TestDatasetSignature:
 
     def test_integrity_hash_covers_signature(self, data_path, tmp_path):
         """The artifact hash must include the signature, or identity lies."""
-        from domain.inference._internal.slo_format import read_soul_identity
+        from domain.generate._internal.slo_format import read_soul_identity
 
         t = make_trainer(data_path, tiny_config(tmp_path))
         out = str(tmp_path / "ck" / "model")
@@ -2443,7 +2443,7 @@ class TestDatasetSignature:
         assert identity.get("integrity_hash"), "integrity_hash must be recorded"
 
         # A profile WITHOUT the signature must hash differently.
-        from domain.inference import create_soul_profile
+        from domain.generate import create_soul_profile
 
         with_sig = create_soul_profile(name="x", dataset_signature=t.dataset_signature)
         without = create_soul_profile(name="x", dataset_signature="")
@@ -2452,7 +2452,7 @@ class TestDatasetSignature:
     def test_recipe_recorded_in_metadata(self, data_path, tmp_path):
         """The hashing recipe is stamped so a future change can't silently
         invalidate every recorded signature."""
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         t = make_trainer(data_path, tiny_config(tmp_path))
         out = str(tmp_path / "ck" / "model")
@@ -2467,7 +2467,7 @@ class TestDatasetSignature:
         signature would claim interchangeability that doesn't hold. The
         loader already treats ``""`` as *refuse*, which is the honest answer.
         """
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
         from domain.training._internal import training_feed as tf
 
         corpus = tmp_path / "data" / "api_conversations" / "corpus.jsonl"
@@ -2533,7 +2533,7 @@ class TestDatasetSignatureBackfill:
 
     @staticmethod
     def _legacy_soul(tmp_path, *, dataset: str, signature: str = "") -> str:
-        from domain.inference import create_soul_profile, save_soul
+        from domain.generate import create_soul_profile, save_soul
 
         profile = create_soul_profile(
             name="legacy",
@@ -2549,7 +2549,7 @@ class TestDatasetSignatureBackfill:
         """The core claim: the back-filled value equals what the trainer
         records fresh for the same corpus — otherwise the loader would be
         comparing two different hash conventions."""
-        from domain.inference._internal.slo_format import load_soul, read_soul_identity
+        from domain.generate._internal.slo_format import load_soul, read_soul_identity
         from domain.training._internal.train_pipeline import backfill_soul_dataset_signature
 
         soul = self._legacy_soul(tmp_path, dataset=data_path)
@@ -2742,7 +2742,7 @@ class TestBatchArraySpine:
         assert not any("User:" in p for p in paths)  # never dump the corpus
 
     def test_soul_metadata_records_source_path(self, seed_array, tmp_path):
-        from domain.inference._internal.slo_format import read_soul_identity
+        from domain.generate._internal.slo_format import read_soul_identity
 
         t = SloughGPTTrainer(seed_array, config=tiny_config(tmp_path))
         out = str(tmp_path / "ck" / "model")
@@ -2758,7 +2758,7 @@ class TestBatchArraySpine:
 
 class TestSaveStampsModelVersion:
     def _version(self, path):
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
 
         profile, _ = load_soul(path)
         return profile.metadata["version"]

@@ -30,7 +30,7 @@ def _force_lib_unavailable(monkeypatch) -> None:
     otherwise engage the C path and change the premise these tests document
     (module docstring: the C path is only meant to be exercised when a
     loadable library is explicitly configured)."""
-    import domain.inference._internal.native.bindings as bindings
+    import domain.generate._internal.native.bindings as bindings
 
     def _raise():
         raise RuntimeError("forced: lib unavailable for this test")

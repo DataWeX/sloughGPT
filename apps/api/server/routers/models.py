@@ -2221,7 +2221,7 @@ class InferRouter:
         # already been bumped, so every entry is stale and a lookup would
         # only add a miss (a request with nothing to serve from is not
         # servable).
-        from domain.inference import get_response_cache
+        from domain.generate import get_response_cache
 
         cache = get_response_cache()
         cache_key, why = _infer_cache_key(req)
@@ -2488,7 +2488,7 @@ class InferRouter:
             try:
                 import numpy as np
 
-                from domain.inference import _ngram_embed
+                from domain.generate import _ngram_embed
 
                 vec = _ngram_embed(req.text)
                 if isinstance(vec, np.ndarray):

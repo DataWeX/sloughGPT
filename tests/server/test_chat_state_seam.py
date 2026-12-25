@@ -20,7 +20,7 @@ import pytest
 
 from apps.api.server.routers.chat import ChatRouter
 from domain.chat._internal.manager import ChatManager
-from domain.inference.engine import TurnResult
+from domain.generate.engine import TurnResult
 
 
 @pytest.fixture
@@ -440,6 +440,6 @@ def test_chat_router_does_not_import_inference_router():
 
     src = inspect.getsource(chat_mod)
     assert "from routers.inference" not in src, (
-        "chat.py must not import routers.inference — use domain.inference.engine's port"
+        "chat.py must not import routers.inference — use domain.generate.engine's port"
     )
     assert "from apps.api.server.routers.inference" not in src

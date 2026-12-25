@@ -15,7 +15,7 @@ import pytest
 # installs torch, so collection failed there.  Skip with an explicit reason
 # instead (card ca647de2).
 pytest.importorskip(
-    "domain.inference._internal.engine",
+    "domain.generate._internal.engine",
     reason="target module never landed in the tree - see card ca647de2",
 )
 torch = pytest.importorskip("torch")
@@ -27,7 +27,7 @@ class TestKVCache:
 
     def test_kv_cache_init(self):
         """Test KVCache initialization."""
-        from domain.inference._internal.engine import KVCache
+        from domain.generate._internal.engine import KVCache
 
         cache = KVCache(num_layers=4, dtype=torch.float32)
         assert cache.num_layers == 4
@@ -36,7 +36,7 @@ class TestKVCache:
 
     def test_kv_cache_update(self):
         """Test updating cache."""
-        from domain.inference._internal.engine import KVCache
+        from domain.generate._internal.engine import KVCache
 
         cache = KVCache(num_layers=2, dtype=torch.float32)
         key = torch.randn(1, 2, 5, 8)
@@ -50,7 +50,7 @@ class TestKVCache:
 
     def test_kv_cache_reset(self):
         """Test cache reset."""
-        from domain.inference._internal.engine import KVCache
+        from domain.generate._internal.engine import KVCache
 
         cache = KVCache(num_layers=2)
         cache.key_cache[0] = torch.randn(1, 2, 10, 8)
@@ -66,7 +66,7 @@ class TestGenerationRequest:
 
     def test_request_creation(self):
         """Test request creation."""
-        from domain.inference._internal.engine import GenerationRequest
+        from domain.generate._internal.engine import GenerationRequest
 
         request = GenerationRequest(id="test-1", prompt="Hello world", max_new_tokens=100)
 
@@ -103,7 +103,7 @@ class TestInferenceEngine:
 
     def test_engine_init(self, mock_model, mock_tokenizer):
         """Test engine initialization."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(model=mock_model, tokenizer=mock_tokenizer, device="cpu")
 
@@ -112,7 +112,7 @@ class TestInferenceEngine:
 
     def test_encode(self, mock_model, mock_tokenizer):
         """Test text encoding."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
         engine.encode("test")
@@ -121,7 +121,7 @@ class TestInferenceEngine:
 
     def test_decode(self, mock_model, mock_tokenizer):
         """Test token decoding."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
         engine.decode([1, 2, 3])
@@ -130,7 +130,7 @@ class TestInferenceEngine:
 
     def test_sample_token_greedy(self, mock_model, mock_tokenizer):
         """Test greedy token sampling."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -142,7 +142,7 @@ class TestInferenceEngine:
 
     def test_sample_token_with_temperature(self, mock_model, mock_tokenizer):
         """Test sampling with temperature."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -153,7 +153,7 @@ class TestInferenceEngine:
 
     def test_sample_token_with_top_k(self, mock_model, mock_tokenizer):
         """Test top-k sampling."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -164,7 +164,7 @@ class TestInferenceEngine:
 
     def test_apply_repetition_penalty_positive(self, mock_model, mock_tokenizer):
         """Test repetition penalty with positive logits."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -177,7 +177,7 @@ class TestInferenceEngine:
 
     def test_apply_repetition_penalty_negative(self, mock_model, mock_tokenizer):
         """Test repetition penalty with negative logits."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -190,7 +190,7 @@ class TestInferenceEngine:
 
     def test_apply_repetition_penalty_no_op(self, mock_model, mock_tokenizer):
         """Test repetition penalty no-op when penalty is 1.0."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
 
@@ -203,7 +203,7 @@ class TestInferenceEngine:
 
     def test_get_stats(self, mock_model, mock_tokenizer):
         """Test statistics retrieval."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
         stats = engine.get_stats()
@@ -214,7 +214,7 @@ class TestInferenceEngine:
 
     def test_reset_stats(self, mock_model, mock_tokenizer):
         """Test statistics reset."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         engine = InferenceEngine(mock_model, mock_tokenizer, device="cpu")
         engine._stats["requests_processed"] = 10
@@ -268,7 +268,7 @@ class TestInferenceEngineGeneration:
 
     def test_generate_single_basic(self, simple_tokenizer):
         """Test basic single prompt generation."""
-        from domain.inference._internal.engine import InferenceEngine
+        from domain.generate._internal.engine import InferenceEngine
 
         model = Mock()
         model.eval = Mock()
@@ -294,6 +294,6 @@ class TestCreateEngine:
 
     def test_create_engine_import(self):
         """Test that create_engine is importable."""
-        from domain.inference._internal.engine import create_engine
+        from domain.generate._internal.engine import create_engine
 
         assert callable(create_engine)

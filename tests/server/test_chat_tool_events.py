@@ -45,7 +45,7 @@ from apps.api.server.routers.chat import router as _chat_router
 from apps.api.server.routers.inference import _instance as _inference_router
 from domain.agents import ToolParam, ToolSpec
 from domain.agents._internal.tools import ToolRegistry
-from domain.inference.engine import TurnEvent, TurnRequest, TurnResult
+from domain.generate.engine import TurnEvent, TurnRequest, TurnResult
 
 # Readiness-gate stand-ins for stream_turn's GATES block (same doubles
 # test_inference_router / test_consciousness_pipeline use): _model_ready

@@ -101,7 +101,7 @@ def main() -> int:
         metrics["trained"] = True
 
     # 2) Bridge
-    from domain.inference._internal.slo_format import load_soul
+    from domain.generate._internal.slo_format import load_soul
     from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
 
     slnc_path = tmp / "owned.slnc"
@@ -121,7 +121,7 @@ def main() -> int:
         sd, rank=lora_meta.get("rank"), alpha=lora_meta.get("alpha")
     )
     metrics["lora"] = lora_info
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
 
     t0 = time.perf_counter()
     p_soul = SloNetChatProvider.from_soul(str(soul_path), model_id="bench-soul")

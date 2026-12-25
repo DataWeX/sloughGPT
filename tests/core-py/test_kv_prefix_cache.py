@@ -214,12 +214,12 @@ class TestStatsSchema:
         assert self.REQUIRED <= set(PrefixCache().get_stats())
 
     def test_response_cache_exposes_the_shared_fields(self):
-        from domain.inference import ResponseCache
+        from domain.generate import ResponseCache
 
         assert self.REQUIRED <= set(ResponseCache().get_stats())
 
     def test_semantic_cache_exposes_the_shared_fields(self):
-        from domain.inference._internal.semantic_cache import SemanticCache
+        from domain.generate._internal.semantic_cache import SemanticCache
 
         assert self.REQUIRED <= set(SemanticCache().get_stats())
 

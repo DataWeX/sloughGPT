@@ -551,7 +551,7 @@ def cmd_soul(args):
         return
 
     if args.info:
-        from domain.inference._internal.slo_format import SouParser
+        from domain.generate._internal.slo_format import SouParser
 
         try:
             soul = SouParser.load(args.info)
@@ -574,7 +574,7 @@ def cmd_soul(args):
         return
 
     if args.create:
-        from domain.inference._internal.slo_format import SouParser, create_soul_profile
+        from domain.generate._internal.slo_format import SouParser, create_soul_profile
         from domain.training._internal.slonet import export_to_sou, import_from_sou
 
         soul = create_soul_profile(
@@ -609,7 +609,7 @@ def cmd_benchmark(args):
 
     import numpy as np
 
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
     from domain.training._internal.slonet import _get_accelerator
 
     acc = _get_accelerator()

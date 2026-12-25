@@ -163,7 +163,7 @@ class WebSocketClient:
         """Not supported by ``/ws/generate``; formats messages as a single prompt.
 
         Markers are the canonical capitalized ``User:`` / ``Assistant:`` shape
-        the training corpora use (see ``domain.inference.prompt_engine``). This
+        the training corpora use (see ``domain.generate.prompt_engine``). This
         package is standalone, so the vocabulary is spelled here rather than
         imported — keep it in sync with that declaration.
         """

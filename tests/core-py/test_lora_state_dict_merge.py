@@ -132,7 +132,7 @@ class TestCompilerDoesNotDropSilently:
 
 class TestSoulToSlncCarriesTheFineTune:
     def _soul_with_adapter(self, tmp_path):
-        from domain.inference._internal.slo_format import create_soul_profile, save_soul
+        from domain.generate._internal.slo_format import create_soul_profile, save_soul
         from domain.infrastructure._internal.weight_loader import build_model_from_config
         from domain.training._internal.lora import LoRAConfig, apply_lora_to_model
 
@@ -182,7 +182,7 @@ class TestSoulToSlncCarriesTheFineTune:
         return model, path
 
     def test_compiled_weights_are_the_merged_base(self, tmp_path):
-        from domain.inference._internal.slo_format import load_soul
+        from domain.generate._internal.slo_format import load_soul
         from domain.infrastructure._internal.slnc.parser import SLNCParser
         from domain.infrastructure._internal.soul_to_slnc import soul_to_slnc
         from domain.training._internal.lora import merge_lora_state_dict
@@ -225,8 +225,8 @@ class TestSoulToSlncCarriesTheFineTune:
         assert config["training_block_size"] == 16
 
     def test_from_soul_applies_the_adapter(self, tmp_path):
-        from domain.inference._internal.slo_format import load_soul
-        from domain.inference._internal.slonet_provider import SloNetChatProvider
+        from domain.generate._internal.slo_format import load_soul
+        from domain.generate._internal.slonet_provider import SloNetChatProvider
         from domain.training._internal.lora import merge_lora_state_dict
 
         model, soul_path = self._soul_with_adapter(tmp_path)

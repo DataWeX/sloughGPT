@@ -18,7 +18,7 @@ formats: each caller (structured tool dict vs. model-facing text lines)
 keeps its own presentation shim, so existing output shapes stay identical.
 
 ``VisionCNN`` is imported lazily inside the call, never at module import:
-``domain.inference`` must not eagerly depend on ``domain.multimodal``, and
+``domain.generate`` must not eagerly depend on ``domain.multimodal``, and
 the honesty tests stub ``sys.modules["domain.multimodal._internal.vision"]``
 before the call (a module-level import would bypass the stub).
 """

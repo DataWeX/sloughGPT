@@ -72,7 +72,7 @@ def _load_soul_from_path(fp: Path, st=None) -> dict | None:
 
         if meta is None and fp.suffix == ".slo":
             try:
-                from domain.inference._internal.slo_format import SouParser
+                from domain.generate._internal.slo_format import SouParser
 
                 profile = SouParser.parse(fp.read_text(encoding="utf-8"))
                 meta = {

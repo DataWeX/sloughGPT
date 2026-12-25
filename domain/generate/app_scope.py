@@ -35,7 +35,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import Any
 
-from domain.inference.engine import TurnRequest
+from domain.generate.engine import TurnRequest
 
 #: Transport fields: applied onto ``TurnRequest`` when the wire left them
 #: unset. ``system_prompt``/``knowledge`` are additive (composed, not

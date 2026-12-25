@@ -102,7 +102,7 @@ def _fast_tier_fn(base_fn: Any) -> Any:
     answer. Keys are built the same way the rest of the cache builds them,
     so a model generation bump invalidates these entries too.
     """
-    from domain.inference._internal.response_cache import ResponseCache, get_response_cache
+    from domain.generate._internal.response_cache import ResponseCache, get_response_cache
 
     cache = get_response_cache()
 

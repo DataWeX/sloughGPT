@@ -345,11 +345,11 @@ class SloModel:
         """Drive the model from a local .soul checkpoint file.
 
         Imports the provider as an encapsulated package
-        (``domain.inference._internal.slonet_provider``) — no folder paths,
+        (``domain.generate._internal.slonet_provider``) — no folder paths,
         no sys.path tricks. Sampling runs locally via numpy.
         """
         try:
-            from domain.inference._internal.slonet_provider import SloNetChatProvider
+            from domain.generate._internal.slonet_provider import SloNetChatProvider
         except ImportError as e:
             raise ImportError(
                 "SloNet provider package not installed; "
@@ -369,14 +369,14 @@ class SloModel:
     ) -> SloModel:
         """Drive a hosted chat-completions endpoint (Authorization: Bearer).
 
-        Delegates to ``domain.inference.generation.hosted`` — the wire
+        Delegates to ``domain.generate.generation.hosted`` — the wire
         shape and the Bearer header live in core, not here; this adapter
         only projects the standard language client into the agent's
         model interface. The key reaches the header and nothing else —
         never the model name, logs, or error strings.
         """
         try:
-            from domain.inference.generation import hosted
+            from domain.generate.generation import hosted
         except ImportError as e:
             raise ImportError(
                 "the generation API needs the sloughgpt core packages (domain)."

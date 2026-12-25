@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from domain.inference.engine import TurnRequest
+from domain.generate.engine import TurnRequest
 
 
 class Message(BaseModel):

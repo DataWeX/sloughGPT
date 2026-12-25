@@ -35,13 +35,13 @@ from domain.context import (
 from domain.context import (
     TraitWeightsConfig,
 )
-from domain.inference import (
+from domain.generate import (
     InMemoryVectorStore,
     VectorEntry,
     VectorStore,
     simple_embed,
 )
-from domain.inference.generation import (
+from domain.generate.generation import (
     LanguageClient,
     engine,
     extract_json,

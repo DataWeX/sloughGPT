@@ -208,7 +208,7 @@ def _provider_kwargs(model_id: str) -> dict:
 
 
 def _case_eager(model_id: str) -> dict:
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
     from domain.infrastructure.model_resolver import get_model_dir
 
     slnc = str(get_model_dir(model_id) / "model.slnc")
@@ -249,7 +249,7 @@ def _case_eager(model_id: str) -> dict:
 
 
 def _case_lazy(model_id: str) -> dict:
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
     from domain.infrastructure.model_resolver import get_model_dir
 
     slnc = str(get_model_dir(model_id) / "model.slnc")

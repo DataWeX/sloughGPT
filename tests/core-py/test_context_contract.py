@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from domain.inference._internal.context_contract import (
+from domain.generate._internal.context_contract import (
     DEFAULT_KNOWLEDGE_BUDGET,
     LAYER_PRIORITY,
     BudgetedContext,

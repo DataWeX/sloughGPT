@@ -1,4 +1,4 @@
-"""Tests for domain.inference._internal.slo_manager — SloInfo and SloManager."""
+"""Tests for domain.generate._internal.slo_manager — SloInfo and SloManager."""
 
 import json
 import struct
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from domain.inference._internal.slo_manager import SloInfo, SloManager
+from domain.generate._internal.slo_manager import SloInfo, SloManager
 
 
 # ---------------------------------------------------------------------------
@@ -900,7 +900,7 @@ class TestSloManagerPreference:
 # ---------------------------------------------------------------------------
 class TestSloManagerModuleFunctions:
     def test_get_slo_manager_singleton(self, tmp_path):
-        from domain.inference._internal import slo_manager as mod
+        from domain.generate._internal import slo_manager as mod
 
         old = mod._slo_manager
         try:
@@ -912,7 +912,7 @@ class TestSloManagerModuleFunctions:
             mod._slo_manager = old
 
     def test_list_souls_function(self, tmp_path):
-        from domain.inference._internal import slo_manager as mod
+        from domain.generate._internal import slo_manager as mod
 
         old = mod._slo_manager
         try:
@@ -923,7 +923,7 @@ class TestSloManagerModuleFunctions:
             mod._slo_manager = old
 
     def test_switch_soul_function(self, tmp_path):
-        from domain.inference._internal import slo_manager as mod
+        from domain.generate._internal import slo_manager as mod
 
         old = mod._slo_manager
         try:
@@ -1085,13 +1085,13 @@ class TestSloManagerLazyIndex:
         assert m.warm() == 1
 
     def test_warm_soul_index_async_disabled_by_env(self, monkeypatch):
-        from domain.inference._internal import slo_manager as mod
+        from domain.generate._internal import slo_manager as mod
 
         monkeypatch.setenv("SLO_SOUL_INDEX_WARM", "0")
         assert mod.warm_soul_index_async() is None
 
     def test_warm_soul_index_async_returns_thread(self, monkeypatch, tmp_path):
-        from domain.inference._internal import slo_manager as mod
+        from domain.generate._internal import slo_manager as mod
 
         monkeypatch.delenv("SLO_SOUL_INDEX_WARM", raising=False)
         old = mod._slo_manager

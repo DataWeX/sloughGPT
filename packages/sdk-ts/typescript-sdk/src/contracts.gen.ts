@@ -76,7 +76,7 @@ export const CONTRACTS = {
         "$defs": {
           "AppScopeDelta": {
             "additionalProperties": false,
-            "description": "Per-conversation configuration delta \u2014 the mini-app's own settings.\n\nPydantic twin of ``domain.inference.app_scope.AppScope`` (the frozen\ndomain value object; ``tests/test_app_scope.py`` pins field parity\nbetween the two). Persisted wholesale on the session record under\n``scope`` via ``PUT /chat/sessions/{id}``; ``None`` on any field means\n\"unset \u2014 inherit the layer below\" (presence-based, never value-based).\nBounds mirror ``ChatRequest`` so a delta can never hold a value the wire\nwould reject.",
+            "description": "Per-conversation configuration delta \u2014 the mini-app's own settings.\n\nPydantic twin of ``domain.generate.app_scope.AppScope`` (the frozen\ndomain value object; ``tests/test_app_scope.py`` pins field parity\nbetween the two). Persisted wholesale on the session record under\n``scope`` via ``PUT /chat/sessions/{id}``; ``None`` on any field means\n\"unset \u2014 inherit the layer below\" (presence-based, never value-based).\nBounds mirror ``ChatRequest`` so a delta can never hold a value the wire\nwould reject.",
             "properties": {
               "knowledge": {
                 "anyOf": [

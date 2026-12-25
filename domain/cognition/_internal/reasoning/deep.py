@@ -218,7 +218,7 @@ class DeepReasoning:
         ``context[:500]`` char-slices in _critique_step/_synthesize are
         gone; they re-truncated an already-delivered string mid-sentence.
         """
-        from domain.inference._internal.context_contract import (
+        from domain.generate._internal.context_contract import (
             ContextPart,
             budget_parts,
             render_context_block,

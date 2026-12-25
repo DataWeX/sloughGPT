@@ -8,7 +8,7 @@ Supports:
 - OpenAI (text-embedding-ada-002, text-embedding-3-small, text-embedding-3-large)
 
 Usage:
-    from domain.inference._internal.embeddings import Embedder, EmbeddingModel
+    from domain.generate._internal.embeddings import Embedder, EmbeddingModel
 
     # Default: in-memory (zero-dependency)
     embedder = Embedder()

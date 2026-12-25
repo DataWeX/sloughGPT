@@ -85,7 +85,7 @@ generate function of any kind** — only vector stores, model interfaces, TTS an
 personality objects. Git history shows the sequence:
 
 ```
-cb8d3ff29  2026-09-20  fix(routers): point dead domain.generation imports at domain.inference
+cb8d3ff29  2026-09-20  fix(routers): point dead domain.generation imports at domain.generate
 5bf0d7400  2026-09-23  creation (side effect of a 104-file sweep; never modified since)
 cd05755bd  2026-10-02  fix(generation): move barrel to domain/, drop broken core-py copy
 ```
@@ -105,7 +105,7 @@ unrelated public surfaces under one name.
 
 `inference` → `generate` must be `git mv` plus one codemod over the **490 refs**
 in a single change. Creating `domain/generate/__init__.py` that re-exports from
-`domain.inference` would add a **47th** shim to the 46 we are driving to zero
+`domain.generate` would add a **47th** shim to the 46 we are driving to zero
 (§5), re-creating the very coupling the consolidation exists to remove. The
 90-line lazy barrel in `domain/inference/__init__.py` should be **dropped in the
 move**, not reproduced: `generate` is a real top-level domain, not a re-export.
@@ -542,7 +542,7 @@ imports cannot be codemodded → additionally blocks `tools`, `models`, `agents`
    `apps/api/server/routers/agents.py` are both staged.
 6. **`inference` → `generate`** (§3) — one atomic `git mv` + one codemod over the
    490 refs, no shim. Must also hit the 8 `packages/core-py/domains/*` files that
-   reference `domain.inference`, or those shims break.
+   reference `domain.generate`, or those shims break.
 7. **Mid/large, gated on the stage resolving** — `voice`, `logging`, `shared`,
    `models`, `multimodal`, then `training` and `infrastructure`.
 8. **`shell` dead last** (§6.1) — group under `core`, do not move the bytes.

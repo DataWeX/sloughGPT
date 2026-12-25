@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from apps.api.server.routers.chat import router
 from domain.chat import reset_chat_manager
-from domain.inference.engine import TurnEvent, TurnResult
+from domain.generate.engine import TurnEvent, TurnResult
 
 
 def _make_app():

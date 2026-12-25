@@ -18,8 +18,8 @@ from infrastructure.contract import REGISTRY
 from routers.inference import AppScopeDelta, SessionModel, UpsertSessionRequest, _instance
 
 from apps.api.server.tests.test_support import get_test_client
-from domain.inference.app_scope import AppScope
-from domain.inference.engine import TurnRequest
+from domain.generate.app_scope import AppScope
+from domain.generate.engine import TurnRequest
 
 client = get_test_client()
 

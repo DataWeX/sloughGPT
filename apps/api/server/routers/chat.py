@@ -3,7 +3,7 @@ Chat Router - the prompting surface: stream, regenerate, cancel.
 
 Owns POST /chat (single registration owner — the parity gate fails on any
 duplicate path+method). It reads the engine through its port
-(`domain.inference.engine.get_chat_engine`) — never by importing the inference
+(`domain.generate.engine.get_chat_engine`) — never by importing the inference
 router — so model-readiness gates, enrichment phases and the token stream stay
 kernel-owned and identical for every caller (card 13c37a23). Chat reads the
 engine's output (tokens + details) as data and shapes the response for the
@@ -40,7 +40,7 @@ from schemas.chat import ChatRequest, Message
 from schemas.common import classify_and_raise, endpoint, safe_audit_log, success_response
 
 from config import ServerConfig
-from domain.inference.engine import TurnEvent, get_chat_engine
+from domain.generate.engine import TurnEvent, get_chat_engine
 
 logger = logging.getLogger(__name__)
 

@@ -121,7 +121,7 @@ class TestVersionMetadata:
         assert "parent" not in version_metadata(_sd())
 
     def test_version_record_is_inside_integrity_hash(self):
-        from domain.inference._internal.slo_format import create_soul_profile
+        from domain.generate._internal.slo_format import create_soul_profile
 
         profile = create_soul_profile(
             name="x", version_metadata=version_metadata(_sd(), parent="genesis")

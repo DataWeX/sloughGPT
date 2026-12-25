@@ -95,7 +95,7 @@ def _safe_soul_path(native_dir: Path, name: str) -> Path | None:
 
 def _soul_identity(path: Path) -> dict[str, Any]:
     """Cheap header identity for *path* (see ``read_soul_identity``)."""
-    from domain.inference._internal.slo_format import read_soul_identity
+    from domain.generate._internal.slo_format import read_soul_identity
 
     return read_soul_identity(path)
 
@@ -448,7 +448,7 @@ class ModelLoader:
 
         logger.info("Loading SloNet model from %s", slnc_path, extra={"tag": "MODEL"})
         try:
-            from domain.inference._internal.slonet_provider import SloNetChatProvider
+            from domain.generate._internal.slonet_provider import SloNetChatProvider
 
             provider = SloNetChatProvider.from_slnc(
                 str(slnc_path),
@@ -534,7 +534,7 @@ class ModelLoader:
         )
 
         try:
-            from domain.inference._internal.slonet_provider import SloNetChatProvider
+            from domain.generate._internal.slonet_provider import SloNetChatProvider
 
             provider = SloNetChatProvider.from_soul(
                 str(soul_path),

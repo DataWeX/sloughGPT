@@ -73,7 +73,7 @@ def main() -> int:
         if not slnc.exists():
             raise SystemExit(f"no model.slnc at {slnc} — pass --slnc explicitly")
 
-    from domain.inference._internal.slonet_provider import SloNetChatProvider
+    from domain.generate._internal.slonet_provider import SloNetChatProvider
 
     t0 = time.perf_counter()
     provider = SloNetChatProvider.from_slnc(str(slnc), model_id=args.model, quantize=True)

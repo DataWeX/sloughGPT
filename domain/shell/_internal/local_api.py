@@ -679,14 +679,14 @@ def _soul_dict(soul: Any) -> dict[str, Any]:
 
 @_route("GET", "/souls")
 def _get_souls(params, query, data):
-    from domain.inference._internal.slo_manager import get_slo_manager
+    from domain.generate._internal.slo_manager import get_slo_manager
 
     return {"souls": [_soul_dict(s) for s in get_slo_manager().list_souls()]}
 
 
 @_route("GET", "/souls/current")
 def _get_souls_current(params, query, data):
-    from domain.inference._internal.slo_manager import get_slo_manager
+    from domain.generate._internal.slo_manager import get_slo_manager
 
     soul = get_slo_manager().get_current_soul()
     return _soul_dict(soul) if soul is not None else {"name": "unknown"}
@@ -697,7 +697,7 @@ def _post_souls_switch(params, query, data):
     name = str((data or {}).get("name") or "").strip()
     if not name:
         raise ValueError("soul name is required")
-    from domain.inference._internal.slo_manager import switch_soul
+    from domain.generate._internal.slo_manager import switch_soul
 
     return switch_soul(name)
 

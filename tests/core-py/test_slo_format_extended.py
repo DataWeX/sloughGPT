@@ -7,7 +7,7 @@ import tempfile
 
 import numpy as np
 
-from domain.inference._internal.slo_format import (
+from domain.generate._internal.slo_format import (
     SOU_MAGIC,
     SOU_VERSION_V3,
     GenerationParams,
@@ -144,7 +144,7 @@ class TestSaveSoul:
             assert "generation" in meta
 
     def test_save_soul_serializes_profile_exactly_once(self, monkeypatch):
-        import domain.inference._internal.slo_format as slo_format_mod
+        import domain.generate._internal.slo_format as slo_format_mod
 
         calls = {"n": 0}
         original = slo_format_mod.SloProfile.to_dict
@@ -646,7 +646,7 @@ class TestUpdateSoulIdentityFields:
         return path
 
     def test_patch_sets_signature_and_recomputes_hash(self, tmp_path):
-        from domain.inference._internal.slo_format import (
+        from domain.generate._internal.slo_format import (
             read_soul_identity,
             update_soul_identity_fields,
         )
@@ -670,7 +670,7 @@ class TestUpdateSoulIdentityFields:
     def test_weight_table_bytes_untouched(self, tmp_path):
         from pathlib import Path
 
-        from domain.inference._internal.slo_format import update_soul_identity_fields
+        from domain.generate._internal.slo_format import update_soul_identity_fields
 
         path = self._legacy_soul(tmp_path)
         raw_before = Path(path).read_bytes()
@@ -687,7 +687,7 @@ class TestUpdateSoulIdentityFields:
     def test_sidecar_mirrors_the_patch(self, tmp_path):
         from pathlib import Path
 
-        from domain.inference._internal.slo_format import (
+        from domain.generate._internal.slo_format import (
             read_soul_identity,
             update_soul_identity_fields,
         )

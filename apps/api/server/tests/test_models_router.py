@@ -1075,7 +1075,7 @@ class TestInferGeneration:
         mock_provider.chat = AsyncMock(return_value="The quick brown fox")
         with patch("domain.models.get_provider", return_value=mock_provider):
             with patch("routers.inference._get_model_status", return_value={"ready": True}):
-                with patch("domain.inference.get_response_cache", return_value=MagicMock()):
+                with patch("domain.generate.get_response_cache", return_value=MagicMock()):
                     resp = client.post("/infer", json={"prompt": "Say hello"})
         assert resp.status_code == 200
         data = _data(resp)

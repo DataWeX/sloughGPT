@@ -8,7 +8,7 @@ legacy ``list[str]`` (grandfathered, bullet format unchanged) or
 
 from __future__ import annotations
 
-from domain.inference._internal.context_contract import (
+from domain.generate._internal.context_contract import (
     ContextPart,
     render_context_block,
 )

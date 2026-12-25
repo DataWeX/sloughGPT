@@ -188,7 +188,7 @@ async def lifespan(app_inst: FastAPI):
         # in __init__ (a trained .soul embeds ~41 MB of Adam optimizer state as
         # JSON — ~2.2 s per file, 11 s observed on the 2026-11-03 cold start).
         try:
-            from domain.inference._internal.slo_manager import warm_soul_index_async
+            from domain.generate._internal.slo_manager import warm_soul_index_async
 
             warm_soul_index_async()
         except Exception as e:
