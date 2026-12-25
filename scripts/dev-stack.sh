@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# dev-stack.sh — canonical dev launcher for SloughGPT API + Web.
+# dev-stack.sh — canonical dev launcher for SloughGPT.
 #
-# Features:
-#   - Colored console output with [api] / [web] prefixes
-#   - Auto-restart on crash with exponential backoff (max 5 retries)
-#   - Clean shutdown on Ctrl+C (SIGTERM to children)
-#   - Web auto-restarts if it dies independently
+# Single entry point through the Rust edge:
+#   Gateway (:8080) → serves the built SPA (dist-vite) + proxies API traffic → Python (:8000)
+#
+# The frontend never talks to the Python core directly; every byte crosses
+# the gateway. The SPA is served as-is from apps/web/dist-vite (build it
+# separately with `npm run build:vite` in apps/web when assets change).
 #
 # Usage:
-#   ./scripts/dev-stack.sh              # both API (:8000) + Web (:5173)
+#   ./scripts/dev-stack.sh              # gateway + API
 #   SLO_API_PORT=9000 ./scripts/dev-stack.sh  # custom API port
-#   MAN_DEV_GATEWAY=1 ./scripts/dev-stack.sh  # also start Rust edge (:8080)
+#   MAN_GATEWAY_PORT=8081 ./scripts/dev-stack.sh  # custom gateway port
 #
-# Replaces: npm run dev:stack (concurrently). This script is the single entrypoint.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,9 +20,8 @@ cd "$ROOT"
 
 # ── Config ─────────────────────────────────────────────────────
 export SLO_API_PORT="${SLO_API_PORT:-8000}"
-WEB_PORT="${WEB_PORT:-5173}"
 MAN_GATEWAY_PORT="${MAN_GATEWAY_PORT:-8080}"
-MAN_DEV_GATEWAY="${MAN_DEV_GATEWAY:-0}"
+MAN_DEV_GATEWAY="${MAN_DEV_GATEWAY:-1}"
 MAX_RETRIES=5
 INITIAL_BACKOFF=2
 
@@ -38,24 +37,21 @@ RESET='\033[0m'
 
 # ── State ──────────────────────────────────────────────────────
 API_PID=""
-WEB_PID=""
 GW_PID=""
+BUILD_PID=""
 STOPPING=0
 API_RESTARTS=0
-WEB_RESTARTS=0
 GW_RESTARTS=0
 
 # ── Cleanup ────────────────────────────────────────────────────
 cleanup() {
   STOPPING=1
-  # Kill children in reverse order
-  for pid in "$GW_PID" "$WEB_PID" "$API_PID"; do
+  for pid in "$GW_PID" "$API_PID" "$BUILD_PID"; do
     if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
       kill -TERM "$pid" 2>/dev/null || true
     fi
   done
-  # Wait for them to exit (max 5s each)
-  for pid in "$GW_PID" "$WEB_PID" "$API_PID"; do
+  for pid in "$GW_PID" "$API_PID" "$BUILD_PID"; do
     if [[ -n "$pid" ]]; then
       for _ in $(seq 1 10); do
         kill -0 "$pid" 2>/dev/null || break
@@ -72,7 +68,6 @@ trap cleanup EXIT INT TERM
 
 # ── Helpers ────────────────────────────────────────────────────
 log_api()  { echo -e "${CYAN}[api]${RESET}  $*"; }
-log_web()  { echo -e "${MAGENTA}[web]${RESET}  $*"; }
 log_gw()   { echo -e "${GREEN}[gw]${RESET}   $*"; }
 log_ok()   { echo -e "  ${GREEN}✓${RESET} $*"; }
 log_warn() { echo -e "  ${YELLOW}⚠${RESET} $*"; }
@@ -89,23 +84,27 @@ wait_for_health() {
   return 1
 }
 
-# Pipe a subprocess's stdout/stderr through a prefix function.
-# Usage: prefix_output "api" "$PID" < <(cmd)
-prefix_output() {
-  local label=$1
-  while IFS= read -r line; do
-    case "$label" in
-      api) echo -e "${CYAN}[api]${RESET}  ${DIM}${line}${RESET}" ;;
-      web) echo -e "${MAGENTA}[web]${RESET}  ${DIM}${line}${RESET}" ;;
-    esac
+# ── Live-build the SPA (rebuilds when sources change) ──────────
+build_site() {
+  log_build "Compiling SPA live (apps/web/dist-vite)..."
+  (cd "$ROOT/apps/web" && exec npx vite build --watch 2>&1) &
+  BUILD_PID=$!
+  # Wait for the first build to emit index.html before serving.
+  for _ in $(seq 1 60); do
+    [[ $STOPPING -eq 1 ]] && return 1
+    if [[ -f "$ROOT/apps/web/dist-vite/index.html" ]]; then
+      log_ok "SPA live-compiled at apps/web/dist-vite"
+      return 0
+    fi
+    sleep 1
   done
+  log_err "SPA live-compile did not produce index.html"
+  return 1
 }
 
 # ── Start API ──────────────────────────────────────────────────
 start_api() {
   log_api "Starting (port $SLO_API_PORT)..."
-  # One interpreter resolver (conda env first) — see scripts/python.
-  # Module form so the repo root lands on sys.path (``domain`` imports).
   local py="$ROOT/scripts/python"
   "$py" -m apps.api.server.main 2>&1 &
   API_PID=$!
@@ -115,7 +114,6 @@ start_api() {
     return 0
   fi
 
-  # Health check failed — did the process die?
   if ! kill -0 "$API_PID" 2>/dev/null; then
     wait "$API_PID" 2>/dev/null
     local code=$?
@@ -129,29 +127,14 @@ start_api() {
   return 1
 }
 
-# ── Start Web ──────────────────────────────────────────────────
-start_web() {
-  log_api "Starting web (port $WEB_PORT)..."
-  (cd "$ROOT/apps/web" && exec npm run dev 2>&1) &
-  WEB_PID=$!
-  # Give the Vite dev server a moment to bind
-  sleep 3
-  if kill -0 "$WEB_PID" 2>/dev/null; then
-    log_ok "Web dev server on :$WEB_PORT"
-    return 0
-  fi
-  log_err "Web process failed to start"
-  return 1
-}
-
-# ── Start Gateway (opt-in: MAN_DEV_GATEWAY=1) ─────────────────
+# ── Start Gateway (always on) ──────────────────────────────────
 start_gateway() {
   local bin="$ROOT/apps/gateway/target/release/slough-gateway"
   if [[ ! -x "$bin" ]]; then
-    log_warn "Gateway binary missing at $bin — run: cargo build --release --locked -p slough-gateway"
+    log_err "Gateway binary missing at $bin — run: cargo build --release --locked -p slough-gateway"
     return 1
   fi
-  log_gw "Starting (port $MAN_GATEWAY_PORT)..."
+  log_gw "Starting edge (port $MAN_GATEWAY_PORT → API :$SLO_API_PORT)..."
   MAN_GATEWAY_PORT="$MAN_GATEWAY_PORT" \
   MAN_CORE_URL="http://127.0.0.1:${SLO_API_PORT}" \
   "$bin" 2>&1 &
@@ -177,13 +160,13 @@ start_gateway() {
 # ══════════════════════════════════════════════════════════════
 echo ""
 echo -e "${BOLD}SloughGPT Dev Stack${RESET}"
-echo -e "${DIM}API: http://localhost:$SLO_API_PORT  |  Web: http://localhost:$WEB_PORT${RESET}"
-if [[ "$MAN_DEV_GATEWAY" == "1" ]]; then
-  echo -e "${DIM}Gateway: http://localhost:$MAN_GATEWAY_PORT${RESET}"
-fi
+echo -e "${DIM}Edge (gateway): http://localhost:$MAN_GATEWAY_PORT  →  API :$SLO_API_PORT${RESET}"
 echo ""
 
-# ── Phase 1: Start API (with retry) ──
+# ── Phase 1: Live-build the SPA ──
+build_site || exit 1
+
+# ── Phase 2: Start API (with retry) ──
 attempt=0
 backoff=$INITIAL_BACKOFF
 while [[ $attempt -lt $MAX_RETRIES ]]; do
@@ -199,22 +182,14 @@ while [[ $attempt -lt $MAX_RETRIES ]]; do
   backoff=$((backoff * 2))
 done
 
-# ── Phase 2: Start Web ──
-start_web || true
-
-# ── Phase 3: Optional gateway edge ──
-if [[ "$MAN_DEV_GATEWAY" == "1" ]]; then
-  start_gateway || true
-fi
+# ── Phase 2: Start Gateway edge ──
+start_gateway || exit 1
 
 echo ""
 echo -e "${BOLD}All services ready!${RESET}"
-echo -e "  ${DIM}API:${RESET}  http://localhost:$SLO_API_PORT"
-echo -e "  ${DIM}Docs:${RESET} http://localhost:$SLO_API_PORT/docs"
-echo -e "  ${DIM}Web:${RESET}  http://localhost:$WEB_PORT"
-if [[ -n "$GW_PID" ]] && kill -0 "$GW_PID" 2>/dev/null; then
-  echo -e "  ${DIM}Edge:${RESET}  http://localhost:$MAN_GATEWAY_PORT"
-fi
+echo -e "  ${DIM}Edge:${RESET}   http://localhost:$MAN_GATEWAY_PORT   (SPA + API proxy)"
+echo -e "  ${DIM}API:${RESET}    http://localhost:$SLO_API_PORT       (Python core, behind edge)"
+echo -e "  ${DIM}Docs:${RESET}   http://localhost:$MAN_GATEWAY_PORT/docs"
 echo -e "  ${DIM}Press Ctrl+C to stop${RESET}"
 echo ""
 
@@ -229,7 +204,7 @@ while [[ $STOPPING -eq 0 ]]; do
     [[ $STOPPING -eq 1 ]] && break
     API_RESTARTS=$((API_RESTARTS + 1))
     if [[ $API_RESTARTS -ge $MAX_RETRIES ]]; then
-      log_err "API crashed too many times ($API_RESTARTS). Stopping web and exiting."
+      log_err "API crashed too many times ($API_RESTARTS). Stopping gateway and exiting."
       STOPPING=1
       break
     fi
@@ -239,7 +214,7 @@ while [[ $STOPPING -eq 0 ]]; do
     while [[ $attempt -lt $MAX_RETRIES ]]; do
       start_api && {
         log_ok "API recovered"
-        API_RESTARTS=0  # reset counter on success
+        API_RESTARTS=0
         break
       }
       attempt=$((attempt + 1))
@@ -249,37 +224,20 @@ while [[ $STOPPING -eq 0 ]]; do
     done
   fi
 
-  # Check Web
-  if [[ -n "$WEB_PID" ]] && ! kill -0 "$WEB_PID" 2>/dev/null; then
-    wait "$WEB_PID" 2>/dev/null
-    local_code=$?
-    [[ $STOPPING -eq 1 ]] && break
-    WEB_RESTARTS=$((WEB_RESTARTS + 1))
-    if [[ $WEB_RESTARTS -ge $MAX_RETRIES ]]; then
-      log_err "Web crashed too many times ($WEB_RESTARTS). Stopping API and exiting."
-      STOPPING=1
-      break
-    fi
-    log_warn "Web exited (code $local_code). Restarting... ($WEB_RESTARTS/$MAX_RETRIES)"
-    start_web || true
-    [[ $? -eq 0 ]] && WEB_RESTARTS=0
-  fi
-
-  # Check Gateway (only if we started it)
+  # Check Gateway
   if [[ -n "$GW_PID" ]] && ! kill -0 "$GW_PID" 2>/dev/null; then
     wait "$GW_PID" 2>/dev/null
     local_code=$?
     [[ $STOPPING -eq 1 ]] && break
     GW_RESTARTS=$((GW_RESTARTS + 1))
     if [[ $GW_RESTARTS -ge $MAX_RETRIES ]]; then
-      log_err "Gateway crashed too many times ($GW_RESTARTS). Continuing with API+Web."
-      GW_PID=""
+      log_err "Gateway crashed too many times ($GW_RESTARTS). Exiting."
+      STOPPING=1
+      break
+    fi
+    log_warn "Gateway exited (code $local_code). Restarting... ($GW_RESTARTS/$MAX_RETRIES)"
+    if start_gateway; then
       GW_RESTARTS=0
-    else
-      log_warn "Gateway exited (code $local_code). Restarting... ($GW_RESTARTS/$MAX_RETRIES)"
-      if start_gateway; then
-        GW_RESTARTS=0
-      fi
     fi
   fi
 done
