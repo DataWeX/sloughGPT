@@ -248,7 +248,12 @@ export const ChatScreen = memo(function ChatScreen({
         )}
 
         {messages.length === 0 && !isOffline && !sessionLoading && (
-          <div className={cn('transition-all duration-300', emptyFading && 'opacity-0 scale-95')}>
+          <div
+            className={cn(
+              'transition-[opacity,transform] duration-300 motion-reduce:transition-none',
+              emptyFading && 'opacity-0 scale-95',
+            )}
+          >
             <EmptyState
               hasModel={hasModel}
               suggestions={suggestions}

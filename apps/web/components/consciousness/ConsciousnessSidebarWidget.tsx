@@ -54,7 +54,7 @@ export function ConsciousnessSidebarWidget() {
         <span className="relative flex h-2 w-2 shrink-0">
           <span
             className={cn(
-              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-75',
+              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:animate-none',
               enabled ? 'bg-success' : 'bg-input',
             )}
           />

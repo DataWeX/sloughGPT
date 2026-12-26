@@ -82,7 +82,7 @@ function ConfettiBurst({ active }: { active: boolean }) {
       {particles.map((p, i) => (
         <span
           key={i}
-          className="absolute text-xs animate-ping"
+          className="absolute text-xs animate-ping motion-reduce:animate-none"
           style={{
             left: `calc(50% + ${p.x}px)`,
             top: `calc(50% + ${p.y}px)`,

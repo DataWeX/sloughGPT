@@ -431,7 +431,7 @@ export function StartupOverlay() {
   // pointer-events-auto (Retry / Show timing); the ready path still fades it
   // away so it never lingers over a booted app.
   const overlayClassName = cn(
-    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-background/60 backdrop-blur-sm transition-opacity duration-500 pointer-events-none',
+    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-background/60 backdrop-blur-sm transition-opacity duration-500 motion-reduce:transition-none pointer-events-none',
     fadeOut ? 'opacity-0' : 'opacity-100',
   )
 

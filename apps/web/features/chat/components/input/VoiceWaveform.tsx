@@ -69,7 +69,7 @@ export function VoiceWaveform({
           key={i}
           className={cn(
             color,
-            'rounded-full transition-all duration-100 ease-out',
+            'rounded-full transition-[height,opacity] duration-100 ease-out motion-reduce:transition-none',
             glowColor && `shadow-sm ${glowColor}`,
           )}
           style={{
@@ -210,12 +210,12 @@ export function VoiceOrb({
         <>
           <span
             aria-hidden="true"
-            className="absolute inset-0 rounded-full border-2 border-success/25 animate-ping"
+            className="absolute inset-0 rounded-full border-2 border-success/25 animate-ping motion-reduce:animate-none"
             style={{ animationDuration: '1.5s' }}
           />
           <span
             aria-hidden="true"
-            className="absolute inset-0 rounded-full border border-success/15 animate-ping"
+            className="absolute inset-0 rounded-full border border-success/15 animate-ping motion-reduce:animate-none"
             style={{ animationDuration: '2s', animationDelay: '0.3s' }}
           />
         </>
@@ -224,7 +224,7 @@ export function VoiceOrb({
       {isProcessing && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-full border-2 border-warning/30 animate-spin"
+          className="absolute inset-0 rounded-full border-2 border-warning/30 animate-spin motion-reduce:animate-none"
           style={{ animationDuration: '3s' }}
         />
       )}
