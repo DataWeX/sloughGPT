@@ -1,6 +1,16 @@
 'use client'
 
-import { Card, CardContent, Badge, Button, StatCard, KpiGrid, IconDownload } from '@sloughgpt/strui'
+import {
+  Card,
+  CardContent,
+  Badge,
+  Button,
+  StatCard,
+  KpiGrid,
+  IconDownload,
+  Progress,
+  StatusDot,
+} from '@sloughgpt/strui'
 import type { TrainingJob } from '@/lib/training-controller'
 import type { JobBadge } from '@/hooks/useTrainingJob'
 
@@ -31,12 +41,7 @@ export function JobStatusCard({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Badge variant={badge?.variant ?? 'outline'}>{badge?.label}</Badge>
-            {job.status === 'running' && (
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-            )}
+            {job.status === 'running' && <StatusDot tone="primary" pulse />}
           </div>
           <div className="flex flex-wrap items-center gap-1">
             {RESUMABLE_STATUSES.has(job.status) && (
@@ -83,12 +88,7 @@ export function JobStatusCard({
         {/* Progress bar for running jobs */}
         {job.status === 'running' && (
           <div className="mb-3">
-            <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-              <div
-                className="h-full bg-primary transition-all duration-500 rounded-full"
-                style={{ width: `${Math.min(job.progress, 100)}%` }}
-              />
-            </div>
+            <Progress value={Math.min(job.progress, 100)} />
             <div className="flex items-center justify-between mt-1">
               <p className="text-xs text-muted-foreground">{job.progress}%</p>
               {job.progress > 0 &&

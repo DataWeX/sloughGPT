@@ -3,7 +3,7 @@
 import Link from '@/vite/next-compat/link'
 import { useRouter } from '@/vite/next-compat/navigation'
 import { memo, useEffect, useRef, useState } from 'react'
-import { cn } from '@sloughgpt/strui'
+import { cn, StatusDot } from '@sloughgpt/strui'
 import { useTrainingSession } from '@/hooks/useTrainingSession'
 import { notify, useBannerStore } from '@/lib/notify'
 
@@ -62,17 +62,7 @@ export const TrainingIndicator = memo(function TrainingIndicator() {
       )}
       title="View training status"
     >
-      <div className="relative flex h-1.5 w-1.5 shrink-0">
-        {trainingRunning && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex h-1.5 w-1.5 rounded-full',
-            phase === 'complete' ? 'bg-success' : 'bg-primary',
-          )}
-        />
-      </div>
+      <StatusDot tone={phase === 'complete' ? 'success' : 'primary'} pulse={trainingRunning} />
       <div className="min-w-0 flex-1" role="status" aria-live="polite">
         <div className="truncate text-xs font-normal">
           {phase === 'complete'
