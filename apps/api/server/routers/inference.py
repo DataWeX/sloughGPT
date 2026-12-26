@@ -41,7 +41,8 @@ from domain.agents import (
     get_tool_registry,
 )
 from domain.cognition import get_rag_service
-from domain.feedback import SAFE_BAND, get_response_tracker
+from domain.feedback import get_response_tracker
+from domain.generate._internal.meta_weights import _apply_meta_weights
 from domain.infrastructure import AppError
 from domain.infrastructure.cancel_manager import OpType, get_cancel_manager
 from domain.infrastructure.conversation_log import capture
@@ -566,188 +567,18 @@ def _extract_user_message(messages: list[Message]) -> str | None:
     return None
 
 
-_META_WEIGHT_CACHE: dict[str, tuple[float, dict]] = {}
-_META_WEIGHT_CACHE_TTL = 5.0  # seconds
-_META_WEIGHT_CACHE_LOCK = threading.Lock()
-
-# SCHEMA bounds only — what the wire accepts (GenerateRequest Field
-# constraints: :temperature ge=0 le=2, :top_p ge=0 le=1, :top_k ge=0 le=500,
-# :repetition_penalty ge=0.5 le=2). Nudged values are clamped here so a
-# feedback-derived adjustment can never push a defaulted param outside the
-# schema the request itself is validated against (drift-gated by
-# tests/test_meta_weights_clamp.py).
-#
-# This is NOT the generation-safety bound (card 20261101_182428): schema
-# validity and generation safety are different facts written twice at one
-# seam. rep 0.5 is schema-valid and actively REWARDS repetition — safety
-# lives in ONE place, ``domain.feedback.SAFE_BAND``, applied to every
-# feedback-moved value in the merge loop below (cache hit or not).
-_SCHEMA_BOUNDS: dict[str, tuple[float, float]] = {
-    "temperature": (0.0, 2.0),
-    "top_p": (0.0, 1.0),
-    "top_k": (0.0, 500.0),
-    "repetition_penalty": (0.5, 2.0),
-}
-
-
-# Feedback must steer *context*, not sampling. `domain/context` owns that:
-# TraitWeightsConfig is clamped to [0,1] by construction and its managers
-# render prompt text, which is readable and reversible per request. This
-# sampler-side nudge duplicates that responsibility one layer down, where an
-# unbounded integrator turned 473 thumbs-up into `repetition_penalty 0.8` —
-# a value that REWARDS already-emitted tokens, so a finished answer replayed
-# until `max_tokens` (card 20261102_001621). Off by default; set
-# SLO_META_WEIGHT_NUDGE=1 to restore the old behaviour while the context path
-# is measured.
-_META_WEIGHT_NUDGE_ENV = "SLO_META_WEIGHT_NUDGE"
-_META_WEIGHT_NUDGE_DEFAULT = "0"
-_TRUTHY = frozenset({"1", "true", "yes", "on"})
-
-
-def _meta_weight_nudge_enabled() -> bool:
-    """Whether feedback may still move sampling parameters."""
-    return (
-        os.environ.get(_META_WEIGHT_NUDGE_ENV, _META_WEIGHT_NUDGE_DEFAULT).strip().lower()
-        in _TRUTHY
+# Meta-weight nudge (feedback-driven sampling adjustments) lives in
+# ``domain.generate._internal.meta_weights`` — the single declaration shared
+# by the generate engine and the inference router. ``_apply_meta_weights`` is
+# imported above and applied at the ``generate`` / ``generate_stream`` /
+# ``ws_generate`` call sites below, which pass ``_meta_weight_on_cache_clear``
+# so cache-overflow events still hit the audit log.
+def _meta_weight_on_cache_clear(n: int) -> None:
+    safe_audit_log(
+        "inference.meta_weight_cache_clear",
+        resource="meta_weight_cache",
+        detail=f"entries_cleared={n}",
     )
-
-
-def _apply_meta_weights(
-    temperature: float,
-    top_p: float,
-    top_k: int,
-    repetition_penalty: float,
-    user_message: str,
-    user_id: str = "default",
-    explicit: Collection[str] = (),
-) -> dict:
-    """Apply feedback-driven meta-weight adjustments to generation parameters.
-
-    Looks up similar past messages in the feedback database and derives a
-    *nudge* -- the distance from the neutral baseline -- for temperature,
-    top_p, top_k and repetition_penalty. Nudges are cached for 5 seconds to
-    avoid repeated similarity searches.
-
-    `explicit` names the parameters the caller actually sent (pydantic request
-    models pass `model_fields_set`). Those pass through verbatim: a
-    server-side heuristic may only move parameters the caller left at their
-    default, because an explicitly-set value is user intent and outranks a
-    derived one.
-
-    Returns a dict of parameters to pass to the provider. Non-explicit
-    params that feedback moved are clamped into ``domain.feedback.SAFE_BAND``
-    (the one generation-safe bounds authority, card 20261101_182428) before
-    the schema clamp — so a cache-hit or unbanded nudge can never restore
-    the repetition-loop hazard the band exists to prevent.
-
-    Disabled by default: ``SLO_META_WEIGHT_NUDGE=0`` returns the caller's
-    parameters untouched. Feedback steering belongs to the context stack
-    (``domain/context`` trait weights -> ``ContextCore`` -> prompt), where the
-    space is bounded [0,1] and the effect is readable text rather than a
-    sampler corner every request inherits. Set the env var to ``1`` to restore
-    the sampler-side nudge for A/B measurement.
-    """
-    import time
-
-    requested = {
-        "temperature": temperature,
-        "top_p": top_p,
-        "top_k": top_k,
-        "repetition_penalty": repetition_penalty,
-    }
-
-    if not _meta_weight_nudge_enabled():
-        return dict(requested)
-    cache_key = f"{user_id}:{hash(user_message)}"
-    now = time.monotonic()
-
-    # The cache holds the NUDGE, never the merged result. The nudge depends
-    # only on the message and user, while the merge depends on which fields
-    # THIS request set explicitly -- caching merged output would leak one
-    # request's explicit set into another's.
-    nudge: dict[str, float] | None = None
-    with _META_WEIGHT_CACHE_LOCK:
-        cached = _META_WEIGHT_CACHE.get(cache_key)
-        if cached is not None and now - cached[0] < _META_WEIGHT_CACHE_TTL:
-            nudge = cached[1]
-
-    if nudge is None:
-        try:
-            from domain.feedback import get_meta_weight_manager
-
-            manager = get_meta_weight_manager()
-            adj = manager.get_adjustment(
-                user_message=user_message,
-                k=5,
-                user_id=user_id,
-            )
-            neutral = manager.neutral_weights
-            nudge = {
-                "temperature": adj.temperature - neutral.temperature,
-                "top_p": adj.top_p - neutral.top_p,
-                "top_k": adj.top_k - neutral.top_k,
-                "repetition_penalty": adj.repetition_penalty - neutral.repetition_penalty,
-            }
-            if adj.temperature > 1.2 or adj.top_k < 10:
-                logger.warning(
-                    "Meta-weight adjustment produced extreme values: temp=%.2f top_k=%d user=%s",
-                    adj.temperature,
-                    adj.top_k,
-                    user_id,
-                    extra={
-                        "tag": "INF",
-                        "context": {
-                            "temperature": adj.temperature,
-                            "top_k": adj.top_k,
-                            "user_id": user_id,
-                        },
-                    },
-                )
-            with _META_WEIGHT_CACHE_LOCK:
-                _META_WEIGHT_CACHE[cache_key] = (now, nudge)
-                if len(_META_WEIGHT_CACHE) > 1000:
-                    logger.info(
-                        "Meta-weight cache overflow, clearing %d entries",
-                        len(_META_WEIGHT_CACHE),
-                    )
-                    safe_audit_log(
-                        "inference.meta_weight_cache_clear",
-                        resource="meta_weight_cache",
-                        detail=f"entries_cleared={len(_META_WEIGHT_CACHE)}",
-                    )
-                    _META_WEIGHT_CACHE.clear()
-        except Exception as e:
-            logger.debug("Meta-weight adjustment failed: %s", e)
-            nudge = {}  # no signal -- the request's own values stand
-
-    merged: dict[str, float] = {}
-    for param, value in requested.items():
-        if param in explicit:
-            # Explicit user intent: pydantic already validated it against the
-            # request schema — pass through verbatim.
-            merged[param] = value
-            continue
-        n = nudge.get(param, 0)
-        nudged = value + n
-        if n:
-            # Generation safety at the USE seam (card 20261101_182428): the
-            # band must hold for every path a nudge can arrive on — a cache
-            # hit, a mock, an unbanded producer — not just inside
-            # get_adjustment(). Two rules:
-            #   base inside the band  -> the merged value is clamped into it;
-            #   base outside the band -> the caller (scope/global config)
-            #     chose a value feedback may not touch: feedback ABSTAINS
-            #     rather than dragging a user-configured value around.
-            # n == 0 (no feedback signal) never bands: a silent feedback
-            # layer must not clamp user configuration at all.
-            lo_b, hi_b = SAFE_BAND[param]
-            nudged = min(max(nudged, lo_b), hi_b) if lo_b <= value <= hi_b else value
-        lo, hi = _SCHEMA_BOUNDS[param]
-        nudged = min(max(nudged, lo), hi)
-        if param == "top_k":
-            nudged = int(round(nudged))
-        merged[param] = nudged
-    return merged
 
 
 def _enrich_knowledge(user_msg: str, auto_search: bool = True, max_facts: int = 5) -> dict:
@@ -1394,6 +1225,7 @@ class InferenceRouter:
                 repetition_penalty=req.repetition_penalty,
                 user_message=req.prompt,
                 explicit=req.model_fields_set,
+                on_cache_clear=_meta_weight_on_cache_clear,
             )
 
             import state as _gen_state
@@ -1552,6 +1384,7 @@ class InferenceRouter:
                 repetition_penalty=req.repetition_penalty,
                 user_message=req.prompt,
                 explicit=req.model_fields_set,
+                on_cache_clear=_meta_weight_on_cache_clear,
             )
 
             _coalescer = get_coalescer()
@@ -1878,6 +1711,7 @@ class InferenceRouter:
                 repetition_penalty=repetition_penalty,
                 user_message=prompt,
                 explicit=_ws_explicit,
+                on_cache_clear=_meta_weight_on_cache_clear,
             )
 
             collected: list[str] = []

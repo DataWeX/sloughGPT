@@ -29,17 +29,16 @@ import asyncio
 import copy
 import datetime
 import logging
-import os
 import re
 import threading
 import time
-from collections.abc import AsyncIterator, Callable, Collection
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Protocol, runtime_checkable
 
-from domain.feedback import SAFE_BAND
 from domain.infrastructure._internal.errors import AppError, ErrorCode
 
+from ._internal.meta_weights import _apply_meta_weights
 from ._internal.turn_callbacks import TurnCallbacks
 
 logger = logging.getLogger("slo.inference.engine")
@@ -316,131 +315,10 @@ def _append_volatile_context(messages: list[dict[str, Any]], block: str) -> list
     return messages
 
 
-# Meta-weight nudge (feedback-driven sampling adjustments). Disabled by
-# default; gated on SLO_META_WEIGHT_NUDGE.
-_META_WEIGHT_NUDGE_ENV = "SLO_META_WEIGHT_NUDGE"
-_META_WEIGHT_NUDGE_DEFAULT = "0"
-_TRUTHY = frozenset({"1", "true", "yes", "on"})
-
-
-def _meta_weight_nudge_enabled() -> bool:
-    """Whether feedback may still move sampling parameters."""
-    return (
-        os.environ.get(_META_WEIGHT_NUDGE_ENV, _META_WEIGHT_NUDGE_DEFAULT).strip().lower()
-        in _TRUTHY
-    )
-
-
-_META_WEIGHT_CACHE: dict[str, tuple[float, dict]] = {}
-_META_WEIGHT_CACHE_TTL = 5.0
-_META_WEIGHT_CACHE_LOCK = threading.Lock()
-
-# SCHEMA bounds only — what the wire accepts. Nudged values are clamped here
-# so a feedback-derived adjustment can never push a defaulted param outside
-# the schema the request itself is validated against.
-_SCHEMA_BOUNDS: dict[str, tuple[float, float]] = {
-    "temperature": (0.0, 2.0),
-    "top_p": (0.0, 1.0),
-    "top_k": (0.0, 500.0),
-    "repetition_penalty": (0.5, 2.0),
-}
-
-
-def _apply_meta_weights(
-    temperature: float,
-    top_p: float,
-    top_k: int,
-    repetition_penalty: float,
-    user_message: str,
-    user_id: str = "default",
-    explicit: Collection[str] = (),
-) -> dict:
-    """Apply feedback-driven meta-weight adjustments to generation parameters.
-
-    Returns a dict of parameters to pass to the provider. Non-explicit
-    params that feedback moved are clamped into ``domain.feedback.SAFE_BAND``
-    before the schema clamp.
-    """
-    import time
-
-    requested = {
-        "temperature": temperature,
-        "top_p": top_p,
-        "top_k": top_k,
-        "repetition_penalty": repetition_penalty,
-    }
-
-    if not _meta_weight_nudge_enabled():
-        return dict(requested)
-    cache_key = f"{user_id}:{hash(user_message)}"
-    now = time.monotonic()
-
-    nudge: dict[str, float] | None = None
-    with _META_WEIGHT_CACHE_LOCK:
-        cached = _META_WEIGHT_CACHE.get(cache_key)
-        if cached is not None and now - cached[0] < _META_WEIGHT_CACHE_TTL:
-            nudge = cached[1]
-
-    if nudge is None:
-        try:
-            from domain.feedback import get_meta_weight_manager
-
-            manager = get_meta_weight_manager()
-            adj = manager.get_adjustment(
-                user_message=user_message,
-                k=5,
-                user_id=user_id,
-            )
-            neutral = manager.neutral_weights
-            nudge = {
-                "temperature": adj.temperature - neutral.temperature,
-                "top_p": adj.top_p - neutral.top_p,
-                "top_k": adj.top_k - neutral.top_k,
-                "repetition_penalty": adj.repetition_penalty - neutral.repetition_penalty,
-            }
-            if adj.temperature > 1.2 or adj.top_k < 10:
-                logger.warning(
-                    "Meta-weight adjustment produced extreme values: temp=%.2f top_k=%d user=%s",
-                    adj.temperature,
-                    adj.top_k,
-                    user_id,
-                    extra={
-                        "tag": "INF",
-                        "context": {
-                            "temperature": adj.temperature,
-                            "top_k": adj.top_k,
-                            "user_id": user_id,
-                        },
-                    },
-                )
-            with _META_WEIGHT_CACHE_LOCK:
-                _META_WEIGHT_CACHE[cache_key] = (now, nudge)
-                if len(_META_WEIGHT_CACHE) > 1000:
-                    logger.info(
-                        "Meta-weight cache overflow, clearing %d entries",
-                        len(_META_WEIGHT_CACHE),
-                    )
-                    _META_WEIGHT_CACHE.clear()
-        except Exception as e:
-            logger.debug("Meta-weight adjustment failed: %s", e)
-            nudge = {}
-
-    merged: dict[str, float] = {}
-    for param, value in requested.items():
-        if param in explicit:
-            merged[param] = value
-            continue
-        n = nudge.get(param, 0)
-        nudged = value + n
-        if n:
-            lo_b, hi_b = SAFE_BAND[param]
-            nudged = min(max(nudged, lo_b), hi_b) if lo_b <= value <= hi_b else value
-        lo, hi = _SCHEMA_BOUNDS[param]
-        nudged = min(max(nudged, lo), hi)
-        if param == "top_k":
-            nudged = int(round(nudged))
-        merged[param] = nudged
-    return merged
+# Meta-weight nudge (feedback-driven sampling adjustments) lives in
+# ``domain.generate._internal.meta_weights`` — the single declaration shared
+# by the generate engine and the inference router. ``_apply_meta_weights`` is
+# imported above and applied to ``gen_params`` below.
 
 
 def _enrich_knowledge(user_msg: str, auto_search: bool = True, max_facts: int = 5) -> dict:
