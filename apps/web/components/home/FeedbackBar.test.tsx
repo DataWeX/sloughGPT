@@ -111,6 +111,9 @@ describe('FeedbackBar', () => {
       <FeedbackBar loading={false} feedbackStats={makeStats({ ratio: 0.8 })} />,
     )
     expect(container.textContent).toContain('80%')
+    expect(container.querySelector('[data-testid="progress"]')?.getAttribute('data-value')).toBe(
+      '80',
+    )
   })
 
   it('shows warning ratio when < 50%', () => {
@@ -118,6 +121,9 @@ describe('FeedbackBar', () => {
       <FeedbackBar loading={false} feedbackStats={makeStats({ ratio: 0.3 })} />,
     )
     expect(container.textContent).toContain('30%')
+    expect(container.querySelector('[data-testid="progress"]')?.getAttribute('data-value')).toBe(
+      '30',
+    )
   })
 
   it('links to training page', () => {

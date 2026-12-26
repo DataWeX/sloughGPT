@@ -55,6 +55,7 @@ vi.mock('@sloughgpt/strui', () => {
     TooltipTrigger: ({ children }: any) => <>{children}</>,
     TooltipContent: ({ children }: any) => <>{children}</>,
     Progress: ({ value }: any) => <div data-testid="progress" data-value={value} />,
+    StatusDot: () => <span data-testid="status-dot" />,
     Avatar: ({ children }: any) => <div>{children}</div>,
     AvatarFallback: ({ children }: any) => <div>{children}</div>,
     ScrollArea: ({ children }: any) => <div>{children}</div>,
@@ -104,6 +105,9 @@ describe('TrainingStatus', () => {
       )
       expect(container.textContent).toMatch(/Starting up/)
       expect(container.textContent).toContain('Loading weights...')
+      expect(container.querySelector('[data-testid="progress"]')?.getAttribute('data-value')).toBe(
+        '5',
+      )
     })
 
     it('shows offline card when phase is unknown', () => {
@@ -128,6 +132,7 @@ describe('TrainingStatus', () => {
       )
       expect(container.textContent).toMatch(/Training: my-run/)
       expect(container.textContent).toContain('Epoch 3/10')
+      expect(container.querySelector('[data-testid="status-dot"]')).not.toBeNull()
     })
 
     it('links to training page', () => {
@@ -165,6 +170,10 @@ describe('TrainingStatus', () => {
       )
       expect(container.textContent).toContain('Model loading')
       expect(container.textContent).toContain('Loading...')
+      expect(container.querySelector('[data-testid="progress"]')?.getAttribute('data-value')).toBe(
+        '3',
+      )
+      expect(container.querySelector('[data-testid="status-dot"]')).not.toBeNull()
     })
   })
 

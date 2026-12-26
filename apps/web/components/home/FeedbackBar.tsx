@@ -1,7 +1,7 @@
 'use client'
 
 import Link from '@/vite/next-compat/link'
-import { Card, CardContent, cn } from '@sloughgpt/strui'
+import { Card, CardContent, cn, Progress } from '@sloughgpt/strui'
 import { IconThumbUp, IconThumbDown } from '@sloughgpt/strui'
 import type { FeedbackStats } from '@/lib/feedback-controller'
 
@@ -53,15 +53,12 @@ export function FeedbackBar({ loading, feedbackStats }: FeedbackBarProps) {
             </span>
           </div>
           <div className="flex items-center gap-2 flex-1 min-w-[140px]">
-            <div className="flex-1 h-1.5 rounded-full bg-muted/40 overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all duration-500',
-                  ratio >= 0.7 ? 'bg-success' : ratio >= 0.4 ? 'bg-warning' : 'bg-destructive',
-                )}
-                style={{ width: `${positivePercent}%` }}
-              />
-            </div>
+            <Progress
+              value={positivePercent}
+              variant={ratio >= 0.7 ? 'success' : ratio >= 0.4 ? 'warning' : 'error'}
+              size="sm"
+              className="flex-1"
+            />
             <span
               className={cn(
                 'text-xs font-normal tabular-nums shrink-0',

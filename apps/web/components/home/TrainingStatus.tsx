@@ -1,7 +1,7 @@
 'use client'
 
 import Link from '@/vite/next-compat/link'
-import { Card, CardContent, CardHeader, CardTitle } from '@sloughgpt/strui'
+import { Card, CardContent, CardHeader, CardTitle, Progress, StatusDot } from '@sloughgpt/strui'
 import { useLocale } from '@/hooks/useLocale'
 import { PUBLIC_API_URL } from '@/lib/config'
 
@@ -32,12 +32,12 @@ export function TrainingStatus({
             </CardHeader>
             <CardContent className="text-sm space-y-2">
               <p>{modelReadiness.message}</p>
-              <div className="h-1.5 w-full rounded-full bg-muted/60 overflow-hidden">
-                <div
-                  className="h-full bg-warning rounded-full transition-all duration-500"
-                  style={{ width: `${(modelReadiness.step / modelReadiness.total) * 100}%` }}
-                />
-              </div>
+              <Progress
+                value={modelReadiness.step}
+                max={modelReadiness.total || 1}
+                variant="warning"
+                size="sm"
+              />
               <p className="text-xs text-muted-foreground/60">
                 First startup may take 90 seconds while AI components load.
               </p>
@@ -60,10 +60,7 @@ export function TrainingStatus({
           <Card className="border-primary/30 bg-primary/5 cursor-pointer hover:border-primary/50 transition-colors">
             <CardContent className="py-3">
               <div className="flex items-center gap-3">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-                </span>
+                <StatusDot tone="primary" pulse />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold truncate">Training: {runningTraining.name}</p>
                   <p className="text-xs text-muted-foreground truncate">
@@ -84,20 +81,18 @@ export function TrainingStatus({
           <Card className="border-warning/30 bg-warning/5">
             <CardContent className="py-3">
               <div className="flex items-center gap-3">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning/60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
-                </span>
+                <StatusDot tone="warning" pulse />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">Model loading</p>
                   <p className="text-xs text-muted-foreground">{modelReadiness.message}</p>
                 </div>
-                <div className="h-1.5 w-16 rounded-full bg-muted/60 overflow-hidden shrink-0">
-                  <div
-                    className="h-full bg-warning rounded-full transition-all duration-500"
-                    style={{ width: `${(modelReadiness.step / modelReadiness.total) * 100}%` }}
-                  />
-                </div>
+                <Progress
+                  value={modelReadiness.step}
+                  max={modelReadiness.total || 1}
+                  variant="warning"
+                  size="sm"
+                  className="w-16 shrink-0"
+                />
               </div>
             </CardContent>
           </Card>
