@@ -376,7 +376,7 @@ class TestNumpyBEGeneration:
 
 
 class TestFactory:
-    """Test create_backend_from_slnc."""
+    """Test create_backend_from_slnc and create_backend_from_model."""
 
     def test_create_from_slnc(self):
         from domain.infrastructure._internal.numpy_backend import create_backend_from_slnc
@@ -396,3 +396,27 @@ class TestFactory:
         token_ids = np.array([[1, 2, 3]], dtype=np.int64)
         logits = backend.forward(token_ids)
         assert logits.shape[2] == 151936
+
+    def test_create_from_model(self, qwen_weights, qwen_arch, numpy_backend):
+        from domain.infrastructure._internal.numpy_backend import create_backend_from_model
+
+        class _Model:
+            def __init__(self, weights, arch):
+                self.weights = weights
+                self.arch = arch
+
+        backend = create_backend_from_model(_Model(qwen_weights, qwen_arch), "numpy")
+        assert backend.backend_name() == "numpy"
+        assert backend.n_layers() == qwen_arch.n_layers
+        assert backend.vocab_size() == 151936
+        assert set(backend.weight_names()) == set(qwen_weights)
+        np.testing.assert_array_equal(
+            backend.forward(np.array([[1, 2, 3]], dtype=np.int64)),
+            numpy_backend.forward(np.array([[1, 2, 3]], dtype=np.int64)),
+        )
+
+    def test_create_from_model_requires_weights_and_arch(self):
+        from domain.infrastructure._internal.numpy_backend import create_backend_from_model
+
+        with pytest.raises(TypeError, match="arch.*weights"):
+            create_backend_from_model(object(), "numpy")

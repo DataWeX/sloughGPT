@@ -442,12 +442,41 @@ register_backend("numpy", NumpyBE)
 # ── Factory ──────────────────────────────────────────────────────────────
 
 
-def create_backend_from_slnc(slnc_path: str, backend_name: str = "numpy") -> ComputeBackend:
-    """Create a ComputeBackend from an SLNC model file.
+def create_backend_from_model(model: Any, backend_name: str = "numpy") -> ComputeBackend:
+    """Create a ComputeBackend from an already-loaded model instance.
 
-    This is the main entry point for loading a model into any backend.
-    Infrastructure (weight loading, arch detection) is handled here;
-    the backend only receives weights + arch config.
+    The model owns loading and layout; this factory only picks the
+    execution backend and hands it the model's flat weights + arch. That
+    keeps one loading path per format and one place for backend selection.
+
+    Args:
+        model: Loaded model exposing ``arch`` (ArchConfig) and ``weights``
+            (flat tensor name → array mapping).
+        backend_name: Backend to use ("numpy", "torch", "native_c", ...).
+
+    Returns:
+        Initialized ComputeBackend ready for inference.
+    """
+    from .compute_backend import get_backend
+
+    arch = getattr(model, "arch", None)
+    weights = getattr(model, "weights", None)
+    if arch is None or weights is None:
+        raise TypeError(
+            "create_backend_from_model expects a model exposing 'arch' and "
+            f"'weights'; got {type(model).__name__}"
+        )
+    return get_backend(backend_name).from_weights(weights, arch)
+
+
+def create_backend_from_slnc(slnc_path: str, backend_name: str = "numpy") -> ComputeBackend:
+    """Load a model from .slnc and create a ComputeBackend from it.
+
+    Convenience wrapper: loading lives in ``NumpyEngine.from_slnc`` and
+    backend creation lives in :func:`create_backend_from_model`, so the
+    .slnc path has exactly one parse and one backend selection. Prefer
+    loading a model and calling :func:`create_backend_from_model` when it
+    comes from elsewhere (provider, cache, tests).
 
     Args:
         slnc_path: Path to .slnc model file.
@@ -456,23 +485,9 @@ def create_backend_from_slnc(slnc_path: str, backend_name: str = "numpy") -> Com
     Returns:
         Initialized ComputeBackend ready for inference.
     """
-    from domain.infrastructure._internal.slnc.parser import SLNCParser
+    from .numpy_engine import NumpyEngine
 
-    from .arch_config import build_arch
-    from .compute_backend import get_backend
-
-    parser = SLNCParser(slnc_path)
-    config = parser.config
-    weight_keys = set(parser._tensor_map.keys())
-    arch = build_arch(config.get("_name_or_path", "model"), config, weight_keys)
-
-    weights = parser.get_weights_dict_parallel()
-
-    backend_cls = get_backend(backend_name)
-    backend = backend_cls.from_weights(weights, arch)
-
-    # Keep parser alive for mmap-backed backends
-    if hasattr(backend, "_parser"):
-        backend._parser = parser
-
-    return backend
+    model = NumpyEngine.from_slnc(
+        slnc_path, load_tokenizer=False, parallel_weights=True
+    )
+    return create_backend_from_model(model, backend_name)

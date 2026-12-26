@@ -363,12 +363,22 @@ class NumpyEngine:
         cls,
         slnc_path: str,
         tokenizer: Any = None,
+        *,
+        load_tokenizer: bool = True,
+        parallel_weights: bool = False,
     ) -> NumpyEngine:
         """Load model from .slnc file (mmap, zero-copy).
 
         Args:
             slnc_path: Path to .slnc file
-            tokenizer: Optional tokenizer. If None, loads MorphTokenizer
+            tokenizer: Optional tokenizer. If None and ``load_tokenizer``
+                is True, loads MorphTokenizer.
+            load_tokenizer: When False, leave ``tokenizer`` as None. Use
+                this when only weights/arch are needed (e.g. constructing
+                a compute backend), where a tokenizer is irrelevant.
+            parallel_weights: Load tensors with a thread pool. Defaults to
+                False to match ``NumpyEngine`` construction; pass True for
+                large checkpoints where overlapping I/O helps.
 
         Returns:
             NumpyEngine instance using mmap-backed weights
@@ -378,14 +388,18 @@ class NumpyEngine:
         parser = SLNCParser(slnc_path)
         config = parser.config
 
-        if tokenizer is None:
+        if tokenizer is None and load_tokenizer:
             from .morph_tokenizer import MorphTokenizer
 
             model_id = config.get("_name_or_path", "unknown")
             tokenizer = MorphTokenizer.from_pretrained(model_id)
 
         # Load weights from mmap (zero copy)
-        weights = parser.get_weights_dict()
+        weights = (
+            parser.get_weights_dict_parallel()
+            if parallel_weights
+            else parser.get_weights_dict()
+        )
 
         engine = cls(
             config=config,
@@ -405,6 +419,25 @@ class NumpyEngine:
         )
 
         return engine
+
+    @property
+    def weights(self) -> dict[str, np.ndarray]:
+        """Flat weight mapping for backend construction.
+
+        Returns uncompressed tensors. Compressed engines are decompressed
+        on demand (full model in RAM); model-tree storage is not a flat
+        mapping and raises instead of guessing.
+        """
+        if self._model_tree is not None:
+            raise RuntimeError(
+                "NumpyEngine with model_tree storage has no flat weights "
+                "mapping; convert it before creating a ComputeBackend"
+            )
+        if self._compress:
+            if not self._compressed_weights:
+                raise RuntimeError("compressed NumpyEngine exposes no weights")
+            return {name: self._get_weight(name) for name in self._compressed_weights}
+        return self._raw_weights
 
     def _forward(
         self, token_ids: list[int], kv_cache: KVCache | None = None, start_pos: int = 0
