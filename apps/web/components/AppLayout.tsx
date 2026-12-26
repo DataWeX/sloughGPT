@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { notify, useToastStore } from '@/lib/notify'
+import { notify } from '@/lib/notify'
 import { useApiMonitor } from '@/lib/api-monitor-store'
 import { syncWithBackend } from '@/lib/store'
 import { loadProcessSnapshot } from '@/lib/process-notifications'
@@ -52,7 +52,6 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const [showDebug, setShowDebug] = useState(false)
   const [showWhatsNew, setShowWhatsNew] = useState(false)
   const [showOutput, setShowOutput] = useState(false)
-  const toasts = useToastStore((s) => s.toasts)
   const apiStatus = useApiMonitor((s) => s.status)
   const { navCollapsed, toggleNav, toggleConv } = useConvSidebar()
 
@@ -134,9 +133,6 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
       </MobileDrawer>
 
       <ShellOverlays
-        toasts={toasts}
-        onDismissToast={notify.dismissToast}
-        onClearToasts={notify.clearToasts}
         shortcutsOpen={showShortcuts}
         onShortcutsOpenChange={setShowShortcuts}
         debugOpen={showDebug}

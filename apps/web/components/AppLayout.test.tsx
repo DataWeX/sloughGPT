@@ -103,9 +103,8 @@ vi.mock('@sloughgpt/strui', () => ({
 vi.mock('@/components/OutputPanel', () => ({
   OutputPanel: () => <div data-testid="output-panel" />,
 }))
-vi.mock('@/features/chat/components/feedback/Toast', () => ({
-  ToastContainer: () => <div data-testid="toast-container" />,
-  RadixToastContainer: () => <div data-testid="toast-container" />,
+vi.mock('@/components/NotificationToasts', () => ({
+  NotificationToasts: () => <div data-testid="toast-container" />,
 }))
 vi.mock('@/components/CommandPalette', () => ({
   CommandPalette: () => <div data-testid="command-palette" />,

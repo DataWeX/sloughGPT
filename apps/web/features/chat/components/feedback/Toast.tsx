@@ -1,20 +1,10 @@
 'use client'
 
 import { memo, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { cn, IconX, IconCheckCircle, IconError, IconInfo, IconPin } from '@sloughgpt/strui'
+import type { Toast, ToastType } from '@/lib/notify/types'
 
-export type ToastType = 'success' | 'error' | 'info'
-
-export interface Toast {
-  id: string
-  message: string
-  type: ToastType
-  verbose?: string
-  onUndo?: () => void
-  /** Sticky toasts never auto-expire — pinned until the user dismisses them. */
-  sticky?: boolean
-}
+export type { Toast, ToastType } from '@/lib/notify/types'
 
 interface ToastItemProps {
   toast: Toast
@@ -50,7 +40,8 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
   const [showVerbose, setShowVerbose] = useState(false)
   const [progress, setProgress] = useState(100)
 
-  const startRef = useRef(Date.now())
+  const expiresRef = useRef(0)
+  const totalRef = useRef(DURATION)
   const pausedAtRef = useRef(0)
   const isPausedRef = useRef(false)
   const frameRef = useRef<number>(0)
@@ -65,17 +56,17 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
 
   useEffect(() => {
     if (toast.sticky) return // pinned rows have no countdown — no auto-dismiss
-    startRef.current = Date.now()
     const id = toast.id
+    expiresRef.current = toast.dismissAt ?? Date.now() + DURATION
+    totalRef.current = Math.max(1, expiresRef.current - Date.now())
 
     const tick = () => {
       if (isPausedRef.current) {
         frameRef.current = requestAnimationFrame(tick)
         return
       }
-      const elapsed = Date.now() - startRef.current
-      const remaining = Math.max(0, 100 - (elapsed / DURATION) * 100)
-      setProgress(remaining)
+      const remaining = Math.max(0, expiresRef.current - Date.now())
+      setProgress(totalRef.current > 0 ? (remaining / totalRef.current) * 100 : 0)
       if (remaining <= 0) {
         scheduleDismiss(id)
       } else {
@@ -98,8 +89,7 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
   const handleMouseLeave = () => {
     if (!isPausedRef.current) return
     isPausedRef.current = false
-    const pauseDuration = Date.now() - pausedAtRef.current
-    startRef.current += pauseDuration
+    expiresRef.current += Date.now() - pausedAtRef.current
   }
 
   const dismiss = () => {
@@ -217,88 +207,3 @@ export const ToastContainer = memo(function ToastContainer({
     </div>
   )
 })
-
-// ── Radix Toast Bridge ──────────────────────────────────────────
-
-import {
-  ToastProvider,
-  ToastViewport,
-  Toast,
-  ToastTitle,
-  ToastDescription,
-  ToastClose,
-} from '@sloughgpt/strui'
-
-const TYPE_BORDER: Record<ToastType, string> = {
-  success: 'border-l-success',
-  error: 'border-l-destructive',
-  info: 'border-l-primary',
-}
-
-export function RadixToastContainer({ toasts, onDismiss, onClearAll }: ToastContainerProps) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-
-  // The store's toasts must escape `.sl-app-shell` (height:100dvh;
-  // overflow:hidden). `toastVariants` are `relative`, and `ToastProvider`
-  // emits no wrapper element, so rendering them inline would drop them into
-  // the shell's flex column where `overflow:hidden` clips them — the toast
-  // row never reaches the viewport. Portal to `document.body` in a fixed
-  // container (mirrors strui's `ToastViewport`) so they float above content
-  // instead of being cut off at the shell edge.
-  if (!mounted) return null
-  return (
-    <ToastProvider>
-      {createPortal(
-        <>
-          {toasts.length > 2 && onClearAll && (
-            <button
-              type="button"
-              onClick={onClearAll}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset fixed bottom-20 right-4 z-[301] text-[11px] text-muted-foreground/50 hover:text-foreground/80 px-1.5 py-0.5 rounded bg-background/60 backdrop-blur-sm transition-colors"
-              aria-label="Dismiss all notifications"
-            >
-              Clear all
-            </button>
-          )}
-          <div
-            role="region"
-            aria-label="Notifications"
-            className="fixed bottom-20 right-0 z-[300] lg:bottom-0 flex flex-col-reverse gap-2 p-4 max-h-screen w-full sm:w-[400px] pointer-events-none"
-          >
-            {toasts.map((t) => (
-              <Toast key={t.id} className={['border-l-4', TYPE_BORDER[t.type]].join(' ')}>
-                <div className="flex items-start gap-3 w-full">
-                  <span className="mt-0.5 text-sm shrink-0">
-                    {t.type === 'success' ? (
-                      <IconCheckCircle className="h-4 w-4 text-success" />
-                    ) : t.type === 'error' ? (
-                      <IconError className="h-4 w-4 text-destructive" />
-                    ) : (
-                      <IconInfo className="h-4 w-4 text-primary" />
-                    )}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <ToastTitle className="text-sm">
-                      {t.sticky && (
-                        <span className="mr-1 inline-flex items-center align-middle text-xs font-normal text-muted-foreground">
-                          <IconPin className="h-3 w-3" aria-hidden="true" />
-                          <span className="sr-only">Pinned: </span>
-                        </span>
-                      )}
-                      {t.message}
-                    </ToastTitle>
-                    {t.verbose && <ToastDescription className="mt-1">{t.verbose}</ToastDescription>}
-                  </div>
-                  <ToastClose onClick={() => onDismiss(t.id)} />
-                </div>
-              </Toast>
-            ))}
-          </div>
-        </>,
-        document.body,
-      )}
-      <ToastViewport />
-    </ToastProvider>
-  )
-}

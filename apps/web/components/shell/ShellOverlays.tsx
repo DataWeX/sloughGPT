@@ -5,13 +5,9 @@ import { DebugOverlay } from '@/components/DebugOverlay'
 import { KeyboardShortcutsDialog } from '@/components/KeyboardShortcutsDialog'
 import { OutputPanel } from '@/components/OutputPanel'
 import { WhatsNewDialog } from '@/components/WhatsNewDialog'
-import { RadixToastContainer } from '@/features/chat/components/feedback/Toast'
-import type { Toast } from '@/lib/notify/types'
+import { NotificationToasts } from '@/components/NotificationToasts'
 
 export interface ShellOverlaysProps {
-  toasts: Toast[]
-  onDismissToast: (id: string) => void
-  onClearToasts: () => void
   shortcutsOpen: boolean
   onShortcutsOpenChange: (open: boolean) => void
   debugOpen: boolean
@@ -28,9 +24,6 @@ export interface ShellOverlaysProps {
  * AppLayout, driven by useWindowToggle bridges).
  */
 export function ShellOverlays({
-  toasts,
-  onDismissToast,
-  onClearToasts,
   shortcutsOpen,
   onShortcutsOpenChange,
   debugOpen,
@@ -43,7 +36,7 @@ export function ShellOverlays({
   return (
     <>
       <ErrorPanel />
-      <RadixToastContainer toasts={toasts} onDismiss={onDismissToast} onClearAll={onClearToasts} />
+      <NotificationToasts />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={onShortcutsOpenChange} />
       <DebugOverlay open={debugOpen} onOpenChange={onDebugOpenChange} />
       <CommandPalette />

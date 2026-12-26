@@ -65,8 +65,8 @@ vi.mock('@/components/CommandPalette', () => ({ CommandPalette: () => null }))
 vi.mock('@/components/KeyboardShortcutsDialog', () => ({ KeyboardShortcutsDialog: () => null }))
 vi.mock('@/components/DebugOverlay', () => ({ DebugOverlay: () => null }))
 vi.mock('@/components/WhatsNewDialog', () => ({ WhatsNewDialog: () => null }))
-vi.mock('@/features/chat/components/feedback/Toast', () => ({
-  RadixToastContainer: () => null,
+vi.mock('@/components/NotificationToasts', () => ({
+  NotificationToasts: () => null,
 }))
 vi.mock('@/hooks/useGlobalShortcuts', () => ({ useGlobalShortcuts: vi.fn() }))
 vi.mock('@/hooks/useConsciousnessShortcuts', () => ({ useConsciousnessShortcuts: vi.fn() }))
