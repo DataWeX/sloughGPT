@@ -1,6 +1,6 @@
 """Tests for the Tools API router."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -12,75 +12,19 @@ def patch_tools_engine():
     """Replace the module-level _tools_engine singleton for every test."""
     engine = MagicMock()
 
-    def get_profile(tool_id):
-        profiles = {
-            "writing": MagicMock(
-                id="writing",
-                name="Writing Assistant",
-                description="Help you write",
-                icon="document",
-                params=[
-                    MagicMock(
-                        id="text",
-                        label="Text",
-                        placeholder="Enter text",
-                        multiline=True,
-                        optional=False,
-                    )
-                ],
-                options={
-                    "tone": [MagicMock(id="friendly", label="Friendly", description="Warm tone")]
-                },
-                default_options={"tone": "friendly", "type": "write"},
-                system_prompt="You are a writing assistant.",
-                max_tokens=700,
-            ),
-            "translate": MagicMock(
-                id="translate",
-                name="Translate",
-                description="Translate text",
-                icon="chat",
-                params=[
-                    MagicMock(
-                        id="text",
-                        label="Text",
-                        placeholder="Text to translate",
-                        multiline=False,
-                        optional=False,
-                    )
-                ],
-                options={},
-                default_options={},
-                system_prompt="You are a translator.",
-                max_tokens=700,
-            ),
-        }
-        return profiles.get(tool_id)
-
-    engine.get_profile.side_effect = get_profile
     engine.list_tools.return_value = [
         {"id": "writing", "name": "Writing Assistant", "description": "Help you write"},
         {"id": "translate", "name": "Translate", "description": "Translate text"},
     ]
-    engine.render_prompt.return_value = "Rendered prompt for testing."
+    engine.execute = AsyncMock(
+        return_value=MagicMock(success=True, output="Rendered output for testing.", error=None)
+    )
 
     with (
         patch("apps.api.server.routers.tools._tools_engine", engine),
         patch("apps.api.server.routers.tools.require_auth_if_enabled", return_value=None),
     ):
         yield engine
-
-
-@pytest.fixture
-def mock_provider():
-    provider = MagicMock()
-
-    async def chat_stream(messages, max_tokens=700, temperature=0.8, cancel_event=None):
-        for token in ["Hello", " ", "world", "!"]:
-            yield token
-
-    provider.chat_stream = chat_stream
-    return provider
 
 
 @pytest.fixture
@@ -91,14 +35,13 @@ def mock_cancel_manager():
 
 
 @pytest.fixture
-def client(patch_tools_engine, mock_provider, mock_cancel_manager):
+def client(patch_tools_engine, mock_cancel_manager):
     from infrastructure.exception_handlers import register_app_error_handler
 
     from apps.api.server.routers.tools import ToolsRouter
 
-    with (
-        patch("apps.api.server.routers.tools.get_provider", return_value=mock_provider),
-        patch("apps.api.server.routers.tools.get_cancel_manager", return_value=mock_cancel_manager),
+    with patch(
+        "apps.api.server.routers.tools.get_cancel_manager", return_value=mock_cancel_manager
     ):
         router_obj = ToolsRouter()
         app = FastAPI()
@@ -155,17 +98,11 @@ class TestToolsGenerate:
         res = client.post("/tools/nonexistent/generate", json={"payload": {}})
         assert res.status_code == 200
         body = res.text
-        assert "E_NOT_FOUND" in body
+        assert "E_VAL_REQUEST" in body
 
-    def test_generate_calls_render_prompt(self, client, patch_tools_engine):
+    def test_generate_calls_execute(self, client, patch_tools_engine):
         client.post("/tools/writing/generate", json={"payload": {"text": "hello"}})
-        patch_tools_engine.render_prompt.assert_called_once_with("writing", {"text": "hello"})
-
-    def test_generate_uses_profile_max_tokens(self, client, mock_provider):
-        client.post("/tools/writing/generate", json={"payload": {"text": "hello"}})
-        # chat_stream is a plain function (not a MagicMock) so we can't use call_args.
-        # Instead verify the SSE stream completes successfully.
-        # (The mock provider always yields tokens, so a 200 means it ran.)
+        patch_tools_engine.execute.assert_called_once_with("writing", {"text": "hello"})
 
     def test_generate_respects_custom_max_tokens(self, client):
         res = client.post(
@@ -187,30 +124,21 @@ class TestToolsGenerate:
         res = client.post("/tools/translate/generate", json={"payload": {}})
         assert res.status_code == 200
 
-    def test_generate_no_provider_returns_error(self, client):
-        with patch("apps.api.server.routers.tools.get_provider", return_value=None):
-            from infrastructure.exception_handlers import register_app_error_handler
+    def test_generate_execution_error(self, client, patch_tools_engine):
+        patch_tools_engine.execute = AsyncMock(
+            return_value=MagicMock(success=False, error="No provider available")
+        )
+        res = client.post("/tools/writing/generate", json={"payload": {"text": "hi"}})
+        body = res.text
+        assert "E_VAL_REQUEST" in body
 
-            from apps.api.server.routers.tools import ToolsRouter
-
-            router_obj = ToolsRouter()
-            app = FastAPI()
-            register_app_error_handler(app)
-            app.include_router(router_obj.router)
-            no_provider_client = TestClient(app)
-            res = no_provider_client.post(
-                "/tools/writing/generate", json={"payload": {"text": "hi"}}
-            )
-            body = res.text
-            assert "E_INFRA_REGISTRY" in body
-
-    def test_generate_prompt_render_error(self, client, patch_tools_engine):
-        patch_tools_engine.render_prompt.side_effect = ValueError("bad payload")
+    def test_generate_exception(self, client, patch_tools_engine):
+        patch_tools_engine.execute = AsyncMock(side_effect=ValueError("bad payload"))
         res = client.post("/tools/writing/generate", json={"payload": {"bad": True}})
         body = res.text
         assert "E_VAL_REQUEST" in body
 
-    def test_generate_stream_contains_tokens(self, client):
+    def test_generate_stream_contains_token(self, client):
         res = client.post("/tools/writing/generate", json={"payload": {"text": "hello"}})
         lines = [ln for ln in res.text.split("\n") if ln.startswith("data: ") and '"token"' in ln]
         assert len(lines) >= 1
@@ -235,8 +163,8 @@ class TestToolsGenerate:
 
     def test_generate_stream_error_unknown_tool(self, client):
         res = client.post("/tools/nope/generate", json={"payload": {}})
-        assert "E_NOT_FOUND" in res.text
+        assert "E_VAL_REQUEST" in res.text
 
-    def test_generate_renders_prompt(self, client, patch_tools_engine):
+    def test_generate_calls_execute_with_payload(self, client, patch_tools_engine):
         client.post("/tools/writing/generate", json={"payload": {"text": "hello"}})
-        patch_tools_engine.render_prompt.assert_called_once_with("writing", {"text": "hello"})
+        patch_tools_engine.execute.assert_called_once_with("writing", {"text": "hello"})

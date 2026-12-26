@@ -72,6 +72,27 @@ class ToolsEngine:
             "max_tokens": profile.max_tokens,
         }
 
+    async def execute(
+        self, tool_id: str, payload: dict[str, Any]
+    ) -> Any:
+        """Execute a tool by name with given payload.
+
+        Delegates to the unified :func:`get_tool_registry` so every tool
+        (declarative or executable) runs through one callable seam with
+        alias normalization, approval gating, and fail-closed error handling.
+        Returns a :class:`ToolResult`.
+        """
+        from domain.agents._internal.tools import ToolResult, get_tool_registry
+
+        result = await get_tool_registry().execute(tool_id, payload)
+        return ToolResult(
+            success=result.success,
+            output=result.output,
+            error=result.error,
+            duration_ms=result.duration_ms,
+            metadata=result.metadata,
+        )
+
 
 _tools_engine: ToolsEngine | None = None
 _tools_engine_lock = threading.Lock()

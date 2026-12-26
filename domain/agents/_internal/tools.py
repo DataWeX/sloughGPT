@@ -25,6 +25,8 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any
 
+from domain.models._internal.provider.registry import get_provider
+
 logger = logging.getLogger("slo.tools")
 
 
@@ -418,6 +420,203 @@ class ToolRegistry:
                 execute=self._run_memory,
             )
         )
+        # ── Declarative everyday tools (now executable capabilities) ─────
+        # Moved from domain.tools/_internal/profiles.py. Each renders a
+        # prompt and calls the inference provider via _run_inference_tool.
+        self.register(
+            ToolSpec(
+                name="writing",
+                description=(
+                    "Write an email, social post, story, poem, letter or note "
+                    "in your tone of choice. Arguments: text (required), action "
+                    "('write'|'shorter'|'funnier'|'rewrite'), tone, kind."
+                ),
+                parameters=[
+                    ToolParam(
+                        "text",
+                        "string",
+                        "What do you want to write?",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "action",
+                        "string",
+                        "Action: write, shorter, funnier, or rewrite",
+                        required=False,
+                    ),
+                    ToolParam(
+                        "tone",
+                        "string",
+                        "Tone: friendly, professional, funny, short, detailed",
+                        required=False,
+                    ),
+                    ToolParam(
+                        "kind",
+                        "string",
+                        "Type: email, social, story, poem, letter, note (alias: type)",
+                        required=False,
+                        aliases=("type",),
+                    ),
+                ],
+                execute=self._run_writing,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="translate",
+                description=(
+                    "Translate text to a target language. Arguments: text "
+                    "(required), target_lang (optional, default Spanish)."
+                ),
+                parameters=[
+                    ToolParam(
+                        "text",
+                        "string",
+                        "Source text",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "target_lang",
+                        "string",
+                        "Target language",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_translate,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="rewrite",
+                description=(
+                    "Fix grammar, shorten, or change the tone of text. "
+                    "Arguments: text (required), action (optional)."
+                ),
+                parameters=[
+                    ToolParam(
+                        "text",
+                        "string",
+                        "Original text",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "action",
+                        "string",
+                        "grammar, shorter, friendlier, professional, sound-like-me",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_rewrite,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="brainstorm",
+                description=(
+                    "Brainstorm ideas from conversation history. "
+                    "Arguments: history (required)."
+                ),
+                parameters=[
+                    ToolParam(
+                        "history",
+                        "string",
+                        "Conversation history to brainstorm from",
+                        required=True,
+                    ),
+                ],
+                execute=self._run_brainstorm,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="decide",
+                description=(
+                    "Compare two options with pros, cons and a recommendation. "
+                    "Arguments: question, option_a, option_b (required), notes_a, notes_b."
+                ),
+                parameters=[
+                    ToolParam(
+                        "question",
+                        "string",
+                        "What are you deciding between?",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "option_a",
+                        "string",
+                        "First option",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "option_b",
+                        "string",
+                        "Second option",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "notes_a",
+                        "string",
+                        "Notes for option A",
+                        required=False,
+                    ),
+                    ToolParam(
+                        "notes_b",
+                        "string",
+                        "Notes for option B",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_decide,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="explain",
+                description=(
+                    "Explain a topic at the requested level. "
+                    "Arguments: topic (required), difficulty (optional)."
+                ),
+                parameters=[
+                    ToolParam(
+                        "topic",
+                        "string",
+                        "What do you want explained?",
+                        required=True,
+                    ),
+                    ToolParam(
+                        "difficulty",
+                        "string",
+                        "simple, normal, or detailed",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_explain,
+            )
+        )
+        self.register(
+            ToolSpec(
+                name="wellness",
+                description=(
+                    "Sleep story, meditation, journal prompt, breathing exercise, "
+                    "or affirmation. Arguments: preferences (optional), kind."
+                ),
+                parameters=[
+                    ToolParam(
+                        "preferences",
+                        "string",
+                        "Optional preferences to personalise the session",
+                        required=False,
+                    ),
+                    ToolParam(
+                        "kind",
+                        "string",
+                        "sleep, meditate, journal, breathe, affirm",
+                        required=False,
+                    ),
+                ],
+                execute=self._run_wellness,
+            )
+        )
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -540,6 +739,32 @@ class ToolRegistry:
         except Exception as e:
             elapsed = (asyncio.get_event_loop().time() - start) * 1000
             return ToolResult(success=False, output="", error=str(e), duration_ms=elapsed)
+
+    async def _run_inference_tool(
+        self,
+        prompt: str,
+        max_tokens: int = 700,
+        temperature: float = 0.8,
+    ) -> dict[str, Any]:
+        """Render a prompt and call the default inference provider.
+
+        Used by the declarative everyday tools (writing, translate, rewrite,
+        ...) that produce text through the model rather than performing a
+        side-effecting action. Fail-closed: no provider → error result,
+        never raises.
+        """
+        provider = get_provider("default")
+        if provider is None:
+            return {"output": "", "error": "No provider available — load a model first"}
+        try:
+            result = await provider.chat(
+                [{"role": "user", "content": prompt}],
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            return {"output": result or ""}
+        except Exception as e:
+            return {"output": "", "error": str(e)}
 
     # ── Tool Implementations ────────────────────────────────────────
 
@@ -1031,6 +1256,211 @@ class ToolRegistry:
             "path": path,
             "matches": 0,
         }
+
+    # ── Declarative everyday tools (executable) ───────────────────────
+    # These were previously prompt-only profiles in domain.tools. They now
+    # call the inference provider directly and return a ToolResult, so they
+    # are full capabilities instead of UI-only prompt templates.
+
+    async def _run_writing(
+        self,
+        text: str,
+        action: str = "write",
+        tone: str = "professional",
+        kind: str = "email",
+    ) -> dict[str, Any]:
+        """Write, shorten, rewrite, or funnify text in a chosen tone."""
+        text = (text or "").strip()
+        if not text:
+            return {"output": "", "error": "Empty text"}
+        tone_map = {
+            "friendly": "friendly",
+            "professional": "professional",
+            "funny": "funny",
+            "short": "short and concise",
+            "detailed": "detailed and thorough",
+        }
+        tone_label = tone_map.get(tone, tone)
+        type_label = kind.replace("-", " ")
+        if action == "shorter":
+            prompt = (
+                f"Make this {type_label} shorter while keeping the {tone_label} tone:\n\n{text}\n\n"
+                f"Just output the shorter {type_label}."
+            )
+        elif action == "funnier":
+            prompt = (
+                f"Make this {type_label} funnier while keeping it as a {type_label}:\n\n{text}\n\n"
+                f"Just output the funnier version."
+            )
+        elif action == "rewrite":
+            prompt = (
+                f"Rewrite this {type_label} in a different way keeping the {tone_label} tone:\n\n{text}\n\n"
+                f"Just output the rewritten {type_label}."
+            )
+        else:
+            prompt = (
+                f'Write a {tone_label} {type_label} based on this: "{text}"\n\n'
+                f"Just output the {type_label} directly, no explanation."
+            )
+        return await self._run_inference_tool(prompt, max_tokens=700, temperature=0.8)
+
+    async def _run_translate(
+        self,
+        text: str,
+        target_lang: str = "Spanish",
+    ) -> dict[str, Any]:
+        """Translate text to a target language."""
+        text = (text or "").strip()
+        if not text:
+            return {"output": "", "error": "Empty text"}
+        lang = target_lang or "Spanish"
+        prompt = (
+            f"Translate the following text to {lang}. Output ONLY the translation, "
+            f"no explanation:\n\n{text}"
+        )
+        return await self._run_inference_tool(prompt, max_tokens=700, temperature=0.3)
+
+    async def _run_rewrite(
+        self,
+        text: str,
+        action: str = "grammar",
+    ) -> dict[str, Any]:
+        """Fix grammar, shorten, or change the tone of text."""
+        text = (text or "").strip()
+        if not text:
+            return {"output": "", "error": "Empty text"}
+        prompts = {
+            "grammar": "Fix spelling and grammar in this text. Output ONLY the corrected text:",
+            "shorter": "Make this text more concise. Output ONLY the shorter version:",
+            "friendlier": "Rewrite this in a friendly, casual tone. Output ONLY the rewritten text:",
+            "professional": "Rewrite this in a professional tone. Output ONLY the rewritten text:",
+            "sound-like-me": "Rewrite this to sound more natural and personal. Output ONLY the rewritten text:",
+        }
+        prompt = f"{prompts.get(action, prompts['grammar'])}\n\n{text}"
+        return await self._run_inference_tool(prompt, max_tokens=700, temperature=0.5)
+
+    async def _run_brainstorm(
+        self,
+        history: str,
+    ) -> dict[str, Any]:
+        """Brainstorm ideas from conversation history."""
+        history = (history or "").strip()
+        if not history:
+            return {"output": "", "error": "Empty history"}
+        lines = [
+            f"{'User' if m.get('role') == 'user' else 'Assistant'}: {m.get('content', '')}"
+            for m in []
+        ]
+        # history is raw text here; the frontend passes conversation text
+        prompt = history + "\nAssistant:"
+        return await self._run_inference_tool(prompt, max_tokens=700, temperature=0.7)
+
+    async def _run_decide(
+        self,
+        question: str,
+        option_a: str,
+        option_b: str,
+        notes_a: str = "",
+        notes_b: str = "",
+    ) -> dict[str, Any]:
+        """Compare two options with pros, cons, and a recommendation."""
+        question = (question or "").strip()
+        option_a = (option_a or "").strip()
+        option_b = (option_b or "").strip()
+        if not question or not option_a or not option_b:
+            return {"output": "", "error": "question, option_a, and option_b required"}
+        prompt = [
+            "Help me decide. Create a pro/con table for each option, then a recommendation.",
+            "",
+            f"Question: {question}",
+            f"Option A: {option_a}",
+        ]
+        if notes_a:
+            prompt.append(f"Notes: {notes_a}")
+        prompt.append("")
+        prompt.append(f"Option B: {option_b}")
+        if notes_b:
+            prompt.append(f"Notes: {notes_b}")
+        prompt += [
+            "",
+            "Format:",
+            f"## Option A: {option_a}",
+            "### Pros",
+            "- ...",
+            "### Cons",
+            "- ...",
+            "",
+            f"## Option B: {option_b}",
+            "### Pros",
+            "- ...",
+            "### Cons",
+            "- ...",
+            "",
+            "## Recommendation",
+            "...",
+        ]
+        return await self._run_inference_tool("\n".join(prompt), max_tokens=900, temperature=0.5)
+
+    async def _run_explain(
+        self,
+        topic: str,
+        difficulty: str = "normal",
+    ) -> dict[str, Any]:
+        """Explain a topic at the requested level."""
+        topic = (topic or "").strip()
+        if not topic:
+            return {"output": "", "error": "Empty topic"}
+        difficulty_map = {
+            "simple": (
+                "Explain this like I'm 5 years old. Use simple words, analogies and "
+                "examples a child would understand."
+            ),
+            "normal": "Explain this clearly and simply. Use everyday language and relatable examples.",
+            "detailed": (
+                "Explain this in depth. Include technical details, examples and "
+                "real-world applications."
+            ),
+        }
+        prompt = f"{difficulty_map.get(difficulty, difficulty_map['normal'])}\n\nTopic: {topic}"
+        return await self._run_inference_tool(prompt, max_tokens=900, temperature=0.6)
+
+    async def _run_wellness(
+        self,
+        preferences: str = "",
+        kind: str = "sleep",
+    ) -> dict[str, Any]:
+        """Sleep story, meditation, journal prompt, breathing exercise, or affirmation."""
+        prefs = (preferences or "").strip()
+        prompts = {
+            "sleep": (
+                "Tell me a gentle, calming sleep story. "
+                + (f"The user wants: {prefs}." if prefs else "Make it about a peaceful natural setting.")
+                + " The story should be soothing, with a slow pace and calming imagery. "
+                "End with the words fading into silence."
+            ),
+            "meditate": (
+                "Guide me through a short meditation. "
+                + (f"Focus on: {prefs}." if prefs else "Focus on breathing and presence.")
+                + ' Speak slowly, calmly. Include pauses marked with "...". Help me feel grounded.'
+            ),
+            "journal": (
+                "Give me a thoughtful journal prompt to reflect on. "
+                + (f"Theme: {prefs}." if prefs else "Make it about gratitude and growth.")
+                + " The prompt should inspire deep reflection."
+            ),
+            "breathe": (
+                "Guide me through a breathing exercise. "
+                + (f"Style: {prefs}." if prefs else "Use 4-7-8 breathing.")
+                + " Give me clear instructions with counts. Make it calming and rhythmic."
+            ),
+            "affirm": (
+                "Give me 3 positive affirmations for today. "
+                + (f"Theme: {prefs}." if prefs else "Make them empowering and kind.")
+                + " Each should be short, present-tense and meaningful."
+            ),
+        }
+        prompt = prompts.get(kind, prompts["sleep"])
+        return await self._run_inference_tool(prompt, max_tokens=700, temperature=0.6)
 
 
 _registry: ToolRegistry | None = None

@@ -1,6 +1,6 @@
 """Tests for the tools API router (routers/tools.py).
 
-Covers: list_tools, generate_tool (success, unknown tool, no provider, render error).
+Covers: list_tools, generate_tool (success, unknown tool, no provider, execution error).
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 _server_dir = str(Path(__file__).resolve().parents[2] / "apps" / "api" / "server")
 if _server_dir not in sys.path:
@@ -38,10 +38,6 @@ def _mock_tools_engine():
             "max_tokens": 300,
         },
     ]
-    profile = MagicMock()
-    profile.max_tokens = 500
-    engine.get_profile.return_value = profile
-    engine.render_prompt.return_value = "Write a poem about AI"
     return engine
 
 
@@ -71,7 +67,9 @@ class TestListTools:
 class TestGenerateTool:
     @patch("routers.tools._tools_engine")
     def test_generate_unknown_tool(self, mock_engine):
-        mock_engine.get_profile.return_value = None
+        mock_engine.execute = AsyncMock(
+            return_value=MagicMock(success=False, error="Unknown tool: nonexistent")
+        )
         client = TestClient(_app())
         resp = client.post(
             "/tools/nonexistent/generate",
@@ -85,13 +83,11 @@ class TestGenerateTool:
         last = json.loads(data_lines[-1].removeprefix("data: ").strip())
         assert last["status"] == "error"
 
-    @patch("routers.tools.get_provider")
     @patch("routers.tools._tools_engine")
-    def test_generate_no_provider(self, mock_engine, mock_get_provider):
-        engine = _mock_tools_engine()
-        mock_engine.get_profile.return_value = engine.get_profile()
-        mock_engine.render_prompt.return_value = "prompt"
-        mock_get_provider.return_value = None
+    def test_generate_execution_error(self, mock_engine):
+        mock_engine.execute = AsyncMock(
+            return_value=MagicMock(success=False, error="No provider available — load a model first")
+        )
         client = TestClient(_app())
         resp = client.post(
             "/tools/write/generate",
@@ -104,10 +100,8 @@ class TestGenerateTool:
         assert last["status"] == "error"
 
     @patch("routers.tools._tools_engine")
-    def test_generate_render_error(self, mock_engine):
-        engine = _mock_tools_engine()
-        mock_engine.get_profile.return_value = engine.get_profile()
-        mock_engine.render_prompt.side_effect = ValueError("bad payload")
+    def test_generate_exception(self, mock_engine):
+        mock_engine.execute = AsyncMagicMock(side_effect=ValueError("bad payload"))
         client = TestClient(_app())
         resp = client.post(
             "/tools/write/generate",
@@ -120,21 +114,11 @@ class TestGenerateTool:
         assert last["status"] == "error"
 
     @patch("routers.tools.get_cancel_manager")
-    @patch("routers.tools.get_provider")
     @patch("routers.tools._tools_engine")
-    def test_generate_success(self, mock_engine, mock_get_provider, mock_cancel):
-        engine = _mock_tools_engine()
-        mock_engine.get_profile.return_value = engine.get_profile()
-        mock_engine.render_prompt.return_value = "prompt"
-
-        provider = MagicMock()
-
-        async def fake_stream(messages, max_tokens, temperature, cancel_event):
-            yield "Hello"
-            yield " World"
-
-        provider.chat_stream = fake_stream
-        mock_get_provider.return_value = provider
+    def test_generate_success(self, mock_engine, mock_cancel):
+        mock_engine.execute = AsyncMagicMock(
+            return_value=MagicMock(success=True, output="Hello World", error=None)
+        )
 
         mgr = MagicMock()
         mgr.register.return_value = "op-1"
@@ -150,4 +134,6 @@ class TestGenerateTool:
         lines = resp.text.strip().split("\n")
         data_lines = [l for l in lines if l.startswith("data:")]
         tokens = [json.loads(l.removeprefix("data: ").strip()) for l in data_lines if "token" in l]
-        assert len(tokens) >= 2
+        assert len(tokens) >= 1
+        # Output delivered as a single token
+        assert tokens[0].get("token") == "Hello World"
