@@ -88,6 +88,12 @@ interface ChatScreenProps {
   onThread?: (messageId: string) => void
 }
 
+export function shouldFollowOutput(isAtBottom: boolean): 'auto' | false {
+  // Instant follow when pinned to the bottom; never animate each streamed
+  // token, and never yank the viewport back while the user is reading up.
+  return isAtBottom ? 'auto' : false
+}
+
 export const ChatScreen = memo(function ChatScreen({
   messages,
   loading,
@@ -382,7 +388,6 @@ export const ChatScreen = memo(function ChatScreen({
             searchQuery={searchQuery}
             isStreaming={isStreaming}
             isError={message.isError}
-            aria-live={isStreaming ? 'polite' : undefined}
             isBookmarked={isBookmarked?.(message.id)}
             onBookmark={onBookmark}
             onDelete={onDelete}
@@ -431,14 +436,23 @@ export const ChatScreen = memo(function ChatScreen({
 
   return (
     <div className={cn('flex flex-col flex-1 min-h-0', className)}>
+      {/* One polite status for the whole stream. Per-message live regions would
+          announce every streamed token; aria-busy on the feed below already
+          marks the region busy while generation runs. */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {loading && !sessionLoading ? 'Assistant is responding' : ''}
+      </div>
       <Virtuoso
         ref={virtuosoRef}
         style={{ height: '100%' }}
         data={messages}
-        followOutput="smooth"
+        followOutput={shouldFollowOutput}
         initialTopMostItemIndex={Math.max(0, messages.length - 1)}
         computeItemKey={computeItemKey}
-        overscan={200}
+        // 200 items rendered twice around the viewport is a per-token cost on
+        // long transcripts; a small overscan keeps scroll gaps closed without
+        // reconciling messages that are off-screen.
+        overscan={6}
         itemContent={itemContent}
         components={{
           Header: ListHeader,

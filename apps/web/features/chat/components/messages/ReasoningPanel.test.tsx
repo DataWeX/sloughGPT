@@ -25,7 +25,7 @@ describe('ReasoningPanel', () => {
   it('hides dots when not thinking', () => {
     render(<ReasoningPanel isThinking={false} />)
     const btn = screen.getByLabelText('Show reasoning')
-    const dots = btn.querySelector('.animate-bounce')
+    const dots = btn.querySelector('.animate-pulse')
     expect(dots).toBeNull()
   })
 

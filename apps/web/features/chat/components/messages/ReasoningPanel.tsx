@@ -68,7 +68,7 @@ export const ReasoningPanel = memo(function ReasoningPanel({
               className={cn('h-4 w-4', isThinking ? 'text-primary' : 'text-muted-foreground/60')}
             />
             {isThinking && (
-              <span className="absolute inset-0 rounded-full bg-primary/20 animate-ping [animation-duration:1.5s]" />
+              <span className="absolute inset-0 rounded-full bg-primary/20 animate-ping motion-reduce:animate-none [animation-duration:1.5s]" />
             )}
           </span>
           <span
@@ -80,10 +80,8 @@ export const ReasoningPanel = memo(function ReasoningPanel({
             {isThinking ? 'Reasoning' : 'Reasoning complete'}
           </span>
           {isThinking && (
-            <span className="flex gap-0.5 ml-0.5" aria-hidden="true">
-              <span className="w-1 h-1 rounded-full bg-primary/70 animate-bounce [animation-delay:0ms]" />
-              <span className="w-1 h-1 rounded-full bg-primary/70 animate-bounce [animation-delay:150ms]" />
-              <span className="w-1 h-1 rounded-full bg-primary/70 animate-bounce [animation-delay:300ms]" />
+            <span className="ml-0.5" aria-hidden="true">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary/70 align-middle animate-pulse motion-reduce:animate-none" />
             </span>
           )}
           {contextLayers.length > 0 && !isThinking && (

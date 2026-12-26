@@ -16,12 +16,6 @@ vi.mock('@/hooks/useLocale', () => ({
   useLocale: () => ({ t: mockT, locale: 'en' }),
 }))
 
-const { mockPush } = vi.hoisted(() => ({ mockPush: vi.fn() }))
-
-vi.mock('@/vite/next-compat/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: vi.fn(), back: vi.fn() }),
-}))
-
 import { EmptyState } from './EmptyState'
 
 const mockSuggestions = [
@@ -55,14 +49,10 @@ describe('EmptyState', () => {
     expect(screen.getByText(/Good (morning|afternoon|evening)/)).toBeTruthy()
   })
 
-  it('showcase tiles navigate to their journeys', () => {
+  it('renders starter chips instead of capability tiles', () => {
     render(<EmptyState hasModel />)
-    fireEvent.click(screen.getByRole('button', { name: /Teach it/ }))
-    expect(mockPush).toHaveBeenCalledWith('/training')
-    fireEvent.click(screen.getByRole('button', { name: /Bring your files/ }))
-    expect(mockPush).toHaveBeenCalledWith('/knowledge')
-    fireEvent.click(screen.getByRole('button', { name: /Plan & track/ }))
-    expect(mockPush).toHaveBeenCalledWith('/planner')
+    expect(screen.getByRole('button', { name: /Explain quantum computing/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Teach it/ })).toBeNull()
   })
 
   it('renders suggestion chips when suggestions prop provided', () => {
@@ -93,9 +83,9 @@ describe('EmptyState', () => {
 
   it('renders keyboard shortcuts hint', () => {
     render(<EmptyState hasModel />)
-    expect(screen.getByText('Send')).toBeTruthy()
-    expect(screen.getByText('commands')).toBeTruthy()
-    expect(screen.getByText('shortcuts')).toBeTruthy()
+    const hint = screen.getByText(/Enter to send/)
+    expect(hint.textContent).toContain('commands')
+    expect(hint.textContent).toContain('shortcuts')
   })
 
   it('has accessible region with label', () => {

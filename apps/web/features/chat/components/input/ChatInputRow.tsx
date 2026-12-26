@@ -130,22 +130,12 @@ export const ChatInputRow = memo(function ChatInputRow({
         )}
       </div>
       <div
-        className="flex items-end gap-2 w-full flex-wrap rounded-2xl border border-border/50 bg-card px-4 py-3 shadow-sm focus-within:border-primary/40 focus-within:shadow-md focus-within:ring-1 focus-within:ring-primary/10 transition-all duration-200"
+        className="w-full rounded-2xl border border-border/50 bg-card px-4 py-3 shadow-sm focus-within:border-primary/40 focus-within:shadow-md focus-within:ring-1 focus-within:ring-primary/10"
         role="group"
         aria-label="Message composition"
       >
-        <ChatInputAccessories
-          onImage={onImage}
-          onTranscript={onTranscript}
-          disabled={disabled}
-          onAudioTranscript={onAudioTranscript}
-          onGeneratedImage={onGeneratedImage}
-          onPDFAnalysis={onPDFAnalysis}
-          onPDFError={onPDFError}
-          textareaRef={textareaRef}
-          value={value}
-          onChange={onChange}
-        />
+        {/* Row 1 — the message field. Row 2 — controls, never inline with the
+            first line of typed text. */}
         <ChatInputField
           value={value}
           onChange={handleChange}
@@ -156,34 +146,44 @@ export const ChatInputRow = memo(function ChatInputRow({
           suppressEnter={showSlash || showMention}
           onKeyDown={onKeyDown}
         />
-        {value.length > 0 && (
-          <span
-            className={cn(
-              'text-xs tabular-nums self-end mb-2 mr-1',
-              value.length > 4000
-                ? 'text-destructive'
-                : value.length > 2000
-                  ? 'text-warning'
-                  : 'text-muted-foreground/40',
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <ChatInputAccessories
+            onImage={onImage}
+            onTranscript={onTranscript}
+            disabled={disabled}
+            onAudioTranscript={onAudioTranscript}
+            onGeneratedImage={onGeneratedImage}
+            onPDFAnalysis={onPDFAnalysis}
+            onPDFError={onPDFError}
+            textareaRef={textareaRef}
+            value={value}
+            onChange={onChange}
+          />
+          <div className="ml-auto flex items-center gap-2">
+            {value.length > 0 && (
+              <span
+                className={cn(
+                  'text-[11px] tabular-nums',
+                  value.length > 4000
+                    ? 'text-destructive'
+                    : value.length > 2000
+                      ? 'text-warning'
+                      : 'text-muted-foreground/40',
+                )}
+                aria-label={`Estimated ${estimateTokens(value)} tokens`}
+              >
+                ~{estimateTokens(value)}
+              </span>
             )}
-            aria-live="polite"
-            aria-atomic="true"
-            aria-label={`Estimated ${estimateTokens(value)} tokens`}
-          >
-            ~{estimateTokens(value)}
-          </span>
-        )}
-        {/* Single stop control: ChatSendButton flips to destructive while loading.
-            The old standalone cancel button rendered a SECOND destructive stop next
-            to it. onCancel (server-side cancelStream + abort) is a superset of
-            onStop (local abort only), so it owns the stop slot. */}
-        <ChatSendButton
-          loading={loading}
-          hasContent={hasContent}
-          onSend={onSend}
-          onStop={onCancel ?? onStop}
-          disabled={disabled}
-        />
+            <ChatSendButton
+              loading={loading}
+              hasContent={hasContent}
+              onSend={onSend}
+              onStop={onCancel ?? onStop}
+              disabled={disabled}
+            />
+          </div>
+        </div>
       </div>
     </div>
   )

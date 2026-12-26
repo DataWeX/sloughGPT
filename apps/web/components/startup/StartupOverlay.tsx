@@ -95,17 +95,17 @@ async function preloadFeatureModules(
 }
 
 function StatusIcon({ status }: { status: ComponentStatus }) {
-  if (status === 'ok') return <Check aria-hidden className="h-3 w-3 shrink-0 text-term-zoom" />
+  if (status === 'ok') return <Check aria-hidden className="h-3 w-3 shrink-0 text-primary" />
   if (status === 'running')
     return (
       <Loader2
         aria-hidden
-        className="h-3 w-3 shrink-0 animate-spin text-term-blue motion-reduce:animate-none"
+        className="h-3 w-3 shrink-0 animate-spin text-primary motion-reduce:animate-none"
       />
     )
   if (status === 'error' || status === 'timeout')
     return <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
-  return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
+  return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/30" />
 }
 
 // Rows are memoized on PRIMITIVE props (status string, duration number), so
@@ -125,18 +125,18 @@ const HookRow = memo(function HookRow({
       <span
         className={
           status === 'ok'
-            ? 'text-term-text-muted'
+            ? 'text-muted-foreground'
             : status === 'running'
-              ? 'text-term-text'
-              : 'text-term-text-dim'
+              ? 'text-foreground'
+              : 'text-muted-foreground/70'
         }
       >
         {HOOK_LABELS[name] ?? name}
       </span>
       {status === 'ok' && durationSeconds > 0 && (
-        <span className="ml-auto font-mono text-term-text-dim">{durationSeconds}s</span>
+        <span className="ml-auto font-mono text-muted-foreground/70">{durationSeconds}s</span>
       )}
-      {status === 'running' && <span className="ml-auto text-term-text-dim">loading…</span>}
+      {status === 'running' && <span className="ml-auto text-muted-foreground/70">loading…</span>}
     </li>
   )
 })
@@ -164,19 +164,19 @@ const FeatureRow = memo(function FeatureRow({
       <span
         className={
           state === 'ok'
-            ? 'text-term-text-muted'
+            ? 'text-muted-foreground'
             : state === 'error'
               ? 'text-destructive'
               : state === 'loading'
-                ? 'text-term-text'
-                : 'text-term-text-dim'
+                ? 'text-foreground'
+                : 'text-muted-foreground/70'
         }
       >
         {label}
       </span>
-      {state === 'loading' && <span className="ml-auto text-term-text-dim">loading…</span>}
-      {state === 'queued' && <span className="ml-auto text-term-text-dim">queued</span>}
-      {state === 'skipped' && <span className="ml-auto text-term-text-dim">skipped</span>}
+      {state === 'loading' && <span className="ml-auto text-muted-foreground/70">loading…</span>}
+      {state === 'queued' && <span className="ml-auto text-muted-foreground/70">queued</span>}
+      {state === 'skipped' && <span className="ml-auto text-muted-foreground/70">skipped</span>}
       {state === 'error' && <span className="ml-auto text-destructive">failed</span>}
     </li>
   )
@@ -192,23 +192,23 @@ const FeatureRow = memo(function FeatureRow({
  */
 const StartupSkeleton = memo(function StartupSkeleton() {
   return (
-    <div aria-hidden className="absolute inset-0 flex bg-term-surface">
-      <div className="hidden w-[var(--sidebar-width)] shrink-0 flex-col gap-2 border-r border-term-chip/50 p-4 lg:flex">
-        <div className="mb-3 h-9 w-9 rounded-xl bg-term-chip" />
+    <div aria-hidden className="absolute inset-0 flex bg-background">
+      <div className="hidden w-[var(--sidebar-width)] shrink-0 flex-col gap-2 border-r border-border/50 p-4 lg:flex">
+        <div className="mb-3 h-9 w-9 rounded-xl bg-muted-foreground/30" />
         {[100, 80, 90, 70, 85].map((w, i) => (
-          <div key={i} className="h-8 rounded-lg bg-term-chip/60" style={{ width: `${w}%` }} />
+          <div key={i} className="h-8 rounded-lg bg-muted/60" style={{ width: `${w}%` }} />
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-[var(--app-mobile-header-h)] items-center gap-3 border-b border-term-chip/50 px-4 lg:hidden">
-          <div className="h-4 w-32 rounded bg-term-chip/70" />
-          <div className="ml-auto h-7 w-20 rounded-full bg-term-chip/60" />
+        <div className="flex h-[var(--app-mobile-header-h)] items-center gap-3 border-b border-border/50 px-4 lg:hidden">
+          <div className="h-4 w-32 rounded bg-muted/70" />
+          <div className="ml-auto h-7 w-20 rounded-full bg-muted/60" />
         </div>
         <div className="flex-1 space-y-3 p-4">
-          <div className="h-5 w-1/3 rounded bg-term-chip/70" />
+          <div className="h-5 w-1/3 rounded bg-muted/70" />
           <div className="grid gap-3 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-28 rounded-xl border border-term-chip/50 bg-term-chip/30" />
+              <div key={i} className="h-28 rounded-xl border border-border/50 bg-muted/30" />
             ))}
           </div>
         </div>
@@ -431,14 +431,14 @@ export function StartupOverlay() {
   // pointer-events-auto (Retry / Show timing); the ready path still fades it
   // away so it never lingers over a booted app.
   const overlayClassName = cn(
-    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-term-surface/60 backdrop-blur-sm transition-opacity duration-500 pointer-events-none',
+    'fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-background/60 backdrop-blur-sm transition-opacity duration-500 pointer-events-none',
     fadeOut ? 'opacity-0' : 'opacity-100',
   )
 
   // Contained panel: startup reads as a card over the (visible) shell, not a
   // full-screen takeover — the app underneath stays legible while booting.
   const panelClassName =
-    'flex w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] overflow-y-auto flex-col items-center rounded-2xl border border-term-chip/60 bg-term-surface/90 px-6 py-7 shadow-2xl shadow-black/30 backdrop-blur-md'
+    'flex w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] overflow-y-auto flex-col items-center rounded-2xl border border-border/60 bg-card/90 px-6 py-7 shadow-2xl shadow-black/30 backdrop-blur-md'
 
   // "Stuck" is its own variant, not an extra row bolted onto the startup UI.
   // A no-response screen must not also claim progress, so the bar, the detail
@@ -451,19 +451,19 @@ export function StartupOverlay() {
             <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
           </div>
 
-          <h2 className="text-[14px] font-semibold text-term-text mb-3">Still connecting</h2>
+          <h2 className="text-[14px] font-semibold text-foreground mb-3">Still connecting</h2>
 
           {/* Centred column with a readable measure: the warning wraps to two
             lines under the status instead of stretching edge-to-edge with the
             action pinned to the far side of the screen. */}
           <div role="alert" className="flex flex-col items-center gap-4">
-            <p className="max-w-[20rem] text-[11px] leading-relaxed text-term-minimize/70 text-center">
+            <p className="max-w-[20rem] text-[11px] leading-relaxed text-muted-foreground/70 text-center">
               No response from the server yet — check that the backend is running
             </p>
             <button
               type="button"
               onClick={retryProbe}
-              className="pointer-events-auto px-4 py-1.5 rounded-full bg-term-blue text-white text-[12px] font-medium transition-all duration-200 hover:bg-term-blue/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue focus-visible:ring-offset-2 focus-visible:ring-offset-term-surface"
+              className="pointer-events-auto px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-[12px] font-medium transition-all duration-200 hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Retry
             </button>
@@ -486,17 +486,20 @@ export function StartupOverlay() {
         {/* Logo + wordmark */}
         <div className="mb-6 flex flex-col items-center">
           <BrandMark className="h-12 w-12 rounded-2xl text-base font-bold shadow-lg shadow-primary/20" />
-          <p className="mt-3 text-sm font-semibold tracking-wide text-term-text">SloughGPT</p>
+          <p className="mt-3 text-sm font-semibold tracking-wide text-foreground">SloughGPT</p>
         </div>
 
         {/* Stage label — with the real model-load % in the headline when known */}
-        <h2 className="text-[14px] font-semibold text-term-text mb-6">
+        <h2 className="text-[14px] font-semibold text-foreground mb-6">
           {stageLabel}
           {!isIndeterminate && startupModelProgress > 0 && (
-            <span className="text-term-text-dim"> · {Math.round(startupModelProgress * 100)}%</span>
+            <span className="text-muted-foreground/70">
+              {' '}
+              · {Math.round(startupModelProgress * 100)}%
+            </span>
           )}
         </h2>
-        <p className="-mt-4 mb-4 max-w-48 text-center text-[11px] leading-relaxed text-term-text-dim">
+        <p className="-mt-4 mb-4 max-w-48 text-center text-[11px] leading-relaxed text-muted-foreground/70">
           {startupElapsed >= 10
             ? 'Still starting — you can continue anyway; features enable as services come up.'
             : 'Usually a few seconds — the app opens as core services come up.'}
@@ -509,13 +512,13 @@ export function StartupOverlay() {
           aria-valuemin={0}
           aria-valuemax={100}
           {...(isIndeterminate ? {} : { 'aria-valuenow': progressPct })}
-          className="w-48 h-1 rounded-full bg-term-blue/20 overflow-hidden mb-3"
+          className="w-48 h-1 rounded-full bg-primary/20 overflow-hidden mb-3"
         >
           {isIndeterminate ? (
-            <div className="sl-bar-shimmer h-full w-1/3 rounded-full bg-term-blue" />
+            <div className="sl-bar-shimmer h-full w-1/3 rounded-full bg-primary" />
           ) : (
             <div
-              className="h-full rounded-full bg-term-blue transition-all duration-300 ease-out"
+              className="h-full rounded-full bg-primary transition-all duration-300 ease-out"
               style={{ width: `${progressPct}%` }}
             />
           )}
@@ -523,7 +526,7 @@ export function StartupOverlay() {
 
         {/* Progress details */}
         <div
-          className="flex items-center gap-2 text-[11px] text-term-text-dim mb-4"
+          className="flex items-center gap-2 text-[11px] text-muted-foreground/70 mb-4"
           aria-live="polite"
         >
           {startupModelProgressMessage && (
@@ -539,10 +542,10 @@ export function StartupOverlay() {
         {allHooks.length > 0 && (
           <div className="mb-4 w-48">
             <div className="mb-1.5 flex items-baseline justify-between">
-              <span className="text-[11px] font-semibold tracking-wider text-term-text-dim uppercase">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
                 Backend components
               </span>
-              <span className="font-mono text-[11px] text-term-text-dim">
+              <span className="font-mono text-[11px] text-muted-foreground/70">
                 {hooksReady}/{allHooks.length} ready
               </span>
             </div>
@@ -564,10 +567,10 @@ export function StartupOverlay() {
             glance without scanning every row. */}
         <div className="mb-4 w-48">
           <div className="mb-1.5 flex items-baseline justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-term-text-dim uppercase">
+            <span className="text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
               App modules
             </span>
-            <span className="font-mono text-[11px] text-term-text-dim" aria-live="polite">
+            <span className="font-mono text-[11px] text-muted-foreground/70" aria-live="polite">
               {featuresSettled} of {FEATURE_COMPONENTS.length} loaded
             </span>
           </div>
@@ -577,10 +580,10 @@ export function StartupOverlay() {
             aria-valuemin={0}
             aria-valuemax={FEATURE_COMPONENTS.length}
             aria-valuenow={featuresSettled}
-            className="mb-2 h-1 overflow-hidden rounded-full bg-term-blue/20"
+            className="mb-2 h-1 overflow-hidden rounded-full bg-primary/20"
           >
             <div
-              className="h-full rounded-full bg-term-blue transition-all duration-300 ease-out motion-reduce:transition-none"
+              className="h-full rounded-full bg-primary transition-all duration-300 ease-out motion-reduce:transition-none"
               style={{ width: `${featuresPct}%` }}
             />
           </div>
@@ -602,7 +605,7 @@ export function StartupOverlay() {
             <button
               type="button"
               onClick={() => setShowDetails(!showDetails)}
-              className="pointer-events-auto text-[11px] text-term-text-dim hover:text-term-text-muted transition-colors"
+              className="pointer-events-auto text-[11px] text-muted-foreground/70 hover:text-muted-foreground transition-colors"
             >
               {showDetails ? 'Hide details' : `Show timing (${completedHooks.length})`}
             </button>
@@ -617,7 +620,7 @@ export function StartupOverlay() {
               })
               dismissOverlay()
             }}
-            className="pointer-events-auto rounded-sm text-[11px] text-term-text-dim transition-colors hover:text-term-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-term-blue"
+            className="pointer-events-auto rounded-sm text-[11px] text-muted-foreground/70 transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Continue anyway
           </button>
@@ -627,10 +630,12 @@ export function StartupOverlay() {
           <div className="w-48 space-y-1 mb-4">
             {completedHooks.map((hook: HookStatus) => (
               <div key={hook.name} className="flex items-center justify-between text-[11px]">
-                <span className="text-term-text-muted truncate">
+                <span className="text-muted-foreground truncate">
                   {HOOK_LABELS[hook.name] ?? hook.name}
                 </span>
-                <span className="text-term-text-dim font-mono ml-2">{hook.duration_seconds}s</span>
+                <span className="text-muted-foreground/70 font-mono ml-2">
+                  {hook.duration_seconds}s
+                </span>
               </div>
             ))}
           </div>
@@ -663,26 +668,24 @@ export function StartupOverlay() {
                   aria-label={`Stage ${i + 1} of ${STAGE_ORDER.length}: ${STAGE_LABELS[stage]} (${stateLabel})`}
                   className={cn(
                     'w-1.5 h-1.5 shrink-0 rounded-full transition-all duration-300',
-                    state === 'done' && 'bg-term-zoom',
-                    state === 'active' && 'bg-term-blue scale-125 sl-dot-pulse',
-                    state === 'pending' && 'bg-term-chip',
-                    state === 'unknown' && 'bg-term-blue/60 sl-dot-wave',
+                    state === 'done' && 'bg-primary',
+                    state === 'active' && 'bg-primary scale-125 sl-dot-pulse',
+                    state === 'pending' && 'bg-muted-foreground/30',
+                    state === 'unknown' && 'bg-primary/60 sl-dot-wave',
                   )}
                   style={state === 'unknown' ? { animationDelay: `${i * 0.15}s` } : undefined}
                 />
                 <span
                   className={cn(
                     'text-[11px]',
-                    state === 'done' && 'text-term-text-muted',
-                    state === 'active' && 'text-term-text',
-                    (state === 'pending' || state === 'unknown') && 'text-term-text-dim',
+                    state === 'done' && 'text-muted-foreground',
+                    state === 'active' && 'text-foreground',
+                    (state === 'pending' || state === 'unknown') && 'text-muted-foreground/70',
                   )}
                 >
                   {STAGE_LABELS[stage]}
                 </span>
-                {state === 'done' && (
-                  <Check aria-hidden className="ml-auto h-3 w-3 text-term-zoom" />
-                )}
+                {state === 'done' && <Check aria-hidden className="ml-auto h-3 w-3 text-primary" />}
               </div>
             )
           })}

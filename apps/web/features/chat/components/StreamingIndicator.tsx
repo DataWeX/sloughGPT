@@ -41,19 +41,14 @@ export const StreamingIndicator = memo(function StreamingIndicator({
 
   return (
     <div
-      className={cn(
-        'flex items-center gap-1.5 text-xs',
-        config.color,
-        className
-      )}
+      className={cn('flex items-center gap-1.5 text-xs', config.color, className)}
       role="status"
       aria-live="polite"
     >
-      <span className="flex gap-0.5">
-        <span className="w-1 h-1 rounded-full bg-current animate-bounce [animation-delay:0ms]" />
-        <span className="w-1 h-1 rounded-full bg-current animate-bounce [animation-delay:150ms]" />
-        <span className="w-1 h-1 rounded-full bg-current animate-bounce [animation-delay:300ms]" />
-      </span>
+      <span
+        className="h-1.5 w-1.5 rounded-full bg-current animate-pulse motion-reduce:animate-none"
+        aria-hidden="true"
+      />
       <span className="text-muted-foreground">
         {config.label}
         {toolName && status === 'tool_call' && (

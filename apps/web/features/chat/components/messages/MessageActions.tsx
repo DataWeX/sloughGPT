@@ -44,20 +44,12 @@ interface MessageActionsProps {
   onReact?: (messageId: string, emoji: string) => void
 }
 
-function ThumbsUpIcon({ className, animated }: { className?: string; animated?: boolean }) {
-  return (
-    <span className={cn(animated && 'animate-bounce')}>
-      <IconThumbUp className={className} />
-    </span>
-  )
+function ThumbsUpIcon({ className, active }: { className?: string; active?: boolean }) {
+  return <IconThumbUp className={cn(className, active && 'text-primary')} />
 }
 
-function ThumbsDownIcon({ className, animated }: { className?: string; animated?: boolean }) {
-  return (
-    <span className={cn(animated && 'animate-bounce')}>
-      <IconThumbDown className={className} />
-    </span>
-  )
+function ThumbsDownIcon({ className, active }: { className?: string; active?: boolean }) {
+  return <IconThumbDown className={cn(className, active && 'text-destructive')} />
 }
 
 const sparkles = ['✦', '✧', '⋆', '⁂', '✶', '✴']
@@ -267,7 +259,7 @@ export const MessageActions = memo(function MessageActions({
             aria-label="Mark as helpful"
             aria-pressed={thumbsUp}
           >
-            <ThumbsUpIcon className="h-3.5 w-3.5" animated={thumbsUp} />
+            <ThumbsUpIcon className="h-3.5 w-3.5" active={thumbsUp} />
           </Button>
         )}
 
@@ -280,7 +272,7 @@ export const MessageActions = memo(function MessageActions({
             aria-label="Mark as unhelpful"
             aria-pressed={thumbsDown}
           >
-            <ThumbsDownIcon className="h-3.5 w-3.5" animated={thumbsDown} />
+            <ThumbsDownIcon className="h-3.5 w-3.5" active={thumbsDown} />
           </Button>
         )}
 

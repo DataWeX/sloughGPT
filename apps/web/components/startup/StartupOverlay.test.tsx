@@ -88,9 +88,9 @@ describe('StartupOverlay', () => {
     useLiveStatusMock.mockReturnValue(status({ startupStage: 'critical' }))
     const { container } = render(<StartupOverlay />)
     const dots = Array.from(container.querySelectorAll('[role="img"]'))
-    expect(dots[0].className).toContain('bg-term-zoom')
+    expect(dots[0].className).toContain('bg-primary')
     expect(dots[1].className).toContain('sl-dot-pulse')
-    expect(dots[2].className).toContain('bg-term-chip')
+    expect(dots[2].className).toContain('bg-muted-foreground/30')
     expect(screen.getByRole('status').textContent).toBe('Stage 2 of 4: Starting core services')
   })
 
@@ -242,7 +242,7 @@ describe('StartupOverlay', () => {
     // The layer informs but does not gate: translucent, pass-through, up.
     const layer = container.firstChild as HTMLElement
     expect(layer.className).toContain('pointer-events-none')
-    expect(layer.className).toContain('bg-term-surface/60')
+    expect(layer.className).toContain('bg-background/60')
     expect(layer.className).not.toContain('opacity-0')
     // App-shaped skeleton ghosted underneath (decorative, never announced).
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy()

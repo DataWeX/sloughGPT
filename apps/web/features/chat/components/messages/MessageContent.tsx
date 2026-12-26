@@ -76,12 +76,9 @@ export const MessageContent = memo(function MessageContent({
     if (isStreaming && role === 'assistant') {
       return (
         <MessageFrame role={role} footer={footer}>
-          {/* aria-hidden: the frame carries aria-live="polite" while
-              streaming, so these decorative dots must not be announced twice. */}
-          <div className="flex gap-1 items-center h-5" aria-hidden="true">
-            <span className="w-2 h-2 bg-foreground/30 rounded-full animate-bounce [animation-delay:0ms]" />
-            <span className="w-2 h-2 bg-foreground/30 rounded-full animate-bounce [animation-delay:150ms]" />
-            <span className="w-2 h-2 bg-foreground/30 rounded-full animate-bounce [animation-delay:300ms]" />
+          {/* aria-hidden: decorative dots, not announced. */}
+          <div className="flex items-center justify-center h-5" aria-hidden="true">
+            <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-pulse motion-reduce:animate-none" />
           </div>
         </MessageFrame>
       )

@@ -177,9 +177,9 @@ export const MessageBubble = memo(function MessageBubble({
         role="article"
         tabIndex={0}
         aria-label={`Message from ${role === 'user' ? 'You' : 'Assistant'}`}
-        aria-live={isStreaming ? 'polite' : ariaLive}
+        aria-live={ariaLive}
         onKeyDown={handleKeyDown}
-        className={cn('group transition-all duration-300 ease-out')}
+        className={cn('group transition-colors duration-200 ease-out')}
       >
         {/* Content — the frame carries the chrome; actions sit outside it.
             This wrapper must stay a plain block: MessageFrame already owns

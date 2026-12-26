@@ -34,6 +34,7 @@ vi.mock('react-virtuoso', () => ({
     itemContent,
     computeItemKey,
     components,
+    overscan,
     'aria-label': ariaLabel,
     'aria-busy': ariaBusy,
     ...rest
@@ -42,6 +43,7 @@ vi.mock('react-virtuoso', () => ({
       role="feed"
       aria-label={ariaLabel}
       aria-busy={ariaBusy ?? false}
+      data-overscan={overscan}
       data-testid="virtuoso-scroller"
     >
       {components?.Header && <components.Header />}
@@ -105,7 +107,7 @@ vi.mock('@sloughgpt/strui', () => ({
   CommandItem: ({ children, ...props }: any) => <div {...props}>{children}</div>,
 }))
 
-import { ChatScreen } from './ChatScreen'
+import { ChatScreen, shouldFollowOutput } from './ChatScreen'
 
 const baseHealth = { status: 'ok', model_loaded: true, model_type: 'gpt2' } as any
 const msg = (id: string, role: 'user' | 'assistant' = 'user', content = 'hello') => ({
@@ -129,6 +131,50 @@ describe('ChatScreen', () => {
       />,
     )
     expect(screen.getByTestId('empty-state')).toBeDefined()
+  })
+
+  it('follows the transcript instantly only while pinned to the bottom', () => {
+    expect(shouldFollowOutput(true)).toBe('auto')
+    expect(shouldFollowOutput(false)).toBe(false)
+  })
+
+  it('keeps the virtualized overscan window bounded', () => {
+    render(
+      <ChatScreen
+        messages={[msg('m1', 'user', 'Hello')]}
+        loading={false}
+        health={baseHealth}
+        onRefreshHealth={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('virtuoso-scroller')).toHaveAttribute('data-overscan', '6')
+  })
+
+  it('announces one response status while streaming, not per message', () => {
+    render(
+      <ChatScreen
+        messages={[msg('m1', 'user', 'Hi'), msg('m2', 'assistant', 'Hello')]}
+        loading={true}
+        health={baseHealth}
+        onRefreshHealth={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Assistant is responding')).toBeDefined()
+  })
+
+  it('stays silent when idle', () => {
+    render(
+      <ChatScreen
+        messages={[msg('m1', 'user', 'Hi'), msg('m2', 'assistant', 'Hello')]}
+        loading={false}
+        health={baseHealth}
+        onRefreshHealth={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText('Assistant is responding')).toBeNull()
   })
 
   it('renders message bubbles', () => {

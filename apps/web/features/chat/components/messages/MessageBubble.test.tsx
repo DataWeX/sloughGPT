@@ -260,7 +260,7 @@ describe('MessageBubble', () => {
         isStreaming
       />,
     )
-    const dots = container.querySelector('.animate-bounce')
+    const dots = container.querySelector('.animate-pulse')
     expect(dots).toBeInTheDocument()
   })
 
@@ -301,7 +301,7 @@ describe('MessageBubble', () => {
     const { container } = render(
       <MessageBubble content="" role="assistant" timestamp={new Date()} showTimestamp />,
     )
-    expect(container.querySelector('.animate-bounce')).not.toBeInTheDocument()
+    expect(container.querySelector('.animate-pulse')).not.toBeInTheDocument()
   })
 
   it('shows streaming cursor when isStreaming', () => {
@@ -317,7 +317,7 @@ describe('MessageBubble', () => {
     expect(container.querySelector('.animate-pulse')).toBeTruthy()
   })
 
-  it('applies polite aria-live when streaming', () => {
+  it('does not make streamed content a live region', () => {
     const { container } = render(
       <MessageBubble
         content="hi"
@@ -328,7 +328,7 @@ describe('MessageBubble', () => {
       />,
     )
     const article = container.querySelector('[role="article"]')
-    expect(article).toHaveAttribute('aria-live', 'polite')
+    expect(article).not.toHaveAttribute('aria-live')
   })
 
   it('sets id attribute when messageId provided', () => {
@@ -421,13 +421,14 @@ describe('MessageBubble', () => {
     expect(img).toHaveAttribute('alt', 'test.png')
   })
 
-  it('transitions to visible state on mount', () => {
+  it('uses color transitions only, so streaming text growth does not animate layout', () => {
     const { container } = render(
       <MessageBubble content="hi" role="user" timestamp={new Date()} showTimestamp />,
     )
     const article = container.querySelector('[role="article"]') as HTMLElement
     expect(article).toBeInTheDocument()
-    expect(article.className).toContain('transition-all')
+    expect(article.className).toContain('transition-colors')
+    expect(article.className).not.toContain('transition-all')
   })
 
   it('accepts custom aria-live for assistant', () => {
