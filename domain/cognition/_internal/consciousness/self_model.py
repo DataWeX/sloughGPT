@@ -2,12 +2,34 @@
 
 from __future__ import annotations
 
-import json
+import logging
 import random
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from mogdb import MogDB
+
+logger = logging.getLogger("slo.consciousness.self_model")
+
+# MogDB storage for self-model persistence.
+_SELF_MODEL_DB_PATH = "data/consciousness/mogdb"
+_SELF_MODEL_COLLECTION = "self_model"
+_SELF_MODEL_DOC_ID = "model"
+
+_db = None
+_col = None
+
+
+def _get_collection():
+    """Module-level MogDB collection singleton for self-model docs."""
+    global _db, _col
+    if _col is not None:
+        return _col
+    _db = MogDB(_SELF_MODEL_DB_PATH)
+    _col = _db.collection(_SELF_MODEL_COLLECTION)
+    return _col
 
 
 @dataclass
@@ -275,47 +297,58 @@ class SelfModel:
         return dict(self.self_beliefs)
 
     def save(self) -> None:
-        """Persist self-model to JSON."""
-        self._store_path.mkdir(parents=True, exist_ok=True)
-        data = {
-            "identity": {
-                "name": self.identity.name,
-                "capabilities": self.identity.capabilities,
-                "limitations": self.identity.limitations,
-                "values": self.identity.values,
-                "preferences": self.identity.preferences,
-            },
-            "self_beliefs": self.self_beliefs,
-            "self_doubts": self.self_doubts,
-            "episodes": [
-                {
-                    "timestamp": e.timestamp,
-                    "input_text": e.input_text,
-                    "response": e.response,
-                    "qualia": e.qualia,
-                    "self_insight": e.self_insight,
-                    "growth_delta": e.growth_delta,
-                }
-                for e in self.episodes[-100:]  # keep last 100
-            ],
-        }
-        (self._store_path / "self_model.json").write_text(json.dumps(data, indent=2))
+        """Persist self-model to MogDB."""
+        try:
+            col = _get_collection()
+            data = {
+                "identity": {
+                    "name": self.identity.name,
+                    "capabilities": self.identity.capabilities,
+                    "limitations": self.identity.limitations,
+                    "values": self.identity.values,
+                    "preferences": self.identity.preferences,
+                },
+                "self_beliefs": self.self_beliefs,
+                "self_doubts": self.self_doubts,
+                "episodes": [
+                    {
+                        "timestamp": e.timestamp,
+                        "input_text": e.input_text,
+                        "response": e.response,
+                        "qualia": e.qualia,
+                        "self_insight": e.self_insight,
+                        "growth_delta": e.growth_delta,
+                    }
+                    for e in self.episodes[-100:]  # keep last 100
+                ],
+            }
+            data["_id"] = _SELF_MODEL_DOC_ID
+            existing = col.find_one({"_id": _SELF_MODEL_DOC_ID})
+            if existing:
+                col.update_one({"_id": _SELF_MODEL_DOC_ID}, {"$set": data})
+            else:
+                col.insert_one(data)
+        except Exception as e:
+            logger.warning("Failed to save self-model to MogDB: %s", e)
 
     def load(self) -> None:
-        """Load self-model from JSON."""
-        path = self._store_path / "self_model.json"
-        if not path.exists():
-            return
-        data = json.loads(path.read_text())
-        ident = data.get("identity", {})
-        self.identity.name = ident.get("name", self.identity.name)
-        self.identity.capabilities = ident.get("capabilities", self.identity.capabilities)
-        self.identity.limitations = ident.get("limitations", self.identity.limitations)
-        self.identity.values = ident.get("values", self.identity.values)
-        self.identity.preferences = ident.get("preferences", self.identity.preferences)
-        self.self_beliefs = data.get("self_beliefs", self.self_beliefs)
-        self.self_doubts = data.get("self_doubts", self.self_doubts)
-        self.episodes = [SelfEpisode(**e) for e in data.get("episodes", [])]
+        """Load self-model from MogDB."""
+        try:
+            col = _get_collection()
+            doc = col.find_one({"_id": _SELF_MODEL_DOC_ID})
+            if not doc:
+                return
+            ident = doc.get("identity", {})
+            self.identity.name = ident.get("name", self.identity.name)
+            self.identity.capabilities = ident.get("capabilities", self.identity.capabilities)
+            self.identity.limitations = ident.get("limitations", self.identity.limitations)
+            self.identity.values = ident.get("values", self.identity.values)
+            self.identity.preferences = ident.get("preferences", self.identity.preferences)
+            self.self_beliefs = doc.get("self_beliefs", self.self_beliefs)
+            self.self_doubts = doc.get("self_doubts", self.self_doubts)
+            self.episodes = [SelfEpisode(**e) for e in doc.get("episodes", [])]
+        except Exception as e:
+            logger.warning("Failed to load self-model from MogDB: %s", e)
 
     def _compute_growth(
         self,

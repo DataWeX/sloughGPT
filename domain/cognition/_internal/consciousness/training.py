@@ -5,8 +5,8 @@ Dataset adapter between the consciousness system
 infrastructure (``domain/training``).
 
 Collects self-report pairs (input + response + narrative + rating) from
-consciousness episodes, persists them, and delegates the actual training loop
-to ``HFLoraTrainer`` (pure-NumPy LoRA on ``.slnc`` models). When no model is
+consciousness episodes, persists them via MogDB, and delegates the actual training
+loop to ``HFLoraTrainer`` (pure-NumPy LoRA on ``.slnc`` models). When no model is
 available it falls back to persisting the formatted training data. There is no
 training loop in this module — nothing gets duplicated here.
 """
@@ -21,9 +21,27 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from mogdb import MogDB
 from domain.training._internal.trainer_protocol import TrainResult
 
 logger = logging.getLogger("slo.consciousness.training")
+
+# MogDB storage for training pairs.
+_TRAINING_DB_PATH = "data/consciousness/mogdb"
+_TRAINING_COLLECTION = "training_pairs"
+
+_db = None
+_col = None
+
+
+def _get_collection():
+    """Module-level MogDB collection singleton for training pair docs."""
+    global _db, _col
+    if _col is not None:
+        return _col
+    _db = MogDB(_TRAINING_DB_PATH)
+    _col = _db.collection(_TRAINING_COLLECTION)
+    return _col
 
 
 @dataclass
@@ -86,8 +104,8 @@ class ConsciousnessPair:
 class ConsciousnessTrainer:
     """Trains consciousness LoRA adapters on self-report data.
 
-    Collects training pairs over time, persists them, and when enough data is
-    accumulated delegates the actual fine-tuning to the consolidated
+    Collects training pairs over time, persists them via MogDB, and when enough
+    data is accumulated delegates the actual fine-tuning to the consolidated
     ``HFLoraTrainer`` via ``TrainingConfig``. With no model configured the run
     degrades gracefully to ``data_saved`` — the pairs are kept for later use.
     """
@@ -157,7 +175,7 @@ class ConsciousnessTrainer:
         rating: int,
         qualia: dict[str, float] | None = None,
     ) -> None:
-        """Add a training pair from a consciousness episode and persist it."""
+        """Add a training pair from a consciousness episode and persist it via MogDB."""
         pair = ConsciousnessPair(
             input_text=input_text,
             response=response,
@@ -166,7 +184,7 @@ class ConsciousnessTrainer:
             qualia=qualia or {},
         )
         self._pairs.append(pair)
-        self._save_pairs()
+        self._save_pair(pair)
         logger.debug("Added training pair (total=%d, rating=%d)", len(self._pairs), rating)
 
     def should_train(self) -> bool:
@@ -235,8 +253,6 @@ class ConsciousnessTrainer:
         """Internal training implementation."""
         try:
             self.config.validate()
-            # HFLoraConfig no longer checks existence at init (pure spec);
-            # missing model must still degrade to data_saved here.
             if not Path(self.config.model_path).is_file():
                 raise FileNotFoundError(f"Model not found: {self.config.model_path}")
         except (ValueError, FileNotFoundError):
@@ -335,51 +351,39 @@ class ConsciousnessTrainer:
 
         return str(data_path)
 
-    def _save_pairs(self) -> None:
-        """Persist training pairs to disk."""
-        data_dir = Path(self.config.data_dir)
-        data_dir.mkdir(parents=True, exist_ok=True)
-
-        pairs_path = data_dir / "training_pairs.jsonl"
-        with open(pairs_path, "w") as f:
-            for pair in self._pairs:
-                f.write(
-                    json.dumps(
-                        {
-                            "input_text": pair.input_text,
-                            "response": pair.response,
-                            "narrative": pair.narrative,
-                            "rating": pair.rating,
-                            "qualia": pair.qualia,
-                            "timestamp": pair.timestamp,
-                        }
-                    )
-                    + "\n"
-                )
+    def _save_pair(self, pair: ConsciousnessPair) -> None:
+        """Persist a single training pair to MogDB."""
+        try:
+            col = _get_collection()
+            data = {
+                "input_text": pair.input_text,
+                "response": pair.response,
+                "narrative": pair.narrative,
+                "rating": pair.rating,
+                "qualia": pair.qualia,
+                "timestamp": pair.timestamp,
+            }
+            col.insert_one(data)
+        except Exception as e:
+            logger.warning("Failed to save training pair to MogDB: %s", e)
 
     def _load_existing_pairs(self) -> None:
-        """Load previously saved training pairs."""
-        pairs_path = Path(self.config.data_dir) / "training_pairs.jsonl"
-        if not pairs_path.exists():
-            return
-
+        """Load previously saved training pairs from MogDB."""
         try:
-            with open(pairs_path) as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    data = json.loads(line)
-                    self._pairs.append(
-                        ConsciousnessPair(
-                            input_text=data["input_text"],
-                            response=data["response"],
-                            narrative=data["narrative"],
-                            rating=data["rating"],
-                            qualia=data.get("qualia", {}),
-                            timestamp=data.get("timestamp", 0.0),
-                        )
+            col = _get_collection()
+            docs = col.find({})
+            for doc in docs:
+                data = {k: v for k, v in doc.items() if k != "_id"}
+                self._pairs.append(
+                    ConsciousnessPair(
+                        input_text=data["input_text"],
+                        response=data["response"],
+                        narrative=data["narrative"],
+                        rating=data["rating"],
+                        qualia=data.get("qualia", {}),
+                        timestamp=data.get("timestamp", 0.0),
                     )
+                )
             logger.debug("Loaded %d existing training pairs", len(self._pairs))
         except Exception as e:
             logger.warning("Failed to load existing training pairs: %s", e)
@@ -388,7 +392,11 @@ class ConsciousnessTrainer:
         """Clear all training pairs. Returns the number cleared."""
         count = len(self._pairs)
         self._pairs.clear()
-        self._save_pairs()
+        try:
+            col = _get_collection()
+            col.delete_many({})
+        except Exception as e:
+            logger.warning("Failed to clear training pairs from MogDB: %s", e)
         return count
 
     def export_pairs(self, path: str) -> int:
@@ -428,7 +436,22 @@ class ConsciousnessTrainer:
                 )
             )
             count += 1
-        self._save_pairs()
+        # Persist imported pairs to MogDB
+        try:
+            col = _get_collection()
+            for item in data:
+                col.insert_one(
+                    {
+                        "input_text": item["input_text"],
+                        "response": item["response"],
+                        "narrative": item["narrative"],
+                        "rating": item.get("rating", 3),
+                        "qualia": item.get("qualia", {}),
+                        "timestamp": item.get("timestamp", 0.0),
+                    }
+                )
+        except Exception as e:
+            logger.warning("Failed to persist imported pairs to MogDB: %s", e)
         return count
 
 

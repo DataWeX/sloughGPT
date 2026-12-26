@@ -19,6 +19,10 @@ projected to clients by the ``agents.routines_stream`` SSE endpoint.
 Lifecycle: ``start()`` spawns only a ticker; ``stop()`` cancels only that
 ticker. In-flight runs are owned by the task queue, which drains them on
 its own shutdown — the runner never reaches into a running task.
+
+Routine persistence now lives in a MogDB collection (one document per
+routine, keyed by routine id) instead of per-id JSON files under
+``data/routines``.
 """
 
 from __future__ import annotations
@@ -31,15 +35,28 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
+from mogdb import MogDB
 
 logger = logging.getLogger("slo.agents.routines")
 
-# Mirrors ``AGENTS_DIR`` (data/agents): both resolve the repo root by marker
-# walk instead of hand-counted ``..`` hops, so agents and their routines share
-# one ``data/`` root inside the checkout. One JSON file per routine.
-ROUTINES_DIR = os.path.join(find_repo_root(__file__), "data", "routines")
+# MogDB storage for routines (mirrors the old data/routines JSON files).
+_ROUTINES_DB_PATH = os.path.join(find_repo_root(__file__), "data", "routines_mogdb")
+_ROUTINES_COLLECTION = "routines"
+
+_db = None
+_routine_col = None
+
+
+def _get_collection():
+    """Module-level MogDB collection singleton for routine docs."""
+    global _db, _routine_col
+    if _routine_col is not None:
+        return _routine_col
+    _db = MogDB(_ROUTINES_DB_PATH)
+    _routine_col = _db.collection(_ROUTINES_COLLECTION)
+    return _routine_col
+
 
 DEFAULT_TICK_INTERVAL = 5.0
 MAX_RECORDED_EVENTS = 500
@@ -78,37 +95,34 @@ class Routine:
 
 
 class RoutineStore:
-    """File-backed routine persistence (``data/routines``)."""
+    """MogDB-backed routine persistence.
 
-    def __init__(self, directory: str | os.PathLike[str] | None = None) -> None:
-        self._repo = FileRepository[dict](
-            directory=str(directory or ROUTINES_DIR),
-            serializer=JsonSerializer(dict),
-            key_suffix=".json",
-        )
+    Replaces the old per-id JSON files under ``data/routines`` with one
+    MogDB document per routine. Public API unchanged.
+    """
 
-    def list(self) -> list[Routine]:
-        routines: list[Routine] = []
-        for data in self._repo.list():
-            if not isinstance(data, dict):
-                continue
-            try:
-                routines.append(Routine.from_dict(data))
-            except Exception:
-                logger.warning("Skipping malformed routine record", extra={"tag": "AGENT"})
-        return routines
+    def list(self) -> list[dict[str, Any]]:
+        col = _get_collection()
+        return col.find({})
 
-    def get(self, routine_id: str) -> Routine | None:
-        data = self._repo.get(routine_id)
-        if not isinstance(data, dict):
-            return None
-        return Routine.from_dict(data)
+    def get(self, routine_id: str) -> dict[str, Any] | None:
+        col = _get_collection()
+        return col.find_one({"_id": routine_id})
 
     def save(self, routine: Routine) -> bool:
-        return bool(self._repo.save(routine.id, routine.to_dict()))
+        col = _get_collection()
+        data = routine.to_dict()
+        data["_id"] = routine.id
+        existing = col.find_one({"_id": routine.id})
+        if existing:
+            col.update_one({"_id": routine.id}, {"$set": data})
+        else:
+            col.insert_one(data)
+        return True
 
     def delete(self, routine_id: str) -> bool:
-        return bool(self._repo.delete(routine_id))
+        col = _get_collection()
+        return col.delete_one({"_id": routine_id}) > 0
 
 
 class AgentRoutineRunner:
@@ -178,7 +192,12 @@ class AgentRoutineRunner:
         """
         now = time.time()
         enqueued: list[str] = []
-        for routine in self._store.list():
+        for data in self._store.list():
+            try:
+                routine = Routine.from_dict(data)
+            except Exception:
+                logger.warning("Skipping malformed routine record", extra={"tag": "AGENT"})
+                continue
             if not routine.enabled:
                 continue
             if routine.last_run_at and (now - routine.last_run_at) < routine.schedule:
@@ -219,9 +238,10 @@ class AgentRoutineRunner:
 
     async def run_now(self, routine_id: str) -> str | None:
         """Enqueue a routine immediately, bypassing its schedule."""
-        routine = self._store.get(routine_id)
-        if routine is None:
+        data = self._store.get(routine_id)
+        if data is None:
             return None
+        routine = Routine.from_dict(data)
         task_id = await self.enqueue_routine(routine)
         routine.last_run_at = time.time()
         self._store.save(routine)

@@ -22,9 +22,11 @@ from pathlib import Path
 from typing import Any
 
 from .repository import (
-    FileRepository,
     MemoryRepository,
 )
+
+import os
+from mogdb import MogDB
 
 logger = logging.getLogger("slo.repositories")
 
@@ -82,59 +84,84 @@ class KnowledgeRepository:
         self._data_dir = Path(data_dir)
         self._data_dir.mkdir(parents=True, exist_ok=True)
 
-        self._facts_repo = FileRepository[dict](
-            self._data_dir / "facts",
-            serializer=dict,
-        )
-        if enable_cache:
-            self._facts_repo.enable_cache(cache_ttl)
+        # MogDB storage for knowledge facts and feed state.
+        db_path = os.path.join(self._data_dir, "knowledge_mogdb")
+        self._db = MogDB(db_path)
+        self._facts_col = self._db.collection("facts")
+        self._feeds_col = self._db.collection("feeds")
 
-        self._feeds_path = self._data_dir / "feeds.json"
         self._feeds: dict[str, FeedState] = {}
         self._lock = threading.Lock()
         self._load_feeds()
 
     def _load_feeds(self) -> None:
-        if self._feeds_path.exists():
-            try:
-                data = json.loads(self._feeds_path.read_text())
-                self._feeds = {k: FeedState.from_dict(v) for k, v in data.items()}
-            except Exception:
-                logger.warning("Failed to load feed state from %s", self._feeds_path)
+        try:
+            for doc in self._feeds_col.find({}):
+                url = doc.get("_id") or doc.get("url")
+                if not url:
+                    continue
+                self._feeds[url] = FeedState.from_dict(doc)
+        except Exception:
+            logger.warning("Failed to load feed state from MogDB")
 
     def _save_feeds(self) -> None:
         try:
-            data = {k: v.to_dict() for k, v in self._feeds.items()}
-            self._feeds_path.write_text(json.dumps(data, indent=2))
+            for url, feed in self._feeds.items():
+                doc = feed.to_dict()
+                doc["_id"] = url
+                existing = self._feeds_col.find_one({"_id": url})
+                if existing:
+                    self._feeds_col.update_one({"_id": url}, {"$set": doc})
+                else:
+                    self._feeds_col.insert_one(doc)
         except Exception:
-            logger.warning("Failed to save feed state to %s", self._feeds_path)
+            logger.warning("Failed to save feed state to MogDB")
 
     def get_fact(self, fact_id: str) -> KnowledgeEntry | None:
-        data = self._facts_repo.get(fact_id)
+        data = self._facts_col.find_one({"_id": fact_id})
         if data is None:
             return None
         return KnowledgeEntry.from_dict(data)
 
     def list_facts(self, topic: str | None = None) -> list[KnowledgeEntry]:
-        all_facts = [KnowledgeEntry.from_dict(d) for d in self._facts_repo.list()]
+        all_facts = [KnowledgeEntry.from_dict(d) for d in self._facts_col.find({})]
         if topic:
             return [f for f in all_facts if f.topic == topic]
         return all_facts
 
     def save_fact(self, entry: KnowledgeEntry) -> bool:
-        return self._facts_repo.save(entry.id, entry.to_dict())
+        doc = entry.to_dict()
+        doc["_id"] = entry.id
+        existing = self._facts_col.find_one({"_id": entry.id})
+        if existing:
+            self._facts_col.update_one({"_id": entry.id}, {"$set": doc})
+        else:
+            self._facts_col.insert_one(doc)
+        return True
 
     def delete_fact(self, fact_id: str) -> bool:
-        return self._facts_repo.delete(fact_id)
+        return self._facts_col.delete_one({"_id": fact_id}) > 0
 
     def search_facts(self, query: str) -> list[KnowledgeEntry]:
-        return [
-            KnowledgeEntry.from_dict(d)
-            for d in self._facts_repo.search(query, fields=["content", "topic", "source"])
-        ]
+        q = query.lower()
+        results: list[KnowledgeEntry] = []
+        for d in self._facts_col.find({}):
+            entry = KnowledgeEntry.from_dict(d)
+            haystack = " ".join(
+                [
+                    entry.content,
+                    entry.topic,
+                    entry.source,
+                    entry.url,
+                    " ".join(entry.tags),
+                ]
+            ).lower()
+            if q in haystack:
+                results.append(entry)
+        return results
 
     def count_facts(self) -> int:
-        return self._facts_repo.count()
+        return self._facts_col.count()
 
     def get_feed(self, url: str) -> FeedState | None:
         return self._feeds.get(url)
@@ -407,36 +434,52 @@ class DatasetMetadata:
 
 
 class DatasetRepository:
-    """Repository for training dataset metadata."""
+    """Repository for training dataset metadata.
+
+    Persists dataset metadata to a MogDB collection (one document per
+    dataset, keyed by dataset id) instead of per-id JSON files under
+    ``<data_dir>/registry``.
+    """
 
     def __init__(self, data_dir: str | Path, *, enable_cache: bool = True):
         self._data_dir = Path(data_dir)
         self._data_dir.mkdir(parents=True, exist_ok=True)
-        self._repo = FileRepository[dict](
-            self._data_dir / "registry",
-            serializer=dict,
-        )
-        if enable_cache:
-            self._repo.enable_cache(30.0)
+
+        db_path = os.path.join(self._data_dir, "dataset_mogdb")
+        self._db = MogDB(db_path)
+        self._col = self._db.collection("datasets")
 
     def get(self, dataset_id: str) -> DatasetMetadata | None:
-        data = self._repo.get(dataset_id)
+        data = self._col.find_one({"_id": dataset_id})
         return DatasetMetadata.from_dict(data) if data else None
 
     def list(self) -> list[DatasetMetadata]:
-        return [DatasetMetadata.from_dict(d) for d in self._repo.list()]
+        return [DatasetMetadata.from_dict(d) for d in self._col.find({})]
 
     def save(self, meta: DatasetMetadata) -> bool:
-        return self._repo.save(meta.id, meta.to_dict())
+        doc = meta.to_dict()
+        doc["_id"] = meta.id
+        existing = self._col.find_one({"_id": meta.id})
+        if existing:
+            self._col.update_one({"_id": meta.id}, {"$set": doc})
+        else:
+            self._col.insert_one(doc)
+        return True
 
     def delete(self, dataset_id: str) -> bool:
-        return self._repo.delete(dataset_id)
+        return self._col.delete_one({"_id": dataset_id}) > 0
 
     def search(self, query: str) -> list[DatasetMetadata]:
-        return [
-            DatasetMetadata.from_dict(d)
-            for d in self._repo.search(query, fields=["name", "description", "tags"])
-        ]
+        q = query.lower()
+        results: list[DatasetMetadata] = []
+        for d in self._col.find({}):
+            meta = DatasetMetadata.from_dict(d)
+            haystack = " ".join(
+                [meta.name, meta.description, meta.source, meta.format, " ".join(meta.tags)]
+            ).lower()
+            if q in haystack:
+                results.append(meta)
+        return results
 
 
 # ── Singleton accessors ──

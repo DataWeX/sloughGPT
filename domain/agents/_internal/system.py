@@ -1,5 +1,9 @@
 """
 Agent System - CRUD management for agent definitions.
+
+Persists agent definitions to a MogDB collection (one document per agent,
+keyed by agent id) instead of per-id JSON files under ``data/agents``.
+Public API is unchanged: save/get/list/delete/keys on the backing store.
 """
 
 from __future__ import annotations
@@ -10,19 +14,28 @@ import os
 from typing import Any
 
 from domain.agents._internal.agents import Agent, AgentConfig, ToolCapability, get_agent
-from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
 from domain.shared import find_repo_root
+from mogdb import MogDB
 
 logger = logging.getLogger("slo.agents")
 
-AGENTS_DIR = os.path.join(find_repo_root(__file__), "data", "agents")
+# MogDB storage for agent definitions.
+_AGENTS_DB_PATH = os.path.join(find_repo_root(__file__), "data", "agents_mogdb")
+_AGENTS_COLLECTION = "agents"
 
-_agent_repo = FileRepository[dict](
-    directory=AGENTS_DIR,
-    serializer=JsonSerializer(dict),
-    key_suffix=".json",
-)
-_agent_repo.enable_cache(ttl_seconds=5.0)
+_db = None
+_agent_col = None
+
+
+def _get_collection():
+    """Module-level MogDB collection singleton for agent docs."""
+    global _db, _agent_col
+    if _agent_col is not None:
+        return _agent_col
+    _db = MogDB(_AGENTS_DB_PATH)
+    _agent_col = _db.collection(_AGENTS_COLLECTION)
+    return _agent_col
+
 
 _API_BASE = "http://localhost:8000"
 
@@ -127,9 +140,46 @@ def _fast_tier_fn(base_fn: Any) -> Any:
     return fast_inference
 
 
+def _save(agent_id: str, data: dict):
+    col = _get_collection()
+    doc = dict(data)
+    doc["_id"] = agent_id
+    existing = col.find_one({"_id": agent_id})
+    if existing:
+        col.update_one({"_id": agent_id}, {"$set": doc})
+    else:
+        col.insert_one(doc)
+
+
+def _load(agent_id: str) -> dict | None:
+    col = _get_collection()
+    doc = col.find_one({"_id": agent_id})
+    if doc is None:
+        return None
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+def _keys() -> list[str]:
+    col = _get_collection()
+    return [doc["_id"] for doc in col.find({})]
+
+
+def _list_all() -> list[dict]:
+    col = _get_collection()
+    return [
+        {"id": doc["_id"], **{k: v for k, v in doc.items() if k != "_id"}}
+        for doc in col.find({})
+    ]
+
+
+def _delete(agent_id: str) -> bool:
+    col = _get_collection()
+    return col.delete_one({"_id": agent_id}) > 0
+
+
 class AgentSystem:
     """
-    Manages agent definitions with file-based persistence.
+    Manages agent definitions with MogDB persistence.
     """
 
     def __init__(self):
@@ -152,9 +202,9 @@ class AgentSystem:
 
         known = {c.value for c in ToolCapability}
         for aid, data in DEFAULT_AGENTS.items():
-            stored = _agent_repo.get(aid)
+            stored = _load(aid)
             if stored is None:
-                _agent_repo.save(aid, data)
+                _save(aid, data)
                 continue
             declared = stored.get("tools", [])
             bad = [t for t in declared if t not in known]
@@ -167,31 +217,20 @@ class AgentSystem:
                     ", ".join(bad),
                     extra={"tag": "AGENT"},
                 )
-                _agent_repo.save(aid, cleaned)
-
-    def _save(self, agent_id: str, data: dict):
-        _agent_repo.save(agent_id, data)
-
-    def _load(self, agent_id: str) -> dict | None:
-        return _agent_repo.get(agent_id)
+                _save(aid, cleaned)
 
     def list(self) -> builtins.list[dict]:
-        agents = []
-        for sid in _agent_repo.keys():
-            data = _agent_repo.get(sid)
-            if data:
-                agents.append({"id": sid, **data})
-        return agents
+        return _list_all()
 
     def get(self, agent_id: str) -> dict | None:
-        data = _agent_repo.get(agent_id)
+        data = _load(agent_id)
         if data is None:
             return None
         return {"id": agent_id, **data}
 
     def get_instructions(self, agent_id: str) -> str:
         """Get the system instructions for an agent (for chat injection)."""
-        data = _agent_repo.get(agent_id)
+        data = _load(agent_id)
         if data is None:
             return ""
         return data.get("instructions", "")
@@ -216,12 +255,12 @@ class AgentSystem:
             "inference_tier": inference_tier if inference_tier in ("fast", "main") else "main",
             "voice": voice,
         }
-        _agent_repo.save(agent_id, data)
+        _save(agent_id, data)
         logger.info("Created agent: %s", agent_id, extra={"tag": "MODEL"})
         return {"id": agent_id, **data}
 
     def update(self, agent_id: str, **kwargs) -> dict | None:
-        data = _agent_repo.get(agent_id)
+        data = _load(agent_id)
         if data is None:
             return None
         for key, value in kwargs.items():
@@ -237,12 +276,12 @@ class AgentSystem:
                 if key == "inference_tier" and value not in ("fast", "main"):
                     continue
                 data[key] = value
-        _agent_repo.save(agent_id, data)
+        _save(agent_id, data)
         logger.info("Updated agent: %s", agent_id, extra={"tag": "MODEL"})
         return {"id": agent_id, **data}
 
     def delete(self, agent_id: str) -> bool:
-        return _agent_repo.delete(agent_id)
+        return _delete(agent_id)
 
     def _fresh_agent(self, agent_id: str) -> Agent | None:
         """Build a per-call Agent from stored config (thread-safe, no shared state)."""

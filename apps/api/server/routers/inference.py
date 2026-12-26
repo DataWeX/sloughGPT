@@ -663,12 +663,12 @@ def _search_sessions_sync(q: str, limit: int) -> list:
     return _session_search_index.search(q, limit)
 
 
-# ── FileRepository-backed session store ──
-from domain.infrastructure.repository import FileRepository, Serializer
+# ── MogDB-backed session store ──
+from mogdb import MogDB
 
 
-class _SessionDictSerializer(Serializer[dict]):
-    """JSON serializer for session dict data."""
+class _SessionDictSerializer:
+    """JSON serializer for session dict data (retained for compat)."""
 
     _REQUIRED_KEYS = {"id", "messages"}
 
@@ -691,6 +691,62 @@ class _SessionDictSerializer(Serializer[dict]):
         if "messages" not in result:
             result["messages"] = []
         return result
+
+
+_SESSIONS_DB_PATH = str(Path(__file__).resolve().parents[4] / "data" / "chat_sessions_mogdb")
+_SESSIONS_COLLECTION = "chat_sessions"
+
+_sessions_db = None
+_sessions_col = None
+
+
+def _get_sessions_collection():
+    """Module-level MogDB collection singleton for chat session docs."""
+    global _sessions_db, _sessions_col
+    if _sessions_col is not None:
+        return _sessions_col
+    _sessions_db = MogDB(_SESSIONS_DB_PATH)
+    _sessions_col = _sessions_db.collection(_SESSIONS_COLLECTION)
+    return _sessions_col
+
+
+class _MogDBSessionStore:
+    """FileRepository-compatible session store backed by MogDB.
+
+    Exposes ``get``/``save``/``delete``/``keys`` so existing session call
+    sites work unchanged. Documents are keyed by session id (``_id``).
+    """
+
+    def get(self, key: str) -> dict | None:
+        doc = _get_sessions_collection().find_one({"_id": key})
+        if doc is None:
+            return None
+        data = dict(doc)
+        data.pop("_id", None)
+        if "id" not in data:
+            data["id"] = key
+        if "messages" not in data:
+            data["messages"] = []
+        return data
+
+    def save(self, key: str, data: dict) -> bool:
+        doc = dict(data)
+        doc["_id"] = key
+        if "id" not in doc:
+            doc["id"] = key
+        col = _get_sessions_collection()
+        existing = col.find_one({"_id": key})
+        if existing:
+            col.update_one({"_id": key}, {"$set": doc})
+        else:
+            col.insert_one(doc)
+        return True
+
+    def delete(self, key: str) -> bool:
+        return _get_sessions_collection().delete_one({"_id": key}) > 0
+
+    def keys(self) -> list[str]:
+        return [d["_id"] for d in _get_sessions_collection().find({})]
 
 
 def _consciousness_post_process(user_msg: str, full_response: str) -> dict[str, Any]:
@@ -863,11 +919,7 @@ class InferenceRouter:
 
         self._dirs_created = False
 
-        self._session_repo = FileRepository[dict](
-            directory=str(self._SESSIONS_DIR),
-            serializer=_SessionDictSerializer(),
-            key_suffix=".json",
-        )
+        self._session_repo = _MogDBSessionStore()
 
         self._session_cache: list | None = None
         self._session_cache_ts: float = 0

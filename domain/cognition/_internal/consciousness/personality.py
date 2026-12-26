@@ -2,10 +2,36 @@
 
 from __future__ import annotations
 
-import json
+import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from mogdb import MogDB
+
+logger = logging.getLogger("slo.consciousness.personality")
+
+# MogDB storage for personality persistence.
+_PERSONALITY_DB_PATH = "data/consciousness/mogdb"
+_PERSONALITY_COLLECTION = "personality"
+_PERSONALITY_DOC_ID = "active"
+_PERSONAS_COLLECTION = "personas"
+
+_db = None
+_personality_col = None
+_personas_col = None
+
+
+def _get_collections():
+    """Module-level MogDB collection singletons for personality docs."""
+    global _db, _personality_col, _personas_col
+    if _personality_col is not None:
+        return _personality_col, _personas_col
+    _db = MogDB(_PERSONALITY_DB_PATH)
+    _personality_col = _db.collection(_PERSONALITY_COLLECTION)
+    _personas_col = _db.collection(_PERSONAS_COLLECTION)
+    return _personality_col, _personas_col
 
 
 @dataclass
@@ -109,7 +135,7 @@ class PersonalityProfile:
 
 
 class PersonalityManager:
-    """Manages personality persistence and evolution."""
+    """Manages personality persistence and evolution via MogDB."""
 
     def __init__(self, store_path: str = "data/consciousness") -> None:
         self._store_path = Path(store_path)
@@ -121,23 +147,34 @@ class PersonalityManager:
         return self._profile
 
     def load(self) -> PersonalityProfile:
-        path = self._store_path / "personality.json"
-        if path.exists():
-            try:
-                data = json.loads(path.read_text())
+        """Load the active personality profile from MogDB."""
+        try:
+            col, _ = _get_collections()
+            doc = col.find_one({"_id": _PERSONALITY_DOC_ID})
+            if doc:
+                data = {k: v for k, v in doc.items() if k != "_id"}
                 return PersonalityProfile.from_dict(data)
-            except (json.JSONDecodeError, KeyError):
-                pass
+        except Exception as e:
+            logger.debug("Failed to load personality from MogDB: %s", e)
         return PersonalityProfile()
 
     def save(self, profile: PersonalityProfile | None = None) -> None:
+        """Persist the active personality profile to MogDB."""
         if profile is not None:
             self._profile = profile
         if self._profile is None:
             return
-        self._store_path.mkdir(parents=True, exist_ok=True)
-        path = self._store_path / "personality.json"
-        path.write_text(json.dumps(self._profile.to_dict(), indent=2))
+        try:
+            col, _ = _get_collections()
+            data = self._profile.to_dict()
+            data["_id"] = _PERSONALITY_DOC_ID
+            existing = col.find_one({"_id": _PERSONALITY_DOC_ID})
+            if existing:
+                col.update_one({"_id": _PERSONALITY_DOC_ID}, {"$set": data})
+            else:
+                col.insert_one(data)
+        except Exception as e:
+            logger.warning("Failed to save personality to MogDB: %s", e)
 
     # ── Multi-Persona Support ─────────────────────────────────────────
 
@@ -145,22 +182,25 @@ class PersonalityManager:
         """List all saved personas with traits and active flag.
 
         A persona is "active" when its normalized profile matches the current
-        profile — activation copies the persona onto personality.json, so
-        equality of the two documents is the activation state itself.
+        profile — activation copies the persona onto the active profile doc,
+        so equality of the two documents is the activation state itself.
         """
-        personas_dir = self._store_path / "personas"
-        if not personas_dir.exists():
+        try:
+            _, personas_col = _get_collections()
+            docs = personas_col.find({})
+        except Exception as e:
+            logger.debug("Failed to list personas from MogDB: %s", e)
             return []
+
         current = self.load().to_dict()
         personas = []
-        for path in personas_dir.glob("*.json"):
+        for data in docs:
             try:
-                data = json.loads(path.read_text())
                 traits = data.get("traits", {})
                 personas.append(
                     {
-                        "id": path.stem,
-                        "name": data.get("name", path.stem),
+                        "id": data.get("_id", ""),
+                        "name": data.get("name", data.get("_id", "")),
                         "values": data.get("values", []),
                         "traits": traits,
                         # Traits that define this persona = furthest from neutral 0.5
@@ -176,34 +216,41 @@ class PersonalityManager:
                         "updated_at": data.get("updated_at"),
                     }
                 )
-            except (json.JSONDecodeError, KeyError):
+            except Exception:
                 continue
         return sorted(personas, key=lambda p: p.get("updated_at") or "")
 
     def save_persona(
         self, persona_id: str, profile: PersonalityProfile, name: str | None = None
     ) -> dict:
-        """Save a named persona."""
+        """Save a named persona to MogDB."""
         self._store_path.mkdir(parents=True, exist_ok=True)
-        personas_dir = self._store_path / "personas"
-        personas_dir.mkdir(exist_ok=True)
         data = profile.to_dict()
+        data["_id"] = persona_id
         data["name"] = name or persona_id
-        data["updated_at"] = __import__("time").time()
-        path = personas_dir / f"{persona_id}.json"
-        path.write_text(json.dumps(data, indent=2))
+        data["updated_at"] = time.time()
+        try:
+            _, personas_col = _get_collections()
+            existing = personas_col.find_one({"_id": persona_id})
+            if existing:
+                personas_col.update_one({"_id": persona_id}, {"$set": data})
+            else:
+                personas_col.insert_one(data)
+        except Exception as e:
+            logger.warning("Failed to save persona %s to MogDB: %s", persona_id, e)
         return {"id": persona_id, "name": data["name"], "updated_at": data["updated_at"]}
 
     def load_persona(self, persona_id: str) -> PersonalityProfile | None:
-        """Load a saved persona."""
-        path = self._store_path / "personas" / f"{persona_id}.json"
-        if not path.exists():
-            return None
+        """Load a saved persona from MogDB."""
         try:
-            data = json.loads(path.read_text())
-            return PersonalityProfile.from_dict(data)
-        except (json.JSONDecodeError, KeyError):
-            return None
+            _, personas_col = _get_collections()
+            data = personas_col.find_one({"_id": persona_id})
+            if data:
+                clean = {k: v for k, v in data.items() if k != "_id"}
+                return PersonalityProfile.from_dict(clean)
+        except Exception as e:
+            logger.debug("Failed to load persona %s from MogDB: %s", persona_id, e)
+        return None
 
     def activate_persona(self, persona_id: str) -> PersonalityProfile | None:
         """Load a persona and set it as the active profile."""
@@ -214,11 +261,16 @@ class PersonalityManager:
         return profile
 
     def delete_persona(self, persona_id: str) -> bool:
-        """Delete a saved persona."""
-        path = self._store_path / "personas" / f"{persona_id}.json"
-        if path.exists():
-            path.unlink()
-            return True
+        """Delete a saved persona from MogDB."""
+        try:
+            _, personas_col = _get_collections()
+            existing = personas_col.find_one({"_id": persona_id})
+            if existing:
+                # MogDB Collection doesn't have delete_one; use delete_many with _id match
+                personas_col.delete_many({"_id": persona_id})
+                return True
+        except Exception as e:
+            logger.debug("Failed to delete persona %s from MogDB: %s", persona_id, e)
         return False
 
     def duplicate_persona(

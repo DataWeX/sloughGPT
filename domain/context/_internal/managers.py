@@ -21,7 +21,7 @@ from domain.shared import utc_now_iso
 logger = logging.getLogger("slo.context.managers")
 import threading
 
-from domain.infrastructure._internal.repository import FileRepository, JsonSerializer
+from mogdb import MogDB
 
 _lock = threading.Lock()
 
@@ -82,12 +82,7 @@ class TraitWeightsConfig:
         self._weights: dict[str, float] = {}
         self._snapshots_dir = self._path.parent / "trait_snapshots"
         self._snapshots_dir.mkdir(exist_ok=True)
-        self._snapshot_repo = FileRepository[dict](
-            directory=str(self._snapshots_dir),
-            serializer=JsonSerializer(dict),
-            key_suffix=".json",
-        )
-        self._snapshot_repo.enable_cache(ttl_seconds=5.0)
+        self._snapshot_col = None
         self._db = self._init_mogdb()
         self._load()
 
@@ -105,6 +100,12 @@ class TraitWeightsConfig:
         db_path = os.path.join(base_dir, "trait_weights_mogdb")
         sync_path = os.path.join(base_dir, "trait_weights_json")
         return MogDB(db_path, sync_dir=sync_path)
+
+    def _get_snapshot_collection(self):
+        """MogDB collection for named trait-weight snapshots."""
+        if self._snapshot_col is None:
+            self._snapshot_col = self._db.collection("trait_snapshots")
+        return self._snapshot_col
 
     # ── Access ───────────────────────────────────────────────────────
 
@@ -333,30 +334,38 @@ class TraitWeightsConfig:
     def list_snapshots(self) -> list[dict[str, Any]]:
         """Return sorted snapshots with name and metadata."""
         results = []
-        for sid in self._snapshot_repo.keys():
+        col = self._get_snapshot_collection()
+        for doc in col.find({}):
+            sid = doc.get("_id", "")
             meta = {"name": sid}
             try:
-                data = self._snapshot_repo.get(sid)
-                if data and "_meta" in data:
-                    meta.update(data["_meta"])
+                if "_meta" in doc:
+                    meta.update(doc["_meta"])
             except Exception as e:
                 logger.debug("Failed to load snapshot metadata %s: %s", sid, e)
             results.append(meta)
         return sorted(results, key=lambda x: x.get("saved_at", ""))
 
     def save_snapshot(self, name: str) -> str:
-        """Save current weights as a named snapshot. Returns path."""
+        """Save current weights as a named snapshot. Returns the snapshot id."""
         safe = name.replace(" ", "_").replace("/", "_")
         with _lock:
             data = {**self._weights}
             data["_meta"] = {"saved_at": utc_now_iso(), "label": name}
-        self._snapshot_repo.save(safe, data)
-        return str(self._snapshots_dir / f"{safe}.json")
+        col = self._get_snapshot_collection()
+        data["_id"] = safe
+        existing = col.find_one({"_id": safe})
+        if existing:
+            col.update_one({"_id": safe}, {"$set": data})
+        else:
+            col.insert_one(data)
+        return safe
 
     def load_snapshot(self, name: str) -> int:
         """Load weights from a named snapshot. Returns number of traits loaded."""
         safe = name.replace(" ", "_").replace("/", "_")
-        data = self._snapshot_repo.get(safe)
+        col = self._get_snapshot_collection()
+        data = col.find_one({"_id": safe})
         if not data:
             return 0
         data.pop("_meta", None)
@@ -372,9 +381,10 @@ class TraitWeightsConfig:
     def delete_snapshot(self, name: str) -> bool:
         """Delete a named snapshot."""
         safe = name.replace(" ", "_").replace("/", "_")
-        if not self._snapshot_repo.exists(safe):
+        col = self._get_snapshot_collection()
+        if col.find_one({"_id": safe}) is None:
             return False
-        return self._snapshot_repo.delete(safe)
+        return col.delete_one({"_id": safe}) > 0
 
     # ── Persistence ──────────────────────────────────────────────────
 

@@ -11,6 +11,26 @@ logger = logging.getLogger("slo.consciousness.config")
 
 _CONFIG_FILENAME = "consciousness_config.json"
 
+# MogDB storage for config persistence.
+_CONFIG_DB_PATH = "data/consciousness/mogdb"
+_CONFIG_COLLECTION = "consciousness_config"
+_CONFIG_DOC_ID = "config"
+
+_db = None
+_collection = None
+
+
+def _get_collection():
+    """Module-level MogDB collection singleton for config docs."""
+    global _db, _collection
+    if _collection is not None:
+        return _collection
+    from mogdb import MogDB
+
+    _db = MogDB(_CONFIG_DB_PATH)
+    _collection = _db.collection(_CONFIG_COLLECTION)
+    return _collection
+
 
 @dataclass
 class ConsciousnessConfig:
@@ -50,23 +70,38 @@ class ConsciousnessConfig:
         return self.get_store_path() / _CONFIG_FILENAME
 
     def save(self) -> None:
-        """Persist config to disk."""
+        """Persist config to MogDB."""
         try:
-            path = self._config_file()
-            path.parent.mkdir(parents=True, exist_ok=True)
+            col = _get_collection()
             data = asdict(self)
-            path.write_text(json.dumps(data, indent=2))
+            data["_id"] = _CONFIG_DOC_ID
+            existing = col.find_one({"_id": _CONFIG_DOC_ID})
+            if existing:
+                col.update_one({"_id": _CONFIG_DOC_ID}, {"$set": data})
+            else:
+                col.insert_one(data)
         except Exception as e:
-            logger.warning("Failed to save consciousness config: %s", e)
+            logger.warning("Failed to save consciousness config to MogDB: %s", e)
 
     @classmethod
     def load(cls, store_path: str = "data/consciousness") -> ConsciousnessConfig:
-        """Load config from disk, falling back to defaults."""
+        """Load config from MogDB, falling back to legacy JSON."""
+        # Try MogDB first
+        try:
+            col = _get_collection()
+            doc = col.find_one({"_id": _CONFIG_DOC_ID})
+            if doc:
+                data = {k: v for k, v in doc.items() if k in cls.__dataclass_fields__}
+                return cls(**data)
+        except Exception as e:
+            logger.debug("Failed to load consciousness config from MogDB: %s", e)
+
+        # Fallback: legacy JSON file
         config_file = Path(store_path) / _CONFIG_FILENAME
         try:
             if config_file.exists():
                 data = json.loads(config_file.read_text())
                 return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
         except Exception as e:
-            logger.warning("Failed to load consciousness config: %s", e)
+            logger.warning("Failed to load consciousness config from legacy JSON: %s", e)
         return cls(store_path=store_path)

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections import deque
@@ -8,9 +7,27 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from mogdb import MogDB
+
 from .sources import Record
 
 logger = logging.getLogger(__name__)
+
+# MogDB storage for file-backed stores.
+_STORES_DB_PATH = "data/collections/mogdb"
+
+_db = None
+_collections: dict[str, Any] = {}
+
+
+def _get_collection(store_name: str):
+    """Get or create a MogDB collection for a named store."""
+    global _db, _collections
+    if _db is None:
+        _db = MogDB(_STORES_DB_PATH)
+    if store_name not in _collections:
+        _collections[store_name] = _db.collection(store_name)
+    return _collections[store_name]
 
 
 @runtime_checkable
@@ -23,41 +40,53 @@ class Store(Protocol):
 
 
 class FileStore:
+    """MogDB-backed store. Each record is a document in a named collection.
+
+    Replaces the old JSONL file storage with MogDB collections, preserving
+    the same Store protocol interface. Records are stored with their content
+    and metadata, ordered by insertion time (_created).
+    """
+
     def __init__(self, path: str, name: str = ""):
+        # Derive a collection name from the path stem for continuity.
         self.path = Path(path)
-        self.name = name or f"file:{self.path.name}"
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.name = name or f"file:{self.path.stem}"
+        self._collection_name = self.name.replace(":", "_").replace("/", "_").replace(" ", "_")
 
     def write(self, record: Record) -> None:
-        with open(self.path, "a", encoding="utf-8") as f:
-            row = {"content": record.content, **record.metadata}
-            f.write(json.dumps(row, default=str) + "\n")
+        col = _get_collection(self._collection_name)
+        doc = {
+            "content": record.content,
+            **record.metadata,
+        }
+        col.insert_one(doc)
 
     def read_all(self) -> Iterator[Record]:
-        if not self.path.exists():
+        col = _get_collection(self._collection_name)
+        try:
+            docs = col.find({}, sort=[("_created", 1)])
+        except Exception as e:
+            logger.debug("Failed to read from MogDB store %s: %s", self._collection_name, e)
             return
-        with open(self.path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    data = json.loads(line)
-                    content = data.pop("content", "")
-                    yield Record(content=content, metadata=data)
-                except json.JSONDecodeError as e:
-                    logger.debug("Skipping malformed store line: %s", e)
-                    continue
+        for doc in docs:
+            content = doc.pop("content", "")
+            metadata = {k: v for k, v in doc.items() if not k.startswith("_")}
+            yield Record(content=content, metadata=metadata)
 
     def count(self) -> int:
-        if not self.path.exists():
+        col = _get_collection(self._collection_name)
+        try:
+            return col.count()
+        except Exception as e:
+            logger.debug("Failed to count in MogDB store %s: %s", self._collection_name, e)
             return 0
-        with open(self.path, encoding="utf-8") as f:
-            return sum(1 for line in f if line.strip())
 
     def clear(self) -> None:
-        if self.path.exists():
-            self.path.write_text("")
+        col = _get_collection(self._collection_name)
+        try:
+            col.delete_many({})
+        except Exception as e:
+            logger.debug("Failed to clear MogDB store %s: %s", self._collection_name, e)
 
 
 class MemoryStore:

@@ -1,18 +1,20 @@
 """Model Health Repository — typed repository for model health snapshots.
 
-Replaces the ad-hoc JSON file I/O in model_health.py with a structured repository.
+Persists model health snapshots to a MogDB collection (one document per
+snapshot, keyed by ``snapshot_<timestamp>``) instead of per-id JSON files.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from domain.infrastructure._internal.repository import FileRepository
+from mogdb import MogDB
 
 logger = logging.getLogger("slo.model_health_repo")
 
@@ -37,22 +39,16 @@ class HealthSnapshot:
 
 
 class ModelHealthRepository:
-    """Repository for model health snapshots with JSONL persistence.
-
-    Replaces the ad-hoc db_path.read_text() / write_text() usage
-    in model_health.py with a structured repository.
-    """
+    """Repository for model health snapshots with MogDB persistence."""
 
     def __init__(self, data_dir: str | Path, *, max_history: int = 200):
         self._data_dir = Path(data_dir)
         self._data_dir.mkdir(parents=True, exist_ok=True)
         self._max_history = max_history
 
-        self._repo = FileRepository[dict](
-            self._data_dir / "snapshots",
-            serializer=dict,
-        )
-        self._repo.enable_cache(30.0)
+        db_path = os.path.join(self._data_dir, "health_mogdb")
+        self._db = MogDB(db_path)
+        self._col = self._db.collection("snapshots")
 
         # Also keep a legacy single-file for backward compatibility
         self._legacy_path = self._data_dir / "model_health.json"
@@ -69,7 +65,11 @@ class ModelHealthRepository:
             for i, entry in enumerate(data[-self._max_history :]):
                 snapshot = HealthSnapshot.from_dict(entry)
                 snapshot_id = f"snapshot_{snapshot.timestamp:.0f}_{i}"
-                self._repo.save(snapshot_id, snapshot.to_dict())
+                existing = self._col.find_one({"_id": snapshot_id})
+                if existing is None:
+                    self._col.insert_one(
+                        {**snapshot.to_dict(), "_id": snapshot_id}
+                    )
             logger.info("Migrated %d legacy health snapshots", len(data))
             # Rename legacy file as backup
             backup = self._legacy_path.with_suffix(".json.bak")
@@ -80,7 +80,13 @@ class ModelHealthRepository:
     def add_snapshot(self, snapshot: HealthSnapshot) -> bool:
         """Add a health snapshot to the repository."""
         snapshot_id = f"snapshot_{snapshot.timestamp:.0f}"
-        return self._repo.save(snapshot_id, snapshot.to_dict())
+        doc = {**snapshot.to_dict(), "_id": snapshot_id}
+        existing = self._col.find_one({"_id": snapshot_id})
+        if existing:
+            self._col.update_one({"_id": snapshot_id}, {"$set": doc})
+        else:
+            self._col.insert_one(doc)
+        return True
 
     def get_latest(self) -> HealthSnapshot | None:
         """Get the most recent health snapshot."""
@@ -91,7 +97,7 @@ class ModelHealthRepository:
 
     def list_snapshots(self, limit: int | None = None) -> list[HealthSnapshot]:
         """List health snapshots, optionally limited to most recent N."""
-        all_data = self._repo.list()
+        all_data = self._col.find({})
         snapshots = [HealthSnapshot.from_dict(d) for d in all_data]
         snapshots.sort(key=lambda s: s.timestamp, reverse=True)
         if limit:
@@ -153,5 +159,5 @@ class ModelHealthRepository:
         count = len(snapshots)
         for s in snapshots:
             snapshot_id = f"snapshot_{s.timestamp:.0f}"
-            self._repo.delete(snapshot_id)
+            self._col.delete_one({"_id": snapshot_id})
         return count
