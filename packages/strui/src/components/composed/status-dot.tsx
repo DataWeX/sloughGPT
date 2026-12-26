@@ -41,7 +41,7 @@ export function StatusDot({
         {pulse ? (
           <span
             className={cn(
-              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-40',
+              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 motion-reduce:animate-none',
               STATUS_DOT_TONE_CLASSES[tone],
             )}
             aria-hidden

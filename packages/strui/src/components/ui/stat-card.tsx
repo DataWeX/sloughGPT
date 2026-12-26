@@ -42,8 +42,8 @@ export function StatCard({
       <Card className={cn(statBase, className)}>
         <CardContent className="p-0">
           <div className="flex flex-col p-3 gap-2">
-            <div className="h-3 w-16 rounded bg-muted animate-pulse" />
-            <div className="h-6 w-24 rounded bg-muted animate-pulse" />
+            <div className="h-3 w-16 rounded bg-muted animate-pulse motion-reduce:animate-none" />
+            <div className="h-6 w-24 rounded bg-muted animate-pulse motion-reduce:animate-none" />
           </div>
         </CardContent>
       </Card>

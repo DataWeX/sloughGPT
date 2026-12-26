@@ -15,6 +15,11 @@ describe('StatusDot', () => {
     expect(html).toContain('animate-ping')
   })
 
+  it('disables the ping layer under reduced motion', () => {
+    const html = renderToStaticMarkup(<StatusDot tone="primary" pulse />)
+    expect(html).toContain('motion-reduce:animate-none')
+  })
+
   it('shows label when showLabel is true', () => {
     const html = renderToStaticMarkup(<StatusDot label="Online" showLabel />)
     expect(html).toContain('Online')

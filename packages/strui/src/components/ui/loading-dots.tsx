@@ -15,9 +15,9 @@ export function LoadingDots({ size = 'default', className }: LoadingDotsProps) {
       aria-label="Loading"
       className={cn('inline-flex items-center gap-0.5', className)}
     >
-      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-bounce [animation-delay:0ms]')} />
-      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-bounce [animation-delay:150ms]')} />
-      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-bounce [animation-delay:300ms]')} />
+      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-pulse [animation-delay:0ms] motion-reduce:animate-none')} />
+      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-pulse [animation-delay:150ms] motion-reduce:animate-none')} />
+      <span className={cn(dotSizes[size], 'bg-current rounded-full animate-pulse [animation-delay:300ms] motion-reduce:animate-none')} />
     </span>
   )
 }

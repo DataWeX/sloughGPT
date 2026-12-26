@@ -17,12 +17,12 @@ export function Skeleton({ className, lines, lastLineWidth = '60%' }: SkeletonPr
         {Array.from({ length: lines }).map((_, i) => (
           <div
             key={i}
-            className="h-4 animate-pulse rounded bg-muted"
+            className="h-4 animate-pulse motion-reduce:animate-none rounded bg-muted"
             style={{ width: i === lines - 1 ? lastLineWidth : '100%' }}
           />
         ))}
       </div>
     )
   }
-  return <div className={cn('animate-pulse rounded-md bg-muted', className)} />
+  return <div className={cn('animate-pulse motion-reduce:animate-none rounded-md bg-muted', className)} />
 }

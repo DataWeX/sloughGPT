@@ -71,7 +71,7 @@ export function ProgressBar({
         {indeterminate ? (
           <div
             className={cn(
-              'absolute inset-y-0 left-0 animate-pulse rounded-full opacity-60',
+              'absolute inset-y-0 left-0 animate-pulse motion-reduce:animate-none rounded-full opacity-60',
               variantColors[variant],
             )}
             style={{ width: '100%' }}

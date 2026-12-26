@@ -12,7 +12,7 @@ const cardVariants = cva(
         default: 'border-border',
         interactive: 'border-border hover:-translate-y-0.5 hover:shadow-md cursor-pointer',
         selected: 'border-primary/40 bg-primary/5',
-        loading: 'animate-pulse bg-muted/50',
+        loading: 'animate-pulse motion-reduce:animate-none bg-muted/50',
         error: 'border-destructive/40 bg-destructive/5',
       },
     },

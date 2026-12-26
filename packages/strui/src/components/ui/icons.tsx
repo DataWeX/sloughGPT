@@ -1087,19 +1087,19 @@ interface AudioWaveformProps {
 export function AudioWaveform({ className, isActive }: AudioWaveformProps) {
   return (
     <svg
-      className={cn(className, isActive && 'animate-pulse')}
+      className={cn(className, isActive && 'animate-pulse motion-reduce:animate-none')}
       fill="currentColor"
       viewBox="0 0 24 24"
       aria-hidden="true"
     >
-      <rect x="4" y="10" width="2" height="4" rx="1" className={isActive ? 'animate-pulse' : ''} />
+      <rect x="4" y="10" width="2" height="4" rx="1" className={isActive ? 'animate-pulse motion-reduce:animate-none' : ''} />
       <rect
         x="8"
         y="7"
         width="2"
         height="10"
         rx="1"
-        className={isActive ? 'animate-pulse [animation-delay:100ms]' : ''}
+        className={isActive ? 'animate-pulse motion-reduce:animate-none [animation-delay:100ms]' : ''}
       />
       <rect
         x="12"
@@ -1107,7 +1107,7 @@ export function AudioWaveform({ className, isActive }: AudioWaveformProps) {
         width="2"
         height="16"
         rx="1"
-        className={isActive ? 'animate-pulse [animation-delay:200ms]' : ''}
+        className={isActive ? 'animate-pulse motion-reduce:animate-none [animation-delay:200ms]' : ''}
       />
       <rect
         x="16"
@@ -1115,7 +1115,7 @@ export function AudioWaveform({ className, isActive }: AudioWaveformProps) {
         width="2"
         height="10"
         rx="1"
-        className={isActive ? 'animate-pulse [animation-delay:300ms]' : ''}
+        className={isActive ? 'animate-pulse motion-reduce:animate-none [animation-delay:300ms]' : ''}
       />
       <rect
         x="20"
@@ -1123,7 +1123,7 @@ export function AudioWaveform({ className, isActive }: AudioWaveformProps) {
         width="2"
         height="4"
         rx="1"
-        className={isActive ? 'animate-pulse [animation-delay:400ms]' : ''}
+        className={isActive ? 'animate-pulse motion-reduce:animate-none [animation-delay:400ms]' : ''}
       />
     </svg>
   )

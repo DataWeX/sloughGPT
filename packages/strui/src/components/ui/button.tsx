@@ -46,7 +46,7 @@ export const buttonVariants = cva(
 function ButtonSpinner() {
   return (
     <svg
-      className="h-4 w-4 animate-spin"
+      className="h-4 w-4 animate-spin motion-reduce:animate-none"
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"

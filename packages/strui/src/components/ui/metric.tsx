@@ -75,8 +75,8 @@ export function Metric({
   if (loading) {
     return (
       <div className={cn('flex flex-col p-3 rounded-lg border border-border/50 bg-card/50 gap-2', className)}>
-        <div className="h-3 w-16 rounded bg-muted animate-pulse" />
-        <div className="h-6 w-24 rounded bg-muted animate-pulse" />
+        <div className="h-3 w-16 rounded bg-muted animate-pulse motion-reduce:animate-none" />
+        <div className="h-6 w-24 rounded bg-muted animate-pulse motion-reduce:animate-none" />
       </div>
     )
   }

@@ -79,6 +79,11 @@ describe('Button', () => {
     expect(html).toContain('animate-spin')
   })
 
+  it('disables the spinner under reduced motion', () => {
+    const html = renderToStaticMarkup(<Button loading>Saving</Button>)
+    expect(html).toContain('motion-reduce:animate-none')
+  })
+
   it('shows loadingText when provided', () => {
     const html = renderToStaticMarkup(<Button loading loadingText="Please wait">Save</Button>)
     expect(html).toContain('Please wait')

@@ -96,7 +96,7 @@ export function PromptComposer({
         >
           {busy ? (
             <span className="flex items-center gap-2">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden="true" />
+              <span className="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-current/30 border-t-current" aria-hidden="true" />
               <span>Sending</span>
             </span>
           ) : sendLabel}

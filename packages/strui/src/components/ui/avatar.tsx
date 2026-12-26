@@ -12,8 +12,8 @@ interface AvatarProps {
 
 export function Avatar({ src, alt, fallback, size = 'md', className }: AvatarProps) {
   const sizes = {
-    xs: 'h-5 w-5 text-[9px]',
-    sm: 'h-6 w-6 text-[10px]',
+    xs: 'h-5 w-5 text-[11px]',
+    sm: 'h-6 w-6 text-[11px]',
     md: 'h-8 w-8 text-xs',
     lg: 'h-10 w-10 text-sm',
     xl: 'h-12 w-12 text-base',
@@ -65,7 +65,7 @@ export function AvatarGroup({ avatars, max = 4, size = 'sm', className }: Avatar
       {remaining > 0 && (
         <div
           className={cn(
-            'rounded-full bg-muted flex items-center justify-center text-[10px] font-medium text-muted-foreground border-2 border-background',
+            'rounded-full bg-muted flex items-center justify-center text-[11px] font-medium text-muted-foreground border-2 border-background',
             offset,
             size === 'xs' ? 'h-5 w-5' : size === 'sm' ? 'h-6 w-6' : size === 'md' ? 'h-8 w-8' : 'h-10 w-10',
           )}

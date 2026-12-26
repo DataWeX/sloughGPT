@@ -54,7 +54,7 @@ export function ModelStatusPill({
   const isLoaded = status === 'loaded'
 
   const sizeStyles = {
-    sm: 'text-[10px] gap-1.5 px-2 py-0.5',
+    sm: 'text-[11px] gap-1.5 px-2 py-0.5',
     md: 'text-xs gap-2 px-2.5 py-1',
     lg: 'text-sm gap-2.5 px-3 py-1.5',
   }
@@ -76,7 +76,7 @@ export function ModelStatusPill({
           'rounded-full',
           dotColor,
           size === 'sm' ? 'w-1.5 h-1.5' : size === 'md' ? 'w-2 h-2' : 'w-2.5 h-2.5',
-          (status === 'loaded' || status === 'loading') && 'animate-pulse',
+          (status === 'loaded' || status === 'loading') && 'animate-pulse motion-reduce:animate-none',
         )}
       />
       <span className="font-sans">{modelName || config.label}</span>
