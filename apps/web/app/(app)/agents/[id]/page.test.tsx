@@ -33,6 +33,7 @@ vi.mock('@sloughgpt/strui', () => {
       />
     ),
     Skeleton: () => <div data-testid="skeleton" />,
+    Spinner: ({ className }: any) => <div className={className} data-testid="spinner" />,
     IconRefresh: iconMock('refresh'),
   }
 })

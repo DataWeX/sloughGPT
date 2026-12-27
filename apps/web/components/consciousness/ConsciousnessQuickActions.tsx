@@ -3,7 +3,7 @@ import { notify } from '@/lib/notify'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
-import { Button } from '@sloughgpt/strui'
+import { Button, Spinner } from '@sloughgpt/strui'
 import { useLocale } from '@/hooks/useLocale'
 import { apiGet, apiPost } from '@/lib/http-client'
 import { useBootstrap } from '@/contexts/BootstrapContext'
@@ -210,9 +210,7 @@ function QuickAction({
       disabled={loading}
       className="w-full px-3 py-2 text-left text-sm text-zinc-300 rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors flex items-center gap-2"
     >
-      {loading ? (
-        <span className="h-3 w-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      ) : null}
+      {loading ? <Spinner size="xs" /> : null}
       <span>{label}</span>
     </button>
   )

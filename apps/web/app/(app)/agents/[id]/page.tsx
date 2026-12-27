@@ -13,6 +13,7 @@ import {
   Button,
   Input,
   Skeleton,
+  Spinner,
 } from '@sloughgpt/strui'
 import { IconRefresh } from '@sloughgpt/strui'
 import { PageContainer } from '@/components/composed/PageContainer'
@@ -27,7 +28,6 @@ import {
   History,
   Edit,
   Trash2,
-  Loader2,
   CheckCircle,
   XCircle,
 } from 'lucide-react'
@@ -236,10 +236,7 @@ export default function AgentDetailPage() {
                     className="w-full h-24 p-2 text-sm border rounded-md resize-none bg-background"
                   />
                   <div className="space-y-1">
-                    <label
-                      htmlFor="edit-agent-voice"
-                      className="sl-label"
-                    >
+                    <label htmlFor="edit-agent-voice" className="sl-label">
                       Voice
                     </label>
                     <select
@@ -364,7 +361,7 @@ export default function AgentDetailPage() {
                   onClick={handleExecute}
                   disabled={executing || !execPrompt.trim()}
                 >
-                  {executing ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Run'}
+                  {executing ? <Spinner size="xs" /> : 'Run'}
                 </Button>
               </div>
               {execResult && (
@@ -389,9 +386,7 @@ export default function AgentDetailPage() {
                   <div key={run.id} className="flex items-center gap-2 text-xs">
                     {run.status === 'completed' && <CheckCircle className="h-3 w-3 text-success" />}
                     {run.status === 'failed' && <XCircle className="h-3 w-3 text-destructive" />}
-                    {run.status === 'running' && (
-                      <Loader2 className="h-3 w-3 text-info animate-spin" />
-                    )}
+                    {run.status === 'running' && <Spinner size="xs" className="text-info" />}
                     <span className="flex-1 truncate">{run.goal}</span>
                     <span className="text-muted-foreground">
                       {run.completed_count}/{run.tasks.length} tasks

@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  Spinner,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
@@ -371,7 +372,11 @@ export default function ConsciousnessInsightsPage() {
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-              <IconRefresh className={`h-3 w-3 mr-1 ${refreshing ? 'animate-spin' : ''}`} />
+              {refreshing ? (
+                <Spinner size="xs" className="mr-1" />
+              ) : (
+                <IconRefresh className="h-3 w-3 mr-1" />
+              )}
               {t('consciousness_insights.refresh')}
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport}>
