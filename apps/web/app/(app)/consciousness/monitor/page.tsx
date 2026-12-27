@@ -14,6 +14,7 @@ import {
   CardTitle,
   Progress,
   Skeleton,
+  StatusDot,
   Switch,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
@@ -398,7 +399,7 @@ export default function ConsciousnessMonitorPage() {
                 </div>
                 {isLive && (
                   <Badge variant="default" className="text-xs px-1.5 py-0">
-                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+                    <StatusDot tone="success" pulse className="mr-1" />
                     {t('consciousness_monitor.live')}
                   </Badge>
                 )}
