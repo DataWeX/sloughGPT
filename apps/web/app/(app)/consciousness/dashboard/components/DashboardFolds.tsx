@@ -4,7 +4,7 @@
 // beliefs/qualia state bars. Extracted from page.tsx by the page-decomposition
 // refactor — pure presentation over hook outputs.
 
-import { Badge, Button, FoldSection } from '@sloughgpt/strui'
+import { Badge, Button, FoldSection, Progress } from '@sloughgpt/strui'
 import { BELIEF_COLORS, QUALIA_COLORS, levelName } from '../dashboard-data'
 
 interface ConsciousnessLevelFoldProps {
@@ -62,11 +62,11 @@ export function CurrentStateFold({ currentBeliefs, currentQualia }: CurrentState
               {beliefBars.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 text-xs sm:text-sm">
                   <span className="capitalize w-20 sm:w-24">{k}</span>
-                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, (v as number) * 100))}%`,
+                  <div className="flex-1">
+                    <Progress
+                      value={Math.max(0, Math.min(100, (v as number) * 100))}
+                      size="sm"
+                      fillStyle={{
                         backgroundColor: BELIEF_COLORS[k] || 'rgb(var(--chart-1))',
                       }}
                     />
@@ -86,11 +86,11 @@ export function CurrentStateFold({ currentBeliefs, currentQualia }: CurrentState
               {qualiaBars.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 text-xs sm:text-sm">
                   <span className="capitalize w-20 sm:w-24">{k}</span>
-                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, (((v as number) + 1) / 2) * 100))}%`,
+                  <div className="flex-1">
+                    <Progress
+                      value={Math.max(0, Math.min(100, (((v as number) + 1) / 2) * 100))}
+                      size="sm"
+                      fillStyle={{
                         backgroundColor: QUALIA_COLORS[k] || 'rgb(var(--chart-1))',
                       }}
                     />

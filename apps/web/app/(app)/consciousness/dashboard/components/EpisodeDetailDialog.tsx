@@ -11,6 +11,7 @@ import {
   DialogOverlay,
   DialogPortal,
   DialogTitle,
+  Progress,
 } from '@sloughgpt/strui'
 import { QUALIA_COLORS, type Episode } from '../dashboard-data'
 
@@ -67,11 +68,11 @@ export function EpisodeDetailDialog({
                   {Object.entries(episode.qualia).map(([k, v]) => (
                     <div key={k} className="flex items-center gap-2">
                       <span className="text-xs capitalize w-20">{k}</span>
-                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.max(0, Math.min(100, (((v as number) + 1) / 2) * 100))}%`,
+                      <div className="flex-1">
+                        <Progress
+                          value={Math.max(0, Math.min(100, (((v as number) + 1) / 2) * 100))}
+                          size="sm"
+                          fillStyle={{
                             backgroundColor: QUALIA_COLORS[k] || 'rgb(var(--chart-1))',
                           }}
                         />

@@ -13,6 +13,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Progress,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
@@ -334,11 +335,8 @@ export default function ConsciousnessQuickstartPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
-                  style={{ width: `${pct}%` }}
-                />
+              <div className="flex-1">
+                <Progress value={pct} size="sm" />
               </div>
               <span className="text-sm font-mono tabular-nums">{pct}%</span>
             </div>

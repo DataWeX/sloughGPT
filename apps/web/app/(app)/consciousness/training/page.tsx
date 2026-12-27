@@ -12,8 +12,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Skeleton,
   Input,
+  Progress,
+  Skeleton,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
@@ -197,12 +198,7 @@ export default function ConsciousnessTrainingPage() {
                   {trainStatus?.pairs_collected ?? 0} / {trainStatus?.min_pairs ?? 0}
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
-                  style={{ width: `${pairsProgress}%` }}
-                />
-              </div>
+              <Progress value={pairsProgress} size="sm" />
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-sm">
@@ -314,12 +310,11 @@ export default function ConsciousnessTrainingPage() {
                       {evalReport.overall_score.toFixed(0)}/100
                     </span>
                   </div>
-                  <div className="h-3 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${getScoreBg(evalReport.overall_score)}`}
-                      style={{ width: `${evalReport.overall_score}%` }}
-                    />
-                  </div>
+                  <Progress
+                    value={evalReport.overall_score}
+                    size="lg"
+                    fillClassName={getScoreBg(evalReport.overall_score)}
+                  />
                 </div>
 
                 <div className="space-y-3">
@@ -331,12 +326,11 @@ export default function ConsciousnessTrainingPage() {
                         </span>
                         <span className="font-mono text-xs">{value.toFixed(0)}</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${getBarColor(value)}`}
-                          style={{ width: `${Math.min(100, value)}%` }}
-                        />
-                      </div>
+                      <Progress
+                        value={Math.min(100, value)}
+                        size="sm"
+                        fillClassName={getBarColor(value)}
+                      />
                     </div>
                   ))}
                 </div>

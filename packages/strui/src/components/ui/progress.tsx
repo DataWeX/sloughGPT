@@ -9,6 +9,10 @@ export interface ProgressProps {
   max?: number
   /** Variant controls fill color using design tokens */
   variant?: 'default' | 'success' | 'warning' | 'error' | 'info' | 'accent'
+  /** Optional override for the fill colour (e.g. dynamic score colours). Takes precedence over `variant`. */
+  fillClassName?: string
+  /** Optional inline style for the fill (e.g. dynamic colours). Merged after width. */
+  fillStyle?: React.CSSProperties
   /** Track height */
   size?: 'xs' | 'sm' | 'default' | 'lg'
   /** Animated indeterminate state (ignores value) */
@@ -42,6 +46,8 @@ export function Progress({
   indeterminate = false,
   label,
   showValue = false,
+  fillClassName,
+  fillStyle,
   className = '',
 }: ProgressProps) {
   const known = value != null && Number.isFinite(value)
@@ -73,16 +79,16 @@ export function Progress({
           <div
             className={cn(
               'h-full w-1/3 rounded-full animate-[progress-indeterminate_1.4s_ease-in-out_infinite]',
-              variantClasses[variant],
+              fillClassName ?? variantClasses[variant],
             )}
           />
         ) : (
           <div
             className={cn(
               'h-full rounded-full transition-all duration-500 ease-smooth',
-              variantClasses[variant],
+              fillClassName ?? variantClasses[variant],
             )}
-            style={{ width: `${pct}%` }}
+            style={{ width: `${pct}%`, ...fillStyle }}
           />
         )}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { cn, Card, CardHeader, CardTitle, CardContent } from '@sloughgpt/strui'
+import { cn, Card, CardHeader, CardTitle, CardContent, Progress } from '@sloughgpt/strui'
 
 interface GroupedError {
   message: string
@@ -118,11 +118,8 @@ export function ErrorInsightsCard({ grouped, recent, total }: ErrorInsightsCardP
                 >
                   {label}
                 </span>
-                <div className="flex-1 h-1.5 rounded-full bg-muted/50 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-primary/60"
-                    style={{ width: `${(count / total) * 100}%` }}
-                  />
+                <div className="flex-1">
+                  <Progress value={(count / total) * 100} size="sm" fillClassName="bg-primary/60" />
                 </div>
                 <span className="text-xs font-mono text-muted-foreground w-8 text-right">
                   {count}

@@ -4,7 +4,7 @@ import { notify } from '@/lib/notify'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { PageContainer } from '@/components/composed/PageContainer'
 import { consciousnessController } from '@/lib/consciousness-controller'
-import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@sloughgpt/strui'
+import { Button, Card, CardContent, CardHeader, CardTitle, Progress, Skeleton } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
 
@@ -378,12 +378,7 @@ export default function ConsciousnessComparePage() {
                               {val.toFixed(2)} {getDiffIcon(val, otherVal)}
                             </span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-secondary">
-                            <div
-                              className="h-full rounded-full bg-primary transition-all"
-                              style={{ width: `${Math.max(0, Math.min(1, val)) * 100}%` }}
-                            />
-                          </div>
+                          <Progress value={Math.max(0, Math.min(1, val)) * 100} size="sm" />
                         </div>
                       )
                     })}

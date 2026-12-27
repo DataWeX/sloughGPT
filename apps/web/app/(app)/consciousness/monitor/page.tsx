@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Progress,
   Skeleton,
   Switch,
 } from '@sloughgpt/strui'
@@ -415,10 +416,12 @@ export default function ConsciousnessMonitorPage() {
                     return (
                       <div key={dim} className="flex items-center gap-2">
                         <span className="text-xs capitalize w-16 text-muted-foreground">{dim}</span>
-                        <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700 ease-out"
-                            style={{ width: `${pct}%`, backgroundColor: QUALIA_COLORS[dim] }}
+                        <div className="flex-1">
+                          <Progress
+                            value={pct}
+                            size="sm"
+                            fillStyle={{ backgroundColor: QUALIA_COLORS[dim] }}
+                            className="transition-all duration-700"
                           />
                         </div>
                         <span className="text-xs text-muted-foreground w-10 text-right font-mono">
@@ -440,10 +443,12 @@ export default function ConsciousnessMonitorPage() {
                     return (
                       <div key={dim} className="flex items-center gap-2">
                         <span className="text-xs capitalize w-16 text-muted-foreground">{dim}</span>
-                        <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700 ease-out"
-                            style={{ width: `${pct}%`, backgroundColor: BELIEF_COLORS[dim] }}
+                        <div className="flex-1">
+                          <Progress
+                            value={pct}
+                            size="sm"
+                            fillStyle={{ backgroundColor: BELIEF_COLORS[dim] }}
+                            className="transition-all duration-700"
                           />
                         </div>
                         <span className="text-xs text-muted-foreground w-10 text-right font-mono">
@@ -511,12 +516,11 @@ export default function ConsciousnessMonitorPage() {
                       {item.value.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${item.value}%`, backgroundColor: item.color }}
-                    />
-                  </div>
+                  <Progress
+                    value={item.value}
+                    size="sm"
+                    fillStyle={{ backgroundColor: item.color }}
+                  />
                 </div>
               ))}
               <div className="flex items-center justify-between pt-2 border-t border-border/30">

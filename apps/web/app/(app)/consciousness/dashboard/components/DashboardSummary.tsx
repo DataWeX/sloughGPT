@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   KpiGrid,
+  Progress,
   SectionHeader,
   StatCard,
   cn,
@@ -72,21 +73,13 @@ export function DashboardSummary({
                   <span className="text-sm text-muted-foreground">Overall Score</span>
                   <span className="text-xl font-bold tracking-tight">{score.toFixed(0)}/100</span>
                 </div>
-                <div
-                  className="h-2 rounded-full bg-muted overflow-hidden"
-                  role="progressbar"
-                  aria-valuenow={score}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-all duration-500',
-                      score > 70 ? 'bg-success' : score > 40 ? 'bg-warning' : 'bg-destructive',
-                    )}
-                    style={{ width: `${score}%` }}
-                  />
-                </div>
+                <Progress
+                  value={score}
+                  size="sm"
+                  fillClassName={
+                    score > 70 ? 'bg-success' : score > 40 ? 'bg-warning' : 'bg-destructive'
+                  }
+                />
                 {evalReport?.diagnostics?.slice(0, 3).map((d: string, i: number) => (
                   <div key={i} className="text-xs text-muted-foreground">
                     {d}

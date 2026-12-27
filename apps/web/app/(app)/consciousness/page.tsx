@@ -13,6 +13,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  Progress,
   Skeleton,
   Slider,
   Switch,
@@ -402,10 +403,10 @@ export default function ConsciousnessPage() {
                       {key}
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="h-2 flex-1 rounded-full bg-secondary">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all"
-                          style={{ width: `${Math.max(0, Math.min(1, value as number)) * 100}%` }}
+                      <div className="flex-1">
+                        <Progress
+                          value={Math.max(0, Math.min(1, value as number)) * 100}
+                          size="sm"
                         />
                       </div>
                       <span className="text-xs tabular-nums text-muted-foreground">
@@ -491,11 +492,8 @@ export default function ConsciousnessPage() {
                     <span className="w-28 sm:w-40 text-xs sm:text-sm capitalize">
                       {name.replace(/_/g, ' ')}
                     </span>
-                    <div className="h-2 flex-1 rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${Math.min(100, metric.score)}%` }}
-                      />
+                    <div className="flex-1">
+                      <Progress value={Math.min(100, metric.score)} size="sm" />
                     </div>
                     <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
                       {metric.score.toFixed(0)}

@@ -4,7 +4,7 @@ import { notify } from '@/lib/notify'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { PageContainer } from '@/components/composed/PageContainer'
 import { consciousnessController } from '@/lib/consciousness-controller'
-import { Card, CardContent, CardHeader, CardTitle, Skeleton, Switch } from '@sloughgpt/strui'
+import { Card, CardContent, CardHeader, CardTitle, Progress, Skeleton, Switch } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
 import { addGlobalError } from '@/lib/error-store'
@@ -398,15 +398,12 @@ export default function ConsciousnessHealthPage() {
             </CardHeader>
             <CardContent>
               <div className="text-xl font-bold">{positiveRatioPct}</div>
-              <div className="h-2 mt-2 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${(health?.positive_ratio ?? 0) * 100}%`,
-                    backgroundColor: scoreColor,
-                  }}
-                />
-              </div>
+              <Progress
+                value={(health?.positive_ratio ?? 0) * 100}
+                size="sm"
+                fillStyle={{ backgroundColor: scoreColor }}
+                className="mt-2"
+              />
             </CardContent>
           </Card>
           <Card>
