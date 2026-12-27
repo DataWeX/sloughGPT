@@ -1,7 +1,15 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { cn, Card, CardContent, CardHeader, CardTitle, IconCheck } from '@sloughgpt/strui'
+import {
+  cn,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  IconCheck,
+  StatusDot,
+} from '@sloughgpt/strui'
 import { Button, Progress } from '@sloughgpt/strui'
 import { TrainingErrorBanner } from '@/components/training/TrainingStatus'
 import dynamic from '@/vite/next-compat/dynamic'
@@ -244,10 +252,7 @@ export const TrainingPipeline = memo(function TrainingPipeline({
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">Training in progress</CardTitle>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
+              <StatusDot tone="primary" pulse className="shrink-0" />
               {displayEpoch > 0 && displayTotalEpochs > 0 && (
                 <span>
                   Training round {displayEpoch}/{displayTotalEpochs}

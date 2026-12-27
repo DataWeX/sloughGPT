@@ -3,7 +3,16 @@ import { notify } from '@/lib/notify'
 
 import { useState, useEffect, memo } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
-import { cn, Card, CardContent, CardHeader, CardTitle, Progress, Spinner } from '@sloughgpt/strui'
+import {
+  cn,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Progress,
+  Spinner,
+  StatusDot,
+} from '@sloughgpt/strui'
 import { Button } from '@sloughgpt/strui'
 import { IconStar } from '@sloughgpt/strui'
 import { catalogIdMatchesRuntime } from '@/lib/inference-display'
@@ -206,18 +215,8 @@ export default memo(function ModelCatalogCard({
                           <div className="text-sm font-semibold truncate">
                             {model.name || model.id}
                           </div>
-                          {isLoading && (
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-                              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-                            </span>
-                          )}
-                          {isWarming && (
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning/60" />
-                              <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
-                            </span>
-                          )}
+                          {isLoading && <StatusDot tone="primary" pulse className="shrink-0" />}
+                          {isWarming && <StatusDot tone="warning" pulse className="shrink-0" />}
                         </div>
                         {model.description && (
                           <div className="text-xs text-muted-foreground/70 truncate mt-0.5">

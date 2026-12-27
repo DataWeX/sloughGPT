@@ -135,6 +135,11 @@ describe('Progress', () => {
     expect(container.querySelector('div.flex.justify-between')).toBeNull()
   })
 
+  it('renders info variant fill', () => {
+    const { container } = render(<Progress value={50} variant="info" />)
+    expect(container.querySelector<HTMLElement>('div.bg-info')!.style.width).toBe('50%')
+  })
+
   it('merges custom className on the wrapper', () => {
     const { container } = render(<Progress value={50} className="my-progress" />)
     expect((container.firstChild as HTMLElement).classList.contains('my-progress')).toBe(true)

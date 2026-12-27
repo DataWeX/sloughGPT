@@ -1,6 +1,6 @@
 'use client'
 
-import { Card, CardHeader, CardTitle, CardContent, Button } from '@sloughgpt/strui'
+import { Card, CardHeader, CardTitle, CardContent, Button, Progress } from '@sloughgpt/strui'
 import { RefreshCw } from 'lucide-react'
 
 interface TrainingStatus {
@@ -50,25 +50,19 @@ export function DashboardTrainingOverview({
             <span className="text-muted-foreground">Completed</span>
             <span className="font-medium text-success">{training.completed}</span>
           </div>
-          <div className="w-full bg-muted rounded-full h-1.5">
-            <div className="bg-success h-1.5 rounded-full" style={{ width: `${completedPct}%` }} />
-          </div>
+          <Progress value={completedPct} variant="success" size="sm" />
 
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Running</span>
             <span className="font-medium text-info">{training.running}</span>
           </div>
-          <div className="w-full bg-muted rounded-full h-1.5">
-            <div className="bg-info h-1.5 rounded-full" style={{ width: `${runningPct}%` }} />
-          </div>
+          <Progress value={runningPct} variant="info" size="sm" />
 
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Failed</span>
             <span className="font-medium text-destructive">{training.failed}</span>
           </div>
-          <div className="w-full bg-muted rounded-full h-1.5">
-            <div className="bg-destructive h-1.5 rounded-full" style={{ width: `${failedPct}%` }} />
-          </div>
+          <Progress value={failedPct} variant="error" size="sm" />
 
           <div className="pt-2 border-t text-xs text-muted-foreground">
             Total training time: {totalMinutes} min

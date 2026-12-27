@@ -8,7 +8,7 @@ export interface ProgressProps {
   value?: number | null
   max?: number
   /** Variant controls fill color using design tokens */
-  variant?: 'default' | 'success' | 'warning' | 'error'
+  variant?: 'default' | 'success' | 'warning' | 'error' | 'info' | 'accent'
   /** Track height */
   size?: 'xs' | 'sm' | 'default' | 'lg'
   /** Animated indeterminate state (ignores value) */
@@ -23,6 +23,8 @@ const variantClasses = {
   success: 'bg-success',
   warning: 'bg-warning',
   error: 'bg-destructive',
+  info: 'bg-info',
+  accent: 'bg-accent',
 }
 
 const sizeClasses = {
