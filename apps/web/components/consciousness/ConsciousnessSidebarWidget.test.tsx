@@ -61,6 +61,15 @@ describe('ConsciousnessSidebarWidget', () => {
     renderComponent()
     const statusIndicator = screen.getAllByText('consciousness_sidebar.level_badge')
     expect(statusIndicator.length).toBeGreaterThan(0)
+    expect(document.querySelector('.animate-ping')).not.toBeNull()
+  })
+
+  it('shows qualia progress bars when expanded', () => {
+    renderComponent()
+    fireEvent.click(screen.getByLabelText('consciousness_sidebar.aria_label'))
+    const bars = screen.getAllByRole('progressbar')
+    expect(bars).toHaveLength(3)
+    expect(bars.map((b) => b.getAttribute('aria-valuenow')).sort()).toEqual(['65', '75', '80'])
   })
 
   it('expands panel on click', () => {

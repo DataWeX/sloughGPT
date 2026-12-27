@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from '@/vite/next-compat/navigation'
-import { cn } from '@sloughgpt/strui'
+import { Progress, StatusDot } from '@sloughgpt/strui'
 import { IconBrain } from '@/components/icons/NavIcons'
 import {
   useConsciousnessStatus,
@@ -51,20 +51,7 @@ export function ConsciousnessSidebarWidget() {
         <IconBrain className="h-4 w-4 shrink-0 opacity-90 dark:opacity-80" aria-hidden />
         <span className="flex-1 truncate">{t('consciousness_sidebar.level_badge', { level })}</span>
         {mood && <span className="truncate text-muted-foreground/60">{mood}</span>}
-        <span className="relative flex h-2 w-2 shrink-0">
-          <span
-            className={cn(
-              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:animate-none',
-              enabled ? 'bg-success' : 'bg-input',
-            )}
-          />
-          <span
-            className={cn(
-              'relative inline-flex h-2 w-2 rounded-full',
-              enabled ? 'bg-success' : 'bg-muted',
-            )}
-          />
-        </span>
+        <StatusDot tone={enabled ? 'success' : 'muted'} pulse className="shrink-0" />
       </button>
 
       {expanded && (
@@ -151,12 +138,12 @@ export function ConsciousnessSidebarWidget() {
 
 function MiniQualiaBar({ label, value, color }: { label: string; value: number; color: string }) {
   const pct = Math.round(((value + 1) / 2) * 100)
+  const variant =
+    color === 'bg-success' ? 'success' : color === 'bg-warning' ? 'warning' : 'default'
   return (
     <div className="flex items-center gap-2">
       <span className="w-12 truncate text-xs text-muted-foreground/60">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        <div className={cn('h-full rounded-full', color)} style={{ width: `${pct}%` }} />
-      </div>
+      <Progress value={pct} variant={variant} size="sm" className="flex-1 shrink-0" />
       <span className="w-6 text-right text-xs tabular-nums text-muted-foreground/60">{pct}</span>
     </div>
   )
