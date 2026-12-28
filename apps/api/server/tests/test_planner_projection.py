@@ -18,12 +18,17 @@ from routers import get_all_routers
 EXPECTED = {
     "planner.board.get": ("GET", "/api/planner/board"),
     "planner.board.move": ("POST", "/api/planner/board/move"),
-    "planner.board.transition": ("POST", "/api/planner/board/transition"),
+    "planner.board.transition": ("POST", "/api/planner/transition"),
     "planner.notes.list": ("GET", "/api/planner/notes"),
     "planner.notes.create": ("POST", "/api/planner/notes"),
     "planner.notes.get": ("GET", "/api/planner/notes/{note_id}"),
     "planner.notes.update": ("PUT", "/api/planner/notes/{note_id}"),
     "planner.notes.delete": ("DELETE", "/api/planner/notes/{note_id}"),
+    "planner.cards.create": ("POST", "/api/planner/board/cards"),
+    "planner.cards.update": ("PUT", "/api/planner/board/cards/{card_id}"),
+    "planner.cards.delete": ("DELETE", "/api/planner/board/cards/{card_id}"),
+    "planner.tags.list": ("GET", "/api/planner/tags"),
+    "planner.stats.get": ("GET", "/api/planner/stats"),
     "planner.sync": ("POST", "/api/planner/sync"),
 }
 

@@ -96,6 +96,51 @@ async def move_card(card_id: str, column: str) -> dict[str, Any]:
     return payload
 
 
+# ── Cards ───────────────────────────────────────────────────────────────
+
+
+async def create_card(
+    title: str,
+    column: str | None = None,
+    priority: str | None = None,
+    description: str | None = None,
+    tags: list[str] | None = None,
+    assignee: str | None = None,
+    due_date: str | None = None,
+    sprint: str | None = None,
+    gh: str | None = None,
+) -> dict[str, Any]:
+    card = await asyncio.to_thread(
+        lambda: _store().add_card(
+            title=title,
+            column=column or "inbox",
+            priority=priority or "medium",
+            description=description or "",
+            tags=tags or [],
+            assignee=assignee or "",
+            due_date=due_date or "",
+            sprint=sprint or "",
+            gh=gh or "",
+        )
+    )
+    return {"card": _card_dict(card)}
+
+
+async def update_card(card_id: str, **fields: Any) -> dict[str, Any]:
+    fields = {k: v for k, v in fields.items() if v is not None}
+    card = await asyncio.to_thread(lambda: _store().update_card(card_id, **fields))
+    if card is None:
+        raise_error(f"card not found: {card_id}", "E_NOT_FOUND")
+    return {"card": _card_dict(card)}
+
+
+async def delete_card(card_id: str) -> dict[str, Any]:
+    gone = await asyncio.to_thread(lambda: _store().delete_card(card_id))
+    if not gone:
+        raise_error(f"card not found: {card_id}", "E_NOT_FOUND")
+    return {"ok": True}
+
+
 def _transition_payload(
     store: PlannerStore, card_id: str, to_state: str, actor: str, force: bool
 ) -> dict[str, Any]:
@@ -244,6 +289,32 @@ async def sync_notes() -> dict[str, Any]:
     return {"added": added, "updated": updated, "total": total}
 
 
+# ── Tags & Stats ────────────────────────────────────────────────────────
+
+
+async def list_tags() -> dict[str, Any]:
+    def run() -> list[dict[str, Any]]:
+        store = _store()
+        tag_counts = store.get_tags()
+        return [{"name": name, "count": count} for name, count in tag_counts.items()]
+
+    return {"tags": await asyncio.to_thread(run)}
+
+
+async def get_stats() -> dict[str, Any]:
+    def run() -> dict[str, Any]:
+        store = _store()
+        stats = store.get_stats()
+        return {
+            "total_cards": stats.get("total", 0),
+            "by_column": stats.get("byColumn", {}),
+            "by_priority": stats.get("byPriority", {}),
+            "total_notes": len(store._read_notes()),
+        }
+
+    return {"stats": await asyncio.to_thread(run)}
+
+
 # ── Descriptors ─────────────────────────────────────────────────────────
 #
 # Reads are ``public`` (the app's local-first default); writes are
@@ -390,6 +461,90 @@ SYNC = ToolSpec(
     },
 )
 
+CARDS_CREATE = ToolSpec(
+    name="planner.cards.create",
+    description="Create a new kanban card.",
+    parameters=[
+        ToolParam("title", "string", "Card title.", required=True),
+        ToolParam("column", "string", "Destination column name.", required=False),
+        ToolParam("priority", "string", "Card priority (low/medium/high/critical).", required=False),
+        ToolParam("description", "string", "Card description.", required=False),
+        ToolParam("tags", "array", "Tags.", required=False),
+        ToolParam("assignee", "string", "Assignee.", required=False),
+        ToolParam("due_date", "string", "Due date.", required=False),
+        ToolParam("sprint", "string", "Sprint label.", required=False),
+        ToolParam("gh", "string", "GitHub reference.", required=False),
+    ],
+    execute=create_card,
+    auth_scope="authenticated",
+    idempotent=False,
+    version="1",
+    result={"type": "object", "properties": {"card": {"type": "object"}}},
+)
+
+CARDS_UPDATE = ToolSpec(
+    name="planner.cards.update",
+    description="Update fields on a kanban card (partial).",
+    parameters=[
+        ToolParam("card_id", "string", "Card id.", required=True),
+        ToolParam("title", "string", "New title.", required=False),
+        ToolParam("description", "string", "New description.", required=False),
+        ToolParam("column", "string", "New column name.", required=False),
+        ToolParam("priority", "string", "New priority.", required=False),
+        ToolParam("tags", "array", "New tags.", required=False),
+        ToolParam("assignee", "string", "New assignee.", required=False),
+        ToolParam("due_date", "string", "New due date.", required=False),
+        ToolParam("sprint", "string", "New sprint label.", required=False),
+        ToolParam("gh", "string", "New GitHub reference.", required=False),
+    ],
+    execute=update_card,
+    auth_scope="authenticated",
+    idempotent=True,
+    version="1",
+    result={"type": "object", "properties": {"card": {"type": "object"}}},
+)
+
+CARDS_DELETE = ToolSpec(
+    name="planner.cards.delete",
+    description="Delete a kanban card.",
+    parameters=[ToolParam("card_id", "string", "Card id.", required=True)],
+    execute=delete_card,
+    auth_scope="authenticated",
+    idempotent=True,
+    version="1",
+    result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
+)
+
+TAGS_LIST = ToolSpec(
+    name="planner.tags.list",
+    description="List tag counts across all board cards.",
+    parameters=[],
+    execute=list_tags,
+    auth_scope="public",
+    idempotent=True,
+    version="1",
+    result={"type": "object", "properties": {"tags": {"type": "array"}}},
+)
+
+STATS_GET = ToolSpec(
+    name="planner.stats.get",
+    description="Read board and notes statistics.",
+    parameters=[],
+    execute=get_stats,
+    auth_scope="public",
+    idempotent=True,
+    version="1",
+    result={
+        "type": "object",
+        "properties": {
+            "total_cards": {"type": "integer"},
+            "by_column": {"type": "object"},
+            "by_priority": {"type": "object"},
+            "total_notes": {"type": "integer"},
+        },
+    },
+)
+
 
 # ── Routes ──────────────────────────────────────────────────────────────
 #
@@ -412,7 +567,7 @@ for _capability, _route, _handler in (
     (BOARD_MOVE, RouteSpec(path="/board/move", summary="Move a card", envelope=False), move_card),
     (
         BOARD_TRANSITION,
-        RouteSpec(path="/board/transition", summary="Engine-validated transition", envelope=False),
+        RouteSpec(path="/transition", summary="Engine-validated transition", envelope=False),
         transition_card,
     ),
     (NOTES_LIST, RouteSpec(path="/notes", summary="List notes", envelope=False), list_notes),
@@ -434,6 +589,21 @@ for _capability, _route, _handler in (
         ),
         delete_note,
     ),
+    (CARDS_CREATE, RouteSpec(path="/board/cards", summary="Create a card", envelope=False), create_card),
+    (
+        CARDS_UPDATE,
+        RouteSpec(path="/board/cards/{card_id}", method="PUT", summary="Update a card", envelope=False),
+        update_card,
+    ),
+    (
+        CARDS_DELETE,
+        RouteSpec(
+            path="/board/cards/{card_id}", method="DELETE", summary="Delete a card", envelope=False
+        ),
+        delete_card,
+    ),
+    (TAGS_LIST, RouteSpec(path="/tags", summary="List tags", envelope=False), list_tags),
+    (STATS_GET, RouteSpec(path="/stats", summary="Board stats", envelope=False), get_stats),
     (SYNC, RouteSpec(path="/sync", summary="Sync notes and board", envelope=False), sync_notes),
 ):
     _router.routes.extend(

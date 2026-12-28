@@ -63,7 +63,7 @@ class TestContractRegistration:
         expected = {
             ("GET", "/api/planner/board"),
             ("POST", "/api/planner/board/move"),
-            ("POST", "/api/planner/board/transition"),
+            ("POST", "/api/planner/transition"),
             ("GET", "/api/planner/notes"),
             ("POST", "/api/planner/notes"),
             ("GET", "/api/planner/notes/{note_id}"),
@@ -87,7 +87,7 @@ class TestContractRegistration:
         assert rows[("GET", "/api/planner/board")]["idempotent"] is True
         assert rows[("GET", "/api/planner/notes")]["idempotent"] is True
         assert rows[("POST", "/api/planner/board/move")]["idempotent"] is False
-        assert rows[("POST", "/api/planner/board/transition")]["idempotent"] is False
+        assert rows[("POST", "/api/planner/transition")]["idempotent"] is False
 
 
 class TestAuthScope:
@@ -102,7 +102,7 @@ class TestAuthScope:
         assert rows[("GET", "/api/planner/notes/{note_id}")]["auth_scope"] == "public"
         for key in (
             ("POST", "/api/planner/board/move"),
-            ("POST", "/api/planner/board/transition"),
+            ("POST", "/api/planner/transition"),
             ("POST", "/api/planner/notes"),
             ("PUT", "/api/planner/notes/{note_id}"),
             ("DELETE", "/api/planner/notes/{note_id}"),
@@ -165,7 +165,7 @@ class TestTransition:
         _canonical_board(store)
         card_id = store.list_cards()[0].id
         resp = client.post(
-            "/api/planner/board/transition",
+            "/api/planner/transition",
             json={"card_id": card_id, "to_state": "ready", "actor": "test"},
         )
         assert resp.status_code == 200
@@ -182,7 +182,7 @@ class TestTransition:
         _canonical_board(store)
         card_id = store.list_cards()[0].id
         resp = client.post(
-            "/api/planner/board/transition",
+            "/api/planner/transition",
             json={"card_id": card_id, "to_state": "done"},
         )
         assert resp.status_code == 409
@@ -208,7 +208,7 @@ class TestTransition:
         store.update_note(note.id, card_id=card.id, touch=False)
 
         resp = client.post(
-            "/api/planner/board/transition",
+            "/api/planner/transition",
             json={"card_id": card.id, "to_state": "review"},
         )
         assert resp.status_code == 200, resp.text
