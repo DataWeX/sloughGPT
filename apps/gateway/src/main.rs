@@ -274,7 +274,7 @@ const ROUTE_CONFIGS: [RouteConfig; 6] = [
     // Static — served by Vite/dist-vite, no Python, public.
     RouteConfig {
         timeout_secs: 10,
-        body_cap_bytes: 1 * 1024 * 1024,
+        body_cap_bytes: 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
         auth_required: false,
@@ -306,7 +306,7 @@ const ROUTE_CONFIGS: [RouteConfig; 6] = [
     // Admin — pass-through, public (docs/openapi are informational).
     RouteConfig {
         timeout_secs: 30,
-        body_cap_bytes: 1 * 1024 * 1024,
+        body_cap_bytes: 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
         auth_required: false,
@@ -469,32 +469,17 @@ struct ConcurrencyTracker {
 
 impl ConcurrencyTracker {
     /// Try to acquire a slot for `rc`. Returns Err(limit) when over capacity.
+    /// The limit is the route's declared policy, not a second copy of it.
     fn acquire(&self, rc: RouteClass) -> Result<(), usize> {
-        let (count, limit) = match rc {
-            RouteClass::Health => (
-                self.health.fetch_add(1, Ordering::AcqRel),
-                0, // unlimited
-            ),
-            RouteClass::Static => (
-                0, // static served by Vite, not tracked
-                0,
-            ),
-            RouteClass::Chat => (
-                self.chat.fetch_add(1, Ordering::AcqRel),
-                32,
-            ),
-            RouteClass::Generation => (
-                self.generation.fetch_add(1, Ordering::AcqRel),
-                8,
-            ),
-            RouteClass::Multimodal => (
-                self.multimodal.fetch_add(1, Ordering::AcqRel),
-                4,
-            ),
-            RouteClass::Admin => (
-                self.admin.fetch_add(1, Ordering::AcqRel),
-                0,
-            ),
+        let limit = route_config(rc).concurrency_limit;
+        let count = match rc {
+            RouteClass::Health => self.health.fetch_add(1, Ordering::AcqRel),
+            // Static is served by Vite/dist-vite, not by this tracker.
+            RouteClass::Static => return Ok(()),
+            RouteClass::Chat => self.chat.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Generation => self.generation.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Multimodal => self.multimodal.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Admin => self.admin.fetch_add(1, Ordering::AcqRel),
         };
         if limit > 0 && count >= limit {
             // Over capacity — release and reject.
@@ -523,16 +508,6 @@ impl ConcurrencyTracker {
             }
             RouteClass::Static => {}
         }
-    }
-
-    fn snapshot(&self) -> serde_json::Value {
-        serde_json::json!({
-            "health": self.health.load(Ordering::Acquire),
-            "chat": self.chat.load(Ordering::Acquire),
-            "generation": self.generation.load(Ordering::Acquire),
-            "multimodal": self.multimodal.load(Ordering::Acquire),
-            "admin": self.admin.load(Ordering::Acquire),
-        })
     }
 }
 
@@ -586,17 +561,6 @@ impl CircuitBreaker {
                 Ordering::Release,
             );
         }
-    }
-
-    fn snapshot(&self) -> serde_json::Value {
-        serde_json::json!({
-            "failures": self.failures.load(Ordering::Acquire),
-            "state": match self.state.load(Ordering::Acquire) {
-                0 => "closed",
-                1 => "open",
-                _ => "half-open",
-            },
-        })
     }
 }
 
@@ -1441,10 +1405,12 @@ impl<'a> Drop for ConcurrencyGuard<'a> {
 
 /// Convert an HTTP(S) base URL to WS(S) for WebSocket upstream connections.
 fn http_to_ws(url: &str) -> String {
-    if url.starts_with("https://") {
-        format!("wss://{}", &url[8..])
+    if let Some(rest) = url.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        format!("ws://{rest}")
     } else {
-        format!("ws://{}", &url[7..])
+        url.to_string()
     }
 }
 

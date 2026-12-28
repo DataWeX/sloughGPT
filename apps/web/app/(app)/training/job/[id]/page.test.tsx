@@ -4,7 +4,8 @@ import React from 'react'
 import { act } from 'react'
 
 // ── strui mock ──
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const iconMock = (name: string) => {
     const C = () => <span data-testid={`icon-${name}`}>{name}</span>
     C.displayName = `Icon${name}`
@@ -12,6 +13,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...args: any[]) => args.join(' ')),
     Card: passthrough,
     CardContent: passthrough,
@@ -125,13 +127,13 @@ const {
 }))
 
 const stableRouter = { push: mockPush }
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useParams: () => ({ id: 'job-1' }),
   useRouter: () => stableRouter,
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/training/job/job-1',
 }))
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useParams: () => ({ id: 'job-1' }),
   useRouter: () => stableRouter,
   useSearchParams: () => new URLSearchParams(),

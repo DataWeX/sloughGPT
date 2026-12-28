@@ -19,10 +19,10 @@ vi.mock('@/lib/notify', () => ({
     { getState: () => ({ addToast: vi.fn() }) },
   ),
 }))
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn() }),
 }))
-vi.mock('@/components/icons/NavIcons', () => ({
+vi.mock('@/components/icons/NavIcons', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/components/icons/NavIcons')>()),
   IconCode: (p: any) => <span data-testid="icon-code" {...p} />,
   IconPlus: (p: any) => <span data-testid="icon-plus" {...p} />,
   IconTrash: (p: any) => <span data-testid="icon-trash" {...p} />,

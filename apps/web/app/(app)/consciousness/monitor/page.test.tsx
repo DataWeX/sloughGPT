@@ -36,7 +36,7 @@ vi.mock('@/lib/notify', () => ({
   })),
 }))
 
-vi.mock('@/components/icons/NavIcons', () => ({
+vi.mock('@/components/icons/NavIcons', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/components/icons/NavIcons')>()),
   IconActivity: (props: any) => <svg {...props} />,
   IconClock: (props: any) => <svg {...props} />,
   IconTrash: (props: any) => <svg {...props} />,

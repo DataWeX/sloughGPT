@@ -165,7 +165,7 @@ const {
 }))
 const stableRouter = { push: mockPush }
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => stableRouter,
   useParams: () => ({ id: 'shakespeare' }),
 }))

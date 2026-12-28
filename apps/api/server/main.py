@@ -220,13 +220,13 @@ async def lifespan(app_inst: FastAPI):
         # Yield to uvicorn — server is running
         try:
             Path("/tmp/slo-yield-marker").write_text(f"pre-yield {time.time()}\n")
-        except OSError:
-            pass
+        except OSError as e:
+            logger.debug("yield marker write failed (non-fatal): %s", e)
         yield
         try:
             Path("/tmp/slo-yield-marker").write_text(f"post-yield {time.time()}\n")
-        except OSError:
-            pass
+        except OSError as e:
+            logger.debug("yield marker write failed (non-fatal): %s", e)
 
         # Stop idle manager
         try:
@@ -747,8 +747,8 @@ if __name__ == "__main__":
     try:
         with _sock.create_connection(("127.0.0.1", bind_port), timeout=1.0):
             _port_open = False
-    except (ConnectionRefusedError, OSError, TimeoutError):
-        pass  # Expected: port is free when connection is refused
+    except (ConnectionRefusedError, OSError, TimeoutError) as e:
+        logger.debug("port %s free (%s)", bind_port, e)
 
     if not _port_open:
         # Something is listening -- is it a SloughGPT server?
@@ -848,13 +848,13 @@ if __name__ == "__main__":
 
         uvicorn_kw["loop"] = "uvloop"
     except ImportError:
-        pass
+        logger.debug("uvloop unavailable, using uvicorn default loop")
     try:
         import httptools  # noqa: F401
 
         uvicorn_kw["http"] = "httptools"
     except ImportError:
-        pass
+        logger.debug("httptools unavailable, using uvicorn default parser")
 
     # Multi-worker mode requires uvicorn to own the app import string.
     if cfg.workers > 1:

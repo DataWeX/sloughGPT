@@ -3,11 +3,12 @@ import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-li
 import React from 'react'
 import { act } from 'react'
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const iconMock = (name: string) => {
     const C = () => <span data-testid={`icon-${name}`}>{name}</span>
     C.displayName = `Icon${name}`
@@ -15,6 +16,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...args: any[]) => args.join(' ')),
     isExperimentalFeature: () => false,
     FoldSection: ({ heading, children }: any) => (

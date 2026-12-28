@@ -617,7 +617,7 @@ export default function SystemHealthPage() {
 
       {/* Raw executor & cache components — collapsed by default, one click away. */}
       {loaded && (showRawExecutor || showRawCache) && (
-        <FoldSection heading="Executor & cache (raw)" open={false}>
+        <FoldSection heading="Executor & cache (raw)" defaultOpen={false}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {showRawExecutor && executorStatus && (
               <ExecutorPool status={executorStatus} onRefresh={fetchAll} />
@@ -738,7 +738,7 @@ export default function SystemHealthPage() {
 
       {/* Collapsible: System Info */}
       {loaded && (
-        <FoldSection heading="System Info" open={false}>
+        <FoldSection heading="System Info" defaultOpen={false}>
           <div className="space-y-3">
             <KnowledgeCard
               knowledgeStats={knowledgeStats}
@@ -809,7 +809,7 @@ export default function SystemHealthPage() {
 
       {/* Collapsible: Server Output & Activity */}
       {loaded && (
-        <FoldSection heading="Server Output" open={false}>
+        <FoldSection heading="Server Output" defaultOpen={false}>
           <div className="space-y-3">
             <OutputCard compact />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

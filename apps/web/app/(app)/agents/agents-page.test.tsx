@@ -4,13 +4,14 @@ import React from 'react'
 
 vi.mock('class-variance-authority', () => ({ cva: () => () => '' }))
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/agents',
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const iconMock = (name: string) => {
     const C = () => <span data-testid={`icon-${name}`}>{name}</span>
     C.displayName = `Icon${name}`
@@ -18,6 +19,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...args: any[]) => args.join(' ')),
     Card: passthrough,
     CardContent: passthrough,
@@ -124,13 +126,18 @@ vi.mock('@sloughgpt/strui', () => {
   }
 })
 
-vi.mock('@/components/icons/NavIcons', () => {
+vi.mock('@/components/icons/NavIcons', async (importOriginal) => {
   const iconMock = (name: string) => {
     const C = () => <span data-testid={`icon-${name}`}>{name}</span>
     C.displayName = `Icon${name}`
     return C
   }
-  return { IconPlus: iconMock('plus'), IconTrash: iconMock('trash'), IconClock: iconMock('clock') }
+  return {
+    ...(await importOriginal<typeof import('@/components/icons/NavIcons')>()),
+    IconPlus: iconMock('plus'),
+    IconTrash: iconMock('trash'),
+    IconClock: iconMock('clock'),
+  }
 })
 
 const { mockList, mockListRuns, mockAddToast } = vi.hoisted(() => ({
