@@ -1,11 +1,14 @@
 'use client'
 
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { cn, Button, IconPlus, IconSearch, Spinner } from '@sloughgpt/strui'
 import type { Card } from './types'
 import { usePlannerBoard } from '@/lib/usePlannerBoard'
+import * as planner from '@/lib/planner-client'
 import { Table } from './Table'
 import { CardEditor } from './CardEditor'
+import { NotesView } from './NotesView'
+import { NoteEditor } from './NoteEditor'
 
 export function BuffetEngine() {
   const {
@@ -29,14 +32,28 @@ export function BuffetEngine() {
   } = usePlannerBoard(500)
 
   const [selected, setSelected] = useState<Card | null>(null)
+  const [notesLoading, setNotesLoading] = useState(false)
   const [focusCol, setFocusCol] = useState(0)
   const [focusCard, setFocusCard] = useState(0)
   const [searchQuery, setSearchQuery] = useState('')
   const [filterTag, setFilterTag] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [view, setView] = useState<'board' | 'notes'>('board')
+  const [notes, setNotes] = useState<import('./types').Note[]>([])
+  const [editingNote, setEditingNote] = useState<import('./types').Note | null>(null)
   const [light, setLight] = useState({ x: 50, y: 30 })
   const boardRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (view !== 'notes') return
+    setNotesLoading(true)
+    planner
+      .fetchNotes()
+      .then((res) => setNotes(res.notes))
+      .catch(() => setNotes([]))
+      .finally(() => setNotesLoading(false))
+  }, [view])
 
   const sortedColumns = useMemo(() => [...columns].sort((a, b) => a.order - b.order), [columns])
 
@@ -245,8 +262,24 @@ export function BuffetEngine() {
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-3">
             <h1 className="text-base font-light tracking-tight text-foreground">Planner</h1>
+            <div className="flex items-center gap-1 rounded-md p-0.5" style={{ backgroundColor: 'rgb(var(--muted) / 0.5)' }}>
+              <button
+                onClick={() => setView('board')}
+                className="rounded px-2.5 py-1 text-xs font-medium transition-colors"
+                style={view === 'board' ? { backgroundColor: 'rgb(var(--card))', color: 'rgb(var(--foreground))' } : { color: 'rgb(var(--muted-foreground))' }}
+              >
+                Board
+              </button>
+              <button
+                onClick={() => setView('notes')}
+                className="rounded px-2.5 py-1 text-xs font-medium transition-colors"
+                style={view === 'notes' ? { backgroundColor: 'rgb(var(--card))', color: 'rgb(var(--foreground))' } : { color: 'rgb(var(--muted-foreground))' }}
+              >
+                Notes
+              </button>
+            </div>
             <p className="text-[11px] font-mono text-muted-foreground">
-              {board?.cards.length ?? 0} cards · {uniqueTags.length} tags
+              {view === 'board' ? `${board?.cards.length ?? 0} cards · ${uniqueTags.length} tags` : `${notes.length} notes`}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -362,20 +395,36 @@ export function BuffetEngine() {
 
       {/* Board — fills remaining height */}
       <main className="relative flex-1 min-h-0 px-5 py-4 overflow-hidden">
-        <Table
-          columns={sortedColumns}
-          cardsByColumn={cardsByColumn}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragOver={handleDragOver}
-          onDrop={handleDrop}
-          onCardClick={setSelected}
-          draggingId={drag?.cardId ?? null}
-          focusCol={focusCol}
-          focusCard={focusCard}
-          canDrop={canDrop}
-          isOverWip={isOverWip}
-        />
+        {view === 'notes' ? (
+          notesLoading ? (
+            <div className="flex items-center justify-center h-full text-sm text-muted-foreground font-mono animate-pulse">
+              loading notes...
+            </div>
+          ) : (
+            <NotesView
+              notes={notes}
+              onRefresh={() => {
+                setNotesLoading(true)
+                planner.fetchNotes().then((r) => setNotes(r.notes)).finally(() => setNotesLoading(false))
+              }}
+            />
+          )
+        ) : (
+          <Table
+            columns={sortedColumns}
+            cardsByColumn={cardsByColumn}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            onCardClick={setSelected}
+            draggingId={drag?.cardId ?? null}
+            focusCol={focusCol}
+            focusCard={focusCard}
+            canDrop={canDrop}
+            isOverWip={isOverWip}
+          />
+        )}
       </main>
 
       {/* Status bar */}
@@ -406,6 +455,24 @@ export function BuffetEngine() {
         onUpdate={handleUpdate}
         onDelete={handleDelete}
       />
+      {editingNote && (
+        <NoteEditor
+          note={editingNote}
+          onClose={() => setEditingNote(null)}
+          onUpdate={async (noteId, data) => {
+            await planner.updateNote(noteId, data)
+            const res = await planner.fetchNotes()
+            setNotes(res.notes)
+            setEditingNote(null)
+          }}
+          onDelete={async (noteId) => {
+            await planner.deleteNote(noteId)
+            const res = await planner.fetchNotes()
+            setNotes(res.notes)
+            setEditingNote(null)
+          }}
+        />
+      )}
       {showCreate && (
         <CreateCardDialog onClose={() => setShowCreate(false)} onCreate={handleCreate} />
       )}

@@ -34,6 +34,10 @@ vi.mock('@/lib/planner-client', () => ({
   syncNotes: vi.fn(),
   fetchBoard: vi.fn(),
   fetchTags: vi.fn(),
+  fetchNotes: vi.fn().mockResolvedValue({ notes: [] }),
+  updateNote: vi.fn(),
+  deleteNote: vi.fn(),
+  createNote: vi.fn(),
 }))
 
 afterEach(() => cleanup())
