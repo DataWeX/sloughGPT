@@ -30,6 +30,7 @@ EXPECTED = {
     "planner.cards.notes": ("POST", "/api/planner/board/cards/{card_id}/notes"),
     "planner.tags.list": ("GET", "/api/planner/tags"),
     "planner.stats.get": ("GET", "/api/planner/stats"),
+    "planner.hashtree": ("GET", "/api/planner/hashtree"),
     "planner.sync": ("POST", "/api/planner/sync"),
 }
 

@@ -25,6 +25,11 @@ Two deliberate choices:
 from __future__ import annotations
 
 import asyncio
+import json
+import random
+import time
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi.responses import JSONResponse
@@ -150,13 +155,13 @@ async def card_notes(card_id: str, action: str, text: str = "", author: str = ""
         card = store.get_card(card_id)
         if card is None:
             return None
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         notes = list(card.notes or [])
         if action == "add":
             if not text.strip():
                 raise_error("text is required", "E_BAD_REQUEST")
             note = {
-                "id": f"note-{int(__import__('time').time() * 1000)}-{__import__('random').randrange(1000, 9999)}",
+                "id": f"note-{int(time.time() * 1000)}-{random.randrange(1000, 9999)}",
                 "text": text.strip(),
                 "author": (author or "").strip() or "anon",
                 "created_at": now,
@@ -362,6 +367,47 @@ async def get_stats() -> dict[str, Any]:
         }
 
     return {"stats": await asyncio.to_thread(run)}
+
+
+# ── Hash Tree ───────────────────────────────────────────────────────────
+
+
+def _hashtrees_file() -> Path:
+    """Locate the hashtree store next to the board data."""
+    root = grib_config.find_project_root()
+    if root is None:
+        root = Path(grib_config.BOARD_FALLBACK).parent
+    return root / ".planner" / "hashtrees" / "trees.jsonl"
+
+
+def _read_hash_trees() -> dict[str, dict[str, Any]]:
+    """Read all hash trees from the JSONL store, keyed by card id."""
+    path = _hashtrees_file()
+    if not path.exists():
+        return {}
+    trees: dict[str, dict[str, Any]] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        try:
+            tree = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(tree, dict) and tree.get("root", {}).get("card_id"):
+            trees[tree["root"]["card_id"]] = tree
+    return trees
+
+
+async def get_hashtree(card_id: str | None = None) -> dict[str, Any] | None:
+    """Read one hash tree by card id, or all hash trees when card_id is omitted."""
+    trees = await asyncio.to_thread(_read_hash_trees)
+    if card_id:
+        tree = trees.get(card_id)
+        if tree is None:
+            raise_error(f"hash tree not found: {card_id}", "E_NOT_FOUND")
+        return tree
+    return {"trees": list(trees.values()), "count": len(trees)}
 
 
 # ── Descriptors ─────────────────────────────────────────────────────────
@@ -611,6 +657,17 @@ STATS_GET = ToolSpec(
     },
 )
 
+HASHTREE = ToolSpec(
+    name="planner.hashtree",
+    description="Read one card's hash tree (tamper-evidence chain for its notes), or all trees when card_id is omitted.",
+    parameters=[ToolParam("card_id", "string", "Card id (optional). If omitted, returns all trees.", required=False)],
+    execute=get_hashtree,
+    auth_scope="public",
+    idempotent=True,
+    version="1",
+    result={"type": "object"},
+)
+
 
 # ── Routes ──────────────────────────────────────────────────────────────
 #
@@ -677,6 +734,7 @@ for _capability, _route, _handler in (
     ),
     (TAGS_LIST, RouteSpec(path="/tags", summary="List tags", envelope=False), list_tags),
     (STATS_GET, RouteSpec(path="/stats", summary="Board stats", envelope=False), get_stats),
+    (HASHTREE, RouteSpec(path="/hashtree", summary="Hash tree", envelope=False), get_hashtree),
     (SYNC, RouteSpec(path="/sync", summary="Sync notes and board", envelope=False), sync_notes),
 ):
     _router.routes.extend(
