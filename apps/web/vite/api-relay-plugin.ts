@@ -18,8 +18,9 @@
 // port; machines where a squatter holds it run the API elsewhere and set
 // SLO_API_URL=http://127.0.0.1:8001).
 //
-// Register AFTER apiRoutesPlugin: /api/(planner|calendar) dev handlers run
-// first and next() out of scope before this relay ever sees a request.
+// Register AFTER apiRoutesPlugin: /api/calendar dev handlers run first and
+// next() out of scope before this relay ever sees a request (planner is now
+// served by the Python contract router).
 
 import type { Plugin } from 'vite'
 import type { IncomingMessage, ServerResponse } from 'node:http'

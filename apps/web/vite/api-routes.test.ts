@@ -8,15 +8,14 @@ const webRoot = join(import.meta.dirname, '..')
 
 describe('toPattern', () => {
   it('maps Next dynamic segments', () => {
-    expect(toPattern('/api/planner/notes')).toBe('/api/planner/notes')
-    expect(toPattern('/api/planner/notes/[id]')).toBe('/api/planner/notes/:id')
-    expect(toPattern('/api/planner/board/cards/[id]')).toBe('/api/planner/board/cards/:id')
+    expect(toPattern('/api/calendar/events')).toBe('/api/calendar/events')
+    expect(toPattern('/api/calendar/events/[id]')).toBe('/api/calendar/events/:id')
   })
 })
 
 describe('isScopedApiPath', () => {
-  it('accepts planner and calendar only', () => {
-    expect(isScopedApiPath('/api/planner/board')).toBe(true)
+  it('accepts calendar only', () => {
+    expect(isScopedApiPath('/api/planner/board')).toBe(false)
     expect(isScopedApiPath('/api/calendar/events')).toBe(true)
     expect(isScopedApiPath('/api/auth/providers')).toBe(false)
     expect(isScopedApiPath('/api/other')).toBe(false)
@@ -25,33 +24,19 @@ describe('isScopedApiPath', () => {
 })
 
 describe('discoverApiRoutes', () => {
-  it('finds planner and calendar route.ts files with methods', () => {
+  it('finds calendar route.ts files with methods', () => {
     const routes = discoverApiRoutes(webRoot)
-    expect(routes.length).toBeGreaterThanOrEqual(8)
-
-    const board = routes.find((r) => r.pattern === '/api/planner/board')
-    expect(board).toBeTruthy()
-    expect(board!.methods).toContain('GET')
-
-    const cards = routes.find((r) => r.pattern === '/api/planner/board/cards')
-    expect(cards).toBeTruthy()
-    expect(cards!.methods).toContain('POST')
-
-    const cardId = routes.find((r) => r.pattern === '/api/planner/board/cards/:id')
-    expect(cardId).toBeTruthy()
-    expect(cardId!.methods).toEqual(expect.arrayContaining(['PUT', 'DELETE']))
+    expect(routes.length).toBeGreaterThanOrEqual(1)
 
     const events = routes.find((r) => r.pattern === '/api/calendar/events')
     expect(events).toBeTruthy()
     expect(events!.methods).toEqual(expect.arrayContaining(['GET', 'POST']))
 
-    const notesId = routes.find((r) => r.pattern === '/api/planner/notes/:id')
-    expect(notesId).toBeTruthy()
-
     for (const r of routes) {
       expect(existsSync(r.file)).toBe(true)
     }
 
+    expect(routes.some((r) => r.pattern.includes('planner'))).toBe(false)
     expect(routes.some((r) => r.pattern.includes('auth'))).toBe(false)
   })
 })
@@ -60,16 +45,9 @@ describe('matchApiRoute', () => {
   const routes = discoverApiRoutes(webRoot)
 
   it('matches static and dynamic paths', () => {
-    const board = matchApiRoute('/api/planner/board', routes)
-    expect(board?.route.pattern).toBe('/api/planner/board')
-    expect(board?.params).toEqual({})
-
-    const note = matchApiRoute('/api/planner/notes/20260923_120000_hello', routes)
-    expect(note?.route.pattern).toBe('/api/planner/notes/:id')
-    expect(note?.params).toEqual({ id: '20260923_120000_hello' })
-
-    const card = matchApiRoute('/api/planner/board/cards/card-1', routes)
-    expect(card?.params).toEqual({ id: 'card-1' })
+    const events = matchApiRoute('/api/calendar/events', routes)
+    expect(events?.route.pattern).toBe('/api/calendar/events')
+    expect(events?.params).toEqual({})
 
     expect(matchApiRoute('/api/planner/missing', routes)).toBeNull()
     expect(matchApiRoute('/api/auth/x', routes)).toBeNull()
@@ -80,10 +58,10 @@ describe('toSsrUrl', () => {
   it('maps absolute file to root-relative ssr URL', () => {
     expect(
       toSsrUrl(
-        '/home/x/sloughGPT/apps/web/app/api/planner/board/route.ts',
+        '/home/x/sloughGPT/apps/web/app/api/calendar/events/route.ts',
         '/home/x/sloughGPT/apps/web',
       ),
-    ).toBe('/app/api/planner/board/route.ts')
+    ).toBe('/app/api/calendar/events/route.ts')
   })
 })
 

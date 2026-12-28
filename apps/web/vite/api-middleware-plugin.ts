@@ -97,7 +97,7 @@ export function apiRoutesPlugin(): Plugin {
       routes = discoverApiRoutes(root)
     },
     handleHotUpdate(ctx) {
-      if (ctx.file.includes('/app/api/planner/') || ctx.file.includes('/app/api/calendar/')) {
+      if (ctx.file.includes('/app/api/calendar/')) {
         routes = discoverApiRoutes(root)
       }
     },

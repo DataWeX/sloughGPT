@@ -1,5 +1,5 @@
 // Discover and match Next-style app/api/**/route.ts files under Vite (dev).
-// Scope: planner + calendar only (auth is Phase 4+).
+// Scope: calendar only (planner is served by the Python contract router; auth is Phase 4+).
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -18,7 +18,7 @@ export interface ApiRouteMatch {
   params: Record<string, string>
 }
 
-const API_SCOPES = ['planner', 'calendar'] as const
+const API_SCOPES = ['calendar'] as const
 const METHOD_RE = /export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g
 
 export function discoverApiRoutes(webRoot: string): ApiRouteDef[] {
@@ -106,5 +106,5 @@ function matchParts(actual: string[], pattern: string[]): Record<string, string>
 }
 
 export function isScopedApiPath(pathname: string): boolean {
-  return /^\/api\/(planner|calendar)(\/|$)/.test(pathname)
+  return /^\/api\/calendar(\/|$)/.test(pathname)
 }
