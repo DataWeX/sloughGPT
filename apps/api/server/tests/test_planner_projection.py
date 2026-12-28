@@ -27,6 +27,7 @@ EXPECTED = {
     "planner.cards.create": ("POST", "/api/planner/board/cards"),
     "planner.cards.update": ("PUT", "/api/planner/board/cards/{card_id}"),
     "planner.cards.delete": ("DELETE", "/api/planner/board/cards/{card_id}"),
+    "planner.cards.notes": ("POST", "/api/planner/board/cards/{card_id}/notes"),
     "planner.tags.list": ("GET", "/api/planner/tags"),
     "planner.stats.get": ("GET", "/api/planner/stats"),
     "planner.sync": ("POST", "/api/planner/sync"),

@@ -141,6 +141,55 @@ async def delete_card(card_id: str) -> dict[str, Any]:
     return {"ok": True}
 
 
+# ── Card Notes ──────────────────────────────────────────────────────────
+
+
+async def card_notes(card_id: str, action: str, text: str = "", author: str = "", note_id: str = "") -> dict[str, Any]:
+    def run() -> dict[str, Any] | None:
+        store = _store()
+        card = store.get_card(card_id)
+        if card is None:
+            return None
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        notes = list(card.notes or [])
+        if action == "add":
+            if not text.strip():
+                raise_error("text is required", "E_BAD_REQUEST")
+            note = {
+                "id": f"note-{int(__import__('time').time() * 1000)}-{__import__('random').randrange(1000, 9999)}",
+                "text": text.strip(),
+                "author": (author or "").strip() or "anon",
+                "created_at": now,
+            }
+            notes.append(note)
+        elif action == "update":
+            if not note_id or not text.strip():
+                raise_error("note_id and text are required", "E_BAD_REQUEST")
+            found = False
+            for n in notes:
+                if n.get("id") == note_id:
+                    n["text"] = text.strip()
+                    found = True
+                    break
+            if not found:
+                raise_error("note not found", "E_NOT_FOUND")
+        elif action == "delete":
+            if not note_id:
+                raise_error("note_id is required", "E_BAD_REQUEST")
+            notes = [n for n in notes if n.get("id") != note_id]
+        else:
+            raise_error("Unknown action", "E_BAD_REQUEST")
+
+        store.update_card(card_id, notes=notes)
+        updated = store.get_card(card_id)
+        return {"card": _card_dict(updated)} if updated is not None else None
+
+    payload = await asyncio.to_thread(run)
+    if payload is None:
+        raise_error(f"card not found: {card_id}", "E_NOT_FOUND")
+    return payload
+
+
 def _transition_payload(
     store: PlannerStore, card_id: str, to_state: str, actor: str, force: bool
 ) -> dict[str, Any]:
@@ -515,6 +564,23 @@ CARDS_DELETE = ToolSpec(
     result={"type": "object", "properties": {"ok": {"type": "boolean"}}},
 )
 
+CARDS_NOTES = ToolSpec(
+    name="planner.cards.notes",
+    description="Mutate card notes (add/update/delete) and return the updated card.",
+    parameters=[
+        ToolParam("card_id", "string", "Card id.", required=True),
+        ToolParam("action", "string", "Action: add, update, or delete.", required=True),
+        ToolParam("text", "string", "Note text (for add/update).", required=False),
+        ToolParam("author", "string", "Note author (for add).", required=False),
+        ToolParam("note_id", "string", "Note id (for update/delete).", required=False),
+    ],
+    execute=card_notes,
+    auth_scope="authenticated",
+    idempotent=False,
+    version="1",
+    result={"type": "object", "properties": {"card": {"type": "object"}}},
+)
+
 TAGS_LIST = ToolSpec(
     name="planner.tags.list",
     description="List tag counts across all board cards.",
@@ -601,6 +667,13 @@ for _capability, _route, _handler in (
             path="/board/cards/{card_id}", method="DELETE", summary="Delete a card", envelope=False
         ),
         delete_card,
+    ),
+    (
+        CARDS_NOTES,
+        RouteSpec(
+            path="/board/cards/{card_id}/notes", method="POST", summary="Mutate card notes", envelope=False
+        ),
+        card_notes,
     ),
     (TAGS_LIST, RouteSpec(path="/tags", summary="List tags", envelope=False), list_tags),
     (STATS_GET, RouteSpec(path="/stats", summary="Board stats", envelope=False), get_stats),
