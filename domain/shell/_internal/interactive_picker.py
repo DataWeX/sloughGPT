@@ -525,11 +525,10 @@ class _PickerPrompts(_SelectPrompts, InteractiveBase):
         """
         import datetime as _dt
 
+        week = min(52, default or _dt.date.today().isocalendar()[1])
         if not self._is_tty:
-            return int(
-                self._ask_fallback(message, str(default or _dt.date.today().isocalendar()[1]))
-            )
-        return self._week_picker_raw(message, default or _dt.date.today().isocalendar()[1])
+            return int(self._ask_fallback(message, str(week)))
+        return self._week_picker_raw(message, week)
 
     def _week_picker_raw(self, message: str, week: int) -> int:
 
