@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 import sys
 import tempfile
 import threading
@@ -68,7 +67,7 @@ def _run_manual_mode(q: TaskQueue, tasks: list[Task]) -> tuple[int, int]:
             running = q.next()
         if running is None:
             continue
-        result = q._execute_task(running) or "ok"
+        q._execute_task(running)
         # _execute_task completes internally via handler; but handlers that
         # return are completed inside it. Fall back to explicit complete if still running.
         if q.get_task(running.id).status == TaskStatus.RUNNING:
@@ -125,10 +124,8 @@ def main() -> int:
             threading.Thread(
                 target=producer,
                 args=(
-                    k * (args.tasks // args.threads)
-                    + min(k, args.tasks % args.threads),
-                    args.tasks // args.threads
-                    + (1 if k < args.tasks % args.threads else 0),
+                    k * (args.tasks // args.threads) + min(k, args.tasks % args.threads),
+                    args.tasks // args.threads + (1 if k < args.tasks % args.threads else 0),
                 ),
             )
             for k in range(args.threads)
@@ -154,7 +151,9 @@ def main() -> int:
         # Drain remaining via workers (already started above).
         deadline = time.time() + 180
         while time.time() < deadline:
-            if all(q.get_task(i).status in (TaskStatus.COMPLETED, TaskStatus.FAILED) for i in all_ids):
+            if all(
+                q.get_task(i).status in (TaskStatus.COMPLETED, TaskStatus.FAILED) for i in all_ids
+            ):
                 break
             time.sleep(0.05)
 
@@ -175,9 +174,13 @@ def main() -> int:
         if len(q._completed) > args.retention:
             errors.append(f"retention exceeded: {len(q._completed)} > {args.retention}")
 
-        print(f"tasks={args.tasks} workers={args.workers} threads={args.threads} "
-              f"retention={args.retention} iters={args.iters}")
-        print(f"completed={completed} failed={failed} still_pending={len(all_ids)-completed-failed}")
+        print(
+            f"tasks={args.tasks} workers={args.workers} threads={args.threads} "
+            f"retention={args.retention} iters={args.iters}"
+        )
+        print(
+            f"completed={completed} failed={failed} still_pending={len(all_ids) - completed - failed}"
+        )
         print(f"completed_ids_retained={len(q._completed)} (cap {args.retention})")
         if errors:
             print("ERRORS:")

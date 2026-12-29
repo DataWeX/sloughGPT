@@ -724,9 +724,7 @@ class TestStreamingSLNCCompiler:
         st = tmp / "model.safetensors"
         out = tmp / "model.slnc"
         _write_safetensors(st, weights)
-        StreamingSLNCCompiler().compile_from_safetensors(
-            st, cfg, str(out), quantize=quantize
-        )
+        StreamingSLNCCompiler().compile_from_safetensors(st, cfg, str(out), quantize=quantize)
         return SLNCParser(out).get_weights_dict()
 
     def test_float32_matches_bulk_compiler(self):
@@ -778,7 +776,9 @@ class TestStreamingSLNCCompiler:
             "model.layers.0.self_attn.k_proj.weight": np.random.randn(32, 32).astype(np.float32),
             "model.layers.0.self_attn.v_proj.weight": np.random.randn(32, 32).astype(np.float32),
             "model.layers.0.self_attn.o_proj.weight": np.random.randn(32, 32).astype(np.float32),
-            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(
+                np.float32
+            ),
             "model.layers.0.mlp.gate_proj.weight": np.random.randn(32, 64).astype(np.float32),
             "model.layers.0.mlp.up_proj.weight": np.random.randn(32, 64).astype(np.float32),
             "model.layers.0.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
@@ -805,7 +805,9 @@ class TestStreamingSLNCCompiler:
             "model.layers.0.self_attn.k_proj.weight": np.random.randn(32, 32).astype(np.float32),
             "model.layers.0.self_attn.v_proj.weight": np.random.randn(32, 32).astype(np.float32),
             "model.layers.0.self_attn.o_proj.weight": np.random.randn(32, 32).astype(np.float32),
-            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(np.float32),
+            "model.layers.0.post_attention_layernorm.weight": np.random.randn(32).astype(
+                np.float32
+            ),
             "model.layers.0.mlp.gate_proj.weight": np.random.randn(32, 64).astype(np.float32),
             "model.layers.0.mlp.up_proj.weight": np.random.randn(32, 64).astype(np.float32),
             "model.layers.0.mlp.down_proj.weight": np.random.randn(64, 32).astype(np.float32),
@@ -818,9 +820,7 @@ class TestStreamingSLNCCompiler:
         cfg = {"n_layer": 2, "n_embd": 32, "n_head": 4, "n_inner": 64, "vocab_size": 200}
         loaded = self._roundtrip(llama, cfg)
         assert "model.lm_head.weight" in loaded
-        np.testing.assert_array_equal(
-            loaded["model.lm_head.weight"], llama["model.lm_head.weight"]
-        )
+        np.testing.assert_array_equal(loaded["model.lm_head.weight"], llama["model.lm_head.weight"])
 
     def test_tied_head_parity_with_bulk(self):
         """Streaming dedups a tied head exactly like the bulk compiler."""
@@ -830,16 +830,28 @@ class TestStreamingSLNCCompiler:
             "model.embed_tokens.weight": embed,
             "model.lm_head.weight": embed.copy(),  # duplicated tied head
             "model.layers.0.input_layernorm.weight": rng.standard_normal(32).astype(np.float32),
-            "model.layers.0.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
-            "model.layers.0.self_attn.k_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
-            "model.layers.0.self_attn.v_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
-            "model.layers.0.self_attn.o_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
-            "model.layers.0.post_attention_layernorm.weight": rng.standard_normal(32).astype(np.float32),
+            "model.layers.0.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(
+                np.float32
+            ),
+            "model.layers.0.self_attn.k_proj.weight": rng.standard_normal((32, 32)).astype(
+                np.float32
+            ),
+            "model.layers.0.self_attn.v_proj.weight": rng.standard_normal((32, 32)).astype(
+                np.float32
+            ),
+            "model.layers.0.self_attn.o_proj.weight": rng.standard_normal((32, 32)).astype(
+                np.float32
+            ),
+            "model.layers.0.post_attention_layernorm.weight": rng.standard_normal(32).astype(
+                np.float32
+            ),
             "model.layers.0.mlp.gate_proj.weight": rng.standard_normal((32, 64)).astype(np.float32),
             "model.layers.0.mlp.up_proj.weight": rng.standard_normal((32, 64)).astype(np.float32),
             "model.layers.0.mlp.down_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
             "model.layers.1.input_layernorm.weight": rng.standard_normal(32).astype(np.float32),
-            "model.layers.1.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(np.float32),
+            "model.layers.1.self_attn.q_proj.weight": rng.standard_normal((32, 32)).astype(
+                np.float32
+            ),
             "model.layers.1.mlp.down_proj.weight": rng.standard_normal((64, 32)).astype(np.float32),
             "model.norm.weight": rng.standard_normal(32).astype(np.float32),
         }
@@ -856,9 +868,7 @@ class TestStreamingSLNCCompiler:
     def test_unsupported_dtype_widens_like_bulk(self):
         weights = _gpt2_weights()
         converted = {k: v.astype(np.float16) for k, v in weights.items()}
-        streamed = self._roundtrip(
-            {k: ("F16", v) for k, v in converted.items()}, GPT2_CFG
-        )
+        streamed = self._roundtrip({k: ("F16", v) for k, v in converted.items()}, GPT2_CFG)
         ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
         SLNCCompiler().compile_from_dict(GPT2_CFG, converted, str(ref_out))
         bulk = SLNCParser(str(ref_out)).get_weights_dict()
