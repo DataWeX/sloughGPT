@@ -83,8 +83,8 @@ describe('QuickImportSection', () => {
 
   it('renders folded content regardless of the open state', () => {
     render(<QuickImportSection sources={makeSources()} defaultOpen />)
-    const details = document.querySelector('details')!
-    expect(details).toHaveProperty('open', true)
+    const trigger = document.querySelector('button[aria-expanded]')!
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('Titanic')).toBeDefined()
   })
 })

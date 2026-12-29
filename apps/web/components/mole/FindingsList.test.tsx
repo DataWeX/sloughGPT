@@ -66,27 +66,30 @@ describe('FindingsList', () => {
 
   it('keeps detail collapsed behind a disclosure by default', () => {
     const { container } = render(<FindingsList findings={FINDINGS} />)
-    const disclosures = container.querySelectorAll('details')
-    expect(disclosures.length).toBeGreaterThanOrEqual(1)
-    for (const details of disclosures) {
-      expect(details.open).toBe(false)
+    const triggers = Array.from(container.querySelectorAll('button[aria-expanded]'))
+    expect(triggers.length).toBeGreaterThanOrEqual(1)
+    for (const trigger of triggers) {
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
     }
   })
 
-  it('expands the detail when the disclosure is activated', () => {
+  it('expands the detail when the disclosure is activated', async () => {
     const { container } = render(<FindingsList findings={FINDINGS} />)
-    const details = container.querySelector('details')!
-    const summary = details.querySelector('summary')!
-    fireEvent.click(summary)
-    expect(details.open).toBe(true)
-    expect(details.textContent).toContain('GET http://localhost:8000/health')
+    const trigger = container.querySelector('button[aria-expanded]')!
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(await screen.findByText(/GET http:\/\/localhost:8000\/health/)).toBeInTheDocument()
   })
 
   it('labels each disclosure for screen readers', () => {
     const { container } = render(<FindingsList findings={FINDINGS} />)
-    const details = container.querySelector('details')!
-    expect(details.getAttribute('aria-label')).toContain('api.reachable')
-    expect(details.getAttribute('aria-label')).toContain('Critical')
+    const triggers = Array.from(container.querySelectorAll('button[aria-expanded]'))
+    expect(triggers.length).toBeGreaterThanOrEqual(1)
+    for (const trigger of triggers) {
+      expect(trigger.getAttribute('aria-label')).toContain('— detail')
+    }
+    expect(triggers[0].getAttribute('aria-label')).toContain('api.reachable')
+    expect(triggers[0].getAttribute('aria-label')).toContain('Critical')
   })
 
   it('renders rows without detail as plain labelled rows', () => {
@@ -98,6 +101,7 @@ describe('FindingsList', () => {
     const row = screen.getByTestId('finding-row')
     expect(row.getAttribute('aria-label')).toContain('api.reachable')
     expect(row.querySelectorAll('details')).toHaveLength(0)
+    expect(row.querySelector('button[aria-expanded]')).toBeNull()
   })
 
   it('shows an empty state when there are no findings', () => {

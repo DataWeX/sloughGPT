@@ -100,10 +100,10 @@ describe('MolePluginPanel', () => {
     get.mockResolvedValue({ report: REPORT, path: '/tmp/report.json', age_s: 30 })
     const { container } = render(<MolePluginPanel plugin={{ enabled: true }} />)
     await screen.findByTestId('findings-list')
-    const disclosures = container.querySelectorAll('details')
-    expect(disclosures.length).toBeGreaterThanOrEqual(1)
-    for (const details of disclosures) {
-      expect(details.open).toBe(false)
+    const triggers = container.querySelectorAll('button[aria-expanded]')
+    expect(triggers.length).toBeGreaterThanOrEqual(1)
+    for (const trigger of triggers) {
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
     }
   })
 

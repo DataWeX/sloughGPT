@@ -199,9 +199,7 @@ def flow_kanban() -> Flow:
             "apps/web/app/(app)/kanban/page.tsx",
             "apps/web/lib/planner-client.ts",
         ),
-        tests=(
-            "apps/web/app/(app)/kanban/page.test.tsx",
-        ),
+        tests=("apps/web/app/(app)/kanban/page.test.tsx",),
         owner="web lane",
     )
 

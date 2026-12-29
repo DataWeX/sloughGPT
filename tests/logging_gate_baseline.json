@@ -9,7 +9,6 @@
     "apps/api/server/infrastructure/startup.py": 4,
     "apps/api/server/infrastructure/startup_config.py": 2,
     "apps/api/server/infrastructure/startup_terminal.py": 1,
-    "apps/api/server/main.py": 1,
     "apps/api/server/routers/inference.py": 6,
     "apps/api/server/routers/kb.py": 1,
     "apps/api/server/routers/model_stack.py": 1,

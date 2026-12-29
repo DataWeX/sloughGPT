@@ -165,6 +165,16 @@
       "kind": "grandfathered",
       "count": 1
     },
+    "domain/infrastructure/_internal/pugqeep/task_queue.py::TaskQueue._start_flusher": {
+      "reason": "pugqeep TaskQueue internals — daemon flusher pump bound to the queue's storage handle: sleeps on the flush interval and writes the dirty flag to disk; the disk write is the blocking call the pump must own, not the event loop",
+      "kind": "grandfathered",
+      "count": 1
+    },
+    "domain/infrastructure/_internal/pugqeep/task_queue.py::TaskQueue.start_workers": {
+      "reason": "pugqeep TaskQueue internals — daemon drainer pump for the bounded producer-consumer queue: re-pushes overflow tasks as capacity frees so none are stranded, runs until stop_workers() (charter grandfather)",
+      "kind": "grandfathered",
+      "count": 1
+    },
     "domain/infrastructure/_internal/slonet_server.py::SloNetServer.generate_stream": {
       "reason": "stream pump bound to the live stream handle; +1 async-escape site(s) (stage 4)",
       "kind": "grandfathered",

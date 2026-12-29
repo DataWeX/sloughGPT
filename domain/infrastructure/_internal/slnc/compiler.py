@@ -24,6 +24,7 @@ import logging
 import struct
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -157,9 +158,7 @@ def _ordered_tensor_names(config: dict, available: set[str]) -> list[str]:
                 names.append(key)
             if tensor_name.endswith(".weight"):
                 bias_key = prefix + tensor_name[: -len(".weight")] + ".bias"
-                if bias_key in available and bias_key not in (
-                    prefix + t for t in block_layout
-                ):
+                if bias_key in available and bias_key not in (prefix + t for t in block_layout):
                     names.append(bias_key)
 
     names.extend(name for name in non_block_layout if name in available)
@@ -685,9 +684,7 @@ def _safetensors_storage_dtype(dtype_str: str) -> np.dtype:
     return _safetensors_dtype_to_numpy(dtype_str)
 
 
-def _safetensors_raw_to_numpy(
-    raw: bytes, dtype_str: str, shape: tuple[int, ...]
-) -> np.ndarray:
+def _safetensors_raw_to_numpy(raw: bytes, dtype_str: str, shape: tuple[int, ...]) -> np.ndarray:
     """Convert raw safetensor bytes to a numpy array.
 
     Matches ``compile_from_dict``: F16/BF16 are widened to float32, I64/I32
@@ -706,9 +703,7 @@ def _safetensors_raw_to_numpy(
 
 def _widen_to_f32(raw: bytes, dtype_str: str, shape: tuple[int, ...]) -> np.ndarray:
     """Convert raw safetensor bytes to float32 (used by the quantize path)."""
-    return _safetensors_raw_to_numpy(raw, dtype_str, shape).astype(
-        np.float32, copy=False
-    )
+    return _safetensors_raw_to_numpy(raw, dtype_str, shape).astype(np.float32, copy=False)
 
 
 def _tensors_equal(f, header, header_data_offset, a: str, b: str) -> bool:
@@ -762,12 +757,10 @@ class StreamingSLNCCompiler(SLNCCompiler):
         embedding (the loader reconstructs the tie from absence), matching
         ``compile_from_dict``.
         """
-        import struct
         import json as _json
+        import struct
 
-        do_quant = quantize is True or (
-            isinstance(quantize, str) and quantize.lower() == "int8"
-        )
+        do_quant = quantize is True or (isinstance(quantize, str) and quantize.lower() == "int8")
 
         # ── Pass 1: read safetensors header only (metadata, no tensor data) ──
         with open(str(safetensors_path), "rb") as f:
@@ -781,8 +774,10 @@ class StreamingSLNCCompiler(SLNCCompiler):
             # is pure duplication — the loader reconstructs the tie from
             # ABSENCE, so drop it and keep the file/load RAM at the real size.
             for head, emb in self._TIED_HEAD_PAIRS:
-                if head in weight_keys and emb in weight_keys and _tensors_equal(
-                    f, header, header_data_offset, head, emb
+                if (
+                    head in weight_keys
+                    and emb in weight_keys
+                    and _tensors_equal(f, header, header_data_offset, head, emb)
                 ):
                     logger.info(
                         "Dropping %s: byte-identical to %s (tied embedding)",
@@ -943,7 +938,6 @@ class StreamingSLNCCompiler(SLNCCompiler):
 
             # ── Tensor data — stream one tensor at a time ──
             header_data_offset = 8 + header_len
-            end_of_data = data_start
 
             with open(str(safetensors_path), "rb") as sf:
                 # Build lookups: name -> (st_offset, st_size) and name -> dtype_str
@@ -976,9 +970,7 @@ class StreamingSLNCCompiler(SLNCCompiler):
 
                     if do_quant:
                         arr_f32 = _widen_to_f32(raw, dtype_str, shape_map[name])
-                        max_abs = (
-                            float(np.max(np.abs(arr_f32))) if arr_f32.size else 0.0
-                        )
+                        max_abs = float(np.max(np.abs(arr_f32))) if arr_f32.size else 0.0
                         scale_val = max_abs / 127.0 if max_abs > 0 else 1.0
                         q = encode_round_div(arr_f32, scale_val, -127, 127).astype(np.int8)
                         tensor_bytes = q.tobytes()
@@ -986,9 +978,7 @@ class StreamingSLNCCompiler(SLNCCompiler):
                     else:
                         # Match compile_from_dict: widen F16/BF16 to float32,
                         # preserve F32/I64/I32, then write the widened bytes.
-                        arr = _safetensors_raw_to_numpy(
-                            raw, dtype_str, shape_map[name]
-                        )
+                        arr = _safetensors_raw_to_numpy(raw, dtype_str, shape_map[name])
                         tensor_bytes = arr.tobytes()
                         scale = 1.0
 

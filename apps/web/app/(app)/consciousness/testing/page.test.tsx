@@ -63,7 +63,7 @@ vi.mock('@/lib/notify', () => ({
   ),
 }))
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn() }),
 }))
 

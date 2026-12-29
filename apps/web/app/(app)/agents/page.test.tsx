@@ -22,9 +22,11 @@ const {
   mockDownloadJson: vi.fn(),
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...a: any[]) => a.join(' ')),
     Card: passthrough,
     CardContent: passthrough,
@@ -131,7 +133,7 @@ vi.mock('@sloughgpt/strui', () => {
   }
 })
 
-vi.mock('@/components/icons/NavIcons', () => ({
+vi.mock('@/components/icons/NavIcons', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/components/icons/NavIcons')>()),
   IconPlus: () => <span>+</span>,
   IconTrash: () => <span>trash</span>,
   IconClock: () => <span>clock</span>,
@@ -168,7 +170,7 @@ vi.mock('@/lib/validation-schemas', () => ({
   orchestrateSchema: { parse: (v: any) => v, safeParse: (v: any) => ({ success: true, data: v }) },
 }))
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/agents',

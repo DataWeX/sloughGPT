@@ -731,6 +731,7 @@ class TestExternalModelsLoopResponsiveness:
 
 # ── Download management ────────────────────────────────────────────────────
 
+
 class TestDownloadStart:
     def test_start_download_returns_started(self):
         """Start download returns 'started' message and creates background task."""
@@ -751,7 +752,6 @@ class TestDownloadStart:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download", json={"model_id": "gpt2"})
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "already_cached"
 
     def test_start_download_already_downloading(self):
@@ -762,7 +762,6 @@ class TestDownloadStart:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download", json={"model_id": "gpt2"})
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "already_downloading"
 
 
@@ -832,7 +831,6 @@ class TestCancelDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/gpt2/cancel")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "cancelled"
         mgr.cancel.assert_called_once_with("gpt2")
 
@@ -843,7 +841,6 @@ class TestCancelDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/nonexistent/cancel")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "not_found"
 
 
@@ -855,7 +852,6 @@ class TestPauseDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/gpt2/pause")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "paused"
 
     def test_pause_download_returns_not_found(self):
@@ -865,7 +861,6 @@ class TestPauseDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/nonexistent/pause")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "not_found"
 
 
@@ -877,7 +872,6 @@ class TestResumeDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/gpt2/resume")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "resumed"
 
     def test_resume_download_returns_not_found(self):
@@ -887,7 +881,6 @@ class TestResumeDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/nonexistent/resume")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "not_found"
 
 
@@ -934,12 +927,13 @@ class TestRetryDownload:
         mgr.is_downloading.return_value = False
         with (
             patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr),
-            patch("domain.infrastructure.download_manager.is_download_complete", return_value=False),
+            patch(
+                "domain.infrastructure.download_manager.is_download_complete", return_value=False
+            ),
             patch("domain.infrastructure.download_manager.cleanup_incomplete"),
         ):
             resp = client.post("/models/download/gpt2/retry")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "started"
 
     def test_retry_download_already_downloading(self):
@@ -949,12 +943,11 @@ class TestRetryDownload:
         with patch("domain.infrastructure.download_manager.get_download_manager", return_value=mgr):
             resp = client.post("/models/download/gpt2/retry")
         assert resp.status_code == 200
-        data = _data(resp)
         assert resp.json()["message"] == "already_downloading"
 
 
-
 # ── Quantize / dequantize / precision / visual-load ────────────────────────
+
 
 class TestVisualModelLoad:
     def test_visual_model_load_with_dir(self):
@@ -1034,7 +1027,10 @@ class TestDequantizeModel:
         mock_provider._quant_engine = None
 
         with patch("domain.models.get_provider", return_value=mock_provider):
-            with patch("domain.infrastructure.quantization.walk_slo_linears", return_value={"layer1": MagicMock()}):
+            with patch(
+                "domain.infrastructure.quantization.walk_slo_linears",
+                return_value={"layer1": MagicMock()},
+            ):
                 resp = client.post("/models/dequantize")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1068,6 +1064,7 @@ class TestSetPrecision:
 
 # ── /infer/* and /registry/* ────────────────────────────────────────────────
 
+
 class TestInferGeneration:
     def test_infer_returns_generated_text(self):
         """POST /infer returns generated text from provider."""
@@ -1085,7 +1082,15 @@ class TestInferGeneration:
 
     def test_infer_no_model_returns_503(self):
         """POST /infer with no model ready returns 503."""
-        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+        with patch(
+            "routers.inference._get_model_status",
+            return_value={
+                "ready": False,
+                "reason": "no model",
+                "code": "E_NO_MODEL",
+                "status": 503,
+            },
+        ):
             resp = client.post("/infer", json={"prompt": "Say hello"})
         assert resp.status_code == 503
 
@@ -1093,7 +1098,15 @@ class TestInferGeneration:
 class TestInferStream:
     def test_infer_stream_no_model_returns_sse_error(self):
         """POST /infer/stream with no model returns SSE error event."""
-        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model loaded", "code": "E_NO_MODEL", "status": 503}):
+        with patch(
+            "routers.inference._get_model_status",
+            return_value={
+                "ready": False,
+                "reason": "no model loaded",
+                "code": "E_NO_MODEL",
+                "status": 503,
+            },
+        ):
             resp = client.post("/infer/stream", json={"prompt": "Say hello"})
         assert resp.status_code == 200
         text = resp.text
@@ -1164,12 +1177,21 @@ class TestInferHealth:
 class TestInferInfo:
     def test_infer_info_no_model_returns_error(self):
         """GET /infer/info with no model ready returns error."""
-        with patch("routers.inference._get_model_status", return_value={"ready": False, "reason": "no model", "code": "E_NO_MODEL", "status": 503}):
+        with patch(
+            "routers.inference._get_model_status",
+            return_value={
+                "ready": False,
+                "reason": "no model",
+                "code": "E_NO_MODEL",
+                "status": 503,
+            },
+        ):
             resp = client.get("/infer/info")
         assert resp.status_code == 503
 
 
 # ── Registry ────────────────────────────────────────────────────────────────
+
 
 class TestRegistryList:
     def test_registry_list_models(self):
@@ -1179,7 +1201,9 @@ class TestRegistryList:
             {"model_id": "gpt2", "parameters": 124_000_000},
             {"model_id": "qwen", "parameters": 500_000_000},
         ]
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/models")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1190,7 +1214,9 @@ class TestRegistryList:
         """GET /registry/models returns empty list."""
         mock_reg = MagicMock()
         mock_reg.list_models.return_value = []
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/models")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1205,7 +1231,9 @@ class TestRegistryGet:
         mock_reg.list_models.return_value = [
             {"model_id": "gpt2", "parameters": 124_000_000},
         ]
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/models/gpt2")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1215,7 +1243,9 @@ class TestRegistryGet:
         """GET /registry/models/{id} unknown returns 404."""
         mock_reg = MagicMock()
         mock_reg.list_models.return_value = []
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/models/nonexistent")
         assert resp.status_code == 404
 
@@ -1225,7 +1255,9 @@ class TestRegistryBest:
         """GET /registry/best returns health summary."""
         mock_reg = MagicMock()
         mock_reg.health_summary.return_value = {"best_model": "gpt2", "score": 0.95}
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/best")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1237,7 +1269,9 @@ class TestRegistryStats:
         """GET /registry/stats returns health summary."""
         mock_reg = MagicMock()
         mock_reg.health_summary.return_value = {"total_models": 3, "healthy": 2}
-        with patch("domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg):
+        with patch(
+            "domain.infrastructure.model_registry.get_model_registry", return_value=mock_reg
+        ):
             resp = client.get("/registry/stats")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1247,7 +1281,10 @@ class TestRegistryStats:
 class TestRegistryArtifacts:
     def test_registry_artifacts_list(self):
         """GET /registry/artifacts lists artifacts."""
-        with patch("domain.infrastructure.artifact_registry.list_artifacts", return_value=[{"id": "a1"}, {"id": "a2"}]):
+        with patch(
+            "domain.infrastructure.artifact_registry.list_artifacts",
+            return_value=[{"id": "a1"}, {"id": "a2"}],
+        ):
             resp = client.get("/registry/artifacts")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1263,7 +1300,10 @@ class TestRegistryArtifacts:
 class TestRegistryVerify:
     def test_registry_verify(self):
         """GET /registry/verify returns integrity report."""
-        with patch("domain.infrastructure.artifact_registry.verify", return_value={"summary": {"ok": 5, "bad": 0}}):
+        with patch(
+            "domain.infrastructure.artifact_registry.verify",
+            return_value={"summary": {"ok": 5, "bad": 0}},
+        ):
             resp = client.get("/registry/verify")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1276,6 +1316,7 @@ class TestRegistryVerify:
 
 
 # ── Remaining untested handlers ─────────────────────────────────────────────
+
 
 class TestGetModelLogs:
     def test_get_model_logs_returns_logs(self):
@@ -1315,10 +1356,16 @@ class TestExportModel:
         try:
             with patch("state.model_type", "slonet"):
                 with patch("state.tokenizer", None):
-                    with patch("domain.training.export_model", return_value=["/tmp/out.sou"]) as mock_do_export:
+                    with patch(
+                        "domain.training.export_model", return_value=["/tmp/out.sou"]
+                    ) as mock_do_export:
                         resp = client.post(
                             "/models/export",
-                            json={"output_path": "/tmp/out.sou", "format": "sou", "include_tokenizer": False},
+                            json={
+                                "output_path": "/tmp/out.sou",
+                                "format": "sou",
+                                "include_tokenizer": False,
+                            },
                         )
         finally:
             _state.model = original
@@ -1376,7 +1423,9 @@ class TestGetCatalog:
         """GET /models/catalog returns catalog entries."""
         mock_catalog = MagicMock()
         mock_catalog.list_all.return_value = [{"model_id": "gpt2"}, {"model_id": "qwen"}]
-        with patch("domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog):
+        with patch(
+            "domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog
+        ):
             resp = client.get("/models/catalog")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1388,7 +1437,9 @@ class TestGetCatalogStats:
         """GET /models/catalog/stats returns stats."""
         mock_catalog = MagicMock()
         mock_catalog.stats.return_value = {"total": 5, "converted": 2}
-        with patch("domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog):
+        with patch(
+            "domain.infrastructure.model_catalog.get_model_catalog", return_value=mock_catalog
+        ):
             resp = client.get("/models/catalog/stats")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1400,7 +1451,9 @@ class TestGetConversionStatus:
         """GET /models/conversion-status returns active conversions."""
         mock_tracker = MagicMock()
         mock_tracker.get_active.return_value = {"gpt2": {"stage": "done"}}
-        with patch("domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker):
+        with patch(
+            "domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker
+        ):
             resp = client.get("/models/conversion-status")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1410,7 +1463,9 @@ class TestGetConversionStatus:
         """GET /models/conversion-status?model_id=unknown returns idle."""
         mock_tracker = MagicMock()
         mock_tracker.get.return_value = None
-        with patch("domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker):
+        with patch(
+            "domain.infrastructure.conversion_tracker.get_tracker", return_value=mock_tracker
+        ):
             resp = client.get("/models/conversion-status?model_id=unknown")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1460,7 +1515,10 @@ class TestMemoryCleanup:
         mock_monitor = MagicMock()
         mock_monitor.force_cleanup.return_value = {"freed_mb": 100}
         mock_monitor.stats.return_value = {"level": "NORMAL"}
-        with patch("domain.infrastructure.memory_pressure.get_memory_pressure_monitor", return_value=mock_monitor):
+        with patch(
+            "domain.infrastructure.memory_pressure.get_memory_pressure_monitor",
+            return_value=mock_monitor,
+        ):
             resp = client.post("/models/memory-cleanup")
         assert resp.status_code == 200
         data = _data(resp)
@@ -1473,7 +1531,10 @@ class TestMemoryPressure:
         """GET /models/memory-pressure returns monitor stats."""
         mock_monitor = MagicMock()
         mock_monitor.stats.return_value = {"level": "NORMAL", "thresholds": {}}
-        with patch("domain.infrastructure.memory_pressure.get_memory_pressure_monitor", return_value=mock_monitor):
+        with patch(
+            "domain.infrastructure.memory_pressure.get_memory_pressure_monitor",
+            return_value=mock_monitor,
+        ):
             resp = client.get("/models/memory-pressure")
         assert resp.status_code == 200
         data = _data(resp)

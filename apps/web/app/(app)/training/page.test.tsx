@@ -4,9 +4,11 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import React from 'react'
 import { act } from 'react'
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: (...a: any[]) => a.join(' '),
     Button: ({ children, onClick, disabled, className }: any) => (
       <button onClick={onClick} disabled={disabled} className={className}>
@@ -155,7 +157,7 @@ const { mockExportMetrics, mockModelStatus, mockPreview, mockAddToast, mockTrain
     mockTrainingJobs: { stop: vi.fn() },
   }))
 
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => ({
     get: (k: string) => (mockSearchParams as Record<string, string | null>)[k] ?? null,

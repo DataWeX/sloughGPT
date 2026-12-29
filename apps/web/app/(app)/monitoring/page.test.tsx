@@ -766,7 +766,7 @@ describe('MonitoringPage — session inspector compose (card 20261101_154058)', 
     await act(async () => {
       fireEvent.change(input, { target: { value: 'ctx_abc' } })
     })
-    const inspectBtn = screen.getByRole('button', { name: /inspect/i })
+    const inspectBtn = screen.getByRole('button', { name: 'Inspect' })
     await act(async () => {
       fireEvent.click(inspectBtn)
     })
@@ -792,7 +792,7 @@ describe('MonitoringPage — session inspector compose (card 20261101_154058)', 
       fireEvent.change(input, { target: { value: 'ctx_missing' } })
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /inspect/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
     })
     await waitFor(() => {
       expect(sessionController.getInspector).toHaveBeenCalledWith('ctx_missing')
@@ -881,13 +881,13 @@ describe('MonitoringPage — operator system view (card 20261205_115354)', () =>
     await screen.findByText('1/4 active')
 
     const summaryHeading = screen.getByText('Executor & cache (raw)')
-    const details = summaryHeading.closest('details') as HTMLDetailsElement
-    expect(details).toBeTruthy()
-    expect(details.open).toBe(false)
+    const trigger = summaryHeading.closest('button[aria-expanded]') as HTMLButtonElement
+    expect(trigger).toBeTruthy()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
     // One click away: expanding the fold reveals the raw components.
-    fireEvent.click(details.querySelector('summary')!)
-    expect(details.open).toBe(true)
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     // The raw components are mocked to test-id divs in this file (lines 260-265).
     expect(screen.getByTestId('executor-pool')).toBeTruthy()
     expect(screen.getByTestId('kv-cache-card')).toBeTruthy()

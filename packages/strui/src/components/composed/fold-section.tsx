@@ -11,6 +11,10 @@ export interface FoldSectionProps {
   heading: ReactNode
   /** Collapsible content. */
   children: ReactNode
+  /** Accessible name for the disclosure trigger. */
+  'aria-label'?: string
+  /** Test id for the disclosure trigger. */
+  'data-testid'?: string
   /** Controlled open state. */
   open?: boolean
   /** Initial open state (uncontrolled). */
@@ -35,6 +39,8 @@ export function FoldSection({
   defaultOpen,
   onOpenChange,
   id,
+  'aria-label': ariaLabel,
+  'data-testid': dataTestId,
 }: FoldSectionProps) {
   return (
     <Collapsible
@@ -45,6 +51,8 @@ export function FoldSection({
       className={cn('group rounded-none border border-border bg-card/30 open:bg-card/50', className)}
     >
       <CollapsibleTrigger
+        aria-label={ariaLabel}
+        data-testid={dataTestId}
         className={cn(
           'flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-foreground',
           className && 'group',

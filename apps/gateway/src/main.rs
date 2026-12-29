@@ -11,7 +11,10 @@
 
 use axum::{
     body::{to_bytes, Body},
-    extract::{FromRequestParts, Request, State, ws::{Message, WebSocket, WebSocketUpgrade}},
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        FromRequestParts, Request, State,
+    },
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
@@ -25,7 +28,6 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto;
 use reqwest::Client;
 use serde::Serialize;
-use tokio_tungstenite::connect_async;
 use std::{
     convert::Infallible,
     future::Future,
@@ -40,6 +42,7 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::RwLock;
+use tokio_tungstenite::connect_async;
 use tower::{service_fn as tower_service_fn, Service};
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
@@ -128,8 +131,8 @@ struct RouteConfig {
 
 /// Rate limiter defaults.
 impl RouteConfig {
-    const DEFAULT_LIMIT: u64 = 100;   // requests per window
-    const DEFAULT_WINDOW: u64 = 60;   // seconds
+    const DEFAULT_LIMIT: u64 = 100; // requests per window
+    const DEFAULT_WINDOW: u64 = 60; // seconds
 }
 
 /// Classify a request path into a route class.
@@ -274,7 +277,7 @@ const ROUTE_CONFIGS: [RouteConfig; 6] = [
     // Static — served by Vite/dist-vite, no Python, public.
     RouteConfig {
         timeout_secs: 10,
-        body_cap_bytes: 1 * 1024 * 1024,
+        body_cap_bytes: 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
         auth_required: false,
@@ -306,7 +309,7 @@ const ROUTE_CONFIGS: [RouteConfig; 6] = [
     // Admin — pass-through, public (docs/openapi are informational).
     RouteConfig {
         timeout_secs: 30,
-        body_cap_bytes: 1 * 1024 * 1024,
+        body_cap_bytes: 1024 * 1024,
         concurrency_limit: 0,
         streaming: false,
         auth_required: false,
@@ -357,7 +360,9 @@ impl Default for GatewayConfig {
         Self {
             python_core_url: std::env::var("MAN_CORE_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:8000".into()),
-            dev_vite_url: std::env::var("MAN_DEV_VITE_URL").ok().filter(|s| !s.is_empty()),
+            dev_vite_url: std::env::var("MAN_DEV_VITE_URL")
+                .ok()
+                .filter(|s| !s.is_empty()),
             static_dir: std::env::var("MAN_STATIC_DIR")
                 .unwrap_or_else(|_| default_static_dir().into()),
             listen_addr: SocketAddr::from(([0, 0, 0, 0], port)),
@@ -469,32 +474,17 @@ struct ConcurrencyTracker {
 
 impl ConcurrencyTracker {
     /// Try to acquire a slot for `rc`. Returns Err(limit) when over capacity.
+    /// The limit is the route's declared policy, not a second copy of it.
     fn acquire(&self, rc: RouteClass) -> Result<(), usize> {
-        let (count, limit) = match rc {
-            RouteClass::Health => (
-                self.health.fetch_add(1, Ordering::AcqRel),
-                0, // unlimited
-            ),
-            RouteClass::Static => (
-                0, // static served by Vite, not tracked
-                0,
-            ),
-            RouteClass::Chat => (
-                self.chat.fetch_add(1, Ordering::AcqRel),
-                32,
-            ),
-            RouteClass::Generation => (
-                self.generation.fetch_add(1, Ordering::AcqRel),
-                8,
-            ),
-            RouteClass::Multimodal => (
-                self.multimodal.fetch_add(1, Ordering::AcqRel),
-                4,
-            ),
-            RouteClass::Admin => (
-                self.admin.fetch_add(1, Ordering::AcqRel),
-                0,
-            ),
+        let limit = route_config(rc).concurrency_limit;
+        let count = match rc {
+            RouteClass::Health => self.health.fetch_add(1, Ordering::AcqRel),
+            // Static is served by Vite/dist-vite, not by this tracker.
+            RouteClass::Static => return Ok(()),
+            RouteClass::Chat => self.chat.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Generation => self.generation.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Multimodal => self.multimodal.fetch_add(1, Ordering::AcqRel),
+            RouteClass::Admin => self.admin.fetch_add(1, Ordering::AcqRel),
         };
         if limit > 0 && count >= limit {
             // Over capacity — release and reject.
@@ -524,16 +514,6 @@ impl ConcurrencyTracker {
             RouteClass::Static => {}
         }
     }
-
-    fn snapshot(&self) -> serde_json::Value {
-        serde_json::json!({
-            "health": self.health.load(Ordering::Acquire),
-            "chat": self.chat.load(Ordering::Acquire),
-            "generation": self.generation.load(Ordering::Acquire),
-            "multimodal": self.multimodal.load(Ordering::Acquire),
-            "admin": self.admin.load(Ordering::Acquire),
-        })
-    }
 }
 
 /// Circuit breaker per upstream target. Tracks consecutive failures;
@@ -543,7 +523,7 @@ impl ConcurrencyTracker {
 #[derive(Default)]
 struct CircuitBreaker {
     failures: AtomicUsize,
-    state: AtomicU8, // 0=closed, 1=open, 2=half-open
+    state: AtomicU8,      // 0=closed, 1=open, 2=half-open
     opened_at: AtomicU64, // Unix seconds when circuit opened
 }
 
@@ -586,17 +566,6 @@ impl CircuitBreaker {
                 Ordering::Release,
             );
         }
-    }
-
-    fn snapshot(&self) -> serde_json::Value {
-        serde_json::json!({
-            "failures": self.failures.load(Ordering::Acquire),
-            "state": match self.state.load(Ordering::Acquire) {
-                0 => "closed",
-                1 => "open",
-                _ => "half-open",
-            },
-        })
     }
 }
 
@@ -824,20 +793,19 @@ impl Service<Request> for DevFallback {
             let path = req.uri().path().to_owned();
             let is_ws = is_websocket_upgrade(&req);
             // WebSocket upgrades always go to Python, never Vite.
-            let to_vite = is_read
-                && !is_ws
-                && !is_api_doc_path(&path)
-                && vite_owns_read(&req);
+            let to_vite = is_read && !is_ws && !is_api_doc_path(&path) && vite_owns_read(&req);
 
             let mut req = req;
-            if to_vite && !req.headers().get(header::ACCEPT)
-                .and_then(|v| v.to_str().ok())
-                .is_some_and(|accept| accept.contains("text/html"))
+            if to_vite
+                && !req
+                    .headers()
+                    .get(header::ACCEPT)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|accept| accept.contains("text/html"))
             {
-                let _ = req.headers_mut().insert(
-                    header::ACCEPT,
-                    HeaderValue::from_static("text/html"),
-                );
+                let _ = req
+                    .headers_mut()
+                    .insert(header::ACCEPT, HeaderValue::from_static("text/html"));
             }
 
             if is_ws {
@@ -856,28 +824,35 @@ impl Service<Request> for DevFallback {
                     }
                 }
                 let (mut parts, _body) = req.into_parts();
-                Ok::<_, std::convert::Infallible>(match WebSocketUpgrade::from_request_parts(&mut parts, &()).await {
-                    Ok(ws) => proxy_websocket(&state, &python, rc, &client_id, ws).await,
-                    Err(_) => GatewayError {
-                        status: StatusCode::BAD_REQUEST,
-                        message: "WebSocket upgrade failed".into(),
-                    }.into_response(),
-                })
+                Ok::<_, std::convert::Infallible>(
+                    match WebSocketUpgrade::from_request_parts(&mut parts, &()).await {
+                        Ok(ws) => proxy_websocket(&state, &python, rc, &client_id, ws).await,
+                        Err(_) => GatewayError {
+                            status: StatusCode::BAD_REQUEST,
+                            message: "WebSocket upgrade failed".into(),
+                        }
+                        .into_response(),
+                    },
+                )
             } else if to_vite {
                 // Vite-bound: simple proxy, no infra (dev server).
-                Ok::<_, std::convert::Infallible>(match proxy_to_simple(&client, &vite, req).await {
-                    Ok(resp) => resp,
-                    Err(err) => err.into_response(),
-                })
+                Ok::<_, std::convert::Infallible>(
+                    match proxy_to_simple(&client, &vite, req).await {
+                        Ok(resp) => resp,
+                        Err(err) => err.into_response(),
+                    },
+                )
             } else {
                 // Python-bound: full infra (rate limit, circuit breaker,
                 // concurrency, per-route timeout/body cap, auth passthrough).
                 let rc = route_class(&path);
                 let client_id = client_id(&req);
-                Ok::<_, std::convert::Infallible>(match proxy_to(&state, &client, &python, rc, &client_id, req).await {
-                    Ok(resp) => resp,
-                    Err(err) => err.into_response(),
-                })
+                Ok::<_, std::convert::Infallible>(
+                    match proxy_to(&state, &client, &python, rc, &client_id, req).await {
+                        Ok(resp) => resp,
+                        Err(err) => err.into_response(),
+                    },
+                )
             }
         })
     }
@@ -1151,7 +1126,13 @@ async fn proxy_to_simple(
     if let Some(accept) = parts.headers.get("accept") {
         builder = builder.header("accept", accept);
     }
-    for name in ["range", "if-range", "if-none-match", "if-modified-since", "if-match"] {
+    for name in [
+        "range",
+        "if-range",
+        "if-none-match",
+        "if-modified-since",
+        "if-match",
+    ] {
         if let Some(v) = parts.headers.get(name) {
             builder = builder.header(name, v);
         }
@@ -1212,7 +1193,8 @@ async fn proxy_to(
         if !has_auth {
             return Err(GatewayError {
                 status: StatusCode::UNAUTHORIZED,
-                message: "Authentication required — Authorization or x-api-key header missing".into(),
+                message: "Authentication required — Authorization or x-api-key header missing"
+                    .into(),
             });
         }
     }
@@ -1325,10 +1307,8 @@ async fn proxy_to(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let is_sse = accept_header.contains("text/event-stream");
-    let streaming = cfg.streaming
-        || path.ends_with("/stream")
-        || path.ends_with("/regenerate")
-        || is_sse;
+    let streaming =
+        cfg.streaming || path.ends_with("/stream") || path.ends_with("/regenerate") || is_sse;
 
     // ── 7. Execute with retry + per-route timeout ─────────────────────
     const MAX_RETRIES: u32 = 2;
@@ -1441,10 +1421,12 @@ impl<'a> Drop for ConcurrencyGuard<'a> {
 
 /// Convert an HTTP(S) base URL to WS(S) for WebSocket upstream connections.
 fn http_to_ws(url: &str) -> String {
-    if url.starts_with("https://") {
-        format!("wss://{}", &url[8..])
+    if let Some(rest) = url.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        format!("ws://{rest}")
     } else {
-        format!("ws://{}", &url[7..])
+        url.to_string()
     }
 }
 
@@ -1520,7 +1502,9 @@ async fn proxy_ws_frames(
                 }
                 Ok(Message::Close(_)) => {
                     let _ = upstream_tx
-                        .send(tokio_tungstenite::tungstenite::protocol::Message::Close(None))
+                        .send(tokio_tungstenite::tungstenite::protocol::Message::Close(
+                            None,
+                        ))
                         .await;
                     break;
                 }
@@ -1620,7 +1604,8 @@ async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Respo
             if !has_auth {
                 return Err(GatewayError {
                     status: StatusCode::UNAUTHORIZED,
-                    message: "Authentication required — Authorization or x-api-key header missing".into(),
+                    message: "Authentication required — Authorization or x-api-key header missing"
+                        .into(),
                 });
             }
         }
@@ -1634,17 +1619,20 @@ async fn proxy_http(State(state): State<AppState>, req: Request) -> Result<Respo
                 })
             }
         };
-        return Ok(proxy_websocket(
-            &state,
-            &state.config.python_core_url,
-            rc,
-            &client_id,
-            ws,
-        )
-        .await);
+        return Ok(
+            proxy_websocket(&state, &state.config.python_core_url, rc, &client_id, ws).await,
+        );
     }
 
-    proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await
+    proxy_to(
+        &state,
+        &state.http,
+        &state.config.python_core_url,
+        rc,
+        &client_id,
+        req,
+    )
+    .await
 }
 
 /// `relay` wraps `proxy_http` with the gateway error envelope — the data half
@@ -1664,7 +1652,8 @@ async fn relay(state: AppState, req: Request) -> Response {
             if !has_auth {
                 return GatewayError {
                     status: StatusCode::UNAUTHORIZED,
-                    message: "Authentication required — Authorization or x-api-key header missing".into(),
+                    message: "Authentication required — Authorization or x-api-key header missing"
+                        .into(),
                 }
                 .into_response();
             }
@@ -1680,17 +1669,19 @@ async fn relay(state: AppState, req: Request) -> Response {
                 .into_response();
             }
         };
-        return proxy_websocket(
-            &state,
-            &state.config.python_core_url,
-            rc,
-            &client_id,
-            ws,
-        )
-        .await;
+        return proxy_websocket(&state, &state.config.python_core_url, rc, &client_id, ws).await;
     }
 
-    match proxy_to(&state, &state.http, &state.config.python_core_url, rc, &client_id, req).await {
+    match proxy_to(
+        &state,
+        &state.http,
+        &state.config.python_core_url,
+        rc,
+        &client_id,
+        req,
+    )
+    .await
+    {
         Ok(resp) => resp,
         Err(err) => err.into_response(),
     }

@@ -2,10 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react'
 import React from 'react'
 
-vi.mock('@/vite/next-compat/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}))
-vi.mock('@/vite/next-compat/navigation', () => ({
+vi.mock('@/vite/next-compat/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/vite/next-compat/navigation')>()),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
@@ -33,9 +30,11 @@ const {
   mockToggleStar: vi.fn(),
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...a: any[]) => a.join(' ')),
     Card: passthrough,
     CardContent: passthrough,
