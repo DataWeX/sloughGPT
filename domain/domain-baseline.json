@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "9c00f758b584f0146041cd2567ba48429574826f",
+    "recorded_commit": "5c55267ad74b92864210603b664bb8a213dbc075",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -266,7 +266,7 @@
       ],
       "note": "runtime plumbing/hosting (180 py); owns the SSE frame grammar + the W&B launcher (card 20261101_045925)",
       "debt": null,
-      "tree_hash": "365910fc199f531d0343545a2ac181651c5dfe0b"
+      "tree_hash": "045cbcb3d0497d7c50ea46fb5891f3d5767fbe0f"
     },
     "knowledge": {
       "class": "core-capability",
@@ -315,7 +315,7 @@
       ],
       "note": "structured logging bootstrap",
       "debt": null,
-      "tree_hash": "bace67f28f51af2ab74498301c2ef13cd70d1b1e"
+      "tree_hash": "5b49eebd30942082c92a8d72ec275aebff39c7c2"
     },
     "memory": {
       "class": "core-capability",
@@ -451,7 +451,7 @@
       ],
       "note": "Dait TUI console engine + commands (canonical product surface, VM arch S1)",
       "debt": null,
-      "tree_hash": "a5fd0a576f1f3d92617804cc3639a2a131b74fb3"
+      "tree_hash": "b07160b50f6c9c982b08db1a3199d3f5cdcfd16a"
     },
     "slolib": {
       "class": "core-capability",
