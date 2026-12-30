@@ -307,8 +307,22 @@ class SloProfile:
         return d
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SloProfile":
-        """Reconstruct a SloProfile from a dictionary (reverse of to_dict)."""
+    def from_dict(cls, data: dict[str, Any], validate: bool = True) -> "SloProfile":
+        """Reconstruct a SloProfile from a dictionary (reverse of to_dict).
+
+        If validate=True (default), the input dict is checked against
+        SOUL_SCHEMA before construction.
+        """
+        if validate:
+            try:
+                from domain.infrastructure._internal.soul_schema import validate_soul_dict
+
+                errors = validate_soul_dict(data)
+                if errors:
+                    raise ValueError(f"Invalid soul profile: {'; '.join(errors)}")
+            except ImportError:
+                pass
+
         personality = PersonalityCore(**data.get("personality", {}))
         behavior = BehavioralTraits(**data.get("behavior", {}))
         cognition = CognitiveSignature(**data.get("cognition", {}))
