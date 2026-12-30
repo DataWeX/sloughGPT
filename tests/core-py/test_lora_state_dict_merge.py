@@ -125,7 +125,7 @@ class TestCompilerDoesNotDropSilently:
             "n_positions": 8,
         }
         with caplog.at_level(logging.WARNING, logger="slo.infrastructure.slnc.compiler"):
-            SLNCCompiler().compile_from_dict(config, weights, str(tmp_path / "x.slnc"))
+            SLNCCompiler().compile_from_dict(config, weights, str(tmp_path / "x.slnc"), quantize=False)
         assert "mystery.weight" in caplog.text
         assert "dropped" in caplog.text
 

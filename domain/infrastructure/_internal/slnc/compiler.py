@@ -181,7 +181,7 @@ class SLNCCompiler:
         self,
         model_id: str,
         output: str | None = None,
-        quantize: bool | str = False,
+        quantize: bool | str = "int8",
     ) -> str:
         """Compile HuggingFace model to .slnc.
 
@@ -233,7 +233,7 @@ class SLNCCompiler:
         model_dir: str,
         output: str,
         config_path: str | None = None,
-        quantize: bool | str = False,
+        quantize: bool | str = "int8",
     ) -> str:
         """Compile a local fine-tuned model directory to .slnc."""
         directory = Path(model_dir)
@@ -322,7 +322,7 @@ class SLNCCompiler:
         config: dict,
         weights: dict[str, np.ndarray],
         output: str,
-        quantize: bool | str = False,
+        quantize: bool | str = "int8",
     ) -> str:
         """Compile from config + weight dict.
 
@@ -331,7 +331,7 @@ class SLNCCompiler:
             weights: Dict mapping tensor names to numpy arrays
             output: Output file path
             quantize: If "int8" or True, store as int8 with per-tensor scale
-                      (save=int8, load=float32). Default False = float32.
+                      (save=int8, load=float32). Default "int8" = int8.
 
         Returns:
             Path to created .slnc file
@@ -746,7 +746,7 @@ class StreamingSLNCCompiler(SLNCCompiler):
         safetensors_path: Path,
         config: dict,
         output: str,
-        quantize: bool | str = False,
+        quantize: bool | str = "int8",
         on_tensor: Callable[[str, int, int], None] | None = None,
     ) -> str:
         """Compile a safetensors file to .slnc, streaming one tensor at a time.
