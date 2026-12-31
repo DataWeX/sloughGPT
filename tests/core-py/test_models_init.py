@@ -113,6 +113,38 @@ class TestSloughGPTModel:
         result = small_model.eval()
         assert result is small_model
 
+    def test_generate_returns_int64_token_ids(self, small_model):
+        # Regression: generate used to wrap token IDs in the float32-only autograd
+        # Tensor, upcasting int64 ids to float32 and violating the
+        # ModelInterface.generate contract (np.ndarray of ints). The int64 LSTM
+        # fallback and generate_numpy both return ints; the public generate must too.
+        small_model.eval()
+        prompt = np.array([[1, 2, 3, 4]], dtype=np.int64)
+
+        greedy = small_model.generate(prompt, max_new_tokens=8, temperature=0.0, eos_token=None)
+        assert greedy.dtype == np.int64
+        assert greedy.shape == (1, 4 + 8)
+        assert np.issubdtype(greedy.dtype, np.integer)
+
+        sampled = small_model.generate(
+            prompt, max_new_tokens=8, temperature=0.9, top_k=16, eos_token=None
+        )
+        assert sampled.dtype == np.int64
+        assert sampled.shape == (1, 4 + 8)
+        # every token must be a valid vocab index (usable for detokenize/embedding)
+        assert sampled.min() >= 0
+        assert sampled.max() < 256
+
+        # 1-D input and int32 input still yield int64 ids
+        one_d = small_model.generate(
+            np.array([1, 2, 3], dtype=np.int64), max_new_tokens=4, temperature=0.0, eos_token=None
+        )
+        assert one_d.dtype == np.int64
+        int32_in = small_model.generate(
+            np.array([[1, 2]], dtype=np.int32), max_new_tokens=4, temperature=0.0, eos_token=None
+        )
+        assert int32_in.dtype == np.int64
+
     def test_train_mode(self, small_model):
         result = small_model.train_mode()
         assert result is small_model

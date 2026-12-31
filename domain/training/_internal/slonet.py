@@ -6276,7 +6276,11 @@ class SloTransformer(SloNet):
             if next_id in _stop_ids:
                 break
         self.clear_kv_cache()
-        return Tensor(tokens)
+        # Return integer token IDs (int64), not a Tensor: the autograd Tensor
+        # is float32-only by design and would upcast token IDs to float32,
+        # breaking the ModelInterface.generate contract (np.ndarray of ints)
+        # and corrupting downstream detokenization/embedding lookup.
+        return np.asarray(tokens, dtype=np.int64)
 
     def _alloc_kv_cache(
         self, n_blocks: int, total_len: int, nkv: list[int], head_dim: int, quantized: bool

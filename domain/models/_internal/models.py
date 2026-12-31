@@ -279,7 +279,9 @@ class SloughGPTModel(SloTransformer, ModelInterface):
             eos_token=eos_token,
             **kwargs,
         )
-        return result.data
+        # SloTransformer.generate now returns int64 token IDs (np.ndarray) per
+        # the ModelInterface contract; do not re-wrap in Tensor (float32-only).
+        return result
 
     def forward(self, input_ids, targets=None, **kwargs):
         from domain.training._internal.slonet import Tensor as SloTensor
