@@ -266,6 +266,11 @@ data/*
 !data/distill_corpus/
 data/distill_corpus/*
 !data/distill_corpus/dataset_manifest.json
+# …but the bundled public-domain training corpus is tracked: it is the input
+# to examples/train_real.py, not a generated artifact.
+!data/corpora/
+data/corpora/*
+!data/corpora/*.txt
 # …but not app source: the `data/*` above shadows this Next.js route
 # dir (its files are tracked yet un-addable without -f, and lint-staged's
 # apply step fails on every commit that touches it).
