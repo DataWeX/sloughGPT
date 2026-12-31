@@ -707,7 +707,10 @@ def generate_from_chat_model(
         repetition_penalty=1.1,
         eos_token=eos,
     )
-    out_ids = out.data.flatten().tolist()
+    # ``model.generate`` returns int64 token IDs as a bare ndarray (the
+    # Tensor wrapper is float32-only), so accept both shapes here.
+    ids_arr = out.data if hasattr(out, "data") else out
+    out_ids = np.asarray(ids_arr).flatten().tolist()
     if eos in out_ids:
         out_ids = out_ids[: out_ids.index(eos)]
 
