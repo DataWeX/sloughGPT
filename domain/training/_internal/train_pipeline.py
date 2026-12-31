@@ -3495,8 +3495,22 @@ class SloughGPTTrainer:
         return not thread.is_alive()
 
     @_device_scoped
-    def generate(self, prompt: str, max_tokens: int = 200, temperature: float = 0.8) -> str:
-        """Generate text."""
+    def generate(
+        self,
+        prompt: str,
+        max_tokens: int = 200,
+        temperature: float = 0.8,
+        top_k: int | None = 40,
+        top_p: float | None = 0.95,
+        repetition_penalty: float = 1.0,
+    ) -> str:
+        """Generate text.
+
+        ``top_k``/``top_p``/``repetition_penalty`` are passed through to the
+        model's sampler. Defaults match the model's own defaults so existing
+        callers behave identically; lower ``top_k``/``top_p`` or raise
+        ``repetition_penalty`` to control degeneracy.
+        """
         self.model.eval()
         if self.tokenizer is not None:
             ids = self.tokenizer.encode(prompt)
@@ -3508,6 +3522,9 @@ class SloughGPTTrainer:
                 np.array([ids], dtype=np.int64),
                 max_new_tokens=max_tokens,
                 temperature=temperature,
+                top_k=top_k,
+                top_p=top_p,
+                repetition_penalty=repetition_penalty,
                 eos_token=eos_id,
             )
             out = np.asarray(out)
@@ -3519,6 +3536,9 @@ class SloughGPTTrainer:
             idx,
             max_new_tokens=max_tokens,
             temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
             eos_token=None,
         )
         out = np.asarray(out)

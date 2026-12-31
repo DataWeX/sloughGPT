@@ -66,6 +66,38 @@ def test_generate_passes_eos_none_on_char_path(tmp_path, monkeypatch):
     assert out == "".join(tr.itos.get(int(t), "?") for t in ids)
 
 
+def test_generate_passes_sampling_controls(tmp_path, monkeypatch):
+    tr = _build(tmp_path, max_steps=1, n_embed=16, n_layer=1, n_head=2, block_size=16, batch_size=4)
+    captured = {}
+
+    def fake_generate(self, input_ids, *args, **kwargs):
+        captured.update(kwargs)
+        return np.asarray(input_ids)
+
+    monkeypatch.setattr(SloughGPTModel, "generate", fake_generate)
+    tr.generate("hello", max_tokens=5, temperature=0.9, top_k=10, top_p=0.9, repetition_penalty=1.2)
+    assert captured["top_k"] == 10
+    assert captured["top_p"] == 0.9
+    assert captured["repetition_penalty"] == 1.2
+    assert captured["eos_token"] is None
+
+
+def test_generate_sampling_defaults_match_model(tmp_path, monkeypatch):
+    tr = _build(tmp_path, max_steps=1, n_embed=16, n_layer=1, n_head=2, block_size=16, batch_size=4)
+    captured = {}
+
+    def fake_generate(self, input_ids, *args, **kwargs):
+        captured.update(kwargs)
+        return np.asarray(input_ids)
+
+    monkeypatch.setattr(SloughGPTModel, "generate", fake_generate)
+    tr.generate("hello", max_tokens=5)
+    # Defaults preserve the model's effective defaults (no behaviour change).
+    assert captured["top_k"] == 40
+    assert captured["top_p"] == 0.95
+    assert captured["repetition_penalty"] == 1.0
+
+
 def test_trainer_learns_and_generates_full_continuation(tmp_path):
     np.random.seed(0)
     tr = _build(tmp_path, n_embed=96, n_layer=2, n_head=4)
