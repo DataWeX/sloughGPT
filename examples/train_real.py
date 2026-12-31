@@ -132,10 +132,23 @@ def main() -> None:
     model.eval()
 
     def evaluate(s: str) -> tuple[float, float]:
-        ids = np.array([[trainer.stoi.get(c, 0) for c in s]], dtype=np.int64)
-        logits, loss = model.forward(ids[:, :-1], ids[:, 1:])
-        acc = (logits.data.argmax(-1) == ids[:, 1:]).mean()
-        return float(loss.data), float(acc)
+        ids = np.array([trainer.stoi.get(c, 0) for c in s], dtype=np.int64)
+        # Score in block-sized windows: the model's context is block_size, so
+        # a single forward over thousands of tokens would exceed it and produce
+        # a meaningless loss. Average per-token loss/accuracy across windows.
+        block = cfg.block_size
+        losses: list[float] = []
+        correct = 0
+        total = 0
+        for start in range(0, len(ids) - block, block):
+            chunk = ids[start : start + block + 1]
+            logits, loss = model.forward(chunk[:-1][None, :], chunk[1:][None, :])
+            losses.append(float(loss.data))
+            correct += int((logits.data.argmax(-1).ravel() == chunk[1:]).sum())
+            total += block
+        if not losses:
+            return float("nan"), 0.0
+        return float(np.mean(losses)), correct / max(total, 1)
 
     val_slice = val_text[: args.eval_chars]
     v_loss, v_acc = evaluate(val_slice)
