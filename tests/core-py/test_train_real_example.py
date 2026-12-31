@@ -59,6 +59,19 @@ def test_example_runs_and_reports_metrics_and_generation():
     assert "saved" not in out  # no --out given: must not silently write checkpoints
 
 
+def test_example_is_reproducible_with_seed():
+    first = _run()
+    second = _run()
+    assert first.returncode == 0, first.stderr[-2000:]
+    assert second.returncode == 0, second.stderr[-2000:]
+
+    def held_out(proc):
+        return [ln for ln in proc.stdout.splitlines() if ln.startswith("held-out:")]
+
+    assert held_out(first), "expected a held-out metric line"
+    assert held_out(first) == held_out(second)
+
+
 def test_example_missing_corpus_exits_nonzero():
     proc = _run("--data", "/nonexistent/no-such-corpus.txt")
     assert proc.returncode != 0

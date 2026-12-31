@@ -15,6 +15,9 @@ prose; at the defaults below (~1500 steps, 128/2) the model generates
 recognizably in-distribution Wonderland text. More data/steps or a pretrained
 checkpoint improve it further; see the printed metrics.
 
+``--seed`` (default 0) fixes weight init, batch sampling, and sampling, so
+printed metrics and samples are reproducible rather than a one-off draw.
+
 Run from the repo root:  python examples/train_real.py
 """
 
@@ -31,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np
 
+from domain.training._internal.slonet import isolated_rng
 from domain.training._internal.train_pipeline import SloughGPTTrainer, TrainerConfig
 
 DEFAULT_CORPUS = os.path.join(
@@ -79,6 +83,7 @@ def main() -> None:
     ap.add_argument("--block-size", type=int, default=128)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--seed", type=int, default=0, help="RNG seed (default 0)")
     ap.add_argument("--eval-chars", type=int, default=4000)
     ap.add_argument("--out", default=None, help="save path (no extension); appends .soul")
     args = ap.parse_args()
@@ -113,8 +118,13 @@ def main() -> None:
     )
 
     t0 = time.time()
-    trainer = SloughGPTTrainer(data_path=args.data, config=cfg)
-    trainer.train()
+    # Fixed seed => reproducible weight init (private RNG stream via
+    # isolated_rng, immune to background threads) and batch sampling (global
+    # stream), so printed metrics are a stable baseline rather than a one-off.
+    np.random.seed(args.seed)
+    with isolated_rng(args.seed):
+        trainer = SloughGPTTrainer(data_path=args.data, config=cfg)
+        trainer.train()
     dt = time.time() - t0
     print(f"trained {trainer.global_step} steps in {dt:.1f}s")
 
