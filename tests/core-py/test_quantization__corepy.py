@@ -30,6 +30,7 @@ from domain.infrastructure._internal.quantization import (
     _cosine_similarity,
     _dequantize,
     _ensure_2d_packed,
+    _has_int8_kernel,
     _int4_numpy_fallback,
     _numpy_fallback,
     _pack_int4,
@@ -47,6 +48,8 @@ from domain.infrastructure._internal.quantization import (
     walk_hf_linears,
     walk_slo_linears,
 )
+
+HAS_INT8_KERNEL = _has_int8_kernel()
 
 
 # ---------------------------------------------------------------------------
@@ -1201,11 +1204,19 @@ class TestAdaptiveQuantization:
         assert should_quantize_row(256) is False
         assert should_quantize_row(511) is False
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_should_quantize_large_true(self):
         # Large inner dims cross the memory-bound threshold and should quantize.
         assert should_quantize_row(1024) is True
         assert should_quantize_row(4096) is True
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_should_quantize_respects_crossover(self):
         assert should_quantize_row(300, crossover_k=256) is True
         assert should_quantize_row(200, crossover_k=256) is False
@@ -1249,6 +1260,10 @@ class TestAdaptiveQuantization:
         for m in linears.values():
             assert m.set_quantized_weight.call_count == 0
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_apply_large_model_quantizes_big_layers(self, _patch_slonet):
         # Mixed model: big layers quantized, small layer left fp32.
         linears = {}
@@ -1275,6 +1290,10 @@ class TestAdaptiveQuantization:
         assert linears["blocks.0.attn.W_q"].set_quantized_weight.call_count == 1
         assert linears["blocks.0.attn.W_k"].set_quantized_weight.call_count == 0
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_apply_skips_already_quantized(self, _patch_slonet):
         linears = {
             "lm_head": self._slo_linear(65, 2048, quantized=True),
