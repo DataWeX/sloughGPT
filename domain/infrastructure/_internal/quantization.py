@@ -1336,15 +1336,13 @@ def _dequantize(
         if bits == 4:
             # Packed int4 was unpacked into `flat` above — reshape to the
             # original (N, K) grid before applying the per-row scale.
-            # Rows are padded to an even width when packed, so an odd K needs
-            # per-row unpacking: a flat unpack would truncate the last row's
-            # pad nibble and shift every following value (pre-existing bug).
+            # pack_int4_rows pads each 2-D row to an even width, so an odd K
+            # needs per-row unpacking: a flat unpack would truncate the last
+            # row's pad nibble and shift every following value (pre-existing
+            # bug). 1-D packing pads once at the end, so the flat path is
+            # correct there; the branch is guarded to 2-D padded rows.
             k = original_shape[-1]
             if quantized.ndim == 2 and quantized.shape[-1] * 2 != k:
-                # Packed rows are padded to an even width, so an odd 2-D K needs
-                # per-row unpacking; a flat unpack would truncate the last row's
-                # pad nibble and shift every following value (pre-existing bug).
-                # 1-D packing pads once at the end, so the flat path is correct.
                 rows = [
                     _unpack_int4(quantized[i].reshape(-1), k, signed=signed)
                     for i in range(quantized.shape[0])
