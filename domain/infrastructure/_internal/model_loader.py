@@ -628,10 +628,13 @@ class ModelLoader:
 
             # Stream-compile: peak RAM is O(largest tensor) instead of O(all weights).
             # A 0.5B model is ~2 GB at float32; loading it fully + compiling needs 4-6 GB.
+            # Lossless: the loader's .slnc cache must round-trip weights exactly,
+            # so it pins quantize=False even though the compiler default is "int8".
             StreamingSLNCCompiler().compile_from_safetensors(
                 st_path,
                 config,
                 str(slnc_path),
+                quantize=False,
                 on_tensor=lambda name, done, total: tracker.update(
                     model_id, progress=done / total * 0.7
                 ),
