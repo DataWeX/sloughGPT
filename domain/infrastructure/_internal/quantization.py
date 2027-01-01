@@ -1340,14 +1340,18 @@ def _dequantize(
             # per-row unpacking: a flat unpack would truncate the last row's
             # pad nibble and shift every following value (pre-existing bug).
             k = original_shape[-1]
-            if quantized.shape[-1] * 2 == k:
-                grid = flat.reshape(original_shape).astype(np.float32)
-            else:
+            if quantized.ndim == 2 and quantized.shape[-1] * 2 != k:
+                # Packed rows are padded to an even width, so an odd 2-D K needs
+                # per-row unpacking; a flat unpack would truncate the last row's
+                # pad nibble and shift every following value (pre-existing bug).
+                # 1-D packing pads once at the end, so the flat path is correct.
                 rows = [
                     _unpack_int4(quantized[i].reshape(-1), k, signed=signed)
                     for i in range(quantized.shape[0])
                 ]
                 grid = np.stack(rows).astype(np.float32)
+            else:
+                grid = flat.reshape(original_shape).astype(np.float32)
         else:
             grid = quantized if quantized.ndim >= 2 else quantized.reshape(original_shape)
             grid = grid.astype(np.float32)

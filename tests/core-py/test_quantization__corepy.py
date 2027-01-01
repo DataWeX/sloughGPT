@@ -251,6 +251,21 @@ class TestQuantineSymmetric:
         np.testing.assert_allclose(info.as_float()[0], -4.0, atol=0.5)
         assert info.as_float()[2] == pytest.approx(7.0 * 0.5)
 
+    def test_int4_1d_odd_with_explicit_scale_does_not_crash(self):
+        """1-D odd int4 + explicit per-row scale: values must survive.
+
+        The packed 1-D buffer pads once at the end, so the flat unpack is the
+        correct path there (a per-row unpack would misread it).
+        """
+        engine = Quantine(bits=4, mode="symmetric")
+        arr = np.array([1.0, -2.0, 3.0], dtype=np.float32)
+        info = engine.quantize_with_scale(
+            "test", arr, scale=np.array([0.5], dtype=np.float32), zero_point=0
+        )
+
+        deq = info.as_float().reshape(-1)
+        np.testing.assert_allclose(deq, arr, atol=1e-5)
+
 
 # ---------------------------------------------------------------------------
 # Quantine asymmetric 8-bit
