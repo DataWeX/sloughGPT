@@ -486,7 +486,9 @@ class Tensor:
         """
         if dtype is None and not copy:
             return self.data
-        return np.array(self.data, dtype=dtype, copy=bool(copy))
+        # copy=None with a dtype cast would hit numpy 2's "never copy" raise,
+        # so default to copying in that case.
+        return np.array(self.data, dtype=dtype, copy=True if copy is None else bool(copy))
 
     def __repr__(self) -> str:
         return f"Tensor(shape={self.shape})"
