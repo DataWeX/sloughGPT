@@ -310,6 +310,15 @@ def test_generate_returns_expected_length():
     assert (out >= 0).all() and (out < lstm.vocab_size).all()
 
 
+def test_generate_returns_tensor():
+    """Contract: generate returns an int64 Tensor, not a bare ndarray."""
+    lstm = _make_lstm(num_layers=1)
+    out = lstm.generate(_ids(seq_len=4), max_new_tokens=5, temperature=0.0)
+    assert isinstance(out, sn.Tensor), f"expected Tensor, got {type(out).__name__}"
+    assert out.dtype == np.int64
+    np.testing.assert_array_equal(np.asarray(out), out.data)
+
+
 def test_generate_two_layer_matches_length():
     lstm = _make_lstm(num_layers=2)
     out = lstm.generate(_ids(seq_len=4), max_new_tokens=5, temperature=0.0)
