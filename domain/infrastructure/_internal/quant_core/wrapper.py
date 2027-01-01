@@ -110,8 +110,44 @@ def _write_stamp(name: str) -> None:
         pass
 
 
+def _compiler_candidates() -> list[list[str]]:
+    """Compile-command prefixes to try, in order: gcc, then zig cc / cc / clang.
+
+    gcc is the documented toolchain and stays first so existing builds are
+    unchanged. On gcc-less hosts, zig cc (from the ziglang package or a ``zig``
+    on PATH) can produce the same AVX2-gated kernel, then cc/clang. Returns []
+    when none exist so the caller falls back to numpy.
+    """
+    import shutil
+
+    candidates: list[list[str]] = []
+    if shutil.which("gcc"):
+        candidates.append(["gcc"])
+    zig = None
+    try:
+        import ziglang  # noqa: F401
+
+        zig = os.path.join(os.path.dirname(ziglang.__file__), "zig")
+    except Exception:
+        zig = None
+    if zig and os.path.exists(zig):
+        candidates.append([zig, "cc"])
+    elif shutil.which("zig"):
+        candidates.append(["zig", "cc"])
+    for name in ("cc", "clang"):
+        if shutil.which(name):
+            candidates.append([name])
+    seen, out = set(), []
+    for c in candidates:
+        key = tuple(c)
+        if key not in seen:
+            seen.add(key)
+            out.append(c)
+    return out
+
+
 def _build_one(name: str) -> bool:
-    """Compile a single C extension with gcc/clang.
+    """Compile a single C extension, trying gcc then zig cc / cc / clang.
 
     Flags come from ``_target_flags()`` (this machine's CPUID): AVX-512
     BW + VNNI only when the CPU has them, plain AVX2 otherwise, baseline
@@ -129,40 +165,37 @@ def _build_one(name: str) -> bool:
             logger.warning("quant_core: source not found: %s", src, extra={"tag": "INFRA"})
             return False
 
-        def _compile(flags):
+        flags = _target_flags()
+
+        def _run(cc_cmd, extra_flags):
             return subprocess.run(
-                ["gcc", "-O3", *flags, "-shared", "-fPIC", "-pthread", "-o", dylib, src],
+                [*cc_cmd, "-O3", *extra_flags, "-shared", "-fPIC", "-pthread", "-o", dylib, src],
                 capture_output=True,
                 text=True,
                 timeout=60,
             )
 
-        # Flags follow THIS machine's CPUID (see _target_flags) — never
-        # "gcc accepts it" — so the binary's ISA always matches the runner.
-        flags = _target_flags()
-        result = _compile(flags)
-        if result.returncode != 0 and flags:
-            result = _compile([])
-
-        if result.returncode != 0:
-            logger.warning(
-                "quant_core: %s compilation failed (stderr):\n%s",
-                name,
-                result.stderr,
-                extra={"tag": "INFRA"},
-            )
-            return False
-        _write_stamp(name)
-        logger.info(
-            "quant_core: compiled %s [%s]",
-            dylib,
-            " ".join(flags) or "baseline",
-            extra={"tag": "INFRA"},
-        )
-        return True
-    except FileNotFoundError:
+        last_err = ""
+        for cc_cmd in _compiler_candidates():
+            result = _run(cc_cmd, flags)
+            if result.returncode != 0 and flags:
+                result = _run(cc_cmd, [])
+            if result.returncode == 0:
+                _write_stamp(name)
+                logger.info(
+                    "quant_core: compiled %s [%s] via %s",
+                    dylib,
+                    " ".join(flags) or "baseline",
+                    " ".join(cc_cmd),
+                    extra={"tag": "INFRA"},
+                )
+                return True
+            last_err = result.stderr
         logger.warning(
-            "quant_core: gcc/clang not found — using numpy fallback", extra={"tag": "INFRA"}
+            "quant_core: no usable C compiler (gcc/zig cc/cc/clang) — using numpy fallback; "
+            "last error: %s",
+            last_err,
+            extra={"tag": "INFRA"},
         )
         return False
     except Exception as exc:
