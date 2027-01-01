@@ -58,8 +58,11 @@ class ModelInterface(ABC):
         top_k: int | None = None,
         top_p: float | None = None,
         **kwargs,
-    ) -> np.ndarray:
-        """Autoregressively generate tokens. Returns array of shape (batch, seq_len + max_new_tokens)."""
+    ) -> Tensor:
+        """Autoregressively generate tokens.
+
+        Returns an int64 Tensor of generated token ids.
+        """
         pass
 
     @abstractmethod
@@ -266,10 +269,14 @@ class SloughGPTModel(SloTransformer, ModelInterface):
         top_p: float | None = None,
         eos_token: int | None = 0,
         **kwargs,
-    ) -> np.ndarray:
-        # eos_token defaults to 0 (legacy behaviour: token 0 terminates),
-        # but callers may override — e.g. curriculum gate sampling requests
-        # eos_token=None for a full-length, scorable sample.
+    ) -> Tensor:
+        """Generate tokens autoregressively.
+
+        Returns a Tensor (int64) of generated ids; ``eos_token`` defaults to
+        0 (legacy behaviour: token 0 terminates), but callers may override —
+        e.g. curriculum gate sampling requests ``eos_token=None`` for a
+        full-length, scorable sample.
+        """
         result = super().generate(
             input_ids,
             max_new_tokens=max_new_tokens,
@@ -279,7 +286,9 @@ class SloughGPTModel(SloTransformer, ModelInterface):
             eos_token=eos_token,
             **kwargs,
         )
-        return result.data
+        # SloTransformer.generate now returns int64 token IDs (np.ndarray) per
+        # the ModelInterface contract; do not re-wrap in Tensor (float32-only).
+        return result
 
     def forward(self, input_ids, targets=None, **kwargs):
         from domain.training._internal.slonet import Tensor as SloTensor

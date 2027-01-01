@@ -375,7 +375,7 @@ class TestFromSlnc:
         from domain.infrastructure._internal.slnc.compiler import SLNCCompiler
 
         slnc = tmp_path / "tiny.slnc"
-        SLNCCompiler().compile_from_dict(_config(), _weights(), str(slnc))
+        SLNCCompiler().compile_from_dict(_config(), _weights(), str(slnc), quantize=False)
         engine = NumpyEngine.from_slnc(str(slnc), tokenizer=_tokenizer())
         assert engine._parser is not None
         assert engine.vocab_size == VOCAB
@@ -385,7 +385,7 @@ class TestFromSlnc:
         from domain.infrastructure._internal.slnc.compiler import SLNCCompiler
 
         slnc = tmp_path / "tiny.slnc"
-        SLNCCompiler().compile_from_dict(_config(), _weights(), str(slnc))
+        SLNCCompiler().compile_from_dict(_config(), _weights(), str(slnc), quantize=False)
         engine = NumpyEngine.from_slnc(str(slnc))
         assert engine.tokenizer is not None
 

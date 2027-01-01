@@ -107,7 +107,7 @@ class TestCompileRoundtrip:
         _write_safetensors(st)
         compiler = SLNCCompiler()
         slnc = tmp_path / "model.slnc"
-        compiler.compile_from_dict({"n_layer": 1}, compiler.read_weights(st), str(slnc))
+        compiler.compile_from_dict({"n_layer": 1}, compiler.read_weights(st), str(slnc), quantize=False)
         loaded = SLNCParser(str(slnc)).get_weights_dict_parallel()
         _assert_values_equal(loaded, _expected())
 

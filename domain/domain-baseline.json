@@ -2,7 +2,7 @@
   "metadata": {
     "schema": 1,
     "generated": "2026-10-31",
-    "recorded_commit": "5c55267ad74b92864210603b664bb8a213dbc075",
+    "recorded_commit": "44d2c141bba1e85a341c2a418d022154532f081f",
     "card": "20261031_083744",
     "hash": "per-dir git tree hash = git rev-parse HEAD:domain/<name>; verify: scripts/domain_baseline_rehash.py --check",
     "ratchet_rule": "misfiled/projection/debt counts may only shrink; shrink = edit ratchet here + re-review (Page Rule precedent)"
@@ -250,7 +250,7 @@
       ],
       "note": "engine-first serving core + provider path (quantization ties to training)",
       "debt": null,
-      "tree_hash": "37535654655be015ff6c41ee1f3520424dba9159"
+      "tree_hash": "0732f7727a6835badd1d44f86df608ba5d9c63fb"
     },
     "infrastructure": {
       "class": "core-capability",
@@ -266,7 +266,7 @@
       ],
       "note": "runtime plumbing/hosting (180 py); owns the SSE frame grammar + the W&B launcher (card 20261101_045925)",
       "debt": null,
-      "tree_hash": "045cbcb3d0497d7c50ea46fb5891f3d5767fbe0f"
+      "tree_hash": "0cdcdfce4b11b3b3c2855d1687a1a857a9ade368"
     },
     "knowledge": {
       "class": "core-capability",
@@ -362,7 +362,7 @@
       ],
       "note": "model registry/defs (serving + training ship as one unit)",
       "debt": null,
-      "tree_hash": "c6887620c42b6bae2e1c5c6ae1ca6740a5978ff8"
+      "tree_hash": "faf69db666b421226c5f31d3216da8d4e84bf15e"
     },
     "multimodal": {
       "class": "core-capability",
@@ -523,7 +523,7 @@
       ],
       "note": "training loops/data/checkpoints (SloughGPTTrainer home)",
       "debt": null,
-      "tree_hash": "27d124aecbd4206649d836d59385fd49c3d79e58"
+      "tree_hash": "94f75d4c382d729674ee839dc0d2bfac2710faaf"
     },
     "voice": {
       "class": "core-capability",

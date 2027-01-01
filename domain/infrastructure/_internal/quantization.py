@@ -666,8 +666,14 @@ class Quantine:
         # losing its true magnitude. A single outlier weight aligned with a large
         # activation can destroy that output channel (measured forward cosine
         # drop 0.9999 -> 0.67 on Qwen FFN down-projections).
+        #
+        # int4 uses a divisor of 8 (scale = row_max / 8) while still coding
+        # into the signed [-8, 7] grid, so the negative extreme is exact and
+        # the positive extreme saturates at code 7. int8 keeps the conventional
+        # qmax divisor (row_max / 127).
         qmax = (2 ** (self._bits - 1)) - 1  # 127 for int8, 7 for int4
         qmin = -qmax - 1  # -128 for int8, -8 for int4
+        scale_divisor = 8 if self._bits == 4 else qmax
 
         # Chunked, so no full-size float32 temporary ever co-resides with the
         # weight: row scales are row-local and the encoding is element-wise, so
@@ -675,7 +681,7 @@ class Quantine:
         # produce (bit-identical; pinned by
         # test_chunked_pass_is_bit_identical_to_whole_matrix). The error
         # metrics are the same quantities accumulated per block in float64.
-        scale = self._row_scales(arr, qmax)
+        scale = self._row_scales(arr, scale_divisor)
         quantized, mse, max_err, cos_sim, var = self._encode_rows_measured(arr, scale, qmin, qmax)
 
         if self._bits == 4:
@@ -840,9 +846,15 @@ class Quantine:
         }
 
     def _compute_symmetric(self, flat: np.ndarray) -> tuple[float, int]:
-        """Symmetric quantization: scale = max_abs / (2^(bits-1) - 1), zero_point = 0."""
+        """Symmetric quantization: scale = max_abs / divisor, zero_point = 0.
+
+        int8 uses max_abs / 127; int4 uses max_abs / 8 with codes in the
+        signed [-8, 7] grid, so the negative extreme is exact and the positive
+        extreme saturates at code 7 (see ``_quantize_per_channel``).
+        """
         qmax = (2 ** (self._bits - 1)) - 1  # 127 for int8, 7 for int4
-        scale = symmetric_scale(np.max(np.abs(flat)), qmax)
+        divisor = 8 if self._bits == 4 else qmax
+        scale = symmetric_scale(np.max(np.abs(flat)), divisor)
         return float(scale), 0
 
     def _compute_asymmetric(self, flat: np.ndarray) -> tuple[float, int]:
@@ -1240,7 +1252,8 @@ class Quantine:
         }
 
         # int4: quantize → dequantize → matmul
-        scale_i4 = max_abs / 7.0
+        # int4 uses the engine grid: divisor 8 (scale = max_abs / 8)
+        scale_i4 = max_abs / 8.0
         q_i4 = encode_round_div(flat, scale_i4, -8, 7).astype(np.int8)
         packed = _pack_int4(q_i4)
         w_i4_fp32 = _dequantize(packed, scale_i4, 0, 4, w.shape, signed=True)
@@ -1323,7 +1336,20 @@ def _dequantize(
         if bits == 4:
             # Packed int4 was unpacked into `flat` above — reshape to the
             # original (N, K) grid before applying the per-row scale.
-            grid = flat.reshape(original_shape).astype(np.float32)
+            # pack_int4_rows pads each 2-D row to an even width, so an odd K
+            # needs per-row unpacking: a flat unpack would truncate the last
+            # row's pad nibble and shift every following value (pre-existing
+            # bug). 1-D packing pads once at the end, so the flat path is
+            # correct there; the branch is guarded to 2-D padded rows.
+            k = original_shape[-1]
+            if quantized.ndim == 2 and quantized.shape[-1] * 2 != k:
+                rows = [
+                    _unpack_int4(quantized[i].reshape(-1), k, signed=signed)
+                    for i in range(quantized.shape[0])
+                ]
+                grid = np.stack(rows).astype(np.float32)
+            else:
+                grid = flat.reshape(original_shape).astype(np.float32)
         else:
             grid = quantized if quantized.ndim >= 2 else quantized.reshape(original_shape)
             grid = grid.astype(np.float32)

@@ -670,6 +670,9 @@ class TrainerConfig:
     batch_size: int = 32
     gradient_accumulation_steps: int = 1
     epochs: int = 10
+    # Cap on optimizer steps. This does NOT extend the epoch budget — the run
+    # stops at min(epochs * steps_per_epoch, max_steps). Raise epochs (or the
+    # dataset) when you need more steps than one epoch provides.
     max_steps: int | None = None
     learning_rate: float = 3e-4
     weight_decay: float = 0.01
@@ -2537,6 +2540,23 @@ class SloughGPTTrainer:
         except Exception as exc:
             logger.debug("Failed to record training start event: %s", exc)
 
+        # max_steps caps the epoch budget; it does not extend it. Warn when the
+        # requested max_steps can't be reached, so a small dataset with
+        # epochs=1 doesn't silently train a handful of steps.
+        steps_per_epoch_pre = (
+            len(self.train_data) // self.config.block_size // self.config.batch_size
+        )
+        epoch_budget_pre = max(1, steps_per_epoch_pre * max(1, self.config.epochs))
+        if self.config.max_steps and self.config.max_steps > epoch_budget_pre:
+            logger.warning(
+                "max_steps=%d exceeds the epoch budget (%d steps: %d/epoch x %d epochs); "
+                "training will stop at the epoch budget. Raise epochs or the dataset size.",
+                self.config.max_steps,
+                epoch_budget_pre,
+                steps_per_epoch_pre,
+                self.config.epochs,
+            )
+
         for epoch in range(self.current_epoch, self.config.epochs):
             self.current_epoch = epoch
 
@@ -3475,20 +3495,52 @@ class SloughGPTTrainer:
         return not thread.is_alive()
 
     @_device_scoped
-    def generate(self, prompt: str, max_tokens: int = 200, temperature: float = 0.8) -> str:
-        """Generate text."""
+    def generate(
+        self,
+        prompt: str,
+        max_tokens: int = 200,
+        temperature: float = 0.8,
+        top_k: int | None = 40,
+        top_p: float | None = 0.95,
+        repetition_penalty: float = 1.0,
+    ) -> str:
+        """Generate text.
+
+        ``top_k``/``top_p``/``repetition_penalty`` are passed through to the
+        model's sampler. Defaults match the model's own defaults so existing
+        callers behave identically; lower ``top_k``/``top_p`` or raise
+        ``repetition_penalty`` to control degeneracy.
+        """
         self.model.eval()
         if self.tokenizer is not None:
             ids = self.tokenizer.encode(prompt)
+            # Honor the tokenizer's own EOS when it defines one; never the
+            # model's legacy eos_token=0 default, which is a real token (often
+            # padding) in most vocabularies and would truncate generation.
+            eos_id = getattr(self.tokenizer, "eos_token_id", None)
             out = self.model.generate(
                 np.array([ids], dtype=np.int64),
                 max_new_tokens=max_tokens,
                 temperature=temperature,
+                top_k=top_k,
+                top_p=top_p,
+                repetition_penalty=repetition_penalty,
+                eos_token=eos_id,
             )
             out = np.asarray(out)
             return self.tokenizer.decode(out[0].tolist())
         idx = np.array([[self.stoi.get(c, 0) for c in prompt]], dtype=np.int64)
-        out = self.model.generate(idx, max_new_tokens=max_tokens, temperature=temperature)
+        # Char-level vocab: token 0 is a real character, not EOS. The model
+        # default (eos_token=0) would stop generation after a single token.
+        out = self.model.generate(
+            idx,
+            max_new_tokens=max_tokens,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
+            eos_token=None,
+        )
         out = np.asarray(out)
 
         text = "".join([self.itos.get(int(i), "?") for i in out[0]])

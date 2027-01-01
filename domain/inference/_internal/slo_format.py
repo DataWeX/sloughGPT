@@ -135,16 +135,7 @@ class GenerationParams:
     stop: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "temperature": self.temperature,
-            "top_p": self.top_p,
-            "top_k": self.top_k,
-            "max_tokens": self.max_tokens,
-            "repeat_penalty": self.repeat_penalty,
-            "presence_penalty": self.presence_penalty,
-            "frequency_penalty": self.frequency_penalty,
-            "stop": self.stop,
-        }
+        return asdict(self)
 
 
 @dataclass
@@ -171,6 +162,12 @@ class PersonalityCore:
     directness: float = 0.5
     optimism: float = 0.5
 
+    def __post_init__(self):
+        for f in self.__dataclass_fields__:
+            val = getattr(self, f)
+            if isinstance(val, float):
+                setattr(self, f, max(0.0, min(1.0, val)))
+
     def to_dict(self) -> dict[str, float]:
         return asdict(self)
 
@@ -185,6 +182,12 @@ class BehavioralTraits:
     interruption_tolerance: float = 0.5
     follow_up_tendency: float = 0.5
     clarification_seeking: float = 0.5
+
+    def __post_init__(self):
+        for f in self.__dataclass_fields__:
+            val = getattr(self, f)
+            if isinstance(val, float):
+                setattr(self, f, max(0.0, min(1.0, val)))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -201,6 +204,12 @@ class CognitiveSignature:
     metacognitive_awareness: float = 0.5
     learning_adaptability: float = 0.5
 
+    def __post_init__(self):
+        for f in self.__dataclass_fields__:
+            val = getattr(self, f)
+            if isinstance(val, float):
+                setattr(self, f, max(0.0, min(1.0, val)))
+
     def to_dict(self) -> dict[str, float]:
         return asdict(self)
 
@@ -213,6 +222,12 @@ class EmotionalRange:
     sentiment_awareness: float = 0.5
     distress_handling: float = 0.5
 
+    def __post_init__(self):
+        for f in self.__dataclass_fields__:
+            val = getattr(self, f)
+            if isinstance(val, float):
+                setattr(self, f, max(0.0, min(1.0, val)))
+
     def to_dict(self) -> dict[str, float]:
         return asdict(self)
 
@@ -221,6 +236,7 @@ class EmotionalRange:
 class SloProfile:
     name: str
     version: str = "1.0.0"
+    schema_version: str = "1.0.0"
     tagline: str = ""
     description: str = ""
     created_by: str = "SloughGPT Training Pipeline"
@@ -286,8 +302,66 @@ class SloProfile:
             "certifications": self.certifications,
             "integrity_hash": self.integrity_hash,
             "metadata": self.metadata,
+            "schema_version": self.schema_version,
         }
         return d
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], validate: bool = True) -> "SloProfile":
+        """Reconstruct a SloProfile from a dictionary (reverse of to_dict).
+
+        If validate=True (default), the input dict is checked against
+        SOUL_SCHEMA before construction.
+        """
+        if validate:
+            try:
+                from domain.infrastructure._internal.soul_schema import validate_soul_dict
+
+                errors = validate_soul_dict(data)
+                if errors:
+                    raise ValueError(f"Invalid soul profile: {'; '.join(errors)}")
+            except ImportError:
+                pass
+
+        personality = PersonalityCore(**data.get("personality", {}))
+        behavior = BehavioralTraits(**data.get("behavior", {}))
+        cognition = CognitiveSignature(**data.get("cognition", {}))
+        emotion = EmotionalRange(**data.get("emotion", {}))
+        generation = GenerationParams(**data.get("generation", {}))
+        context = ContextParams(**data.get("context", {}))
+        return cls(
+            name=data.get("name", "unknown"),
+            version=data.get("version", "1.0.0"),
+            schema_version=data.get("schema_version", "1.0.0"),
+            tagline=data.get("tagline", ""),
+            description=data.get("description", ""),
+            created_by=data.get("created_by", "SloughGPT Training Pipeline"),
+            born_at=data.get("born_at", ""),
+            lineage=data.get("lineage", "nanogpt"),
+            base_model=data.get("base_model", ""),
+            training_dataset=data.get("training_dataset", ""),
+            epochs_trained=data.get("epochs_trained", 0),
+            final_train_loss=data.get("final_train_loss", 0.0),
+            final_val_loss=data.get("final_val_loss", 0.0),
+            dataset_signature=data.get("dataset_signature", ""),
+            personality=personality,
+            behavior=behavior,
+            cognition=cognition,
+            emotion=emotion,
+            generation=generation,
+            context=context,
+            system_prompt=data.get("system_prompt", ""),
+            sample_dialogue=data.get("sample_dialogue", []),
+            lora_adapters=data.get("lora_adapters", []),
+            quantization=data.get("quantization", "none"),
+            acl_users=data.get("acl_users", []),
+            watermark_enabled=data.get("watermark_enabled", False),
+            watermark_strength=data.get("watermark_strength", 0.1),
+            tags=data.get("tags", []),
+            certifications=data.get("certifications", []),
+            integrity_hash=data.get("integrity_hash", ""),
+            metadata=data.get("metadata", {}),
+        )
 
     def compute_hash(self) -> str:
         return _soul_profile_hash(_soul_json_sanitize(self.to_dict()))

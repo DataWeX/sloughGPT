@@ -66,7 +66,11 @@ def _auto_convert(st_path: Path, slnc_path: Path, model_id: str) -> None:
 
     logger.info("Converting %s → .slnc (streaming)", st_path.name, extra={"tag": "INFRA"})
     config = load_model_config(model_id)
-    StreamingSLNCCompiler().compile_from_safetensors(st_path, config, str(slnc_path))
+    # Lossless: the auto-converted cache must round-trip the safetensors exactly,
+    # so pin quantize=False even though the compiler default is "int8".
+    StreamingSLNCCompiler().compile_from_safetensors(
+        st_path, config, str(slnc_path), quantize=False
+    )
     logger.info(
         "Converted to .slnc: %s (%.1f MB)",
         slnc_path.name,

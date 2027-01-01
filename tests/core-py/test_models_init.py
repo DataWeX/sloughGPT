@@ -3,6 +3,13 @@
 import numpy as np
 import pytest
 
+from domain.training._internal.slonet import Tensor
+
+
+def _ids(out):
+    """Token ids from a generate result (Tensor .data or ndarray)."""
+    return out.data if isinstance(out, Tensor) else np.asarray(out)
+
 
 class TestModelLoader:
     def test_register_and_load_external(self):
@@ -113,6 +120,41 @@ class TestSloughGPTModel:
         result = small_model.eval()
         assert result is small_model
 
+    def test_generate_returns_int64_token_ids(self, small_model):
+        # Regression: generate used to wrap token IDs in the float32-only autograd
+        # Tensor, upcasting int64 ids to float32. The public generate must return
+        # an int64 Tensor whose .data (and np.asarray) is integer-valued.
+        small_model.eval()
+        prompt = np.array([[1, 2, 3, 4]], dtype=np.int64)
+
+        greedy = small_model.generate(prompt, max_new_tokens=8, temperature=0.0, eos_token=None)
+        assert isinstance(greedy, Tensor), f"expected Tensor, got {type(greedy).__name__}"
+        arr = _ids(greedy)
+        assert arr.dtype == np.int64
+        assert arr.shape == (1, 4 + 8)
+        assert np.issubdtype(arr.dtype, np.integer)
+
+        sampled = small_model.generate(
+            prompt, max_new_tokens=8, temperature=0.9, top_k=16, eos_token=None
+        )
+        assert isinstance(sampled, Tensor)
+        arr = _ids(sampled)
+        assert arr.dtype == np.int64
+        assert arr.shape == (1, 4 + 8)
+        # every token must be a valid vocab index (usable for detokenize/embedding)
+        assert _ids(sampled).min() >= 0
+        assert _ids(sampled).max() < 256
+
+        # 1-D input and int32 input still yield int64 ids
+        one_d = small_model.generate(
+            np.array([1, 2, 3], dtype=np.int64), max_new_tokens=4, temperature=0.0, eos_token=None
+        )
+        assert _ids(one_d).dtype == np.int64
+        int32_in = small_model.generate(
+            np.array([[1, 2]], dtype=np.int32), max_new_tokens=4, temperature=0.0, eos_token=None
+        )
+        assert _ids(int32_in).dtype == np.int64
+
     def test_train_mode(self, small_model):
         result = small_model.train_mode()
         assert result is small_model
@@ -141,9 +183,11 @@ class TestSloughGPTModel:
     def test_generate(self, small_model):
         input_ids = np.array([[1, 2, 3]], dtype=np.int32)
         result = small_model.generate(input_ids, max_new_tokens=5)
-        assert result.ndim == 2
-        assert result.shape[0] == 1
-        assert result.shape[1] > 3  # generated at least some tokens
+        assert isinstance(result, Tensor), f"expected Tensor, got {type(result).__name__}"
+        arr = np.asarray(result)
+        assert arr.ndim == 2
+        assert arr.shape[0] == 1
+        assert arr.shape[1] > 3  # generated at least some tokens
 
     def test_generate_forwards_eos_token_and_kwargs(self, small_model, monkeypatch):
         """`eos_token` and sampling kwargs must reach SloTransformer.generate.

@@ -30,6 +30,7 @@ from domain.infrastructure._internal.quantization import (
     _cosine_similarity,
     _dequantize,
     _ensure_2d_packed,
+    _has_int8_kernel,
     _int4_numpy_fallback,
     _numpy_fallback,
     _pack_int4,
@@ -47,6 +48,8 @@ from domain.infrastructure._internal.quantization import (
     walk_hf_linears,
     walk_slo_linears,
 )
+
+HAS_INT8_KERNEL = _has_int8_kernel()
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +206,66 @@ class TestQuantineSymmetric:
         assert info.is_quantized
         assert info.meta.bits == 4
 
+    def test_int4_per_row_scale_divisor_is_8(self):
+        """int4 symmetric grid uses scale = max_abs / 8 (codes [-8, 7]).
+
+        The negative extreme is representable exactly; the positive extreme
+        saturates at code 7, i.e. 7/8 of the row max.
+        """
+        engine = Quantine(bits=4, mode="symmetric")
+        arr = np.array([[1.0, 2.0, 3.0, 4.0], [10.0, -20.0, 30.0, 40.0]], dtype=np.float32)
+        info = engine.quantize("blocks.0.w.weight", arr)
+
+        expected = np.array([4.0, 40.0], dtype=np.float32) / 8.0
+        np.testing.assert_allclose(info.meta.scale, expected, rtol=1e-6)
+
+        deq = info.as_float()
+        # row 1: scale 5; -20 -> code -4 (exact), 30 -> code 6, and the +40
+        # extreme would be code 8 so it saturates at 7 (35, not 40).
+        np.testing.assert_allclose(deq[1, 1], -4.0 * expected[1], atol=1e-4)
+        assert deq[1, 2] == pytest.approx(6.0 * expected[1])
+        assert deq[1, 3] == pytest.approx(7.0 * expected[1])
+        assert deq[1, 3] != pytest.approx(40.0)
+
+    def test_int4_odd_width_per_row_dequant_not_shifted(self):
+        """Odd K packs each row with a pad nibble; dequant must not shift rows."""
+        engine = Quantine(bits=4, mode="symmetric")
+        arr = np.array([[1.0, 2.0, 3.0], [10.0, -20.0, 30.0]], dtype=np.float32)
+        info = engine.quantize("blocks.0.w.weight", arr)
+
+        deq = info.as_float()
+        np.testing.assert_allclose(deq[0], arr[0], atol=0.5)
+        # row 1: [10, -20, 30], scale 30/8 = 3.75; 10 -> code 3, -20 -> -5,
+        # 30 would be code 8 so it saturates at 7.
+        scale1 = info.meta.scale[1]
+        np.testing.assert_allclose(deq[1, 0], round(10.0 / scale1) * scale1)
+        np.testing.assert_allclose(deq[1, 1], -5.0 * scale1, atol=1e-4)
+        assert deq[1, 2] == pytest.approx(7.0 * scale1)
+
+    def test_int4_flat_scale_divisor_is_8(self):
+        engine = Quantine(bits=4, mode="symmetric")
+        arr = np.array([-4.0, 0.0, 4.0], dtype=np.float32)
+        info = engine.quantize("test", arr)
+
+        np.testing.assert_allclose(info.meta.scale, 4.0 / 8.0, rtol=1e-6)
+        np.testing.assert_allclose(info.as_float()[0], -4.0, atol=0.5)
+        assert info.as_float()[2] == pytest.approx(7.0 * 0.5)
+
+    def test_int4_1d_odd_with_explicit_scale_does_not_crash(self):
+        """1-D odd int4 + explicit per-row scale: values must survive.
+
+        The packed 1-D buffer pads once at the end, so the flat unpack is the
+        correct path there (a per-row unpack would misread it).
+        """
+        engine = Quantine(bits=4, mode="symmetric")
+        arr = np.array([1.0, -2.0, 3.0], dtype=np.float32)
+        info = engine.quantize_with_scale(
+            "test", arr, scale=np.array([0.5], dtype=np.float32), zero_point=0
+        )
+
+        deq = info.as_float().reshape(-1)
+        np.testing.assert_allclose(deq, arr, atol=1e-5)
+
 
 # ---------------------------------------------------------------------------
 # Quantine asymmetric 8-bit
@@ -337,7 +400,9 @@ class TestQuantinePerChannel:
 
         qmax = (2 ** (bits - 1)) - 1
         qmin = -qmax - 1
-        ref_scale = np.maximum(np.max(np.abs(arr), axis=1, keepdims=True), 1e-10) / qmax
+        # int4 engine grid uses divisor 8 (scale = row_max / 8); int8 uses qmax.
+        divisor = 8 if bits == 4 else qmax
+        ref_scale = np.maximum(np.max(np.abs(arr), axis=1, keepdims=True), 1e-10) / divisor
         ref_scale = ref_scale.astype(np.float32)
         ref_codes = np.clip(np.round(arr / ref_scale), qmin, qmax).astype(np.int8)
         ref_deq = ref_codes.astype(np.float32) * ref_scale
@@ -1201,11 +1266,19 @@ class TestAdaptiveQuantization:
         assert should_quantize_row(256) is False
         assert should_quantize_row(511) is False
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_should_quantize_large_true(self):
         # Large inner dims cross the memory-bound threshold and should quantize.
         assert should_quantize_row(1024) is True
         assert should_quantize_row(4096) is True
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_should_quantize_respects_crossover(self):
         assert should_quantize_row(300, crossover_k=256) is True
         assert should_quantize_row(200, crossover_k=256) is False
@@ -1249,6 +1322,10 @@ class TestAdaptiveQuantization:
         for m in linears.values():
             assert m.set_quantized_weight.call_count == 0
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_apply_large_model_quantizes_big_layers(self, _patch_slonet):
         # Mixed model: big layers quantized, small layer left fp32.
         linears = {}
@@ -1275,6 +1352,10 @@ class TestAdaptiveQuantization:
         assert linears["blocks.0.attn.W_q"].set_quantized_weight.call_count == 1
         assert linears["blocks.0.attn.W_k"].set_quantized_weight.call_count == 0
 
+    @pytest.mark.skipif(
+        not HAS_INT8_KERNEL,
+        reason="requires the compiled int8 kernel (quant_core); skipped on numpy fallback",
+    )
     def test_apply_skips_already_quantized(self, _patch_slonet):
         linears = {
             "lm_head": self._slo_linear(65, 2048, quantized=True),
@@ -1679,7 +1760,7 @@ class TestInt4Matmul:
         b_fp = np.random.randn(N, K).astype(np.float32)
 
         a_scale = np.max(np.abs(a_fp)) / 127.0
-        b_scale = np.max(np.abs(b_fp)) / 7.0
+        b_scale = np.max(np.abs(b_fp)) / 8.0
 
         a_int8 = np.clip(np.round(a_fp / a_scale), -128, 127).astype(np.int8)
         b_int4 = np.clip(np.round(b_fp / b_scale), -8, 7).astype(np.int8)
@@ -1749,7 +1830,7 @@ class TestInt4QuantizedLinear:
         x = np.random.randn(M, K).astype(np.float32)
         w = np.random.randn(N, K).astype(np.float32) * 0.02
 
-        w_scale = np.max(np.abs(w)) / 7.0
+        w_scale = np.max(np.abs(w)) / 8.0
         w_int4 = np.clip(np.round(w / w_scale), -8, 7).astype(np.int8)
         w_packed = _pack_int4(w_int4.ravel()).reshape(N, K // 2).astype(np.int8)
 
@@ -1765,7 +1846,7 @@ class TestInt4QuantizedLinear:
         w = np.random.randn(N, K).astype(np.float32) * 0.02
         b = np.random.randn(N).astype(np.float32) * 0.01
 
-        w_scale = np.max(np.abs(w)) / 7.0
+        w_scale = np.max(np.abs(w)) / 8.0
         w_int4 = np.clip(np.round(w / w_scale), -8, 7).astype(np.int8)
         w_packed = _pack_int4(w_int4.ravel()).reshape(N, K // 2).astype(np.int8)
 
@@ -1797,7 +1878,7 @@ class TestInt4QuantizedLinear:
         x = np.random.randn(M, K).astype(np.float32)
         w = np.random.randn(N, K).astype(np.float32) * 0.02
 
-        w_scale = np.max(np.abs(w)) / 7.0
+        w_scale = np.max(np.abs(w)) / 8.0
         w_int4 = np.clip(np.round(w / w_scale), -8, 7).astype(np.int8)
         w_packed = _pack_int4(w_int4.ravel()).astype(np.int8)
 

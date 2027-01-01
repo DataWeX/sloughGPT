@@ -310,6 +310,15 @@ def test_generate_returns_expected_length():
     assert (out >= 0).all() and (out < lstm.vocab_size).all()
 
 
+def test_generate_returns_tensor():
+    """Contract: generate returns an int64 Tensor, not a bare ndarray."""
+    lstm = _make_lstm(num_layers=1)
+    out = lstm.generate(_ids(seq_len=4), max_new_tokens=5, temperature=0.0)
+    assert isinstance(out, sn.Tensor), f"expected Tensor, got {type(out).__name__}"
+    assert out.dtype == np.int64
+    np.testing.assert_array_equal(np.asarray(out), out.data)
+
+
 def test_generate_two_layer_matches_length():
     lstm = _make_lstm(num_layers=2)
     out = lstm.generate(_ids(seq_len=4), max_new_tokens=5, temperature=0.0)
@@ -372,10 +381,10 @@ def test_generate_sampling_does_not_collapse_to_single_token():
             p.grad = None
 
     prompt = np.array([stoi[c] for c in "the qu"], dtype=np.int64)
-    greedy = lstm.generate(prompt, max_new_tokens=25, temperature=0.0)
-    sampled = lstm.generate(prompt, max_new_tokens=25, temperature=0.9, top_k=15)
-    assert len(set(greedy)) > 0
-    assert len(set(sampled)) >= 2, "sampled decoding collapsed to a single token"
+    greedy = np.asarray(lstm.generate(prompt, max_new_tokens=25, temperature=0.0))
+    sampled = np.asarray(lstm.generate(prompt, max_new_tokens=25, temperature=0.9, top_k=15))
+    assert len(set(greedy.tolist())) > 0
+    assert len(set(sampled.tolist())) >= 2, "sampled decoding collapsed to a single token"
 
 
 def test_generate_temperature_affects_diversity():

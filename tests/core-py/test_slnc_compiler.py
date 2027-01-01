@@ -731,7 +731,7 @@ class TestStreamingSLNCCompiler:
         weights = _gpt2_weights()
         streamed = self._roundtrip(weights, GPT2_CFG)
         ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
-        SLNCCompiler().compile_from_dict(GPT2_CFG, weights, str(ref_out))
+        SLNCCompiler().compile_from_dict(GPT2_CFG, weights, str(ref_out), quantize=False)
         bulk = SLNCParser(str(ref_out)).get_weights_dict()
         assert set(streamed) == set(bulk)
         for name in streamed:
@@ -759,7 +759,7 @@ class TestStreamingSLNCCompiler:
         st = tmp / "model.safetensors"
         out = tmp / "model.slnc"
         _write_safetensors(st, weights)
-        StreamingSLNCCompiler().compile_from_safetensors(st, GPT2_CFG, str(out))
+        StreamingSLNCCompiler().compile_from_safetensors(st, GPT2_CFG, str(out), quantize=False)
 
         loaded = SLNCParser(str(out)).get_weights_dict()
         assert set(loaded) == set(weights)
@@ -858,7 +858,7 @@ class TestStreamingSLNCCompiler:
         cfg = {"n_layer": 2, "n_embd": 32, "n_head": 4, "n_inner": 64, "vocab_size": 200}
         streamed = self._roundtrip(llama, cfg)
         ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
-        SLNCCompiler().compile_from_dict(cfg, llama, str(ref_out))
+        SLNCCompiler().compile_from_dict(cfg, llama, str(ref_out), quantize=False)
         bulk = SLNCParser(str(ref_out)).get_weights_dict()
         assert set(streamed) == set(bulk)
         assert "model.lm_head.weight" not in streamed
@@ -870,7 +870,7 @@ class TestStreamingSLNCCompiler:
         converted = {k: v.astype(np.float16) for k, v in weights.items()}
         streamed = self._roundtrip({k: ("F16", v) for k, v in converted.items()}, GPT2_CFG)
         ref_out = Path(tempfile.mkdtemp()) / "ref.slnc"
-        SLNCCompiler().compile_from_dict(GPT2_CFG, converted, str(ref_out))
+        SLNCCompiler().compile_from_dict(GPT2_CFG, converted, str(ref_out), quantize=False)
         bulk = SLNCParser(str(ref_out)).get_weights_dict()
         assert set(streamed) == set(bulk)
         for name in streamed:
