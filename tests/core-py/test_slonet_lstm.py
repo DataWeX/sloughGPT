@@ -372,10 +372,10 @@ def test_generate_sampling_does_not_collapse_to_single_token():
             p.grad = None
 
     prompt = np.array([stoi[c] for c in "the qu"], dtype=np.int64)
-    greedy = lstm.generate(prompt, max_new_tokens=25, temperature=0.0)
-    sampled = lstm.generate(prompt, max_new_tokens=25, temperature=0.9, top_k=15)
-    assert len(set(greedy)) > 0
-    assert len(set(sampled)) >= 2, "sampled decoding collapsed to a single token"
+    greedy = np.asarray(lstm.generate(prompt, max_new_tokens=25, temperature=0.0))
+    sampled = np.asarray(lstm.generate(prompt, max_new_tokens=25, temperature=0.9, top_k=15))
+    assert len(set(greedy.tolist())) > 0
+    assert len(set(sampled.tolist())) >= 2, "sampled decoding collapsed to a single token"
 
 
 def test_generate_temperature_affects_diversity():

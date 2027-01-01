@@ -8,7 +8,8 @@ full inference loop:
   train (tiny) -> generate text -> save .soul -> reload -> generate int64 ids -> decode
 
 The token-level contract is exercised explicitly: ``model.generate`` returns
-int64 token IDs (``np.ndarray``), which the tokenizer decodes back to text.
+an int64 Tensor of token IDs (``np.asarray``-compatible), which the tokenizer
+decodes back to text.
 
 Run from the repo root:  python examples/inference.py
 """
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 
 from domain.models import ModelLoader
+from domain.training._internal.slonet import Tensor
 from domain.training._internal.train_pipeline import SloughGPTTrainer
 
 # Tiny, self-contained corpus so the example is runnable with no data files.
@@ -91,10 +93,14 @@ def main() -> None:
             ids = np.array([[trainer.stoi.get(c, 0) for c in prompt]], dtype=np.int64)
             decode = lambda toks: "".join(trainer.itos.get(int(t), "?") for t in toks)  # noqa: E731
         out = loaded.generate(ids, max_new_tokens=40, temperature=0.7, eos_token=None)
-        assert out.dtype == np.int64, f"expected int64 token ids, got {out.dtype}"
-        assert out.ndim == 2 and out.shape[0] == 1
-        decoded = decode(out[0])
-        print(f"  token ids dtype: {out.dtype}, shape: {out.shape}")
+        assert isinstance(out, Tensor), f"expected Tensor, got {type(out).__name__}"
+        arr = np.asarray(out)
+        assert arr.dtype == np.int64, f"expected int64 token ids, got {arr.dtype}"
+        assert arr.ndim == 2 and arr.shape[0] == 1
+        decoded = decode(arr[0])
+        print(
+            f"  token ids: Tensor dtype={out.dtype} shape={out.shape}; np.asarray dtype={arr.dtype}"
+        )
         print(f"  decoded: {decoded!r}")
 
     print("\nDone.")

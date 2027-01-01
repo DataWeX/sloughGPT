@@ -473,6 +473,21 @@ class Tensor:
         self.id = Tensor._id_counter
         Tensor._id_counter += 1
 
+    @property
+    def dtype(self):
+        """numpy dtype of the underlying data (e.g. float32, int64)."""
+        return self.data.dtype
+
+    def __array__(self, dtype=None, copy=None):
+        """Support ``np.asarray(tensor)`` so Tensor is ndarray-interoperable.
+
+        Without this, ``np.asarray`` would build an object array of Tensor
+        reprs instead of the values.
+        """
+        if dtype is None and not copy:
+            return self.data
+        return np.array(self.data, dtype=dtype, copy=bool(copy))
+
     def __repr__(self) -> str:
         return f"Tensor(shape={self.shape})"
 
@@ -2715,7 +2730,7 @@ class SloLSTM(SloLayer):
         eos_token: int | None = None,
         extra_stop_ids: Sequence[int] | None = None,
         adapter=None,
-    ) -> np.ndarray:
+    ) -> Tensor:
         """Autoregressive sampled generation over the last-timestep logits.
 
         Feeds the prompt through ``forward_numpy`` (no autograd), then carries
@@ -2738,7 +2753,7 @@ class SloLSTM(SloLayer):
             adapter: optional ``SloAdapterLayer`` applied inside the LSTM.
 
         Returns:
-            1D numpy array of generated token ids (prompt excluded).
+            1D int64 Tensor of generated token ids (prompt excluded).
 
         Side effects:
             - reads the model weights via the fast numpy forward path
@@ -2780,7 +2795,9 @@ class SloLSTM(SloLayer):
                 np.array([[next_token]], dtype=np.int64), hidden, adapter=adapter
             )
             hidden = (h.reshape(1, -1), c.reshape(1, -1))
-        return generated
+        # Wrap in a Tensor so the public generate contract returns a tensor
+        # (int64 preserved via _raw; the default ctor would upcast to float32).
+        return Tensor(generated, _raw=True)
 
     def parameters(self) -> list[Tensor]:
         ps = (
@@ -6276,11 +6293,10 @@ class SloTransformer(SloNet):
             if next_id in _stop_ids:
                 break
         self.clear_kv_cache()
-        # Return integer token IDs (int64), not a Tensor: the autograd Tensor
-        # is float32-only by design and would upcast token IDs to float32,
-        # breaking the ModelInterface.generate contract (np.ndarray of ints)
-        # and corrupting downstream detokenization/embedding lookup.
-        return np.asarray(tokens, dtype=np.int64)
+        # Return integer token IDs as an int64 Tensor. The default Tensor ctor
+        # would upcast to float32, so _raw=True preserves int64; the Tensor is
+        # np.asarray-compatible, so ndarray-style consumers still work.
+        return Tensor(np.asarray(tokens, dtype=np.int64), _raw=True)
 
     def _alloc_kv_cache(
         self, n_blocks: int, total_len: int, nkv: list[int], head_dim: int, quantized: bool
