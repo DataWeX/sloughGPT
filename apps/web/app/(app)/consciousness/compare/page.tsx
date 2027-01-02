@@ -4,7 +4,16 @@ import { notify } from '@/lib/notify'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { PageContainer } from '@/components/composed/PageContainer'
 import { consciousnessController } from '@/lib/consciousness-controller'
-import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@sloughgpt/strui'
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  KpiGrid,
+  StatCard,
+  Skeleton,
+} from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
 
@@ -410,34 +419,27 @@ export default function ConsciousnessComparePage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-lg font-bold">{data?.episodes ?? '—'}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t('consciousness_compare.episodes')}
-                      </div>
-                    </div>
-                    <div>
-                      <div
-                        className={`text-lg font-bold ${(data?.avg_growth ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}
-                      >
-                        {data
+                  <KpiGrid columns={3}>
+                    <StatCard
+                      label={t('consciousness_compare.episodes')}
+                      value={data?.episodes ?? '—'}
+                      numeric
+                    />
+                    <StatCard
+                      label={t('consciousness_compare.avg_growth')}
+                      value={
+                        data
                           ? `${data.avg_growth >= 0 ? '+' : ''}${avgGrowthA || (data.avg_growth * 100).toFixed(1)}%`
-                          : '—'}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {t('consciousness_compare.avg_growth')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-lg font-bold">
-                        {data ? `${(data.positive_ratio * 100).toFixed(0)}%` : '—'}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {t('consciousness_compare.positive_ratio')}
-                      </div>
-                    </div>
-                  </div>
+                          : '—'
+                      }
+                      numeric
+                    />
+                    <StatCard
+                      label={t('consciousness_compare.positive_ratio')}
+                      value={data ? `${(data.positive_ratio * 100).toFixed(0)}%` : '—'}
+                      numeric
+                    />
+                  </KpiGrid>
                 </CardContent>
               </Card>
             )
