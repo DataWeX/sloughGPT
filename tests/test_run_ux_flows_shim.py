@@ -1,7 +1,7 @@
 """Parity gate: scripts/run_ux_flows.py is a thin shim over journeys.runner.
 
 The script once carried its own copy of the journey runner. That copy drifted
-from the canonical ``journeys/runner.py`` and kept a browser double-start bug
+from the canonical ``packages/journeys/src/journeys/runner.py`` and kept a browser double-start bug
 (an eager default-chromium launch before the intended backend), which blocked a
 journey run. The fix makes the script delegate to the one canonical runner; this
 test pins that contract so the copy can never silently return.
@@ -70,7 +70,9 @@ def test_script_help_matches_documented_cli():
 
 def test_documented_env_knobs_are_read_by_the_runner():
     """The env knobs the script documents are the ones journeys.runner reads."""
-    runner_src = (_REPO / "journeys" / "runner.py").read_text(encoding="utf-8")
+    runner_src = (
+        _REPO / "packages" / "journeys" / "src" / "journeys" / "runner.py"
+    ).read_text(encoding="utf-8")
     for knob in ("SLO_WEB_URL", "SLO_API_URL", "SLO_JOURNEY_BROWSER"):
         assert knob in runner_src, f"{knob} is documented but not read by journeys.runner"
         assert knob in _script_source(), f"{knob} is documented by the script but not mentioned"

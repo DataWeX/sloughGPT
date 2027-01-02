@@ -20,7 +20,7 @@ from journeys import ALL_FLOWS, FLOWS, MOBILE_FLOWS, get_flow, list_all_flows, l
 
 _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
-_FLOWS_PY = _REPO / "journeys" / "flows.py"
+_FLOWS_PY = _REPO / "packages" / "journeys" / "src" / "journeys" / "flows.py"
 
 # Copy that reaches the DOM through a shared component or a runtime string is
 # allowed here by explicit, reviewed exception — the gate's default is "the

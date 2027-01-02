@@ -276,7 +276,7 @@ def collect_feature_tags(root: Path) -> list[str]:
 
 
 def collect_flows(root: Path) -> list[str]:
-    flows_py = root / "journeys" / "flows.py"
+    flows_py = root / "packages" / "journeys" / "src" / "journeys" / "flows.py"
     if not flows_py.is_file():
         return []
     tree = ast.parse(flows_py.read_text(encoding="utf-8", errors="replace"))
@@ -356,7 +356,7 @@ def render(stats: dict) -> str:
     lines.append("## Journey charter")
     lines.append("")
     lines.append(
-        "Web flow builders in `journeys/flows.py`: "
+        "Web flow builders in `packages/journeys/src/journeys/flows.py`: "
         + ", ".join(f"`{n}`" for n in stats["flow_builders"])
         + ". Each links to its `docs/UX_FLOWS.md` spec heading and records "
         "impl/tests/features/owner (`scripts/journey_report.py` prints status)."

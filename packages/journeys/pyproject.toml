@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "journeys"
+version = "0.1.0"
+description = "SloughGPT UX_FLOWS journey library: spec-linked declarative flow registry (docs/UX_FLOWS.md) + avion-based live runner (`python -m journeys`)."
+requires-python = ">=3.11"
+# No hard deps: avion (the browser engine) is resolved from the tree like the
+# other shared packages (scripts/python + pytest.ini pythonpath), and the
+# registry itself is pure stdlib. Install the playwright extra only on a
+# box that drives a real browser.
+dependencies = []
+
+[project.optional-dependencies]
+playwright = ["playwright>=1.40"]
+dev = ["pytest>=7", "pytest-asyncio>=0.21"]
+
+[project.scripts]
+slo-journeys = "journeys.runner:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

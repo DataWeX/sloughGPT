@@ -16,7 +16,7 @@ LABEL description="SloughGPT CLI — interactive shell, multi-agent orchestratio
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PYTHONPATH="/app:/app/apps/cli/src:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py"
+    PYTHONPATH="/app:/app/apps/cli/src:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py:/app/packages/journeys/src"
 
 WORKDIR /app
 

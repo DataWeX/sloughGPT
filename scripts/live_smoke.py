@@ -107,12 +107,12 @@ def compile_phase(checker: Checker) -> None:
 
         silent = all(
             compileall.compile_dir(str(ROOT / d), quiet=1)
-            for d in ("domain", "apps", "packages", "journeys", "tests")
+            for d in ("domain", "apps", "packages", "tests")
         )
         _expect(bool(silent), "compileall failed — interpreter below the 3.11 floor?")
         return (
             f"python {sys.version_info.major}.{sys.version_info.minor} "
-            "compiles domain/+apps/+packages/+journeys/+tests/"
+            "compiles domain/+apps/+packages/+tests/"
         )
 
     checker.check("compile-tree", _run)

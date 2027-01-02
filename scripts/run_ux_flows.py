@@ -29,12 +29,15 @@ from __future__ import annotations
 import os
 import sys
 
-# Repo root (for the ``journeys`` package) and avion's src (for the lazy
-# ``from avion import ...`` inside the runner) — the same path setup this
-# script has always provided, so behaviour is unchanged for callers that
+# The ``journeys`` package src (packages/journeys/src) and avion's src (for
+# the lazy ``from avion import ...`` inside the runner) — the same path setup
+# this script has always provided, so behaviour is unchanged for callers that
 # invoke it directly rather than via ``python -m journeys``.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in (ROOT, os.path.join(ROOT, "packages", "avion", "src")):
+for _p in (
+    os.path.join(ROOT, "packages", "journeys", "src"),
+    os.path.join(ROOT, "packages", "avion", "src"),
+):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

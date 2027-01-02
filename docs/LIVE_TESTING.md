@@ -54,9 +54,9 @@ cd apps/api/server && ../../scripts/python -m pytest tests/ -q -n auto
 ```
 
 User journeys: `./scripts/python -m journeys --list` enumerates the
-`journeys/flows.py` registry without a browser; full browser runs need
+`packages/journeys/src/journeys/flows.py` registry without a browser; full browser runs need
 avion + a browser driver and a live web+API stack
-(`SLO_WEB_URL`/`SLO_API_URL`, see `journeys/runner.py`).
+(`SLO_WEB_URL`/`SLO_API_URL`, see `packages/journeys/src/journeys/runner.py`).
 
 ## Container images
 
@@ -117,7 +117,7 @@ Measured live results (this sandbox, Python 3.11.2):
 - Journeys registry: `-m journeys --list` enumerates all 9 web flows
   (`17-plugins` built in the follow-up pass: Plugins tab → Installed
   Plugins → Mole site-checks card or empty state, with a new role-based
-  `s_click_button` step helper in `journeys/steps.py`);
+  `s_click_button` step helper in `packages/journeys/src/journeys/steps.py`);
   browser execution needs a driver/browser not present in the sandbox.
 - Web (Node 22, `npm ci --ignore-scripts` from the workspace root):
   `npx tsc --noEmit` in `apps/web` clean; `npm run test:lib` **1,898 passed
