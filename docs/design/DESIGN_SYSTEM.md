@@ -45,15 +45,20 @@ All colors are RGB triples used as `rgb(var(--token))` in CSS and `bg-token`, `t
 | `--secondary`            | `237 232 248` | Secondary backgrounds                         |
 | `--secondary-foreground` | `42 37 55`    | Text on secondary                             |
 | `--muted`                | `244 242 248` | Subtle backgrounds                            |
-| `--muted-foreground`     | `130 122 150` | Captions, secondary text                      |
+| `--muted-foreground`     | `113 106 131` | Captions, secondary text                      |
 | `--accent`               | `236 145 95`  | Highlights, warnings, accents                 |
 | `--accent-foreground`    | `250 248 255` | Text on accent                                |
 | `--border`               | `228 224 242` | Borders, dividers                             |
 | `--input`                | `228 224 242` | Input borders                                 |
 | `--ring`                 | `124 82 196`  | Focus rings                                   |
 | `--success`              | `52 176 125`  | Success states                                |
-| `--warning`              | `236 168 60`  | Warning states                                |
+| `--warning`              | `245 158 11`  | Warning states                                |
 | `--destructive`          | `220 80 90`   | Errors, destructive actions                   |
+| `--info`                 | `104 142 226` | Informational states                          |
+| `--success-text`         | `36 121 86`   | Success text (AA on light surfaces)            |
+| `--warning-text`         | `149 96 7`    | Warning text (AA on light surfaces)            |
+| `--destructive-text`     | `184 67 75`   | Error text (AA on light surfaces)              |
+| `--info-text`            | `77 106 168`  | Info text (AA on light surfaces)               |
 
 ### Dark Mode
 
@@ -75,8 +80,13 @@ All colors are RGB triples used as `rgb(var(--token))` in CSS and `bg-token`, `t
 | `--input`                | `52 46 72`    | Input borders                          |
 | `--ring`                 | `192 170 244` | Focus rings                            |
 | `--success`              | `72 192 140`  | Success states                         |
-| `--warning`              | `240 192 80`  | Warning states                         |
+| `--warning`              | `251 191 36`  | Warning states                         |
 | `--destructive`          | `235 100 110` | Errors, destructive actions            |
+| `--info`                 | `138 166 242` | Informational states                   |
+| `--success-text`         | `72 192 140`  | Success text (AA on dark surfaces)     |
+| `--warning-text`         | `251 191 36`  | Warning text (AA on dark surfaces)     |
+| `--destructive-text`     | `237 114 123` | Error text (AA on dark surfaces)       |
+| `--info-text`            | `138 166 242` | Info text (AA on dark surfaces)        |
 
 ### Chart Colors
 
@@ -89,6 +99,8 @@ All colors are RGB triples used as `rgb(var(--token))` in CSS and `bg-token`, `t
 | `--chart-5` | `220 80 90`  | `235 100 110` |
 
 **Chart rule:** every chart series, legend swatch, progress bar, and per-item accent references a chart or semantic token — `stroke="var(--chart-1)"`, `backgroundColor: 'var(--chart-N)'`, `bg-success`/`bg-warning`/`bg-destructive`. Color constants at the top of a component (`const COLORS = { a: '#6366f1' }`) are forbidden; define them as `{ a: 'var(--chart-1)' }` so they follow theme and palette like everything else.
+
+**Status text twins:** `--success`/`--warning`/`--destructive`/`--info` stay bright for backgrounds, borders, and graphics. Text on them must use the matching `--*-text` token (`text-success-text`, not `text-success`), tuned to 4.5:1 on light and dark surfaces. Do not put an opacity modifier on a text color class (`text-success/80`, `text-muted-foreground/60`): the alpha composite drops below AA. Use the full token or the `-text` twin. `apps/web/lib/globals-contrast.test.ts` enforces both rules across every theme, palette, and high-contrast block, and scans source for opacity-dimmed text and bare status colors.
 
 ## Accent Auras
 

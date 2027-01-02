@@ -18,7 +18,7 @@ export const KVCacheCard = memo(function KVCacheCard({ kvSessions }: KVCacheCard
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
           KV cache sessions
         </span>
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/10 text-success text-xs font-medium">
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/10 text-success-text text-xs font-medium">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-success" />
           cross-turn reuse
         </span>

@@ -23,7 +23,7 @@ export function VectorAddEntriesCard({
         <CardTitle className="text-xs font-semibold">Add Entries</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
-        <p className="text-xs text-muted-foreground/60">
+        <p className="text-xs text-muted-foreground">
           Add text entries to the vector store. Each line becomes one entry.
         </p>
         <textarea
@@ -34,7 +34,7 @@ export function VectorAddEntriesCard({
           aria-label="Vector store entries"
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground/60 font-mono tabular-nums">
+          <span className="text-xs text-muted-foreground font-mono tabular-nums">
             {lineCount} entries
           </span>
           <Button

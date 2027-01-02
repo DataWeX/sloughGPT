@@ -148,7 +148,7 @@ export function KnowledgeItemsList({ wb }: { wb: KnowledgeWorkbench }) {
                           {editErrors.content && (
                             <p
                               id="edit-content-error"
-                              className="text-xs text-destructive mt-1"
+                              className="text-xs text-destructive-text mt-1"
                               role="alert"
                             >
                               {editErrors.content}
@@ -169,7 +169,7 @@ export function KnowledgeItemsList({ wb }: { wb: KnowledgeWorkbench }) {
                           <button
                             type="button"
                             onClick={() => handleSaveEdit(item.id)}
-                            className="text-success hover:text-success/80 p-1"
+                            className="text-success-text hover:text-success-text p-1"
                             aria-label="Save edit"
                           >
                             <IconCheck className="h-3.5 w-3.5" />
@@ -235,12 +235,12 @@ export function KnowledgeItemsList({ wb }: { wb: KnowledgeWorkbench }) {
                                 setEditingImportanceId(item.id)
                                 setImportanceValue(item.importance)
                               }}
-                              className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors cursor-pointer"
+                              className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors cursor-pointer"
                             >
                               importance: {item.importance.toFixed(1)}
                             </button>
                           )}
-                          <span className="text-xs text-muted-foreground/50">
+                          <span className="text-xs text-muted-foreground">
                             {new Date(item.timestamp * MS_PER_SECOND).toLocaleDateString(
                               undefined,
                               { month: 'short', day: 'numeric' },
@@ -271,7 +271,7 @@ export function KnowledgeItemsList({ wb }: { wb: KnowledgeWorkbench }) {
                           e.stopPropagation()
                           setPendingDelete(item)
                         }}
-                        className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive p-1 transition-opacity"
+                        className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive-text p-1 transition-opacity"
                         aria-label="Delete knowledge"
                       >
                         <IconTrash className="h-4 w-4" />

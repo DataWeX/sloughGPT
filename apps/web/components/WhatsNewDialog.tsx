@@ -162,14 +162,14 @@ export function WhatsNewDialog({
                       ) : (
                         <span className="text-sm font-semibold">{item.title}</span>
                       )}
-                      <span className="text-xs text-muted-foreground/60">{item.date}</span>
+                      <span className="text-xs text-muted-foreground">{item.date}</span>
                       {isUnseen && (
                         <span className="text-xs font-medium text-primary bg-primary/10 rounded-full px-1 py-0.5">
                           NEW
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground/60 mt-0.5 leading-relaxed">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                       {item.description}
                     </p>
                     {item.tags && item.tags.length > 0 && (
@@ -187,7 +187,7 @@ export function WhatsNewDialog({
         </div>
 
         <div className="flex items-center justify-between pt-1.5 border-t border-border/30">
-          <span className="text-xs text-muted-foreground/60">{whatsNewItems.length} entries</span>
+          <span className="text-xs text-muted-foreground">{whatsNewItems.length} entries</span>
           <Button
             size="sm"
             variant="outline"

@@ -44,7 +44,7 @@ function SourceGroup({ source }: { source: QuickImportSource }) {
             {source.label}
           </h4>
         </div>
-        <span className="text-xs tabular-nums text-muted-foreground/60">
+        <span className="text-xs tabular-nums text-muted-foreground">
           {source.presets.length} preset{source.presets.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -70,7 +70,7 @@ function SourceGroup({ source }: { source: QuickImportSource }) {
         })}
       </div>
 
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/70">{source.hint}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{source.hint}</p>
     </section>
   )
 }

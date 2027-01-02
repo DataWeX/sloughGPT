@@ -96,7 +96,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
               </div>
             </div>
             {convStats.mostActiveHour !== null && (
-              <p className="text-xs text-muted-foreground/60 mt-2">
+              <p className="text-xs text-muted-foreground mt-2">
                 Most active at {convStats.mostActiveHour}:00
               </p>
             )}
@@ -113,7 +113,7 @@ export function UsageStats({ apiStatus, loading, convStats, datasetStats }: Usag
               <Link
                 href="/datasets"
                 prefetch={false}
-                className="text-xs text-primary hover:text-primary/80 ml-auto"
+                className="text-xs text-primary hover:text-primary ml-auto"
               >
                 View all →
               </Link>

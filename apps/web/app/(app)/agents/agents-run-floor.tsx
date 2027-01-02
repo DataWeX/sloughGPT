@@ -24,9 +24,9 @@ function stationDot(status: StationStatus): string {
 }
 
 function stationBadge(status: StationStatus): string {
-  if (status === 'done') return 'bg-success/15 text-success'
-  if (status === 'failed') return 'bg-destructive/15 text-destructive'
-  if (status === 'live') return 'bg-warning/15 text-warning'
+  if (status === 'done') return 'bg-success/15 text-success-text'
+  if (status === 'failed') return 'bg-destructive/15 text-destructive-text'
+  if (status === 'live') return 'bg-warning/15 text-warning-text'
   return 'bg-muted text-muted-foreground'
 }
 
@@ -119,7 +119,7 @@ export function RunFloor({ runsLoading }: { runsLoading: boolean }) {
         <span
           className={cn(
             'text-[11px] px-1.5 py-0.5 rounded-full',
-            live ? 'bg-warning/15 text-warning animate-pulse' : 'bg-muted text-muted-foreground',
+            live ? 'bg-warning/15 text-warning-text animate-pulse' : 'bg-muted text-muted-foreground',
           )}
         >
           {live ? 'LIVE' : 'IDLE'}

@@ -84,7 +84,7 @@ const DockEntry = memo(function DockEntry({ note }: { note: ProcessNotification 
 
       {/* Lifecycle feedback — explicit, never inferred from content. */}
       {failed && (
-        <p className="text-[11px] text-destructive">
+        <p className="text-[11px] text-destructive-text">
           This action is no longer available — the process state changed.
         </p>
       )}

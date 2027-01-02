@@ -31,9 +31,9 @@ export const HistoryTab = memo(function HistoryTab({ vs }: HistoryTabProps) {
                 className={cn(
                   'text-sm font-semibold',
                   vs.trainingReport.mean_accuracy >= 80
-                    ? 'text-success'
+                    ? 'text-success-text'
                     : vs.trainingReport.mean_accuracy >= 50
-                      ? 'text-warning'
+                      ? 'text-warning-text'
                       : 'text-muted-foreground',
                 )}
               >
@@ -46,9 +46,9 @@ export const HistoryTab = memo(function HistoryTab({ vs }: HistoryTabProps) {
                 className={cn(
                   'text-sm font-semibold',
                   vs.trainingReport.last_accuracy >= 80
-                    ? 'text-success'
+                    ? 'text-success-text'
                     : vs.trainingReport.last_accuracy >= 50
-                      ? 'text-warning'
+                      ? 'text-warning-text'
                       : 'text-muted-foreground',
                 )}
               >
@@ -110,7 +110,7 @@ export const HistoryTab = memo(function HistoryTab({ vs }: HistoryTabProps) {
             <Button
               size="sm"
               variant="outline"
-              className="text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="text-destructive-text border-destructive/30 hover:bg-destructive/10"
               onClick={vs.handleReset}
               disabled={vs.resetLoading}
             >

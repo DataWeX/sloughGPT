@@ -219,7 +219,7 @@ export function DataStep({ datasets, onNext, addToast }: StepProps) {
             Next: Configure
           </Button>
           {!datasets.selectedDataset && (
-            <span className="text-[11px] text-muted-foreground/70">
+            <span className="text-[11px] text-muted-foreground">
               Select a dataset or switch to paste text in the next step
             </span>
           )}

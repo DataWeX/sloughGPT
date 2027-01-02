@@ -256,7 +256,7 @@ export function StatusBar() {
               </TooltipTrigger>
               <TooltipContent side="top" variant="muted" className="max-w-64">
                 <div className="space-y-1.5">
-                  <p className="font-medium text-destructive">Connection Failures</p>
+                  <p className="font-medium text-destructive-text">Connection Failures</p>
                   {recentFailures.slice(0, 3).map((f, i) => (
                     <div key={i} className="text-xs text-muted-foreground">
                       <span className="font-mono">
@@ -277,7 +277,7 @@ export function StatusBar() {
                     </div>
                   ))}
                   {recentFailures.length > 3 && (
-                    <p className="text-xs text-muted-foreground/70">
+                    <p className="text-xs text-muted-foreground">
                       +{recentFailures.length - 3} more
                     </p>
                   )}
@@ -427,7 +427,7 @@ export function StatusBar() {
           {modelReadiness && !modelReadiness.ready && (
             <div className="sl-status-bar-detail-group">
               <span className="sl-status-bar-detail-label">Loading</span>
-              <span className="sl-status-bar-detail-value text-warning">
+              <span className="sl-status-bar-detail-value text-warning-text">
                 {modelReadiness.message}
               </span>
             </div>
@@ -438,7 +438,7 @@ export function StatusBar() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-5 w-5 p-0 text-destructive/70 hover:text-destructive"
+              className="h-5 w-5 p-0 text-destructive-text hover:text-destructive-text"
               onClick={handleRetry}
               disabled={retrying}
               aria-label="Retry connection"
@@ -451,7 +451,7 @@ export function StatusBar() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-5 w-5 p-0 text-muted-foreground/50 hover:text-muted-foreground"
+              className="h-5 w-5 p-0 text-muted-foreground hover:text-muted-foreground"
               onClick={handleClearFailures}
               aria-label="Clear failures"
               title="Clear"

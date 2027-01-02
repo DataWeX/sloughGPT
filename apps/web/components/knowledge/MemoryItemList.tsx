@@ -162,7 +162,7 @@ export function MemoryItemList({
             />
             <div className="min-w-0 flex-1">
               <p
-                className="text-sm line-clamp-2 cursor-pointer select-text hover:text-foreground/80 transition-colors"
+                className="text-sm line-clamp-2 cursor-pointer select-text hover:text-foreground transition-colors"
                 title="Copy to clipboard"
                 onClick={() => onCopy(item.content)}
               >
@@ -213,7 +213,7 @@ export function MemoryItemList({
             <button
               type="button"
               onClick={() => onSetPendingDelete(item)}
-              className="h-7 w-7 shrink-0 flex items-center justify-center rounded text-muted-foreground opacity-60 lg:opacity-0 lg:group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-all"
+              className="h-7 w-7 shrink-0 flex items-center justify-center rounded text-muted-foreground opacity-60 lg:opacity-0 lg:group-hover:opacity-100 hover:text-destructive-text hover:bg-destructive/10 transition-all"
               aria-label="Delete memory item"
             >
               <IconTrash className="h-3.5 w-3.5" />

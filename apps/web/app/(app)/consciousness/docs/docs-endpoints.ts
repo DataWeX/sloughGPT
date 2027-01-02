@@ -528,9 +528,9 @@ export const ENDPOINTS: Record<Category, Endpoint[]> = {
 }
 
 export const METHOD_COLORS: Record<HttpMethod, string> = {
-  GET: 'bg-success/15 text-success border-success/30',
-  POST: 'bg-info/15 text-info border-info/30',
-  PATCH: 'bg-warning/15 text-warning border-warning/30',
-  DELETE: 'bg-destructive/15 text-destructive border-destructive/30',
+  GET: 'bg-success/15 text-success-text border-success/30',
+  POST: 'bg-info/15 text-info-text border-info/30',
+  PATCH: 'bg-warning/15 text-warning-text border-warning/30',
+  DELETE: 'bg-destructive/15 text-destructive-text border-destructive/30',
   PUT: 'bg-primary/15 text-primary border-primary/30',
 }

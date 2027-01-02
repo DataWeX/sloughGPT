@@ -31,7 +31,7 @@ export function SettingsDangerZone({ wb }: { wb: SettingsWorkbench }) {
       <Card className="border-destructive/30">
         <CardHeader>
           <div>
-            <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
+            <CardTitle className="text-base text-destructive-text">Danger zone</CardTitle>
             <CardDescription>Irreversible actions</CardDescription>
           </div>
         </CardHeader>

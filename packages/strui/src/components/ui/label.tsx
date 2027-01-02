@@ -27,7 +27,7 @@ const Label = forwardRef<HTMLLabelElement, LabelProps>(
     >
       {children}
       {required && (
-        <span className="text-destructive" aria-hidden="true">
+        <span className="text-destructive-text" aria-hidden="true">
           *
         </span>
       )}

@@ -150,7 +150,7 @@ export function ImageSection() {
           <Button size="sm" onClick={handleGenerate} disabled={generating || !prompt.trim()}>
             {generating ? 'Generating...' : 'Generate'}
           </Button>
-          {lastGenerated && <span className="text-xs text-success">Generated</span>}
+          {lastGenerated && <span className="text-xs text-success-text">Generated</span>}
         </div>
         {genError && <StatusBanner variant="error" message={genError} dismissible={false} />}
       </ActionCard>

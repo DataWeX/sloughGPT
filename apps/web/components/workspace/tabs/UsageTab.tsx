@@ -104,25 +104,25 @@ export function UsageTab() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="text-center p-2 rounded bg-muted/30">
-                  <div className="text-base font-bold text-success">
+                  <div className="text-base font-bold text-success-text">
                     {usage?.training.by_status.completed ?? 0}
                   </div>
                   <div className="text-xs text-muted-foreground">Completed</div>
                 </div>
                 <div className="text-center p-2 rounded bg-muted/30">
-                  <div className="text-base font-bold text-info">
+                  <div className="text-base font-bold text-info-text">
                     {usage?.training.by_status.running ?? 0}
                   </div>
                   <div className="text-xs text-muted-foreground">Running</div>
                 </div>
                 <div className="text-center p-2 rounded bg-muted/30">
-                  <div className="text-base font-bold text-warning">
+                  <div className="text-base font-bold text-warning-text">
                     {usage?.training.by_status.queued ?? 0}
                   </div>
                   <div className="text-xs text-muted-foreground">Queued</div>
                 </div>
                 <div className="text-center p-2 rounded bg-muted/30">
-                  <div className="text-base font-bold text-destructive">
+                  <div className="text-base font-bold text-destructive-text">
                     {usage?.training.by_status.failed ?? 0}
                   </div>
                   <div className="text-xs text-muted-foreground">Failed</div>

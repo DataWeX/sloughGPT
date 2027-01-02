@@ -13,13 +13,13 @@ export interface NotificationFeedProps {
 }
 
 const TYPE_STYLES: Record<string, string> = {
-  training: 'bg-info/15 text-info dark:bg-info/10 dark:text-info',
+  training: 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text',
   member: 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary',
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  completed: 'bg-success/15 text-success dark:bg-success/10 dark:text-success',
-  failed: 'bg-destructive/15 text-destructive dark:bg-destructive/10 dark:text-destructive',
+  completed: 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text',
+  failed: 'bg-destructive/15 text-destructive-text dark:bg-destructive/10 dark:text-destructive-text',
 }
 
 function formatTime(ts: string) {

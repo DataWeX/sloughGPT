@@ -16,8 +16,8 @@ interface ErrorInsightsCardProps {
 }
 
 const severityEntriesColors: Record<string, string> = {
-  Critical: 'bg-destructive/15 text-destructive',
-  Warning: 'bg-warning/15 text-warning',
+  Critical: 'bg-destructive/15 text-destructive-text',
+  Warning: 'bg-warning/15 text-warning-text',
   Security: 'bg-accent/15 text-accent',
   Error: 'bg-muted text-muted-foreground',
 }
@@ -25,9 +25,9 @@ const severityEntriesColors: Record<string, string> = {
 function severityLevel(message: string): { label: string; color: string } {
   const lower = message.toLowerCase()
   if (lower.includes('crash') || lower.includes('fatal') || lower.includes('oom'))
-    return { label: 'Critical', color: 'bg-destructive/15 text-destructive' }
+    return { label: 'Critical', color: 'bg-destructive/15 text-destructive-text' }
   if (lower.includes('timeout') || lower.includes('slow') || lower.includes('degraded'))
-    return { label: 'Warning', color: 'bg-warning/15 text-warning' }
+    return { label: 'Warning', color: 'bg-warning/15 text-warning-text' }
   if (lower.includes('auth') || lower.includes('permission') || lower.includes('forbidden'))
     return { label: 'Security', color: 'bg-accent/15 text-accent' }
   return { label: 'Error', color: 'bg-muted text-muted-foreground' }

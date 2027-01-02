@@ -110,10 +110,10 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
                 className={cn(
                   'text-xs font-mono',
                   exp * 1000 < Date.now()
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : exp * 1000 - Date.now() < 3600000
-                      ? 'text-warning'
-                      : 'text-success',
+                      ? 'text-warning-text'
+                      : 'text-success-text',
                 )}
               >
                 {formatExpiry(exp)}
@@ -138,8 +138,8 @@ export function AuthTokenCard({ token, onVerify }: AuthTokenCardProps) {
               className={cn(
                 'text-xs font-medium p-2 rounded',
                 verifyResult.valid
-                  ? 'bg-success/10 text-success'
-                  : 'bg-destructive/10 text-destructive',
+                  ? 'bg-success/10 text-success-text'
+                  : 'bg-destructive/10 text-destructive-text',
               )}
             >
               {verifyResult.valid ? '✓ Token is valid' : '✗ Token is invalid or expired'}

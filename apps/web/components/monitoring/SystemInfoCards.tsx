@@ -21,20 +21,20 @@ export const GpuCard = memo(function GpuCard({ gpu }: { gpu?: GPUInfo }) {
       </span>
       <CardContent className="p-0 space-y-px text-xs">
         <div className="grid grid-cols-2 gap-x-2 gap-y-px">
-          <span className="text-muted-foreground/60">Backend</span>
+          <span className="text-muted-foreground">Backend</span>
           <span className="text-right truncate font-mono">{gpu.backend}</span>
-          <span className="text-muted-foreground/60">Device</span>
+          <span className="text-muted-foreground">Device</span>
           <span className="text-right truncate font-mono">{gpu.device_type}</span>
-          <span className="text-muted-foreground/60">VRAM</span>
+          <span className="text-muted-foreground">VRAM</span>
           <span className="text-right font-mono tabular-nums">{gpu.vram_gb} GB</span>
-          <span className="text-muted-foreground/60">Tier</span>
+          <span className="text-muted-foreground">Tier</span>
           <span className="text-right font-mono">{gpu.tier}</span>
           {hint &&
             Object.entries(hint)
               .filter(([k]) => !['tier'].includes(k))
               .map(([k, v]) => (
                 <div key={k} className="contents">
-                  <span className="text-muted-foreground/60 capitalize">
+                  <span className="text-muted-foreground capitalize">
                     {k.replace(/_/g, ' ')}
                   </span>
                   <span className="text-right text-[11px] font-mono">
@@ -58,7 +58,7 @@ export const DiskCard = memo(function DiskCard({ disk }: { disk?: DiskUsage }) {
         Disk
       </span>
       <CardContent className="p-0 space-y-1.5">
-        <div className="flex justify-between text-xs text-muted-foreground/60 font-mono tabular-nums">
+        <div className="flex justify-between text-xs text-muted-foreground font-mono tabular-nums">
           <span>{disk.used_gb.toFixed(1)} GB used</span>
           <span>{disk.total_gb.toFixed(1)} GB total</span>
         </div>
@@ -72,7 +72,7 @@ export const DiskCard = memo(function DiskCard({ disk }: { disk?: DiskUsage }) {
             style={{ width: `${pct}%` }}
           />
         </div>
-        <div className="flex justify-between text-[11px] text-muted-foreground/60 font-mono tabular-nums">
+        <div className="flex justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
           <span>{disk.free_gb.toFixed(1)} GB free</span>
           <span>{pct}%</span>
         </div>
@@ -90,21 +90,21 @@ export const ServerInfoCard = memo(function ServerInfoCard({ info }: { info?: Sy
       </span>
       <CardContent className="p-0 space-y-px text-xs">
         <div className="flex justify-between py-px">
-          <span className="text-muted-foreground/60">Platform</span>
+          <span className="text-muted-foreground">Platform</span>
           <span className="font-mono">
             {info.platform} {info.platform_release}
           </span>
         </div>
         <div className="flex justify-between py-px">
-          <span className="text-muted-foreground/60">Architecture</span>
+          <span className="text-muted-foreground">Architecture</span>
           <span className="font-mono">{info.architecture}</span>
         </div>
         <div className="flex justify-between py-px">
-          <span className="text-muted-foreground/60">CPU cores</span>
+          <span className="text-muted-foreground">CPU cores</span>
           <span className="font-mono tabular-nums">{info.cpu_count}</span>
         </div>
         <div className="flex justify-between py-px">
-          <span className="text-muted-foreground/60">Processor</span>
+          <span className="text-muted-foreground">Processor</span>
           <span
             className="text-[11px] max-w-[180px] text-right truncate font-mono"
             title={info.processor}
@@ -174,7 +174,7 @@ export const BatteryCard = memo(function BatteryCard({
         Battery
       </span>
       <CardContent className="p-0 space-y-1.5">
-        <div className="flex justify-between text-xs text-muted-foreground/60 font-mono tabular-nums">
+        <div className="flex justify-between text-xs text-muted-foreground font-mono tabular-nums">
           <span>
             {pct}% · {status.name}
           </span>
@@ -190,13 +190,13 @@ export const BatteryCard = memo(function BatteryCard({
             style={{ width: `${pct}%` }}
           />
         </div>
-        <div className="flex justify-between text-[11px] text-muted-foreground/60 font-mono tabular-nums">
+        <div className="flex justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
           <span>{packLabel}</span>
           <span>{pct}%</span>
         </div>
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <span
-            className="text-[11px] text-muted-foreground/60 font-mono truncate"
+            className="text-[11px] text-muted-foreground font-mono truncate"
             title={control.supported ? control.reason || undefined : control.reason}
           >
             {control.supported
@@ -221,7 +221,7 @@ export const BatteryCard = memo(function BatteryCard({
           data-testid="battery-policy"
         >
           <span
-            className="text-[11px] text-muted-foreground/60 font-mono truncate"
+            className="text-[11px] text-muted-foreground font-mono truncate"
             title={policy.explain}
           >
             {policy.enabled ? `Band ${policy.band}%` : 'Policy off'}
@@ -239,7 +239,7 @@ export const BatteryCard = memo(function BatteryCard({
           )}
         </div>
         <div
-          className="text-[11px] text-muted-foreground/70 truncate"
+          className="text-[11px] text-muted-foreground truncate"
           title={advice.reason}
           data-testid="battery-advice"
         >

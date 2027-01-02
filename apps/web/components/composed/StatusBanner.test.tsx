@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
-vi.mock('@sloughgpt/strui', () => ({
+vi.mock('@sloughgpt/strui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sloughgpt/strui')>()),
   cn: (...a: any[]) => a.filter(Boolean).join(' '),
 }))
 

@@ -62,7 +62,7 @@ export function Field({
       )}
       {children}
       {error ? (
-        <p id={errorId} className="text-xs text-destructive" role="alert">
+        <p id={errorId} className="text-xs text-destructive-text" role="alert">
           {error}
         </p>
       ) : description ? (
@@ -82,7 +82,7 @@ export function FormDescription({ children, className }: FormSlotProps) {
 }
 
 export function FormError({ children, className }: FormSlotProps) {
-  return <p className={cn('text-xs text-destructive', className)}>{children}</p>
+  return <p className={cn('text-xs text-destructive-text', className)}>{children}</p>
 }
 
 export function FormActions({ children, className }: FormSlotProps) {

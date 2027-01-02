@@ -73,11 +73,11 @@ export function QuickActionsTab() {
   }
 
   const METHOD_COLORS: Record<string, string> = {
-    GET: 'bg-success/10 text-success',
-    POST: 'bg-warning/10 text-warning',
-    PUT: 'bg-info/10 text-info',
+    GET: 'bg-success/10 text-success-text',
+    POST: 'bg-warning/10 text-warning-text',
+    PUT: 'bg-info/10 text-info-text',
     PATCH: 'bg-primary/10 text-primary',
-    DELETE: 'bg-destructive/10 text-destructive',
+    DELETE: 'bg-destructive/10 text-destructive-text',
   }
 
   return (
@@ -112,7 +112,7 @@ export function QuickActionsTab() {
               </span>
               <span className="text-sm font-normal text-border">{action.label}</span>
               {running === action.label && (
-                <span className="ml-auto flex items-center gap-1.5 text-xs text-warning">
+                <span className="ml-auto flex items-center gap-1.5 text-xs text-warning-text">
                   <StatusDot tone="warning" pulse />
                   running
                 </span>
@@ -122,18 +122,18 @@ export function QuickActionsTab() {
                   className={cn(
                     'ml-auto text-xs font-mono',
                     results[action.label]!.status >= 200 && results[action.label]!.status < 300
-                      ? 'text-success'
+                      ? 'text-success-text'
                       : results[action.label]!.status >= 400
-                        ? 'text-warning'
-                        : 'text-destructive',
+                        ? 'text-warning-text'
+                        : 'text-destructive-text',
                   )}
                 >
                   {results[action.label]!.status || 'ERR'}
                 </span>
               )}
             </div>
-            <span className="text-[11px] text-muted-foreground/80">{action.description}</span>
-            <span className="text-xs text-muted-foreground/40 font-mono mt-1.5">
+            <span className="text-[11px] text-muted-foreground">{action.description}</span>
+            <span className="text-xs text-muted-foreground font-mono mt-1.5">
               {action.endpoint}
             </span>
           </button>
@@ -151,15 +151,15 @@ export function QuickActionsTab() {
                     className={cn(
                       'text-xs font-mono',
                       result.status >= 200 && result.status < 300
-                        ? 'text-success'
+                        ? 'text-success-text'
                         : result.status >= 400
-                          ? 'text-warning'
-                          : 'text-destructive',
+                          ? 'text-warning-text'
+                          : 'text-destructive-text',
                     )}
                   >
                     {result.status || 'ERR'}
                   </span>
-                  <span className="text-xs text-muted-foreground/60 font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">
                     {result.timeMs}ms
                   </span>
                 </div>

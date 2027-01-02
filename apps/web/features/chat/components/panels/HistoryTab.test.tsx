@@ -134,7 +134,7 @@ describe('HistoryTab', () => {
       trainingReport: { images_learned: 0, vocab_size: 0, mean_accuracy: 92.3, last_accuracy: 88.1, accuracy_history: [], caption_history: [] },
     })
     const { container } = render(React.createElement(HistoryTab, { vs }))
-    const successEls = container.querySelectorAll('.text-success')
+    const successEls = container.querySelectorAll('.text-success-text')
     expect(successEls.length).toBeGreaterThanOrEqual(1)
   })
 

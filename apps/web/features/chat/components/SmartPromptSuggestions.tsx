@@ -291,7 +291,7 @@ export const SmartPromptSuggestions = memo(function SmartPromptSuggestions({
                   title="Delete"
                   aria-label="Delete prompt"
                 >
-                  <span className="text-destructive text-xs">×</span>
+                  <span className="text-destructive-text text-xs">×</span>
                 </Button>
               )}
             </div>

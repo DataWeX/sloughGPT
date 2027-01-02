@@ -61,7 +61,7 @@ export function DocstoreEditorCard({
               <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onEditToggle} data-testid="edit-btn">
                 Edit
               </Button>
-              <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={onDelete} data-testid="delete-btn">
+              <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive-text" onClick={onDelete} data-testid="delete-btn">
                 Delete
               </Button>
             </>

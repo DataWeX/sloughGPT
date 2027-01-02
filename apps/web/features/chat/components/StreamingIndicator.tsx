@@ -20,7 +20,7 @@ const STATUS_CONFIG = {
   },
   tool_call: {
     label: 'Running tool',
-    color: 'text-warning',
+    color: 'text-warning-text',
   },
   context: {
     label: 'Processing',
@@ -28,7 +28,7 @@ const STATUS_CONFIG = {
   },
   error: {
     label: 'Error',
-    color: 'text-destructive',
+    color: 'text-destructive-text',
   },
 } as const
 

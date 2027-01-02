@@ -117,7 +117,7 @@ export function BenchmarkHistoryCard({ history, onClear }: BenchmarkHistoryCardP
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-5 text-[11px] text-destructive"
+                className="h-5 text-[11px] text-destructive-text"
                 onClick={onClear}
               >
                 Clear

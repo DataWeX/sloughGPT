@@ -12,7 +12,7 @@ export function SectionLabel({ children, className }: SectionLabelProps) {
   return (
     <span
       className={cn(
-        'text-xs font-medium text-muted-foreground/60 uppercase tracking-wider mb-1.5 block',
+        'text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block',
         className,
       )}
     >

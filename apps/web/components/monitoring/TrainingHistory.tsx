@@ -29,11 +29,11 @@ function StatusBadge({ status }: { status: string }) {
       className={cn(
         'text-[11px] px-1.5 py-0.5 rounded font-medium',
         status === 'completed'
-          ? 'bg-success/15 text-success'
+          ? 'bg-success/15 text-success-text'
           : status === 'running'
-            ? 'bg-warning/15 text-warning'
+            ? 'bg-warning/15 text-warning-text'
             : status === 'failed' || status === 'interrupted'
-              ? 'bg-destructive/15 text-destructive'
+              ? 'bg-destructive/15 text-destructive-text'
               : 'bg-muted text-muted-foreground',
       )}
     >
@@ -73,7 +73,7 @@ export const TrainingHistory = memo(function TrainingHistory({
       </span>
       <CardContent className="p-0">
         {jobs.length === 0 ? (
-          <div className="text-xs text-muted-foreground/60 text-center py-3 space-y-1.5">
+          <div className="text-xs text-muted-foreground text-center py-3 space-y-1.5">
             <div>No training jobs yet</div>
             <Button
               size="sm"
@@ -102,11 +102,11 @@ export const TrainingHistory = memo(function TrainingHistory({
               >
                 <div className="flex items-center gap-1 min-w-0">
                   <StatusBadge status={job.status} />
-                  <span className="truncate font-mono text-muted-foreground/60">
+                  <span className="truncate font-mono text-muted-foreground">
                     {job.name || job.id}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/60 shrink-0 ml-1.5 font-mono tabular-nums">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground shrink-0 ml-1.5 font-mono tabular-nums">
                   {RESUMABLE.has(job.status) && (
                     <Button
                       size="sm"
@@ -129,7 +129,7 @@ export const TrainingHistory = memo(function TrainingHistory({
           </div>
         )}
         {jobs.length > 6 && (
-          <p className="text-[11px] text-muted-foreground/40 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-muted-foreground mt-1 font-mono tabular-nums">
             +{jobs.length - 6} more
           </p>
         )}

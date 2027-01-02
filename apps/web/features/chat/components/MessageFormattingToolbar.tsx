@@ -99,7 +99,7 @@ export const MessageFormattingToolbar = memo(function MessageFormattingToolbar({
       <Button
         variant="ghost"
         size="sm"
-        className={cn('text-xs h-6', copied && 'bg-success/20 text-success')}
+        className={cn('text-xs h-6', copied && 'bg-success/20 text-success-text')}
         onClick={handleCopy}
       >
         {copied ? 'Copied!' : 'Copy'}
@@ -109,7 +109,7 @@ export const MessageFormattingToolbar = memo(function MessageFormattingToolbar({
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs h-6 text-destructive"
+          className="text-xs h-6 text-destructive-text"
           onClick={onClear}
         >
           Clear

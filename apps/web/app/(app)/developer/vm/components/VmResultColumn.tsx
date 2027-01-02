@@ -63,9 +63,9 @@ export function VmResultColumn({
               label="Status"
               value={
                 result.success ? (
-                  <span className="text-success">{result.status}</span>
+                  <span className="text-success-text">{result.status}</span>
                 ) : (
-                  <span className="text-destructive">{result.status}</span>
+                  <span className="text-destructive-text">{result.status}</span>
                 )
               }
             />
@@ -79,7 +79,7 @@ export function VmResultColumn({
               <StatusBanner variant="error" message={result.error} dismissible={false} />
             )}
             {permissionDenied && (
-              <div className="text-xs text-warning bg-warning/10 p-2 rounded">
+              <div className="text-xs text-warning-text bg-warning/10 p-2 rounded">
                 A syscall was denied for the current role (EAX = -2). Training and other privileged
                 operations require the <span className="font-normal">admin</span> role — switch the
                 role selector above and run again.
@@ -108,7 +108,7 @@ export function VmResultColumn({
             </div>
           </CardHeader>
           <CardContent>
-            <pre className="text-xs font-mono bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap max-h-48 overflow-y-auto text-success">
+            <pre className="text-xs font-mono bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap max-h-48 overflow-y-auto text-success-text">
               {result.training_result}
             </pre>
           </CardContent>

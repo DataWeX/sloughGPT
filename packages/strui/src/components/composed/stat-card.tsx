@@ -39,7 +39,7 @@ export function StatCard({ label, value, icon, trend, className, numeric }: Stat
           {value}
         </span>
         {trend && (
-          <span className={cn('text-xs tabular-nums', trend.positive ? 'text-success' : 'text-destructive')}>
+          <span className={cn('text-xs tabular-nums', trend.positive ? 'text-success-text' : 'text-destructive-text')}>
             {trend.positive ? '+' : ''}
             {trend.value}%
           </span>

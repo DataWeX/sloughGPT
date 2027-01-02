@@ -51,7 +51,7 @@ export function SavedTreesCard({
           </Button>
         </div>
         {savedTrees.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60">No saved trees.</p>
+          <p className="text-xs text-muted-foreground">No saved trees.</p>
         ) : (
           <div className="space-y-0.5">
             {savedTrees.map((t) => (
@@ -61,7 +61,7 @@ export function SavedTreesCard({
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-medium">{t.name}</div>
-                  <div className="text-xs text-muted-foreground/60">
+                  <div className="text-xs text-muted-foreground">
                     {t.vocab_size} vocab, {t.num_merges} merges
                   </div>
                 </div>
@@ -76,7 +76,7 @@ export function SavedTreesCard({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-1.5 text-xs text-destructive"
+                  className="h-6 px-1.5 text-xs text-destructive-text"
                   onClick={() => onDelete(t.name)}
                 >
                   Delete

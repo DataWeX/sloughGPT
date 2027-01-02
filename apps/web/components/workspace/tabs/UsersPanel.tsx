@@ -285,7 +285,7 @@ export function UsersPanel() {
                                 u.role === 'owner'
                                   ? 'bg-accent/15 text-accent'
                                   : u.role === 'admin'
-                                    ? 'bg-info/15 text-info dark:bg-info/15 dark:text-info'
+                                    ? 'bg-info/15 text-info-text dark:bg-info/15 dark:text-info-text'
                                     : 'bg-muted text-muted-foreground'
                               }`}
                             >
@@ -294,8 +294,8 @@ export function UsersPanel() {
                             <span
                               className={`text-xs px-1.5 py-0.5 rounded-full ${
                                 u.status === 'active'
-                                  ? 'bg-success/15 text-success dark:bg-success/15 dark:text-success'
-                                  : 'bg-destructive/15 text-destructive dark:bg-destructive/15 dark:text-destructive'
+                                  ? 'bg-success/15 text-success-text dark:bg-success/15 dark:text-success-text'
+                                  : 'bg-destructive/15 text-destructive-text dark:bg-destructive/15 dark:text-destructive-text'
                               }`}
                             >
                               {u.status}
@@ -320,7 +320,7 @@ export function UsersPanel() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
+                            className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive-text"
                             onClick={() => deleteUser(u.id, u.username)}
                             aria-label={`Delete ${u.username}`}
                           >

@@ -99,7 +99,7 @@ export function BenchmarkCompareCard({ results }: BenchmarkCompareCardProps) {
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   {metric.label}
                 </span>
-                <span className="text-[11px] text-muted-foreground/60">{metric.unit}</span>
+                <span className="text-[11px] text-muted-foreground">{metric.unit}</span>
               </div>
               <div className="space-y-1">
                 {values.map((v) => {
@@ -110,7 +110,7 @@ export function BenchmarkCompareCard({ results }: BenchmarkCompareCardProps) {
                       <span
                         className={cn(
                           'text-[11px] w-20 truncate',
-                          isBest ? 'text-success font-medium' : 'text-muted-foreground',
+                          isBest ? 'text-success-text font-medium' : 'text-muted-foreground',
                         )}
                       >
                         {v.model}

@@ -84,7 +84,7 @@ export function NewAgentCard({
               aria-describedby={createErrors.name ? 'create-name-error' : undefined}
             />
             {createErrors.name && (
-              <p id="create-name-error" className="text-xs text-destructive mt-1" role="alert">
+              <p id="create-name-error" className="text-xs text-destructive-text mt-1" role="alert">
                 {createErrors.name}
               </p>
             )}

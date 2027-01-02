@@ -82,7 +82,7 @@ export const AlertPanel = memo(function AlertPanel({
           >
             {alerts.slice(0, 5).map((alert, i) => (
               <div key={i} className="flex items-center justify-between text-xs">
-                <span className="text-warning">
+                <span className="text-warning-text">
                   {alert.type} {alert.value.toFixed(0)}%
                 </span>
                 <span className="text-muted-foreground">{alert.time}</span>

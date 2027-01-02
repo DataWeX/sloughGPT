@@ -57,13 +57,23 @@ module.exports = {
           DEFAULT: 'rgb(var(--popover) / <alpha-value>)',
           foreground: 'rgb(var(--popover-foreground) / <alpha-value>)',
         },
+        success: {
+          DEFAULT: 'rgb(var(--success) / <alpha-value>)',
+          text: 'rgb(var(--success-text) / <alpha-value>)',
+        },
+        warning: {
+          DEFAULT: 'rgb(var(--warning) / <alpha-value>)',
+          text: 'rgb(var(--warning-text) / <alpha-value>)',
+        },
         destructive: {
           DEFAULT: 'rgb(var(--destructive) / <alpha-value>)',
           foreground: 'rgb(var(--destructive-foreground) / <alpha-value>)',
+          text: 'rgb(var(--destructive-text) / <alpha-value>)',
         },
-        success: 'rgb(var(--success) / <alpha-value>)',
-        warning: 'rgb(var(--warning) / <alpha-value>)',
-        info: 'rgb(var(--info) / <alpha-value>)',
+        info: {
+          DEFAULT: 'rgb(var(--info) / <alpha-value>)',
+          text: 'rgb(var(--info-text) / <alpha-value>)',
+        },
         chart: {
           1: 'rgb(var(--chart-1) / <alpha-value>)',
           2: 'rgb(var(--chart-2) / <alpha-value>)',

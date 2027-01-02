@@ -308,7 +308,7 @@ export function WorkspacesPanel() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
+                            className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive-text"
                             onClick={() => deleteWorkspace(ws.id)}
                             aria-label={`Delete ${ws.name}`}
                           >

@@ -63,7 +63,7 @@ export default function TrainingJobDetailPage() {
       <Button
         variant="ghost"
         size="sm"
-        className="text-destructive"
+        className="text-destructive-text"
         onClick={() => setShowDelete(true)}
         disabled={!job}
         aria-label="Delete job"
@@ -96,7 +96,7 @@ export default function TrainingJobDetailPage() {
       {!loading && fetchError ? (
         <Card>
           <CardContent className="py-8 text-center">
-            <p className="text-sm text-destructive mb-2">{fetchError}</p>
+            <p className="text-sm text-destructive-text mb-2">{fetchError}</p>
             <Button size="sm" variant="outline" onClick={fetchJob}>
               Retry
             </Button>
@@ -113,7 +113,7 @@ export default function TrainingJobDetailPage() {
           {/* Plain-language explanation when completed */}
           {job.status === 'completed' && job.explanation && (
             <div className="rounded-lg border border-success/20 bg-success/5 p-4">
-              <p className="text-sm font-normal text-success">{job.explanation}</p>
+              <p className="text-sm font-normal text-success-text">{job.explanation}</p>
             </div>
           )}
 

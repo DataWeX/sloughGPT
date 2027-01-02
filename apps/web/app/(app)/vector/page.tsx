@@ -144,7 +144,7 @@ export default function VectorPage() {
           <CardTitle className="text-xs font-semibold">Initialize</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 px-2.5 pb-2.5">
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             Choose a vector store backend. ChromaDB persists to disk; in-memory is faster but does
             not survive restarts.
           </p>
@@ -176,7 +176,7 @@ export default function VectorPage() {
           <CardTitle className="text-xs font-semibold">Add Entries</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 px-2.5 pb-2.5">
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             Add text entries to the vector store. Each line becomes one entry.
           </p>
           <textarea
@@ -189,7 +189,7 @@ export default function VectorPage() {
             aria-label="Vector store entries"
           />
           <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground/60 font-mono tabular-nums">
+            <span className="text-xs text-muted-foreground font-mono tabular-nums">
               {upsertText.split('\n').filter((t) => t.trim()).length} entries
             </span>
             <Button
@@ -229,7 +229,7 @@ export default function VectorPage() {
 
           {searchResults.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground/60">
+              <p className="text-xs text-muted-foreground">
                 {searchResults.length} results in {searchTime?.toFixed(1)}ms
               </p>
               {searchResults.map((r, i) => (
@@ -243,14 +243,14 @@ export default function VectorPage() {
                       {(r.score * 100).toFixed(1)}%
                     </span>
                   </div>
-                  {r.id && <p className="text-xs text-muted-foreground/60 font-mono">{r.id}</p>}
+                  {r.id && <p className="text-xs text-muted-foreground font-mono">{r.id}</p>}
                 </div>
               ))}
             </div>
           )}
 
           {searchResults.length === 0 && !searching && searchQuery && (
-            <p className="text-xs text-muted-foreground/60 text-center py-3">No results found</p>
+            <p className="text-xs text-muted-foreground text-center py-3">No results found</p>
           )}
         </CardContent>
       </Card>

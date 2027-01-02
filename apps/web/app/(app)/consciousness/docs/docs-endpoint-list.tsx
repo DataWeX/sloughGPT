@@ -77,7 +77,7 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
                             <td className="px-3 py-1.5 text-muted-foreground">{p.type}</td>
                             <td className="px-3 py-1.5">
                               {p.required ? (
-                                <span className="text-warning">{t('consciousness_docs.yes')}</span>
+                                <span className="text-warning-text">{t('consciousness_docs.yes')}</span>
                               ) : (
                                 <span className="text-muted-foreground">
                                   {t('consciousness_docs.no')}
@@ -166,9 +166,9 @@ export function DocsEndpointList({ wb }: { wb: DocsWorkbench }) {
                     <span
                       className={`font-mono font-medium ${
                         result.status >= 200 && result.status < 300
-                          ? 'text-success'
+                          ? 'text-success-text'
                           : result.status >= 400
-                            ? 'text-destructive'
+                            ? 'text-destructive-text'
                             : 'text-muted-foreground'
                       }`}
                     >

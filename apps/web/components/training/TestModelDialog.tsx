@@ -108,7 +108,7 @@ export function TestModelDialog({
 
             {(streaming || showOutput) && (
               <div className="rounded-lg border border-border/50 bg-muted/20 p-2.5">
-                <p className="text-[11px] text-muted-foreground/60 uppercase tracking-wider mb-0.5">
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-0.5">
                   Output{' '}
                   {streaming && <span className="text-primary animate-pulse">streaming...</span>}
                 </p>
@@ -122,7 +122,7 @@ export function TestModelDialog({
             )}
 
             {showOutput && (result!.model || result!.tokens_generated > 0) && (
-              <div className="flex gap-2.5 text-[11px] text-muted-foreground/60 tabular-nums">
+              <div className="flex gap-2.5 text-[11px] text-muted-foreground tabular-nums">
                 {result!.model && <span>Model: {result!.model}</span>}
                 {result!.tokens_generated > 0 && <span>Tokens: {result!.tokens_generated}</span>}
               </div>

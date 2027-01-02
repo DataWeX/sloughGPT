@@ -53,7 +53,7 @@ export const AutoTrainCard = memo(function AutoTrainCard({ status }: AutoTrainCa
             {status.last_checkpoint && <> · {status.last_checkpoint}</>}
           </p>
         )}
-        <p className="text-xs text-muted-foreground/50 mt-0.5 font-mono">
+        <p className="text-xs text-muted-foreground mt-0.5 font-mono">
           {status.session_count ?? 0} sessions · {status.response_log_count ?? 0} logs ·{' '}
           {status.interval_s ?? 0}s
         </p>

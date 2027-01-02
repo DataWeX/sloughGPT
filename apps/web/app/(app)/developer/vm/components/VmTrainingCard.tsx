@@ -49,14 +49,14 @@ export function TrainingCard({ job, onStop }: { job: VMTrainingJob | null; onSto
           </>
         )}
         {job.status === 'completed' && (
-          <p className="text-xs text-success">Training completed successfully.</p>
+          <p className="text-xs text-success-text">Training completed successfully.</p>
         )}
         {job.status === 'completed' && job.result && (
           <div className="space-y-1">
             <p className="sl-label">
               Result
             </p>
-            <pre className="text-xs font-mono bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap text-success">
+            <pre className="text-xs font-mono bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap text-success-text">
               {job.result}
             </pre>
           </div>

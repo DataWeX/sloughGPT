@@ -246,7 +246,7 @@ export function VoicePresetCard({ onApply }: VoicePresetCardProps) {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-destructive"
+                        className="text-destructive-text"
                         onClick={() => handleDelete(p.name)}
                       >
                         Del

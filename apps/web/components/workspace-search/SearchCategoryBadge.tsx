@@ -9,8 +9,8 @@ interface SearchCategoryBadgeProps {
 
 const DEFAULT_COLORS: Record<string, string> = {
   member: 'bg-primary/15 text-primary',
-  training: 'bg-info/15 text-info',
-  dataset: 'bg-success/15 text-success',
+  training: 'bg-info/15 text-info-text',
+  dataset: 'bg-success/15 text-success-text',
   knowledge: 'bg-accent/15 text-accent',
 }
 

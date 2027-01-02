@@ -120,7 +120,7 @@ export const ConversationSearch = memo(function ConversationSearch({
               <IconX className="h-4 w-4" />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex text-xs text-muted-foreground/50 border border-border/40 rounded px-1.5 py-0.5 font-mono">
+          <kbd className="hidden sm:inline-flex text-xs text-muted-foreground border border-border/40 rounded px-1.5 py-0.5 font-mono">
             Esc
           </kbd>
         </div>
@@ -144,7 +144,7 @@ export const ConversationSearch = memo(function ConversationSearch({
 
           {!loading && results.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground/60 px-1.5 py-1 uppercase tracking-wider font-medium tabular-nums">
+              <p className="text-xs text-muted-foreground px-1.5 py-1 uppercase tracking-wider font-medium tabular-nums">
                 {results.length} conversation{results.length !== 1 ? 's' : ''} found
               </p>
               {results.map((r) => (
@@ -164,7 +164,7 @@ export const ConversationSearch = memo(function ConversationSearch({
                       {r.matches.length} match{r.matches.length !== 1 ? 'es' : ''}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground/70 leading-relaxed pl-5.5">
+                  <p className="text-xs text-muted-foreground leading-relaxed pl-5.5">
                     {snippet(r.matches[0]?.content || r.session.name, query)}
                   </p>
                 </button>
@@ -174,8 +174,8 @@ export const ConversationSearch = memo(function ConversationSearch({
 
           {!query && !loading && (
             <div className="py-8 text-center">
-              <IconSearch className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground/50">
+              <IconSearch className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">
                 Type to search across all conversations
               </p>
             </div>

@@ -3,9 +3,9 @@ export function traitLabel(key: string): string {
 }
 
 export function traitColor(value: number): string {
-  if (value >= 0.8) return 'text-success'
+  if (value >= 0.8) return 'text-success-text'
   if (value >= 0.6) return 'text-primary'
-  if (value >= 0.4) return 'text-warning'
+  if (value >= 0.4) return 'text-warning-text'
   return 'text-muted-foreground'
 }
 
@@ -19,8 +19,8 @@ export function sourceDir(path: string): string {
 
 export function verdictBadge(verdict: string): { className: string; label: string } {
   switch (verdict) {
-    case 'improved': return { className: 'bg-success/10 text-success', label: 'Improved' }
-    case 'degraded': return { className: 'bg-destructive/10 text-destructive', label: 'Degraded' }
+    case 'improved': return { className: 'bg-success/10 text-success-text', label: 'Improved' }
+    case 'degraded': return { className: 'bg-destructive/10 text-destructive-text', label: 'Degraded' }
     case 'neutral': return { className: 'bg-muted text-muted-foreground', label: 'Neutral' }
     default: return { className: 'bg-muted text-muted-foreground', label: verdict }
   }

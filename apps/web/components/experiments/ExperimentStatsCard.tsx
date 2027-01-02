@@ -50,7 +50,7 @@ export function ExperimentStatsCard({
                 className={cn(
                   'text-xs px-1.5 py-0.5 rounded font-medium',
                   status.status === 'completed'
-                    ? 'bg-success/15 text-success'
+                    ? 'bg-success/15 text-success-text'
                     : status.status === 'running'
                       ? 'bg-primary/15 text-primary'
                       : 'bg-muted text-muted-foreground',

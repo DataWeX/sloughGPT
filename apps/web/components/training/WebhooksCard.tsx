@@ -68,7 +68,7 @@ export function WebhooksCard({ addToast }: Props) {
           <p className="text-xs text-muted-foreground">
             {stats.successful_deliveries}/{stats.total_deliveries} delivered ({stats.success_rate})
             {stats.failed_deliveries > 0 && (
-              <span className="text-destructive"> · {stats.failed_deliveries} failed</span>
+              <span className="text-destructive-text"> · {stats.failed_deliveries} failed</span>
             )}
           </p>
         )}
@@ -80,7 +80,7 @@ export function WebhooksCard({ addToast }: Props) {
             <Skeleton className="h-16 w-full" />
           </div>
         ) : webhooks.length === 0 && !newUrl ? (
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             No webhooks yet. Add one to get notified when training starts or finishes.
           </p>
         ) : null}
@@ -101,7 +101,7 @@ export function WebhooksCard({ addToast }: Props) {
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate font-mono text-xs">{w.url}</p>
-                <div className="flex gap-1 text-xs text-muted-foreground/60">
+                <div className="flex gap-1 text-xs text-muted-foreground">
                   {w.events.map((e) => (
                     <span key={e} className="rounded-full bg-muted/50 px-1.5 py-0.5">
                       {eventLabel(e)}
@@ -125,7 +125,7 @@ export function WebhooksCard({ addToast }: Props) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 text-xs text-destructive"
+                  className="h-6 text-xs text-destructive-text"
                   onClick={(e) => {
                     e.stopPropagation()
                     setPendingDelete(w.id)
@@ -138,18 +138,18 @@ export function WebhooksCard({ addToast }: Props) {
             {expandedId === w.id && (
               <div className="border-t border-border/30 px-2.5 py-1.5">
                 {deliveriesLoading ? (
-                  <p className="text-xs text-muted-foreground/60">Loading deliveries...</p>
+                  <p className="text-xs text-muted-foreground">Loading deliveries...</p>
                 ) : deliveries.length === 0 ? (
-                  <p className="text-xs text-muted-foreground/60">No deliveries yet</p>
+                  <p className="text-xs text-muted-foreground">No deliveries yet</p>
                 ) : (
                   <div className="space-y-0.5">
                     {deliveries.map((d) => (
                       <div
                         key={d.id}
-                        className="flex items-center justify-between text-xs text-muted-foreground/60"
+                        className="flex items-center justify-between text-xs text-muted-foreground"
                       >
                         <span>{eventLabel(d.event)}</span>
-                        <span className={d.success ? 'text-success' : 'text-destructive'}>
+                        <span className={d.success ? 'text-success-text' : 'text-destructive-text'}>
                           {d.success ? 'Delivered' : 'Failed'} ({d.status})
                         </span>
                         <span className="tabular-nums">{formatTimestamp(d.delivered_at)}</span>
@@ -176,7 +176,7 @@ export function WebhooksCard({ addToast }: Props) {
           />
           <div className="flex flex-wrap gap-1.5">
             {AVAILABLE_EVENTS.map(({ key, label }) => (
-              <label key={key} className="flex items-center gap-1 text-xs text-muted-foreground/60">
+              <label key={key} className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Checkbox
                   checked={newEvents.includes(key)}
                   onCheckedChange={() => toggleEvent(key)}
@@ -200,14 +200,14 @@ export function WebhooksCard({ addToast }: Props) {
           <div className="border-t border-border/30 pt-2.5 space-y-1.5">
             <button
               type="button"
-              className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground/60 hover:text-foreground"
+              className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
               onClick={() => setShowRetries(!showRetries)}
               aria-expanded={showRetries}
             >
               <span>{showRetries ? '▼' : '▶'}</span>
               <span>Retry queue ({retryQueue.length})</span>
               {deadLetters.length > 0 && (
-                <span className="text-destructive">· {deadLetters.length} dead</span>
+                <span className="text-destructive-text">· {deadLetters.length} dead</span>
               )}
             </button>
 
@@ -215,7 +215,7 @@ export function WebhooksCard({ addToast }: Props) {
               <div className="space-y-1.5 text-xs">
                 {retryQueue.length > 0 && (
                   <div className="space-y-0.5">
-                    <p className="text-muted-foreground/60 font-medium">Pending retries</p>
+                    <p className="text-muted-foreground font-medium">Pending retries</p>
                     {retryQueue.map((r) => (
                       <div
                         key={r.delivery_id}
@@ -224,7 +224,7 @@ export function WebhooksCard({ addToast }: Props) {
                         <span className="truncate font-mono">{r.webhook_id}</span>
                         <span>{eventLabel(r.event)}</span>
                         <span>attempt {r.attempt_count}/5</span>
-                        <span className="text-muted-foreground/60 tabular-nums">
+                        <span className="text-muted-foreground tabular-nums">
                           next: {new Date(r.next_retry_at * 1000).toLocaleTimeString()}
                         </span>
                       </div>
@@ -234,7 +234,7 @@ export function WebhooksCard({ addToast }: Props) {
 
                 {deadLetters.length > 0 && (
                   <div className="space-y-0.5">
-                    <p className="text-destructive font-medium">
+                    <p className="text-destructive-text font-medium">
                       Dead letters (permanently failed)
                     </p>
                     {deadLetters.map((dl) => (
@@ -244,11 +244,11 @@ export function WebhooksCard({ addToast }: Props) {
                       >
                         <span className="truncate font-mono">{dl.webhook_id}</span>
                         <span>{eventLabel(dl.event)}</span>
-                        <span className="text-destructive">
+                        <span className="text-destructive-text">
                           {dl.error || `HTTP ${dl.status_code}`}
                         </span>
                         <span>{dl.attempt_count} attempts</span>
-                        <span className="text-muted-foreground/60 tabular-nums">
+                        <span className="text-muted-foreground tabular-nums">
                           {formatTimestamp(dl.dead_lettered_at)}
                         </span>
                       </div>

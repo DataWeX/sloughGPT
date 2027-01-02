@@ -12,10 +12,10 @@ interface HashChainProps {
 }
 
 const CHANGE_COLOR: Record<string, string> = {
-  note_add: 'text-success',
-  note_edit: 'text-warning',
-  note_delete: 'text-destructive',
-  rehash: 'text-info',
+  note_add: 'text-success-text',
+  note_edit: 'text-warning-text',
+  note_delete: 'text-destructive-text',
+  rehash: 'text-info-text',
 }
 
 export function HashChain({ cardId, refreshKey = 0 }: HashChainProps) {

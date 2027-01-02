@@ -166,7 +166,7 @@ export const ConversationViewer = memo(function ConversationViewer({
                 variant="ghost"
                 size="icon-sm"
                 onClick={onDelete}
-                className="text-destructive hover:text-destructive"
+                className="text-destructive-text hover:text-destructive-text"
                 aria-label="Delete conversation"
               >
                 <IconTrash className="h-4 w-4" />
@@ -182,7 +182,7 @@ export const ConversationViewer = memo(function ConversationViewer({
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <div className="mb-3 rounded-full bg-muted/50 p-4">
-                <IconChat className="h-8 w-8 text-muted-foreground/50" />
+                <IconChat className="h-8 w-8 text-muted-foreground" />
               </div>
               <p className="text-sm text-muted-foreground">No messages in this conversation</p>
             </div>
@@ -216,7 +216,7 @@ export const ConversationViewer = memo(function ConversationViewer({
                         <span
                           className={cn(
                             'flex items-center gap-0.5 text-xs',
-                            message.feedback === 'positive' ? 'text-success' : 'text-destructive',
+                            message.feedback === 'positive' ? 'text-success-text' : 'text-destructive-text',
                           )}
                         >
                           {message.feedback === 'positive' ? (
@@ -226,7 +226,7 @@ export const ConversationViewer = memo(function ConversationViewer({
                           )}
                         </span>
                       )}
-                      <span className="text-xs text-muted-foreground/60">
+                      <span className="text-xs text-muted-foreground">
                         {formatDateTimeUS(message.timestamp)}
                       </span>
                     </div>
@@ -246,13 +246,13 @@ export const ConversationViewer = memo(function ConversationViewer({
                       aria-label="Copy message"
                     >
                       {copiedId === message.id ? (
-                        <IconCheck className="h-4 w-4 text-success" />
+                        <IconCheck className="h-4 w-4 text-success-text" />
                       ) : (
                         <IconCopy className="h-4 w-4" />
                       )}
                       {copiedId === message.id ? 'Copied' : 'Copy'}
                     </button>
-                    <span className="text-xs text-muted-foreground/40 tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {message.content.length} chars
                     </span>
                   </div>

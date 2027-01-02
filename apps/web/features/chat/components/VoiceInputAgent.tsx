@@ -176,7 +176,7 @@ export const VoiceInputAgent = memo(function VoiceInputAgent({
           <span
             className={cn(
               'text-3xl font-mono',
-              isRecording ? 'text-destructive' : 'text-muted-foreground',
+              isRecording ? 'text-destructive-text' : 'text-muted-foreground',
             )}
           >
             {formatSeconds(duration)}
@@ -285,7 +285,7 @@ export const VoiceInputAgent = memo(function VoiceInputAgent({
         >
           {showStats ? 'Hide Stats' : 'Stats'}
         </Button>
-        <div className="text-xs text-muted-foreground/40">
+        <div className="text-xs text-muted-foreground">
           {isRecording ? 'Click stop to end recording' : 'Click mic to start recording'}
         </div>
       </div>

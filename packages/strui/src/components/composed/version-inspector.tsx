@@ -30,10 +30,10 @@ export interface VersionInspectorProps {
 }
 
 const STATE_BADGE_CLASSES: Record<VersionState, string> = {
-  stable: 'bg-success/10 text-success',
-  beta: 'bg-warning/10 text-warning',
+  stable: 'bg-success/10 text-success-text',
+  beta: 'bg-warning/10 text-warning-text',
   experimental: 'bg-primary/10 text-primary',
-  deprecated: 'bg-destructive/10 text-destructive',
+  deprecated: 'bg-destructive/10 text-destructive-text',
 }
 
 const ALIGNMENT_DOT_CLASSES: Record<VersionAlignment, string> = {
@@ -181,7 +181,7 @@ export function VersionInspector({
               <>
                 {' '}
                 ·{' '}
-                <span className="text-warning font-medium">{summary.mismatched} mismatched</span>
+                <span className="text-warning-text font-medium">{summary.mismatched} mismatched</span>
               </>
             )}
           </>

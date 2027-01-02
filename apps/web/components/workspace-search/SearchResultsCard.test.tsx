@@ -129,7 +129,7 @@ describe('SearchResultsCard', () => {
       {
         type: 'docs',
         label: 'Docs',
-        color: 'bg-warning text-warning',
+        color: 'bg-warning/15 text-warning-text',
         link: '',
         items: [{ id: 'd1', type: 'docs', title: 'guide.md', detail: 'Run the dev stack first.' }],
       },

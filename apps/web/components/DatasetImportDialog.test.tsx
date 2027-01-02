@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import React from 'react'
 
-vi.mock('@sloughgpt/strui', () => ({
+vi.mock('@sloughgpt/strui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sloughgpt/strui')>()),
   cn: (...args: any[]) => args.filter(Boolean).join(' '),
   Dialog: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
     open ? <div>{children}</div> : null,

@@ -165,9 +165,9 @@ export default function RegistryContent() {
                         className={cn(
                           'text-xs px-1 rounded',
                           m.status === 'loaded'
-                            ? 'bg-success/10 text-success'
+                            ? 'bg-success/10 text-success-text'
                             : m.status === 'failed'
-                              ? 'bg-destructive/10 text-destructive'
+                              ? 'bg-destructive/10 text-destructive-text'
                               : 'bg-muted text-muted-foreground',
                         )}
                       >

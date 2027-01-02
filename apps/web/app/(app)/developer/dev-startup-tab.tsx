@@ -54,18 +54,18 @@ export function StartupTab() {
   }, [refetchStartupProgress, refetchStartupHistory])
 
   const STAGE_COLORS: Record<string, string> = {
-    init: 'text-muted-foreground/60',
-    critical: 'text-warning',
-    ready: 'text-info',
-    background: 'text-success',
+    init: 'text-muted-foreground',
+    critical: 'text-warning-text',
+    ready: 'text-info-text',
+    background: 'text-success-text',
   }
 
   const HOOK_STATUS_COLORS: Record<string, string> = {
-    pending: 'text-muted-foreground/60',
-    running: 'text-warning',
-    ok: 'text-success',
-    timeout: 'text-destructive',
-    error: 'text-destructive',
+    pending: 'text-muted-foreground',
+    running: 'text-warning-text',
+    ok: 'text-success-text',
+    timeout: 'text-destructive-text',
+    error: 'text-destructive-text',
   }
 
   const hooks = startupData?.hooks as
@@ -141,12 +141,12 @@ export function StartupTab() {
                 <span
                   className={cn(
                     'text-[11px] font-medium',
-                    alert.severity === 'error' ? 'text-destructive' : 'text-warning',
+                    alert.severity === 'error' ? 'text-destructive-text' : 'text-warning-text',
                   )}
                 >
                   {alert.type.replace(/_/g, ' ')}
                 </span>
-                <span className="text-xs text-muted-foreground/60 ml-2">{alert.message}</span>
+                <span className="text-xs text-muted-foreground ml-2">{alert.message}</span>
               </div>
             </div>
           ))}
@@ -159,10 +159,10 @@ export function StartupTab() {
       ) : suggestions && suggestions.length > 0 ? (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="h-9 px-4 bg-muted/30 border-b border-border/20 flex items-center">
-            <span className="text-[11px] font-medium text-muted-foreground/80">
+            <span className="text-[11px] font-medium text-muted-foreground">
               Optimization Suggestions
             </span>
-            <span className="text-[11px] text-muted-foreground/60 ml-2">
+            <span className="text-[11px] text-muted-foreground ml-2">
               {suggestions.length} suggestions
             </span>
           </div>
@@ -184,26 +184,26 @@ export function StartupTab() {
                       className={cn(
                         'text-[11px] font-medium',
                         suggestion.severity === 'error'
-                          ? 'text-destructive'
+                          ? 'text-destructive-text'
                           : suggestion.severity === 'warning'
-                            ? 'text-warning'
-                            : 'text-info',
+                            ? 'text-warning-text'
+                            : 'text-info-text',
                       )}
                     >
                       {suggestion.type.replace(/_/g, ' ')}
                     </span>
                     {suggestion.stage && (
-                      <span className="text-[11px] text-muted-foreground/60 bg-muted/30 px-1.5 py-0.5 rounded">
+                      <span className="text-[11px] text-muted-foreground bg-muted/30 px-1.5 py-0.5 rounded">
                         {suggestion.stage}
                       </span>
                     )}
                     {suggestion.hook && (
-                      <span className="text-[11px] text-muted-foreground/60 bg-muted/30 px-1.5 py-0.5 rounded">
+                      <span className="text-[11px] text-muted-foreground bg-muted/30 px-1.5 py-0.5 rounded">
                         {suggestion.hook}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-muted-foreground/80">{suggestion.message}</span>
+                  <span className="text-xs text-muted-foreground">{suggestion.message}</span>
                 </div>
               </div>
             ))}
@@ -217,7 +217,7 @@ export function StartupTab() {
       {/* Overview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-border/20 bg-card p-4">
-          <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Stage
           </div>
           <div
@@ -230,7 +230,7 @@ export function StartupTab() {
           </div>
         </div>
         <div className="rounded-xl border border-border/20 bg-card p-4">
-          <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Elapsed
           </div>
           <div className="text-[14px] font-medium font-mono text-muted-foreground">
@@ -238,7 +238,7 @@ export function StartupTab() {
           </div>
         </div>
         <div className="rounded-xl border border-border/20 bg-card p-4">
-          <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Model
           </div>
           <div className="text-[14px] font-medium font-mono text-muted-foreground">
@@ -246,13 +246,13 @@ export function StartupTab() {
           </div>
         </div>
         <div className="rounded-xl border border-border/20 bg-card p-4">
-          <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Status
           </div>
           <div
             className={cn(
               'text-[14px] font-medium',
-              startupStage === 'background' ? 'text-success' : 'text-warning',
+              startupStage === 'background' ? 'text-success-text' : 'text-warning-text',
             )}
           >
             {startupStage === 'background' ? 'Ready' : 'Starting'}
@@ -263,8 +263,8 @@ export function StartupTab() {
       {/* Progress bar */}
       <div className="rounded-xl border border-border/20 bg-card p-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] text-muted-foreground/80">Startup Progress</span>
-          <span className="text-[11px] text-muted-foreground/60 font-mono">
+          <span className="text-[11px] text-muted-foreground">Startup Progress</span>
+          <span className="text-[11px] text-muted-foreground font-mono">
             {startupModelProgressMessage}
           </span>
         </div>
@@ -283,7 +283,7 @@ export function StartupTab() {
               className={cn(
                 'text-[11px] font-mono',
                 i <= ['init', 'critical', 'ready', 'background'].indexOf(startupStage)
-                  ? 'text-success'
+                  ? 'text-success-text'
                   : 'text-foreground',
               )}
             >
@@ -297,17 +297,17 @@ export function StartupTab() {
       {stats && stats.count > 0 && (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="h-9 px-4 bg-muted/30 border-b border-border/20 flex items-center">
-            <span className="text-[11px] font-medium text-muted-foreground/80">
+            <span className="text-[11px] font-medium text-muted-foreground">
               Performance History
             </span>
-            <span className="text-[11px] text-muted-foreground/60 ml-2">
+            <span className="text-[11px] text-muted-foreground ml-2">
               {stats.count} startups recorded
             </span>
           </div>
           <div className="p-4">
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="text-center">
-                <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
                   Avg
                 </div>
                 <div className="text-[14px] font-mono text-muted-foreground">
@@ -315,7 +315,7 @@ export function StartupTab() {
                 </div>
               </div>
               <div className="text-center">
-                <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
                   P50
                 </div>
                 <div className="text-[14px] font-mono text-muted-foreground">
@@ -323,7 +323,7 @@ export function StartupTab() {
                 </div>
               </div>
               <div className="text-center">
-                <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
                   P95
                 </div>
                 <div className="text-[14px] font-mono text-muted-foreground">
@@ -331,39 +331,39 @@ export function StartupTab() {
                 </div>
               </div>
               <div className="text-center">
-                <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
                   Min
                 </div>
-                <div className="text-[14px] font-mono text-success">{stats.min_duration}s</div>
+                <div className="text-[14px] font-mono text-success-text">{stats.min_duration}s</div>
               </div>
               <div className="text-center">
-                <div className="text-xs text-muted-foreground/60 uppercase tracking-wider mb-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
                   Max
                 </div>
-                <div className="text-[14px] font-mono text-destructive">{stats.max_duration}s</div>
+                <div className="text-[14px] font-mono text-destructive-text">{stats.max_duration}s</div>
               </div>
             </div>
             {startupElapsed > 0 && stats.avg_duration > 0 && (
               <div className="mt-3 pt-3 border-t border-white/[0.04] flex items-center justify-center gap-2">
-                <span className="text-xs text-muted-foreground/60">Current:</span>
+                <span className="text-xs text-muted-foreground">Current:</span>
                 <span
                   className={cn(
                     'text-[11px] font-mono font-medium',
-                    startupElapsed < stats.avg_duration ? 'text-success' : 'text-warning',
+                    startupElapsed < stats.avg_duration ? 'text-success-text' : 'text-warning-text',
                   )}
                 >
                   {startupElapsed.toFixed(1)}s
                 </span>
-                <span className="text-xs text-muted-foreground/60">
+                <span className="text-xs text-muted-foreground">
                   vs avg {stats.avg_duration}s
                 </span>
                 {startupElapsed < stats.avg_duration && (
-                  <span className="text-[11px] text-success">
+                  <span className="text-[11px] text-success-text">
                     ({((1 - startupElapsed / stats.avg_duration) * 100).toFixed(0)}% faster)
                   </span>
                 )}
                 {startupElapsed > stats.avg_duration && (
-                  <span className="text-[11px] text-warning">
+                  <span className="text-[11px] text-warning-text">
                     (+{((startupElapsed / stats.avg_duration - 1) * 100).toFixed(0)}% slower)
                   </span>
                 )}
@@ -377,7 +377,7 @@ export function StartupTab() {
       {stages && (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="h-9 px-4 bg-muted/30 border-b border-border/20 flex items-center">
-            <span className="text-[11px] font-medium text-muted-foreground/80">Stages</span>
+            <span className="text-[11px] font-medium text-muted-foreground">Stages</span>
           </div>
           <div className="divide-y divide-white/[0.04]">
             {Object.entries(stages).map(([stage, data]) => (
@@ -392,11 +392,11 @@ export function StartupTab() {
                   <span className="text-[12px] font-medium text-muted-foreground capitalize">
                     {stage}
                   </span>
-                  <span className="text-xs text-muted-foreground/60 font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">
                     {data.hooks.length} hooks
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-muted-foreground/60">
+                <span className="text-[11px] font-mono text-muted-foreground">
                   {data.time !== null ? `${data.time}s` : '—'}
                 </span>
               </div>
@@ -411,7 +411,7 @@ export function StartupTab() {
       ) : stageStats && Object.keys(stageStats).length > 0 ? (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="h-9 px-4 bg-muted/30 border-b border-border/20 flex items-center">
-            <span className="text-[11px] font-medium text-muted-foreground/80">
+            <span className="text-[11px] font-medium text-muted-foreground">
               Stage Performance
             </span>
           </div>
@@ -427,20 +427,20 @@ export function StartupTab() {
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-muted-foreground/60">Avg</span>
+                      <span className="text-muted-foreground">Avg</span>
                       <span className="ml-1 font-mono text-muted-foreground">{data.avg}s</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground/60">P50</span>
+                      <span className="text-muted-foreground">P50</span>
                       <span className="ml-1 font-mono text-muted-foreground">{data.p50}s</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground/60">Min</span>
-                      <span className="ml-1 font-mono text-success">{data.min}s</span>
+                      <span className="text-muted-foreground">Min</span>
+                      <span className="ml-1 font-mono text-success-text">{data.min}s</span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground/60">Max</span>
-                      <span className="ml-1 font-mono text-destructive">{data.max}s</span>
+                      <span className="text-muted-foreground">Max</span>
+                      <span className="ml-1 font-mono text-destructive-text">{data.max}s</span>
                     </div>
                   </div>
                 </div>
@@ -459,7 +459,7 @@ export function StartupTab() {
       ) : hooks && Object.keys(hooks).length > 0 ? (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="h-9 px-4 bg-muted/30 border-b border-border/20 flex items-center">
-            <span className="text-[11px] font-medium text-muted-foreground/80">Hooks</span>
+            <span className="text-[11px] font-medium text-muted-foreground">Hooks</span>
           </div>
           <div className="divide-y divide-white/[0.04]">
             {Object.values(hooks).map((hook) => (
@@ -478,17 +478,17 @@ export function StartupTab() {
                     pulse={hook.status === 'running'}
                   />
                   <span className="text-[11px] font-mono text-muted-foreground">{hook.name}</span>
-                  <span className="text-[11px] text-muted-foreground/60 uppercase">
+                  <span className="text-[11px] text-muted-foreground uppercase">
                     {hook.stage}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
                   {hook.error && (
-                    <span className="text-[11px] text-destructive max-w-32 truncate">
+                    <span className="text-[11px] text-destructive-text max-w-32 truncate">
                       {hook.error}
                     </span>
                   )}
-                  <span className="text-xs font-mono text-muted-foreground/60">
+                  <span className="text-xs font-mono text-muted-foreground">
                     {hook.duration_seconds > 0 ? `${hook.duration_seconds}s` : '—'}
                   </span>
                   <span

@@ -347,7 +347,7 @@ export function VoiceComparisonCard() {
                 }}
               />
             </div>
-            <p className="text-xs text-muted-foreground/60 leading-relaxed">{result.details}</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">{result.details}</p>
           </div>
         )}
       </CardContent>

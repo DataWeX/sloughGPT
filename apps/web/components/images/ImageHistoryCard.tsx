@@ -75,7 +75,7 @@ export function ImageHistoryCard({ onReUse }: ImageHistoryCardProps) {
             <Button
               size="sm"
               variant="ghost"
-              className="text-destructive text-xs"
+              className="text-destructive-text text-xs"
               onClick={handleClear}
             >
               Clear
@@ -141,7 +141,7 @@ export function ImageHistoryCard({ onReUse }: ImageHistoryCardProps) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-5 text-[11px] text-destructive"
+                    className="h-5 text-[11px] text-destructive-text"
                     onClick={() => handleDelete(h.id)}
                   >
                     Del

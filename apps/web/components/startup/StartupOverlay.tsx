@@ -104,7 +104,7 @@ function StatusIcon({ status }: { status: ComponentStatus }) {
       />
     )
   if (status === 'error' || status === 'timeout')
-    return <X aria-hidden className="h-3 w-3 shrink-0 text-destructive" />
+    return <X aria-hidden className="h-3 w-3 shrink-0 text-destructive-text" />
   return <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-term-chip" />
 }
 
@@ -166,7 +166,7 @@ const FeatureRow = memo(function FeatureRow({
           state === 'ok'
             ? 'text-term-text-muted'
             : state === 'error'
-              ? 'text-destructive'
+              ? 'text-destructive-text'
               : state === 'loading'
                 ? 'text-term-text'
                 : 'text-term-text-dim'
@@ -177,7 +177,7 @@ const FeatureRow = memo(function FeatureRow({
       {state === 'loading' && <span className="ml-auto text-term-text-dim">loading…</span>}
       {state === 'queued' && <span className="ml-auto text-term-text-dim">queued</span>}
       {state === 'skipped' && <span className="ml-auto text-term-text-dim">skipped</span>}
-      {state === 'error' && <span className="ml-auto text-destructive">failed</span>}
+      {state === 'error' && <span className="ml-auto text-destructive-text">failed</span>}
     </li>
   )
 })
@@ -457,7 +457,7 @@ export function StartupOverlay() {
             lines under the status instead of stretching edge-to-edge with the
             action pinned to the far side of the screen. */}
           <div role="alert" className="flex flex-col items-center gap-4">
-            <p className="max-w-[20rem] text-[11px] leading-relaxed text-term-minimize/70 text-center">
+            <p className="max-w-[20rem] text-[11px] leading-relaxed text-term-minimize text-center">
               No response from the server yet — check that the backend is running
             </p>
             <button

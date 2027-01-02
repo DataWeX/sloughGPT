@@ -56,7 +56,7 @@ export const TagInput = memo(function TagInput({
             <button
               type="button"
               onClick={() => onRemove(tag)}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset hover:text-primary/70"
+              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset hover:text-primary"
               aria-label={`Remove ${tag}`}
             >
               <IconX className="h-2.5 w-2.5" />
@@ -72,7 +72,7 @@ export const TagInput = memo(function TagInput({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={tags.length === 0 ? placeholder : ''}
-            className="w-16 text-xs bg-transparent border-0 p-0 focus:outline-none focus:ring-0 placeholder:text-muted-foreground/50"
+            className="w-16 text-xs bg-transparent border-0 p-0 focus:outline-none focus:ring-0 placeholder:text-muted-foreground"
           />
           {input.trim() && (
             <Button

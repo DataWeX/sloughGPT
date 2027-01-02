@@ -106,9 +106,9 @@ export default function ConsciousnessTrainingPage() {
     trainStatus && !trainStatus.is_training && trainStatus.pairs_collected >= trainStatus.min_pairs
 
   const getScoreColor = (score: number) => {
-    if (score > 70) return 'text-success'
-    if (score > 40) return 'text-warning'
-    return 'text-destructive'
+    if (score > 70) return 'text-success-text'
+    if (score > 40) return 'text-warning-text'
+    return 'text-destructive-text'
   }
 
   const getScoreBg = (score: number) => {

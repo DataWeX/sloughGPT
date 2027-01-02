@@ -72,8 +72,8 @@ function formatDuration(ms: number): string {
 const STATUS_STYLE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
   running: 'bg-primary/15 text-primary',
-  completed: 'bg-success/15 text-success',
-  failed: 'bg-destructive/15 text-destructive',
+  completed: 'bg-success/15 text-success-text',
+  failed: 'bg-destructive/15 text-destructive-text',
 }
 
 export function ExportProgressCard() {
@@ -159,7 +159,7 @@ export function ExportProgressCard() {
             )}
 
             {job.status === 'failed' && job.error && (
-              <p className="mt-1 text-[11px] text-destructive">{job.error}</p>
+              <p className="mt-1 text-[11px] text-destructive-text">{job.error}</p>
             )}
           </div>
         ))}

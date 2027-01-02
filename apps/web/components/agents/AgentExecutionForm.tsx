@@ -49,7 +49,7 @@ export function AgentExecutionForm({
           aria-describedby={errors.prompt ? 'exec-prompt-error' : undefined}
         />
         {errors.prompt && (
-          <p id="exec-prompt-error" className="text-xs text-destructive mt-1" role="alert">
+          <p id="exec-prompt-error" className="text-xs text-destructive-text mt-1" role="alert">
             {errors.prompt}
           </p>
         )}

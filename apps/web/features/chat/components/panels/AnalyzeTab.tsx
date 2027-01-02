@@ -97,9 +97,9 @@ export const AnalyzeTab = memo(function AnalyzeTab({ vs, onSendText }: AnalyzeTa
                 className={cn(
                   'text-sm font-semibold',
                   vs.analyzeResult.mean_accuracy >= 80
-                    ? 'text-success'
+                    ? 'text-success-text'
                     : vs.analyzeResult.mean_accuracy >= 50
-                      ? 'text-warning'
+                      ? 'text-warning-text'
                       : 'text-muted-foreground',
                 )}
               >
@@ -125,7 +125,7 @@ export const AnalyzeTab = memo(function AnalyzeTab({ vs, onSendText }: AnalyzeTa
           {(vs.analyzeResult.confidence < 0.3 ||
             vs.analyzeResult.caption === '[caption failed]') && (
             <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 text-sm space-y-2">
-              <div className="flex items-center gap-2 text-warning font-medium">
+              <div className="flex items-center gap-2 text-warning-text font-medium">
                 <IconAlert className="h-4 w-4 shrink-0" />
                 Low confidence — consider retrying
               </div>

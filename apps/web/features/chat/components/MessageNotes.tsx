@@ -65,7 +65,7 @@ export const MessageNotes = memo(function MessageNotes({
           onKeyDown={handleKeyDown}
           placeholder="Add a note..."
           aria-label="Add a note"
-          className="w-full text-xs bg-transparent border-0 p-0 resize-none focus:outline-none focus:ring-0 placeholder:text-muted-foreground/50 min-h-[60px]"
+          className="w-full text-xs bg-transparent border-0 p-0 resize-none focus:outline-none focus:ring-0 placeholder:text-muted-foreground min-h-[60px]"
           autoFocus
         />
         <div className="flex items-center gap-1 mt-1">
@@ -119,7 +119,7 @@ export const MessageNotes = memo(function MessageNotes({
     <Button
       variant="ghost"
       size="sm"
-      className={cn('text-xs h-5 text-muted-foreground/50 hover:text-muted-foreground', className)}
+      className={cn('text-xs h-5 text-muted-foreground hover:text-muted-foreground', className)}
       onClick={handleStartEdit}
     >
       <IconEdit className="h-3 w-3 mr-1" />

@@ -52,7 +52,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
                   Memory Training
                 </p>
                 {adapterStatus.adapter_exists ? (
-                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-success/15 text-success font-medium">
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-success/15 text-success-text font-medium">
                     Ready
                   </span>
                 ) : (
@@ -102,7 +102,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
                 <p className="sl-label">
                   Deep Memory
                 </p>
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-success/15 text-success font-medium">
+                <span className="text-xs px-1.5 py-0.5 rounded-full bg-success/15 text-success-text font-medium">
                   {ragStats.total_chunks} pieces
                 </span>
               </div>
@@ -134,7 +134,7 @@ export function KnowledgeAdvancedSection({ wb }: { wb: KnowledgeWorkbench }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs px-2.5 text-destructive hover:text-destructive"
+                  className="h-7 text-xs px-2.5 text-destructive-text hover:text-destructive-text"
                   onClick={handleRAGClear}
                   disabled={ragClearing}
                 >

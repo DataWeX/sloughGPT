@@ -372,7 +372,7 @@ export default function DatasetDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-11 text-xs text-destructive hover:text-destructive"
+                    className="h-11 text-xs text-destructive-text hover:text-destructive-text"
                     onClick={() => setShowDelete(true)}
                   >
                     <IconTrash className="h-4 w-4 mr-1" /> Delete
@@ -402,7 +402,7 @@ export default function DatasetDetailPage() {
                     onClick={commitRename}
                     aria-label="Confirm rename"
                   >
-                    <IconCheck className="h-4 w-4 text-success" />
+                    <IconCheck className="h-4 w-4 text-success-text" />
                   </Button>
                   <Button
                     variant="ghost"

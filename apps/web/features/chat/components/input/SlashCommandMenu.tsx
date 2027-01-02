@@ -147,16 +147,16 @@ export const SlashCommandMenu = memo(function SlashCommandMenu({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
           )}
         >
-          <code className="text-sm font-medium shrink-0 min-w-[5rem] text-primary/80">
+          <code className="text-sm font-medium shrink-0 min-w-[5rem] text-primary">
             {cmd.command}
           </code>
           <div className="flex-1 min-w-0">
             <p className="text-xs truncate">{cmd.description}</p>
             {cmd.usage !== cmd.command && (
-              <p className="text-xs text-muted-foreground/60 truncate mt-0.5">{cmd.usage}</p>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">{cmd.usage}</p>
             )}
           </div>
-          <span className="text-xs text-muted-foreground/40 shrink-0 tabular-nums">
+          <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
             {Math.round(score)}%
           </span>
         </button>

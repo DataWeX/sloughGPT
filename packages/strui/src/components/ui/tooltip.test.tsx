@@ -346,9 +346,9 @@ describe('Tooltip', () => {
     stubLayout()
     const tones = [
       ['primary', 'text-primary'],
-      ['success', 'text-success'],
-      ['warning', 'text-warning'],
-      ['destructive', 'text-destructive'],
+      ['success', 'text-success-text'],
+      ['warning', 'text-warning-text'],
+      ['destructive', 'text-destructive-text'],
     ] as const
     for (const [variant, cls] of tones) {
       cleanup()
@@ -420,7 +420,7 @@ describe('SimpleTooltip', () => {
       vi.advanceTimersByTime(400)
     })
     const content = document.body.querySelector('[role="tooltip"]')!
-    expect(content.classList.contains('text-warning')).toBe(true)
+    expect(content.classList.contains('text-warning-text')).toBe(true)
     expect(content.classList.contains('px-3')).toBe(true)
   })
 })

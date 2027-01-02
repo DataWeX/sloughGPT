@@ -83,7 +83,7 @@ export const NoteDialog = memo(function NoteDialog({
               onKeyDown={handleKeyDown}
               aria-label="Message note"
             />
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               Press Ctrl+Enter to save, Escape to cancel
             </p>
             <div className="flex items-center justify-between gap-2">
@@ -93,7 +93,7 @@ export const NoteDialog = memo(function NoteDialog({
                     variant="ghost"
                     size="sm"
                     onClick={handleDelete}
-                    className="text-destructive hover:text-destructive"
+                    className="text-destructive-text hover:text-destructive-text"
                   >
                     Delete note
                   </Button>

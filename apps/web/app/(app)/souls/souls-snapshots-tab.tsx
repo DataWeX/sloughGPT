@@ -83,7 +83,7 @@ export function SnapshotsTab({ wb }: { wb: SoulsWorkbench }) {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-destructive"
+                      className="text-destructive-text"
                       onClick={() => {
                         setDeleteTarget(snap.name)
                         setDeleteType('snapshot')

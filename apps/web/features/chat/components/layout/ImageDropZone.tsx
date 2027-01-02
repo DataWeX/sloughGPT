@@ -106,7 +106,7 @@ export const ImageDropZone = memo(function ImageDropZone({ onImageDropped, onTex
             'bg-background/90 border-2 border-dashed border-primary/50 shadow-lg',
             'animate-in fade-in zoom-in-95 duration-200',
           )}>
-            <IconUpload className="h-8 w-8 text-primary/70" />
+            <IconUpload className="h-8 w-8 text-primary" />
             <span className="text-sm font-semibold">Drop files to attach</span>
             <span className="text-xs text-muted-foreground">
               Images, PDFs, text, and code files supported

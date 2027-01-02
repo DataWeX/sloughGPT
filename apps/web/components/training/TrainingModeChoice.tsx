@@ -241,7 +241,7 @@ export function TrainingModeChoice({
               <p className="text-xs text-muted-foreground">{chats.message}</p>
             )}
             {chats.phase === 'error' && chats.message && (
-              <p className="text-xs text-destructive">{chats.message}</p>
+              <p className="text-xs text-destructive-text">{chats.message}</p>
             )}
           </div>
         )}

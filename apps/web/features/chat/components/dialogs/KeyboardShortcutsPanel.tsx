@@ -79,7 +79,7 @@ export const KeyboardShortcutsPanel = memo(function KeyboardShortcutsPanel({
                 key={i}
                 className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0"
               >
-                <span className="text-sm text-foreground/80">{shortcut.description}</span>
+                <span className="text-sm text-foreground">{shortcut.description}</span>
                 <div className="flex items-center gap-1">
                   {shortcut.keys.map((key, j) => (
                     <span key={j}>
@@ -92,7 +92,7 @@ export const KeyboardShortcutsPanel = memo(function KeyboardShortcutsPanel({
                         {formatKeys([key])}
                       </kbd>
                       {j < shortcut.keys.length - 1 && (
-                        <span className="text-muted-foreground/40 mx-0.5">+</span>
+                        <span className="text-muted-foreground mx-0.5">+</span>
                       )}
                     </span>
                   ))}

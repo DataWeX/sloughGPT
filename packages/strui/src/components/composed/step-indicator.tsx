@@ -26,7 +26,7 @@ export function StepIndicator({ steps, current, className }: StepIndicatorProps)
               <span
                 className={cn(
                   'inline-flex items-center gap-2 rounded-none border px-2 py-1 font-medium',
-                  done && 'border-success/40 bg-success/10 text-success',
+                  done && 'border-success/40 bg-success/10 text-success-text',
                   active && 'border-primary bg-primary/15 text-foreground',
                   !done && !active && 'border-border bg-muted/30 text-muted-foreground',
                 )}

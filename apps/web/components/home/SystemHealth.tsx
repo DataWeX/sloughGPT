@@ -41,9 +41,9 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
 
   function resourceColor(percent: number | null): string {
     if (percent === null) return 'text-muted-foreground'
-    if (percent >= 90) return 'text-destructive'
-    if (percent >= 70) return 'text-warning'
-    return 'text-success'
+    if (percent >= 90) return 'text-destructive-text'
+    if (percent >= 70) return 'text-warning-text'
+    return 'text-success-text'
   }
 
   return (
@@ -55,14 +55,14 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
             <Link
               href="/monitoring"
               prefetch={false}
-              className="text-xs text-primary hover:text-primary/80 ml-auto"
+              className="text-xs text-primary hover:text-primary ml-auto"
             >
               Details →
             </Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-lg bg-muted/30 px-3 py-2">
-              <p className="text-xs text-muted-foreground/60 uppercase tracking-wider">CPU</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">CPU</p>
               <p
                 className={cn(
                   'text-sm font-semibold tabular-nums',
@@ -73,7 +73,7 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
               </p>
             </div>
             <div className="rounded-lg bg-muted/30 px-3 py-2">
-              <p className="text-xs text-muted-foreground/60 uppercase tracking-wider">Memory</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Memory</p>
               <p
                 className={cn(
                   'text-sm font-semibold tabular-nums',
@@ -86,14 +86,14 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
               </p>
             </div>
             <div className="rounded-lg bg-muted/30 px-3 py-2">
-              <p className="text-xs text-muted-foreground/60 uppercase tracking-wider">Requests</p>
-              <p className="text-sm font-semibold tabular-nums text-foreground/80">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Requests</p>
+              <p className="text-sm font-semibold tabular-nums text-foreground">
                 {(liveHealth.request_count ?? 0).toLocaleString()}
               </p>
             </div>
             <div className="rounded-lg bg-muted/30 px-3 py-2">
-              <p className="text-xs text-muted-foreground/60 uppercase tracking-wider">Uptime</p>
-              <p className="text-sm font-semibold tabular-nums text-foreground/80">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">Uptime</p>
+              <p className="text-sm font-semibold tabular-nums text-foreground">
                 {liveHealth.uptime_seconds > 0 ? formatUptime(liveHealth.uptime_seconds) : '—'}
               </p>
             </div>
@@ -104,10 +104,10 @@ export function SystemHealth({ apiStatus, loading, liveHealth }: SystemHealthPro
         <div>
           <div className="sl-label mb-2">How it works</div>
           <div className="space-y-2">
-            <p className="text-[11px] text-muted-foreground/70">
+            <p className="text-[11px] text-muted-foreground">
               Mix and match AI models with personalities. Each one has its own voice and style.
             </p>
-            <p className="text-[11px] text-muted-foreground/70">
+            <p className="text-[11px] text-muted-foreground">
               Import text, files, or conversations. The AI learns from your data and gets better
               over time.
             </p>

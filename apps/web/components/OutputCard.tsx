@@ -57,7 +57,7 @@ const LogLine = React.memo(function LogLine({ line }: { line: OutputLine }) {
 
   return (
     <div className="flex font-mono text-[11px] leading-5 py-[1px]">
-      <span className="shrink-0 w-[58px] sm:w-[70px] text-muted-foreground/50 tabular-nums">
+      <span className="shrink-0 w-[58px] sm:w-[70px] text-muted-foreground tabular-nums">
         {ts}
       </span>
       <span className="shrink-0 w-[32px] text-center font-semibold" style={{ color: lvlColor }}>
@@ -71,7 +71,7 @@ const LogLine = React.memo(function LogLine({ line }: { line: OutputLine }) {
         <span className="shrink-0 w-[56px]" />
       )}
       {line.source ? (
-        <span className="shrink-0 text-muted-foreground/30 truncate max-w-[96px] sm:max-w-[160px] pr-2">
+        <span className="shrink-0 text-muted-foreground truncate max-w-[96px] sm:max-w-[160px] pr-2">
           {line.source}
         </span>
       ) : (
@@ -81,9 +81,9 @@ const LogLine = React.memo(function LogLine({ line }: { line: OutputLine }) {
         className={cn(
           'flex-1 min-w-0 break-all',
           line.level === 'error' || line.level === 'critical'
-            ? 'text-destructive'
+            ? 'text-destructive-text'
             : line.level === 'warning'
-              ? 'text-warning'
+              ? 'text-warning-text'
               : '',
         )}
       >

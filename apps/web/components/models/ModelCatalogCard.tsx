@@ -160,7 +160,7 @@ export default memo(function ModelCatalogCard({
                   onChange={(e) => setModelSearch(e.target.value)}
                   placeholder="Search models..."
                   aria-label="Search models"
-                  className="h-8 w-full max-w-xs rounded-md border border-border/60 bg-background px-2 text-xs placeholder:text-muted-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  className="h-8 w-full max-w-xs rounded-md border border-border/60 bg-background px-2 text-xs placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 />
               </div>
             )}
@@ -196,8 +196,8 @@ export default memo(function ModelCatalogCard({
                             className={cn(
                               'h-4 w-4 flex items-center justify-center rounded shrink-0 transition-all',
                               isFav
-                                ? 'opacity-100 text-warning'
-                                : 'opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground/40',
+                                ? 'opacity-100 text-warning-text'
+                                : 'opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground',
                             )}
                             aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
                           >
@@ -220,7 +220,7 @@ export default memo(function ModelCatalogCard({
                           )}
                         </div>
                         {model.description && (
-                          <div className="text-xs text-muted-foreground/70 truncate mt-0.5">
+                          <div className="text-xs text-muted-foreground truncate mt-0.5">
                             {model.description}
                           </div>
                         )}
@@ -246,20 +246,20 @@ export default memo(function ModelCatalogCard({
                             </span>
                           )}
                           {!isLoaded && model.cached && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-success/10 text-success font-medium">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-success/10 text-success-text font-medium">
                               Cached
                             </span>
                           )}
                           {model.archive_format === 'lz4' && (
                             <span
-                              className="text-xs px-1.5 py-0.5 rounded bg-info/10 text-info font-medium"
+                              className="text-xs px-1.5 py-0.5 rounded bg-info/10 text-info-text font-medium"
                               title="Safetensors archived as LZ4"
                             >
                               LZ4
                             </span>
                           )}
                           {loadTimes[model.id] && (
-                            <span className="text-xs text-muted-foreground/60">
+                            <span className="text-xs text-muted-foreground">
                               {(loadTimes[model.id] / 1000).toFixed(1)}s
                             </span>
                           )}
@@ -281,7 +281,7 @@ export default memo(function ModelCatalogCard({
                           </p>
                         )}
                         {isWarming && (
-                          <p className="text-xs text-warning mt-1">Warming up model...</p>
+                          <p className="text-xs text-warning-text mt-1">Warming up model...</p>
                         )}
                       </div>
                       <div className="flex gap-1 shrink-0 ml-2">

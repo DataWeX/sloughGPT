@@ -37,7 +37,7 @@ export const ConversationSummary = memo(function ConversationSummary({
   return (
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-normal text-foreground/80">Conversation Summary</span>
+        <span className="text-xs font-normal text-foreground">Conversation Summary</span>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
@@ -68,7 +68,7 @@ export const ConversationSummary = memo(function ConversationSummary({
       )}
 
       {summary && (
-        <div className="text-xs text-foreground/70 bg-muted/30 rounded p-2 whitespace-pre-wrap">
+        <div className="text-xs text-foreground bg-muted/30 rounded p-2 whitespace-pre-wrap">
           {summary}
         </div>
       )}

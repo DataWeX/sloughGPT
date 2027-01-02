@@ -61,7 +61,7 @@ export function WeightsTab({ wb }: { wb: SoulsWorkbench }) {
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">Trait Weights</CardTitle>
             {weightsDirty && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-warning/10 text-warning font-medium">
+              <span className="text-xs px-1.5 py-0.5 rounded bg-warning/10 text-warning-text font-medium">
                 unsaved
               </span>
             )}

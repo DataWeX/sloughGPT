@@ -59,10 +59,10 @@ const ENDPOINTS = [
 ]
 
 const METHOD_COLORS: Record<string, string> = {
-  GET: 'bg-success/15 text-success border-success/30',
-  POST: 'bg-info/15 text-info border-info/30',
-  PATCH: 'bg-warning/15 text-warning border-warning/30',
-  DELETE: 'bg-destructive/15 text-destructive border-destructive/30',
+  GET: 'bg-success/15 text-success-text border-success/30',
+  POST: 'bg-info/15 text-info-text border-info/30',
+  PATCH: 'bg-warning/15 text-warning-text border-warning/30',
+  DELETE: 'bg-destructive/15 text-destructive-text border-destructive/30',
 }
 
 const SAMPLE_INPUTS = [
@@ -333,9 +333,9 @@ export default function ConsciousnessTestingPage() {
                   <span
                     className={`font-mono font-medium ${
                       apiResponse.status >= 200 && apiResponse.status < 300
-                        ? 'text-success'
+                        ? 'text-success-text'
                         : apiResponse.status >= 400
-                          ? 'text-destructive'
+                          ? 'text-destructive-text'
                           : 'text-muted-foreground'
                     }`}
                   >

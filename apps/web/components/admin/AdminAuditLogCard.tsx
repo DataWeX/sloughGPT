@@ -106,7 +106,7 @@ export function AdminAuditLogCard({
                   )}
                 </div>
                 {log.detail && (
-                  <p className="text-[11px] text-muted-foreground/70 mt-0.5 truncate">
+                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                     {log.detail}
                   </p>
                 )}

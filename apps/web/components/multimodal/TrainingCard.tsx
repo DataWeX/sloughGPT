@@ -41,7 +41,7 @@ export default function TrainingCard({ report, trainStatus }: TrainingCardProps)
             </div>
             <ProgressBar value={trainStatus.progress_pct} max={100} variant="default" />
             {trainStatus.current_caption && (
-              <p className="text-xs text-muted-foreground/60 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 Current: {trainStatus.current_caption}
               </p>
             )}
@@ -89,7 +89,7 @@ export default function TrainingCard({ report, trainStatus }: TrainingCardProps)
                 .map((c, i) => (
                   <p
                     key={i}
-                    className="text-xs text-muted-foreground/70 leading-relaxed border-l-2 border-primary/20 pl-2"
+                    className="text-xs text-muted-foreground leading-relaxed border-l-2 border-primary/20 pl-2"
                   >
                     {c}
                   </p>

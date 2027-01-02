@@ -275,10 +275,10 @@ export const ChatScreen = memo(function ChatScreen({
                 {(ragVerification.confidence * 100).toFixed(0)}% confidence)
               </span>
               {ragVerification.grounded_claims > 0 && (
-                <span className="text-success">{ragVerification.grounded_claims} grounded</span>
+                <span className="text-success-text">{ragVerification.grounded_claims} grounded</span>
               )}
               {ragVerification.hallucinated_claims > 0 && (
-                <span className="text-destructive">
+                <span className="text-destructive-text">
                   {ragVerification.hallucinated_claims} hallucinated
                 </span>
               )}
@@ -358,7 +358,7 @@ export const ChatScreen = memo(function ChatScreen({
               aria-label={formatDateLabel(new Date(message.timestamp))}
             >
               <div className="flex-1 border-t border-border/40" />
-              <span className="mx-3 text-xs font-medium text-muted-foreground/60 uppercase tracking-widest">
+              <span className="mx-3 text-xs font-medium text-muted-foreground uppercase tracking-widest">
                 {formatDateLabel(new Date(message.timestamp))}
               </span>
               <div className="flex-1 border-t border-border/40" />

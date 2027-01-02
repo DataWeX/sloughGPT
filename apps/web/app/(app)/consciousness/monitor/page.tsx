@@ -460,7 +460,7 @@ export default function ConsciousnessMonitorPage() {
                     {t('consciousness_monitor.growth')}
                   </span>
                   <span
-                    className={`text-xs font-mono font-bold ${growthDelta >= 0 ? 'text-success' : 'text-destructive'}`}
+                    className={`text-xs font-mono font-bold ${growthDelta >= 0 ? 'text-success-text' : 'text-destructive-text'}`}
                   >
                     {growthDelta >= 0 ? '+' : ''}
                     {(growthDelta * 100).toFixed(1)}%
@@ -530,7 +530,7 @@ export default function ConsciousnessMonitorPage() {
                   {t('consciousness_monitor.error_rate')}
                 </span>
                 <span
-                  className={`text-xs font-mono ${errorRate > 20 ? 'text-destructive' : 'text-muted-foreground'}`}
+                  className={`text-xs font-mono ${errorRate > 20 ? 'text-destructive-text' : 'text-muted-foreground'}`}
                 >
                   {errorRate.toFixed(0)}%
                 </span>

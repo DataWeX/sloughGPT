@@ -278,7 +278,7 @@ export default function BenchmarkPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 text-xs text-muted-foreground/60">
+                <div className="text-center py-6 text-xs text-muted-foreground">
                   No metrics available. Is a model loaded?
                   <div className="mt-2">
                     <Button
@@ -314,7 +314,7 @@ export default function BenchmarkPage() {
                   {
                     label: 'Coherence',
                     value: `${(quality.coherence_score * 100).toFixed(1)}%`,
-                    color: 'text-success',
+                    color: 'text-success-text',
                   },
                   {
                     label: 'Quality',
@@ -325,7 +325,7 @@ export default function BenchmarkPage() {
                     label: 'Repetition',
                     value: `${(quality.repetition_rate * 100).toFixed(1)}%`,
                     color:
-                      quality.repetition_rate > 0.3 ? 'text-destructive' : 'text-muted-foreground',
+                      quality.repetition_rate > 0.3 ? 'text-destructive-text' : 'text-muted-foreground',
                   },
                 ].map((s) => (
                   <div
@@ -340,7 +340,7 @@ export default function BenchmarkPage() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-6 text-xs text-muted-foreground/60 space-y-2">
+              <div className="text-center py-6 text-xs text-muted-foreground space-y-2">
                 <div>No quality data yet. Chat with the model to generate responses.</div>
                 <Button
                   size="sm"
@@ -389,7 +389,7 @@ export default function BenchmarkPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 text-xs text-destructive"
+                  className="h-6 text-xs text-destructive-text"
                   onClick={handleClearHistory}
                 >
                   Clear
@@ -398,7 +398,7 @@ export default function BenchmarkPage() {
             </CardHeader>
             <CardContent className="px-2.5 pb-2.5">
               {responses.length === 0 ? (
-                <div className="text-center py-6 text-xs text-muted-foreground/60 space-y-2">
+                <div className="text-center py-6 text-xs text-muted-foreground space-y-2">
                   <div>No responses logged yet.</div>
                   <Button
                     size="sm"
@@ -523,7 +523,7 @@ export default function BenchmarkPage() {
             </Button>
             <BenchmarkCompareCard results={compareResults} />
             {compareResults.length === 0 && !compareLoading && (
-              <div className="text-center py-6 text-xs text-muted-foreground/60">
+              <div className="text-center py-6 text-xs text-muted-foreground">
                 Select models above and click Run to compare them side by side.
               </div>
             )}

@@ -25,11 +25,11 @@ function extGroup(filename: string): string {
 }
 
 const GROUP_COLORS: Record<string, string> = {
-  Text: 'bg-success/15 text-success',
+  Text: 'bg-success/15 text-success-text',
   Data: 'bg-primary/15 text-primary',
-  Code: 'bg-warning/15 text-warning',
+  Code: 'bg-warning/15 text-warning-text',
   Web: 'bg-accent/15 text-accent',
-  PDF: 'bg-destructive/15 text-destructive',
+  PDF: 'bg-destructive/15 text-destructive-text',
   Other: 'bg-muted text-muted-foreground',
 }
 
@@ -91,7 +91,7 @@ export function FileStatsCard({ files }: FileStatsCardProps) {
           ))}
         </div>
         {notIndexed > 0 && (
-          <div className="mt-2 text-xs text-warning">
+          <div className="mt-2 text-xs text-warning-text">
             {notIndexed} file{notIndexed !== 1 ? 's' : ''} not indexed
           </div>
         )}

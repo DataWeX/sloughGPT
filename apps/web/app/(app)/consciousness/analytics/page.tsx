@@ -356,9 +356,9 @@ export default function ConsciousnessAnalyticsPage() {
               <div
                 className={`text-lg font-semibold ${
                   stats.trend === 'improving'
-                    ? 'text-success'
+                    ? 'text-success-text'
                     : stats.trend === 'declining'
-                      ? 'text-destructive'
+                      ? 'text-destructive-text'
                       : 'text-muted-foreground'
                 }`}
               >

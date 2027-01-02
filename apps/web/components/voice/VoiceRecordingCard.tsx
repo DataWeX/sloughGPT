@@ -182,7 +182,7 @@ export function VoiceRecordingCard() {
 
           {recordState === 'recording' && (
             <div className="text-center space-y-2">
-              <p className="text-sm text-destructive font-medium">
+              <p className="text-sm text-destructive-text font-medium">
                 Recording... {formatDuration(duration)}
               </p>
               <div className="flex gap-0.5 justify-center h-6">
@@ -208,7 +208,7 @@ export function VoiceRecordingCard() {
                 className="flex items-center gap-2 p-2 rounded border border-border/60 text-sm group hover:bg-muted/50 transition-colors"
               >
                 <button
-                  className="text-primary hover:text-primary/80 text-xs font-normal"
+                  className="text-primary hover:text-primary text-xs font-normal"
                   onClick={() => playRecording(rec)}
                 >
                   Play
@@ -220,7 +220,7 @@ export function VoiceRecordingCard() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                  className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive-text"
                   onClick={() => deleteRecording(rec.id)}
                 >
                   Del

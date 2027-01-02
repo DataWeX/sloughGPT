@@ -28,7 +28,7 @@ export const ServerErrorsCard = memo(function ServerErrorsCard({
         aria-label="Server error log"
       >
         {errors.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">
+          <p className="text-xs text-muted-foreground text-center py-3">
             No errors recorded yet
           </p>
         ) : (
@@ -41,18 +41,18 @@ export const ServerErrorsCard = memo(function ServerErrorsCard({
                 <span className="text-xs font-medium truncate font-mono">
                   {e.method} {e.path}
                 </span>
-                <span className="shrink-0 text-[11px] px-1 py-0.5 rounded font-medium bg-destructive/10 text-destructive tabular-nums">
+                <span className="shrink-0 text-[11px] px-1 py-0.5 rounded font-medium bg-destructive/10 text-destructive-text tabular-nums">
                   {e.status}
                 </span>
               </div>
               <div
-                className="text-[11px] text-muted-foreground/60 mt-0.5 truncate"
+                className="text-[11px] text-muted-foreground mt-0.5 truncate"
                 title={e.message}
               >
-                {e.error_type && <span className="text-destructive/80">{e.error_type}: </span>}
+                {e.error_type && <span className="text-destructive-text">{e.error_type}: </span>}
                 {e.message}
               </div>
-              <div className="text-[11px] text-muted-foreground/40 mt-0.5 font-mono tabular-nums">
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono tabular-nums">
                 {timeAgo(e.ts)}
               </div>
             </div>

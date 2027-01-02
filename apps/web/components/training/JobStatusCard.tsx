@@ -48,7 +48,7 @@ export function JobStatusCard({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                className="h-8 text-xs text-destructive-text border-destructive/30 hover:bg-destructive/10"
                 onClick={onStop}
               >
                 Stop

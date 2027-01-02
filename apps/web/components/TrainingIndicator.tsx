@@ -58,7 +58,7 @@ export const TrainingIndicator = memo(function TrainingIndicator() {
       className={cn(
         'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] transition-colors',
         'hover:bg-primary/10',
-        phase === 'complete' ? 'text-success' : 'text-primary',
+        phase === 'complete' ? 'text-success-text' : 'text-primary',
       )}
       title="View training status"
     >
@@ -80,7 +80,7 @@ export const TrainingIndicator = memo(function TrainingIndicator() {
             : `${method === 'turbo' ? 'Turbo' : 'Training'}`}
         </div>
         {trainingRunning && (
-          <div className="flex items-center gap-0.5 text-[11px] text-muted-foreground/60 tabular-nums">
+          <div className="flex items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums">
             <span>{Math.round(progress ?? 0)}%</span>
             {loss != null && (
               <>

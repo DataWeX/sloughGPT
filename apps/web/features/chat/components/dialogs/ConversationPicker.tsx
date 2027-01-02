@@ -67,13 +67,13 @@ export function ConversationPicker({
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-md bg-background border border-border/50 rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border/50">
-          <IconSearch className="h-4 w-4 text-muted-foreground/60" />
+          <IconSearch className="h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search conversations..."
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/40"
+            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             autoFocus
             aria-label="Search conversations"
           />
@@ -107,7 +107,7 @@ export function ConversationPicker({
                 className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset w-full text-left px-4 py-2 hover:bg-muted/40 transition-colors"
               >
                 <p className="text-sm font-semibold text-foreground line-clamp-1">{conv.name}</p>
-                <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+                <p className="text-[11px] text-muted-foreground mt-0.5">
                   {conv.message_count} messages · {new Date(conv.updated_at).toLocaleDateString()}
                 </p>
               </button>

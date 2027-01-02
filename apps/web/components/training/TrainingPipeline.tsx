@@ -88,12 +88,12 @@ function StepIndicator({
                     ? 'text-foreground'
                     : isDone
                       ? 'text-primary'
-                      : 'text-muted-foreground/70',
+                      : 'text-muted-foreground',
                 )}
               >
                 {step.label}
               </span>
-              <span className="text-xs text-muted-foreground/50 leading-tight hidden lg:block">
+              <span className="text-xs text-muted-foreground leading-tight hidden lg:block">
                 {step.description}
               </span>
             </div>
@@ -283,7 +283,7 @@ export const TrainingPipeline = memo(function TrainingPipeline({
             <div className="space-y-3">
               {session.paused && (
                 <div
-                  className="rounded-md bg-warning/10 border border-warning/20 px-3 py-1.5 text-xs text-warning font-medium"
+                  className="rounded-md bg-warning/10 border border-warning/20 px-3 py-1.5 text-xs text-warning-text font-medium"
                   role="status"
                 >
                   Paused
@@ -306,7 +306,7 @@ export const TrainingPipeline = memo(function TrainingPipeline({
           {session.phase === 'complete' && (
             <div className="space-y-3">
               <div
-                className="rounded-md bg-success/10 border border-success/20 p-3 text-sm text-success"
+                className="rounded-md bg-success/10 border border-success/20 p-3 text-sm text-success-text"
                 role="status"
                 aria-live="polite"
               >

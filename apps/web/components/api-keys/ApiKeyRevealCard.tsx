@@ -22,7 +22,7 @@ export function ApiKeyRevealCard({ revealedKey, onDismiss }: ApiKeyRevealCardPro
   return (
     <Card className="border-success/50 bg-success/5" data-testid="api-key-reveal">
       <CardHeader>
-        <CardTitle className="text-success text-base">New API Key</CardTitle>
+        <CardTitle className="text-success-text text-base">New API Key</CardTitle>
         <CardDescription>Copy this key now. It won&apos;t be shown again.</CardDescription>
       </CardHeader>
       <CardContent>

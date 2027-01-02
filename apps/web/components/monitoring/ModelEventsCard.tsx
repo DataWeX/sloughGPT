@@ -11,10 +11,10 @@ interface ModelEventsCardProps {
 }
 
 const EVENT_STYLES: Record<string, string> = {
-  load: 'bg-success/15 text-success',
+  load: 'bg-success/15 text-success-text',
   unload: 'bg-muted text-muted-foreground',
   swap: 'bg-primary/15 text-primary',
-  error: 'bg-destructive/15 text-destructive',
+  error: 'bg-destructive/15 text-destructive-text',
 }
 
 export const ModelEventsCard = memo(function ModelEventsCard({ liveHealth }: ModelEventsCardProps) {
@@ -33,7 +33,7 @@ export const ModelEventsCard = memo(function ModelEventsCard({ liveHealth }: Mod
         aria-label="Model event log"
       >
         {events.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">No model events yet</p>
+          <p className="text-xs text-muted-foreground text-center py-3">No model events yet</p>
         ) : (
           events.map((e, i) => (
             <div
@@ -53,13 +53,13 @@ export const ModelEventsCard = memo(function ModelEventsCard({ liveHealth }: Mod
               </div>
               {e.detail && (
                 <div
-                  className="text-[11px] text-muted-foreground/60 mt-0.5 truncate"
+                  className="text-[11px] text-muted-foreground mt-0.5 truncate"
                   title={e.detail}
                 >
                   {e.detail}
                 </div>
               )}
-              <div className="text-[11px] text-muted-foreground/40 mt-0.5 font-mono tabular-nums">
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono tabular-nums">
                 {timeAgo(e.ts)}
               </div>
             </div>

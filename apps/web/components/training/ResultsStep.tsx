@@ -70,7 +70,7 @@ function QualitySparkline({ values }: { values: number[] }) {
           strokeLinejoin="round"
         />
       </svg>
-      <span className={`text-xs font-normal ${trend ? 'text-success' : 'text-destructive'}`}>
+      <span className={`text-xs font-normal ${trend ? 'text-success-text' : 'text-destructive-text'}`}>
         {trend ? 'Improving' : 'Declining'}
       </span>
     </div>
@@ -131,14 +131,14 @@ export function ResultsStep({
       <CardContent className="space-y-3">
         {qualityTrend.length >= 2 && (
           <div className="rounded-lg border border-border/40 bg-muted/20 px-3 py-2">
-            <div className="text-xs text-muted-foreground/60 mb-1">Quality trend</div>
+            <div className="text-xs text-muted-foreground mb-1">Quality trend</div>
             <QualitySparkline values={qualityTrend} />
           </div>
         )}
 
         {recentJobs.length > 0 && (
           <div>
-            <div className="text-xs text-muted-foreground/60 mb-1.5">Recent runs</div>
+            <div className="text-xs text-muted-foreground mb-1.5">Recent runs</div>
             <div className="space-y-1">
               {recentJobs.map((job) => {
                 const style = jobStatusStyle(job.status)
@@ -150,7 +150,7 @@ export function ResultsStep({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-medium truncate">{job.name}</div>
-                      <div className="text-[11px] text-muted-foreground/60">
+                      <div className="text-[11px] text-muted-foreground">
                         {job.method && <span>{job.method}</span>}
                         {job.avg_quality != null && (
                           <span className="ml-1.5">Quality: {job.avg_quality.toFixed(1)}/5</span>
@@ -187,12 +187,12 @@ export function ResultsStep({
         )}
 
         {checkpoints.checkpoints.length === 0 ? (
-          <div className="text-[11px] text-muted-foreground/60 py-4 text-center">
+          <div className="text-[11px] text-muted-foreground py-4 text-center">
             No checkpoints yet. Run a training job to see results here.
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="text-xs text-muted-foreground/60">
+            <div className="text-xs text-muted-foreground">
               {checkpoints.checkpoints.length} checkpoint(s) saved
             </div>
             <div className="space-y-1.5">
@@ -219,7 +219,7 @@ export function ResultsStep({
                         </Badge>
                       )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground/60 tabular-nums">
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
                       {cp.loss != null && <span>Loss: {cp.loss.toFixed(4)}</span>}
                       {cp.avg_quality != null && (
                         <span className="ml-2">Quality: {cp.avg_quality.toFixed(1)}/5</span>
@@ -238,7 +238,7 @@ export function ResultsStep({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 text-xs text-destructive"
+                      className="h-6 text-xs text-destructive-text"
                       onClick={() => checkpoints.handleDeleteCheckpoint(cp.name, addToast)}
                     >
                       Delete

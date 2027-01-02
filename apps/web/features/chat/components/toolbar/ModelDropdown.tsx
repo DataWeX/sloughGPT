@@ -106,13 +106,13 @@ export const ModelDropdown = memo(function ModelDropdown({
                       {shortModelName(m)}
                     </span>
                     {modelDescriptions[m] && (
-                      <span className="text-[11px] text-muted-foreground/60 block truncate">
+                      <span className="text-[11px] text-muted-foreground block truncate">
                         {modelDescriptions[m]}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0 ml-1">
-                    {sl && <span className="text-xs text-muted-foreground/60">{sl}</span>}
+                    {sl && <span className="text-xs text-muted-foreground">{sl}</span>}
                     {isCached && !isLoaded(m) && (
                       <span className="text-[11px] px-1 py-0.5 rounded bg-muted text-muted-foreground font-medium">
                         cached
@@ -173,7 +173,7 @@ export const ModelDropdown = memo(function ModelDropdown({
           {dlProgress?.status === 'downloading' &&
             dlProgress.percentage != null &&
             dlProgress.percentage > 0 && (
-              <span className="text-xs font-normal shrink-0 tabular-nums text-warning">
+              <span className="text-xs font-normal shrink-0 tabular-nums text-warning-text">
                 {dlProgress.percentage.toFixed(0)}%
               </span>
             )}
@@ -211,26 +211,26 @@ export const ModelDropdown = memo(function ModelDropdown({
               <div className="min-w-0 flex-1">
                 <span className="truncate block">{shortModelName(m)}</span>
                 {modelDescriptions[m] && (
-                  <span className="text-[11px] text-muted-foreground/60 block truncate font-sans">
+                  <span className="text-[11px] text-muted-foreground block truncate font-sans">
                     {modelDescriptions[m]}
                   </span>
                 )}
               </div>
-              <span className="text-xs text-muted-foreground/60 ml-1 shrink-0">{sl}</span>
+              <span className="text-xs text-muted-foreground ml-1 shrink-0">{sl}</span>
               {isLoading(m) && modelDl?.status === 'downloading' ? (
-                <span className="text-[11px] text-warning font-medium ml-1 shrink-0 tabular-nums">
+                <span className="text-[11px] text-warning-text font-medium ml-1 shrink-0 tabular-nums">
                   {modelDl.percentage > 0 ? `${modelDl.percentage.toFixed(0)}%` : '...'}
                 </span>
               ) : isLoading(m) ? (
-                <Spinner className="h-3 w-3 shrink-0 text-warning ml-1" />
+                <Spinner className="h-3 w-3 shrink-0 text-warning-text ml-1" />
               ) : isLoaded(m) ? (
-                <IconCheck className="h-3 w-3 shrink-0 text-success ml-1" />
+                <IconCheck className="h-3 w-3 shrink-0 text-success-text ml-1" />
               ) : isCached ? (
-                <span className="text-[11px] text-muted-foreground/40 px-1 ml-1 border border-border/30 rounded leading-none">
+                <span className="text-[11px] text-muted-foreground px-1 ml-1 border border-border/30 rounded leading-none">
                   cached
                 </span>
               ) : (
-                <IconChevronDown className="h-2.5 w-2.5 shrink-0 text-muted-foreground/40 ml-1" />
+                <IconChevronDown className="h-2.5 w-2.5 shrink-0 text-muted-foreground ml-1" />
               )}
             </DropdownMenuItem>
           )
@@ -238,7 +238,7 @@ export const ModelDropdown = memo(function ModelDropdown({
         {fineTuned && fineTuned.models.length > 0 && (
           <>
             <div className="h-px bg-border/50 mx-2 my-1" />
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground/60 font-medium uppercase tracking-wider px-2 py-1">
+            <DropdownMenuLabel className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider px-2 py-1">
               Fine-tuned
             </DropdownMenuLabel>
             {fineTuned.models.map((ft) => {
@@ -255,18 +255,18 @@ export const ModelDropdown = memo(function ModelDropdown({
                   <div className="min-w-0 flex-1">
                     <span className="truncate block">{fineTunedName(ft.name)}</span>
                     {(ft.model || ft.dataset) && (
-                      <span className="text-[11px] text-muted-foreground/60 block truncate">
+                      <span className="text-[11px] text-muted-foreground block truncate">
                         {[ft.model, ft.dataset].filter(Boolean).join(' · ')}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-muted-foreground/60 ml-1 shrink-0">
+                  <span className="text-xs text-muted-foreground ml-1 shrink-0">
                     {ft.size_mb ? `${ft.size_mb.toFixed(1)} MB` : 'local'}
                   </span>
                   {isLoading ? (
-                    <Spinner className="h-3 w-3 shrink-0 text-warning ml-1" />
+                    <Spinner className="h-3 w-3 shrink-0 text-warning-text ml-1" />
                   ) : isLoaded ? (
-                    <IconCheck className="h-3 w-3 shrink-0 text-success ml-1" />
+                    <IconCheck className="h-3 w-3 shrink-0 text-success-text ml-1" />
                   ) : null}
                 </DropdownMenuItem>
               )

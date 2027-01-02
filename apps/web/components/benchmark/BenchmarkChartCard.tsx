@@ -129,7 +129,7 @@ export function BenchmarkChartCard({ history }: BenchmarkChartCardProps) {
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   {metric.label}
                 </span>
-                <span className="text-[11px] text-muted-foreground/60">{metric.unit}</span>
+                <span className="text-[11px] text-muted-foreground">{metric.unit}</span>
               </div>
               <div className="rounded-md bg-muted/20 p-2">
                 {models.map((model) => (
@@ -151,12 +151,12 @@ export function BenchmarkChartCard({ history }: BenchmarkChartCardProps) {
         })}
 
         <div>
-          <p className="text-[11px] text-muted-foreground/60 mb-1">Recent runs</p>
+          <p className="text-[11px] text-muted-foreground mb-1">Recent runs</p>
           <div className="flex gap-1 overflow-x-auto pb-1">
             {history.slice(-10).map((h, i) => (
               <div
                 key={i}
-                className="shrink-0 text-[11px] text-muted-foreground/60 border border-border/30 rounded px-1.5 py-0.5"
+                className="shrink-0 text-[11px] text-muted-foreground border border-border/30 rounded px-1.5 py-0.5"
               >
                 {h.model} · {formatTime(h.timestamp)}
               </div>

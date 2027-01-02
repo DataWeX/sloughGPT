@@ -87,7 +87,7 @@ function StarRating({
           key={s}
           onClick={() => onRate(s)}
           disabled={disabled}
-          className={`text-sm transition-colors ${s <= rating ? 'text-warning' : 'text-muted-foreground/40'} ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:text-warning'}`}
+          className={`text-sm transition-colors ${s <= rating ? 'text-warning-text' : 'text-muted-foreground'} ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:text-warning-text'}`}
         >
           {s <= rating ? '\u2605' : '\u2606'}
         </button>

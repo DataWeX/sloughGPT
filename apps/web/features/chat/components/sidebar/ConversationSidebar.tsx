@@ -416,7 +416,7 @@ function SidebarContent({
                 onNewChat()
                 onClose?.()
               }}
-              className="text-xs h-6 px-2 gap-1 text-primary hover:text-primary/80"
+              className="text-xs h-6 px-2 gap-1 text-primary hover:text-primary"
             >
               <IconPlus className="h-4 w-4" />
               Start chatting
@@ -430,7 +430,7 @@ function SidebarContent({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('search-conversations'))}
-              className="active:bg-muted text-xs text-primary underline underline-offset-2 hover:text-primary/80 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="active:bg-muted text-xs text-primary underline underline-offset-2 hover:text-primary transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
               Search all conversations
             </button>

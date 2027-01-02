@@ -77,10 +77,10 @@ export function DatasetInsightsCard({ preview, loading }: DatasetInsightsCardPro
             <span
               className={
                 insights.diversityScore > 80
-                  ? 'text-success'
+                  ? 'text-success-text'
                   : insights.diversityScore > 50
-                    ? 'text-warning'
-                    : 'text-destructive'
+                    ? 'text-warning-text'
+                    : 'text-destructive-text'
               }
             >
               {insights.diversityScore}%
@@ -94,7 +94,7 @@ export function DatasetInsightsCard({ preview, loading }: DatasetInsightsCardPro
           ? [
               {
                 label: 'Empty samples',
-                value: <span className="font-mono text-warning">{insights.emptyLines}</span>,
+                value: <span className="font-mono text-warning-text">{insights.emptyLines}</span>,
               },
             ]
           : []),
@@ -102,7 +102,7 @@ export function DatasetInsightsCard({ preview, loading }: DatasetInsightsCardPro
           ? [
               {
                 label: 'Very short (<20 chars)',
-                value: <span className="font-mono text-warning">{insights.shortLines}</span>,
+                value: <span className="font-mono text-warning-text">{insights.shortLines}</span>,
               },
             ]
           : []),

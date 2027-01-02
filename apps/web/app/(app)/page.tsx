@@ -258,7 +258,7 @@ export default function HomePage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-2">
                       <StatusDot tone="success" pulse />
-                      <span className="text-xs font-medium text-success uppercase tracking-wider">
+                      <span className="text-xs font-medium text-success-text uppercase tracking-wider">
                         Active Model
                       </span>
                     </div>
@@ -273,7 +273,7 @@ export default function HomePage() {
                       />
                     ) : currentSoul ? (
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Personality: <span className="text-foreground/80">{currentSoul.name}</span>
+                        Personality: <span className="text-foreground">{currentSoul.name}</span>
                       </p>
                     ) : null}
                   </div>
@@ -297,14 +297,14 @@ export default function HomePage() {
                 {inferenceCount !== null && inferenceCount !== undefined && (
                   <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border/40">
                     <span className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground/80 tabular-nums">
+                      <span className="font-medium text-foreground tabular-nums">
                         {inferenceCount.toLocaleString()}
                       </span>{' '}
                       conversations
                     </span>
                     {liveHealth?.tokens_per_sec && (
                       <span className="text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground/80 tabular-nums">
+                        <span className="font-medium text-foreground tabular-nums">
                           {liveHealth.tokens_per_sec.toFixed(1)}
                         </span>{' '}
                         tok/s
@@ -313,7 +313,7 @@ export default function HomePage() {
                     {liveHealth?.uptime_seconds && liveHealth.uptime_seconds > 0 && (
                       <span className="text-xs text-muted-foreground">
                         Uptime:{' '}
-                        <span className="font-medium text-foreground/80">
+                        <span className="font-medium text-foreground">
                           {formatUptime(liveHealth.uptime_seconds)}
                         </span>
                       </span>
@@ -421,7 +421,7 @@ export default function HomePage() {
                   {new Date(recentSessions[0].updated_at).toLocaleDateString()}
                 </p>
               </div>
-              <IconChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-primary/60 transition-colors" />
+              <IconChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
             </button>
           ) : (
             /* First-run empty state — the box mirrors the resume button so

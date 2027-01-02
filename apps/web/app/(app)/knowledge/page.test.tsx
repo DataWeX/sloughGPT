@@ -91,13 +91,15 @@ vi.mock('@/lib/validation-schemas', () => ({
   },
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const iconMock = (name: string) => {
     const C = () => <span data-testid={`icon-${name}`}>{name}</span>
     return C
   }
   const passthrough = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: vi.fn((...a: any[]) => a.join(' ')),
     Card: passthrough,
     CardContent: passthrough,

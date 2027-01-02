@@ -6,10 +6,10 @@ import { useLocale } from '@/hooks/useLocale'
 import { useConsciousnessNotifications } from '@/hooks/useConsciousnessNotifications'
 
 const TYPE_COLORS: Record<string, string> = {
-  info: 'text-info',
-  warning: 'text-warning',
-  success: 'text-success',
-  error: 'text-destructive',
+  info: 'text-info-text',
+  warning: 'text-warning-text',
+  success: 'text-success-text',
+  error: 'text-destructive-text',
 }
 
 const TYPE_ICONS: Record<string, JSX.Element> = {

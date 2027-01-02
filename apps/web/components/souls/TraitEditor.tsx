@@ -116,7 +116,7 @@ export default function TraitEditor({ traitWeights, onSave, onReset }: TraitEdit
         >
           Reset
         </button>
-        <span className="text-[11px] text-muted-foreground/60 ml-auto">
+        <span className="text-[11px] text-muted-foreground ml-auto">
           {archetype.description}
         </span>
       </div>

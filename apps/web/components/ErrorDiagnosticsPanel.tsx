@@ -48,11 +48,11 @@ function levelBadge(level: ErrorEvent['level']): { label: string; color: string 
     case 'critical':
       return { label: 'CRIT', color: 'bg-primary/20 text-primary border-primary/30' }
     case 'error':
-      return { label: 'ERR', color: 'bg-destructive/15 text-destructive border-destructive/30' }
+      return { label: 'ERR', color: 'bg-destructive/15 text-destructive-text border-destructive/30' }
     case 'warning':
-      return { label: 'WRN', color: 'bg-warning/15 text-warning border-warning/30' }
+      return { label: 'WRN', color: 'bg-warning/15 text-warning-text border-warning/30' }
     case 'info':
-      return { label: 'INFO', color: 'bg-info/15 text-info border-info/30' }
+      return { label: 'INFO', color: 'bg-info/15 text-info-text border-info/30' }
     default:
       return { label: level, color: 'bg-muted text-muted-foreground' }
   }
@@ -133,7 +133,7 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
       >
         <span
           className={cn(
-            'text-[11px] font-mono tabular-nums text-muted-foreground/40 shrink-0 w-5 text-right pt-0.5',
+            'text-[11px] font-mono tabular-nums text-muted-foreground shrink-0 w-5 text-right pt-0.5',
           )}
         >
           {index + 1}
@@ -147,10 +147,10 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
           {badge.label}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="text-xs text-foreground/90 break-all leading-tight block">
+          <span className="text-xs text-foreground break-all leading-tight block">
             {event.message.slice(0, 200)}
           </span>
-          <span className="text-[11px] text-muted-foreground/50 mt-0.5 block">
+          <span className="text-[11px] text-muted-foreground mt-0.5 block">
             {event.httpMethod && event.httpPath && (
               <span className="font-mono mr-1.5">
                 {event.httpMethod} {event.httpPath}
@@ -161,10 +161,10 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
                 className={cn(
                   'font-mono mr-1.5',
                   event.httpStatus >= 500
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : event.httpStatus >= 400
-                      ? 'text-warning'
-                      : 'text-muted-foreground/50',
+                      ? 'text-warning-text'
+                      : 'text-muted-foreground',
                 )}
               >
                 {event.httpStatus}
@@ -180,7 +180,7 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
             )}
           </span>
         </span>
-        <span className="shrink-0 text-muted-foreground/30 text-[11px] pt-0.5">
+        <span className="shrink-0 text-muted-foreground text-[11px] pt-0.5">
           {expanded ? '▾' : '▸'}
         </span>
       </button>
@@ -191,7 +191,7 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+              className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={handleCopyAll}
             >
               Copy diagnostics
@@ -200,7 +200,7 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+                className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                 onClick={handleCopyStack}
               >
                 Copy stack
@@ -208,28 +208,28 @@ function ErrorRow({ event, index }: { event: ErrorEvent; index: number }) {
             )}
           </div>
           {event.url && (
-            <div className="text-[11px] text-muted-foreground/50">
+            <div className="text-[11px] text-muted-foreground">
               at{' '}
-              <span className="font-mono text-foreground/70">
+              <span className="font-mono text-foreground">
                 {event.url}:{event.line ?? 0}:{event.col ?? 0}
               </span>
             </div>
           )}
           {event.fingerprint && (
-            <div className="text-[11px] text-muted-foreground/50">
-              fingerprint: <span className="font-mono text-foreground/70">{event.fingerprint}</span>
+            <div className="text-[11px] text-muted-foreground">
+              fingerprint: <span className="font-mono text-foreground">{event.fingerprint}</span>
               {event.count && event.count > 1 && (
-                <span className="ml-1 text-warning/70">×{event.count}</span>
+                <span className="ml-1 text-warning-text">×{event.count}</span>
               )}
             </div>
           )}
           {event.context && Object.keys(event.context).length > 0 && (
-            <div className="text-[11px] font-mono text-muted-foreground/50 bg-muted/30 rounded p-1.5 max-h-24 overflow-auto">
+            <div className="text-[11px] font-mono text-muted-foreground bg-muted/30 rounded p-1.5 max-h-24 overflow-auto">
               <pre className="whitespace-pre-wrap">{JSON.stringify(event.context, null, 2)}</pre>
             </div>
           )}
           {event.stack && (
-            <div className="text-[11px] font-mono text-muted-foreground/40 bg-muted/30 rounded p-1.5 max-h-32 overflow-auto">
+            <div className="text-[11px] font-mono text-muted-foreground bg-muted/30 rounded p-1.5 max-h-32 overflow-auto">
               <pre className="whitespace-pre-wrap">{event.stack}</pre>
             </div>
           )}
@@ -276,7 +276,7 @@ function GroupedErrorRow({ group, index }: { group: GroupedError; index: number 
       >
         <span
           className={cn(
-            'text-[11px] font-mono tabular-nums text-muted-foreground/40 shrink-0 w-5 text-right pt-0.5',
+            'text-[11px] font-mono tabular-nums text-muted-foreground shrink-0 w-5 text-right pt-0.5',
           )}
         >
           {index + 1}
@@ -290,10 +290,10 @@ function GroupedErrorRow({ group, index }: { group: GroupedError; index: number 
           {badge.label}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="text-xs text-foreground/90 break-all leading-tight block">
+          <span className="text-xs text-foreground break-all leading-tight block">
             {group.message.slice(0, 200)}
           </span>
-          <span className="text-[11px] text-muted-foreground/50 mt-0.5 block">
+          <span className="text-[11px] text-muted-foreground mt-0.5 block">
             {group.latest.httpMethod && group.latest.httpPath && (
               <span className="font-mono mr-1.5">
                 {group.latest.httpMethod} {group.latest.httpPath}
@@ -304,20 +304,20 @@ function GroupedErrorRow({ group, index }: { group: GroupedError; index: number 
                 className={cn(
                   'font-mono mr-1.5',
                   group.latest.httpStatus >= 500
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : group.latest.httpStatus >= 400
-                      ? 'text-warning'
-                      : 'text-muted-foreground/50',
+                      ? 'text-warning-text'
+                      : 'text-muted-foreground',
                 )}
               >
                 {group.latest.httpStatus}
               </span>
             )}
-            {group.count > 1 && <span className="text-warning/70 mr-1.5">×{group.count}</span>}
+            {group.count > 1 && <span className="text-warning-text mr-1.5">×{group.count}</span>}
             <span>{timeAgo(group.latest.timestamp)}</span>
           </span>
         </span>
-        <span className="shrink-0 text-muted-foreground/30 text-[11px] pt-0.5">
+        <span className="shrink-0 text-muted-foreground text-[11px] pt-0.5">
           {expanded ? '▾' : '▸'}
         </span>
       </button>
@@ -328,29 +328,29 @@ function GroupedErrorRow({ group, index }: { group: GroupedError; index: number 
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+              className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={handleCopyAll}
             >
               Copy diagnostics
             </Button>
           </div>
-          <div className="text-[11px] text-muted-foreground/50">
+          <div className="text-[11px] text-muted-foreground">
             {group.count} occurrence{group.count !== 1 ? 's' : ''} — first{' '}
             {timeAgo(group.events[0].timestamp)}, latest {timeAgo(group.latest.timestamp)}
           </div>
           {group.fingerprint && (
-            <div className="text-[11px] text-muted-foreground/50">
-              fingerprint: <span className="font-mono text-foreground/70">{group.fingerprint}</span>
+            <div className="text-[11px] text-muted-foreground">
+              fingerprint: <span className="font-mono text-foreground">{group.fingerprint}</span>
             </div>
           )}
           {group.latest.correlationId && (
-            <div className="text-[11px] text-muted-foreground/50">
+            <div className="text-[11px] text-muted-foreground">
               latest correlation:{' '}
-              <span className="font-mono text-foreground/70">{group.latest.correlationId}</span>
+              <span className="font-mono text-foreground">{group.latest.correlationId}</span>
             </div>
           )}
           {group.latest.stack && (
-            <div className="text-[11px] font-mono text-muted-foreground/40 bg-muted/30 rounded p-1.5 max-h-32 overflow-auto">
+            <div className="text-[11px] font-mono text-muted-foreground bg-muted/30 rounded p-1.5 max-h-32 overflow-auto">
               <pre className="whitespace-pre-wrap">{group.latest.stack}</pre>
             </div>
           )}
@@ -361,15 +361,15 @@ function GroupedErrorRow({ group, index }: { group: GroupedError; index: number 
 }
 
 const KIND_STYLES: Record<string, string> = {
-  connection: 'bg-info/15 text-info border-info/30',
-  startup: 'bg-success/15 text-success border-success/30',
-  sse: 'bg-info/15 text-info border-info/30',
+  connection: 'bg-info/15 text-info-text border-info/30',
+  startup: 'bg-success/15 text-success-text border-success/30',
+  sse: 'bg-info/15 text-info-text border-info/30',
   health: 'bg-muted text-muted-foreground',
   overlay: 'bg-primary/15 text-primary border-primary/30',
-  api: 'bg-warning/15 text-warning border-warning/30',
+  api: 'bg-warning/15 text-warning-text border-warning/30',
   auth: 'bg-accent/15 text-accent border-accent/30',
-  chat: 'bg-info/15 text-info border-info/30',
-  training: 'bg-success/15 text-success border-success/30',
+  chat: 'bg-info/15 text-info-text border-info/30',
+  training: 'bg-success/15 text-success-text border-success/30',
   model: 'bg-primary/15 text-primary border-primary/30',
   system: 'bg-secondary/15 text-muted-foreground border-border/30',
   ui: 'bg-muted text-muted-foreground',
@@ -398,12 +398,12 @@ function StateEventsSection({ events, onClear }: { events: StateEvent[]; onClear
           State events {expanded ? '▾' : '▸'}
         </button>
         <div className="flex items-center gap-1">
-          <span className="text-[11px] text-muted-foreground/40 tabular-nums">{events.length}</span>
+          <span className="text-[11px] text-muted-foreground tabular-nums">{events.length}</span>
           {onClear && events.length > 0 && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-4 w-4 p-0 text-muted-foreground/40 hover:text-foreground"
+              className="h-4 w-4 p-0 text-muted-foreground hover:text-foreground"
               onClick={onClear}
               aria-label="Clear state events"
             >
@@ -413,7 +413,7 @@ function StateEventsSection({ events, onClear }: { events: StateEvent[]; onClear
         </div>
       </div>
       {visible.length === 0 ? (
-        <div className="px-3 py-3 text-center text-xs text-muted-foreground/40">
+        <div className="px-3 py-3 text-center text-xs text-muted-foreground">
           No state events yet
         </div>
       ) : (
@@ -423,7 +423,7 @@ function StateEventsSection({ events, onClear }: { events: StateEvent[]; onClear
               key={e.id}
               className="px-2 py-1 flex items-start gap-2 border-b border-border/20 last:border-0"
             >
-              <span className="text-[11px] font-mono tabular-nums text-muted-foreground/40 shrink-0 w-5 text-right pt-0.5">
+              <span className="text-[11px] font-mono tabular-nums text-muted-foreground shrink-0 w-5 text-right pt-0.5">
                 {i + 1}
               </span>
               <span
@@ -435,10 +435,10 @@ function StateEventsSection({ events, onClear }: { events: StateEvent[]; onClear
                 {e.kind}
               </span>
               <span className="flex-1 min-w-0">
-                <span className="text-xs text-foreground/90 break-all leading-tight block">
+                <span className="text-xs text-foreground break-all leading-tight block">
                   {stateEventHeadline(e).slice(0, 200)}
                 </span>
-                <span className="text-[11px] text-muted-foreground/50 mt-0.5 block">
+                <span className="text-[11px] text-muted-foreground mt-0.5 block">
                   <span className="font-mono mr-1.5">{e.event}</span>
                   <span>{timeAgo(e.timestamp)}</span>
                 </span>
@@ -493,14 +493,14 @@ export function ErrorDiagnosticsPanel({
           Error Timeline
         </span>
         <div className="flex items-center gap-1">
-          <span className="text-[11px] text-muted-foreground/40 tabular-nums">
+          <span className="text-[11px] text-muted-foreground tabular-nums">
             {filteredErrors.length}/{errors.length}
           </span>
           {onClear && errors.length > 0 && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-4 w-4 p-0 text-muted-foreground/40 hover:text-foreground"
+              className="h-4 w-4 p-0 text-muted-foreground hover:text-foreground"
               onClick={onClear}
               aria-label="Clear errors"
             >
@@ -520,7 +520,7 @@ export function ErrorDiagnosticsPanel({
           placeholder="Filter errors..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-1.5 py-0.5 text-[11px] bg-muted/30 border border-border/30 rounded text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-border/50"
+          className="w-full px-1.5 py-0.5 text-[11px] bg-muted/30 border border-border/30 rounded text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-border/50"
         />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-0.5">
@@ -533,7 +533,7 @@ export function ErrorDiagnosticsPanel({
                   'px-1 py-0.5 text-[11px] rounded transition-colors',
                   levelFilter === level
                     ? 'bg-primary/20 text-primary'
-                    : 'text-muted-foreground/50 hover:text-muted-foreground',
+                    : 'text-muted-foreground hover:text-muted-foreground',
                 )}
               >
                 {level === 'all' ? 'ALL' : level === 'critical' ? 'CRIT' : level.toUpperCase()}
@@ -547,7 +547,7 @@ export function ErrorDiagnosticsPanel({
               'px-1 py-0.5 text-[11px] rounded transition-colors',
               grouped
                 ? 'bg-primary/20 text-primary'
-                : 'text-muted-foreground/50 hover:text-muted-foreground',
+                : 'text-muted-foreground hover:text-muted-foreground',
             )}
           >
             {grouped ? 'GROUPED' : 'FLAT'}
@@ -556,7 +556,7 @@ export function ErrorDiagnosticsPanel({
       </div>
       <div className="max-h-48 overflow-y-auto">
         {filteredErrors.length === 0 ? (
-          <div className="px-3 py-4 text-center text-xs text-muted-foreground/40">
+          <div className="px-3 py-4 text-center text-xs text-muted-foreground">
             {errors.length === 0 ? 'No errors yet' : 'No matching errors'}
           </div>
         ) : grouped ? (

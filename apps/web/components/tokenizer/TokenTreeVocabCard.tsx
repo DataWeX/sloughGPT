@@ -175,7 +175,7 @@ export function TokenTreeVocabCard({ refreshKey = 0 }: TokenTreeVocabCardProps) 
                     <span className="font-mono text-primary">
                       {'"' + display(entry.token) + '"'}
                     </span>
-                    <span className="text-muted-foreground/70">
+                    <span className="text-muted-foreground">
                       {' '}
                       — {lineage?.leaves.length ?? '…'} character leaves
                     </span>

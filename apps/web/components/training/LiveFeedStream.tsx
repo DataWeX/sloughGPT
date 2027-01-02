@@ -187,7 +187,7 @@ export const LiveFeedStream = memo(function LiveFeedStream() {
           >
             <span className="font-mono text-muted-foreground">{src.spec}</span>
             <span className="tabular-nums">{src.total}</span>
-            {src.delta > 0 ? <span className="text-success">+{src.delta}</span> : null}
+            {src.delta > 0 ? <span className="text-success-text">+{src.delta}</span> : null}
           </li>
         ))}
         {!snapshot ? (

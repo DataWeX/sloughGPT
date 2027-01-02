@@ -42,7 +42,7 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
             <div
               className={cn(
                 'text-sm font-semibold mt-0.5',
-                status?.enabled ? 'text-success' : 'text-muted-foreground',
+                status?.enabled ? 'text-success-text' : 'text-muted-foreground',
               )}
             >
               {status?.enabled ? 'Enabled' : 'Disabled'}
@@ -80,9 +80,9 @@ export function AutoTrainStatusCard({ status, stats }: AutoTrainStatusCardProps)
                     className={cn(
                       'text-[11px] px-1.5 py-0.5 rounded font-medium',
                       q === 'good'
-                        ? 'bg-success/15 text-success'
+                        ? 'bg-success/15 text-success-text'
                         : q === 'bad'
-                          ? 'bg-destructive/15 text-destructive'
+                          ? 'bg-destructive/15 text-destructive-text'
                           : 'bg-muted text-muted-foreground',
                     )}
                   >

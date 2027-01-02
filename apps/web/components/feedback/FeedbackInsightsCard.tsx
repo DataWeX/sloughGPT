@@ -18,10 +18,10 @@ export function FeedbackInsightsCard({ stats }: FeedbackInsightsCardProps) {
   const sentimentScore = Math.round(ratio * 100)
 
   const qualityLabel = ratio >= 0.8 ? 'Excellent' : ratio >= 0.6 ? 'Good' : ratio >= 0.4 ? 'Fair' : 'Poor'
-  const qualityColor = ratio >= 0.8 ? 'text-success' : ratio >= 0.6 ? 'text-primary' : ratio >= 0.4 ? 'text-warning' : 'text-destructive'
+  const qualityColor = ratio >= 0.8 ? 'text-success-text' : ratio >= 0.6 ? 'text-primary' : ratio >= 0.4 ? 'text-warning-text' : 'text-destructive-text'
 
   const activityLevel = stats.history_length > 100 ? 'High' : stats.history_length > 20 ? 'Medium' : 'Low'
-  const activityColor = stats.history_length > 100 ? 'text-success' : stats.history_length > 20 ? 'text-primary' : 'text-muted-foreground'
+  const activityColor = stats.history_length > 100 ? 'text-success-text' : stats.history_length > 20 ? 'text-primary' : 'text-muted-foreground'
 
   return (
     <InsightsCard

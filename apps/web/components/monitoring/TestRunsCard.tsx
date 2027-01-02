@@ -68,19 +68,19 @@ export const TestRunsCard = memo(function TestRunsCard() {
       </span>
       <CardContent className="p-0 space-y-1.5">
         {loading && (
-          <p className="text-xs text-muted-foreground/60 text-center py-3" role="status">
+          <p className="text-xs text-muted-foreground text-center py-3" role="status">
             <Spinner />
           </p>
         )}
 
         {!loading && error && (
-          <p className="text-xs text-destructive text-center py-3" role="alert">
+          <p className="text-xs text-destructive-text text-center py-3" role="alert">
             Could not load test runs
           </p>
         )}
 
         {!loading && !error && files?.length === 0 && (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">
+          <p className="text-xs text-muted-foreground text-center py-3">
             No test runs recorded yet
           </p>
         )}
@@ -99,7 +99,7 @@ export const TestRunsCard = memo(function TestRunsCard() {
                     <span
                       className={`text-[11px] px-1 py-0.5 rounded font-medium tabular-nums ${
                         f.status === 'failed'
-                          ? 'bg-destructive/10 text-destructive'
+                          ? 'bg-destructive/10 text-destructive-text'
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
@@ -108,7 +108,7 @@ export const TestRunsCard = memo(function TestRunsCard() {
                     <span className="text-[11px] text-muted-foreground tabular-nums">
                       {f.passed}/{f.total}
                     </span>
-                    <span className="text-[11px] text-muted-foreground/60 tabular-nums">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       {timeAgo(f.mtime)}
                     </span>
                   </span>
@@ -120,7 +120,7 @@ export const TestRunsCard = memo(function TestRunsCard() {
                   <li key={`${e.test}-${i}`} className="flex items-start gap-1.5 text-[11px]">
                     <span
                       className={`shrink-0 font-medium ${
-                        e.passed ? 'text-muted-foreground' : 'text-destructive'
+                        e.passed ? 'text-muted-foreground' : 'text-destructive-text'
                       }`}
                       aria-label={e.passed ? 'passed' : 'failed'}
                     >
@@ -130,10 +130,10 @@ export const TestRunsCard = memo(function TestRunsCard() {
                       {e.test}
                       {e.detail ? (
                         <>
-                          <span aria-hidden="true" className="text-muted-foreground/40">
+                          <span aria-hidden="true" className="text-muted-foreground">
                             {' — '}
                           </span>
-                          <span className="text-muted-foreground/60">{e.detail}</span>
+                          <span className="text-muted-foreground">{e.detail}</span>
                         </>
                       ) : null}
                     </span>

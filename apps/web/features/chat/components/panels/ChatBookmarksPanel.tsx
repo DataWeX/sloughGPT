@@ -47,9 +47,9 @@ export const ChatBookmarksPanel = memo(function ChatBookmarksPanel({
         <div id="bookmarks-panel-content" className="divide-y divide-border/50">
           {bookmarks.length === 0 ? (
             <div className="px-3 py-6 text-center">
-              <IconStar className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
-              <p className="text-xs text-muted-foreground/60">No bookmarks yet</p>
-              <p className="text-xs text-muted-foreground/40 mt-0.5">
+              <IconStar className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
+              <p className="text-xs text-muted-foreground">No bookmarks yet</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Star a message to save it here
               </p>
             </div>
@@ -68,12 +68,12 @@ export const ChatBookmarksPanel = memo(function ChatBookmarksPanel({
                   <div
                     className={cn(
                       'text-xs font-medium mb-0.5',
-                      bm.role === 'assistant' ? 'text-primary/70' : 'text-foreground/70',
+                      bm.role === 'assistant' ? 'text-primary' : 'text-foreground',
                     )}
                   >
                     {bm.role === 'assistant' ? 'Assistant' : 'You'}
                     {bm.sessionTitle && (
-                      <span className="text-muted-foreground/40 ml-1">· {bm.sessionTitle}</span>
+                      <span className="text-muted-foreground ml-1">· {bm.sessionTitle}</span>
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground line-clamp-2">

@@ -148,7 +148,7 @@ export function LearnSection() {
     <>
       <div className="flex items-center justify-between border-b border-border/30 pb-1.5 pt-0.5">
         <SectionLabel>Continual Learning</SectionLabel>
-        <span className="text-xs text-muted-foreground/60 tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {status
             ? `${status.total_tokens_ingested} tokens · ${status.feeds_subscribed} feeds`
             : 'Search the web and learn'}
@@ -171,7 +171,7 @@ export function LearnSection() {
               { label: 'Buffer', value: `${status.buffer_size}/${status.buffer_capacity}` },
             ].map((s) => (
               <div key={s.label} className="rounded-lg bg-muted/30 p-2.5 text-center">
-                <div className="text-xs text-muted-foreground/60">{s.label}</div>
+                <div className="text-xs text-muted-foreground">{s.label}</div>
                 <div className="text-[13px] font-mono font-normal tabular-nums">{s.value}</div>
               </div>
             ))}
@@ -195,7 +195,7 @@ export function LearnSection() {
               'px-2.5 py-1 text-xs font-medium rounded-t transition-colors',
               tab === t
                 ? 'bg-primary/10 text-primary border-b-2 border-primary'
-                : 'text-muted-foreground/60 hover:text-foreground',
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {t.charAt(0).toUpperCase() + t.slice(1)}
@@ -206,7 +206,7 @@ export function LearnSection() {
       {tab === 'search' && (
         <Card>
           <CardContent className="pt-3 space-y-2">
-            <p className="text-[11px] text-muted-foreground/60">
+            <p className="text-[11px] text-muted-foreground">
               Search the web, fetch articles, and learn from them.
             </p>
             {searchResult && (
@@ -244,7 +244,7 @@ export function LearnSection() {
               </div>
             )}
             <div>
-              <div className="text-xs text-muted-foreground/60 mb-1">From URL</div>
+              <div className="text-xs text-muted-foreground mb-1">From URL</div>
               <div className="flex gap-1.5">
                 <Input
                   value={ingestUrl}
@@ -263,7 +263,7 @@ export function LearnSection() {
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground/60 mb-1">From Text</div>
+              <div className="text-xs text-muted-foreground mb-1">From Text</div>
               <Textarea
                 value={ingestText}
                 onChange={(e) => setIngestText(e.target.value)}
@@ -317,7 +317,7 @@ export function LearnSection() {
             </Button>
           </div>
           {knowledge.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground/60">
+            <p className="text-[11px] text-muted-foreground">
               No knowledge yet. Use Search or Ingest to learn.
             </p>
           ) : (
@@ -325,7 +325,7 @@ export function LearnSection() {
               {knowledge.map((f, i) => (
                 <div key={i} className="rounded-lg border border-border/40 px-2.5 py-1.5 text-xs">
                   <div className="truncate">{f.content}</div>
-                  <div className="text-[11px] text-muted-foreground/60 mt-0.5">
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
                     {f.topic && <span className="bg-muted/50 px-1 rounded mr-0.5">{f.topic}</span>}
                     {f.source}
                   </div>
@@ -355,7 +355,7 @@ export function LearnSection() {
               </Button>
             </div>
             {feeds.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground/60">No feeds subscribed.</p>
+              <p className="text-[11px] text-muted-foreground">No feeds subscribed.</p>
             ) : (
               <div className="space-y-0.5">
                 {feeds.map((f, i) => (
@@ -364,7 +364,7 @@ export function LearnSection() {
                     className="flex items-center justify-between text-xs py-1 border-b border-border/20"
                   >
                     <span className="truncate">{f.url}</span>
-                    <span className="text-muted-foreground/60 shrink-0 ml-1.5 tabular-nums">
+                    <span className="text-muted-foreground shrink-0 ml-1.5 tabular-nums">
                       {f.interval}s
                     </span>
                   </div>

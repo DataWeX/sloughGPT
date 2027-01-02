@@ -74,7 +74,7 @@ function parseInline(text: string): React.ReactNode[] {
       const idx = remaining.indexOf(match[0])
       if (idx > 0) parts.push(remaining.slice(0, idx))
       parts.push(
-        <del key={key++} className="text-muted-foreground/70">
+        <del key={key++} className="text-muted-foreground">
           {match[1]}
         </del>,
       )
@@ -133,7 +133,7 @@ function parseInline(text: string): React.ReactNode[] {
           href={isSafeUrl ? href : '#'}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary underline underline-offset-2 hover:text-primary/80"
+          className="text-primary underline underline-offset-2 hover:text-primary"
         >
           {match[1]}
         </a>,

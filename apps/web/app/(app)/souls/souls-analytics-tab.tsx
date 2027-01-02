@@ -136,13 +136,13 @@ export function AnalyticsTab({ wb }: { wb: SoulsWorkbench }) {
                       <div className="text-xs text-muted-foreground">Total</div>
                     </div>
                     <div className="rounded-md border border-border/40 p-2 text-center">
-                      <div className="text-base font-bold text-success">
+                      <div className="text-base font-bold text-success-text">
                         {checkpoints.filter((c) => c.verdict === 'improved').length}
                       </div>
                       <div className="text-xs text-muted-foreground">Improved</div>
                     </div>
                     <div className="rounded-md border border-border/40 p-2 text-center">
-                      <div className="text-base font-bold text-destructive">
+                      <div className="text-base font-bold text-destructive-text">
                         {checkpoints.filter((c) => c.verdict === 'degraded').length}
                       </div>
                       <div className="text-xs text-muted-foreground">Degraded</div>

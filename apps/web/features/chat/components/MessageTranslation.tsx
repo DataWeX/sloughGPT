@@ -68,7 +68,7 @@ export const MessageTranslation = memo(function MessageTranslation({
         variant="ghost"
         size="sm"
         className={cn(
-          'text-xs h-5 text-muted-foreground/50 hover:text-muted-foreground',
+          'text-xs h-5 text-muted-foreground hover:text-muted-foreground',
           className,
         )}
         onClick={handleOpen}

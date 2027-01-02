@@ -252,7 +252,7 @@ export default function CollectionsContent() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-destructive"
+                      className="text-destructive-text"
                       onClick={() => deletePipeline(p.id)}
                     >
                       Delete

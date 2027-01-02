@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react'
 import React from 'react'
 
-vi.mock('@sloughgpt/strui', () => ({
+vi.mock('@sloughgpt/strui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sloughgpt/strui')>()),
   cn: vi.fn((...args: any[]) => args.join(' ')),
   Spinner: () => <span data-testid="spinner">loading</span>,
   Button: ({ children, onClick, variant, size, className, disabled, ...rest }: any) => (

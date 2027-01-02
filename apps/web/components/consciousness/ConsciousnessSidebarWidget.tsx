@@ -44,13 +44,13 @@ export function ConsciousnessSidebarWidget() {
     <div className="relative" ref={panelRef}>
       <button
         onClick={() => setExpanded((prev) => !prev)}
-        className="group relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[11px] transition-colors duration-200 ease-smooth text-foreground/80 hover:bg-primary/10 hover:text-primary dark:text-muted-foreground"
+        className="group relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[11px] transition-colors duration-200 ease-smooth text-foreground hover:bg-primary/10 hover:text-primary dark:text-muted-foreground"
         aria-expanded={expanded}
         aria-label={t('consciousness_sidebar.aria_label')}
       >
         <IconBrain className="h-4 w-4 shrink-0 opacity-90 dark:opacity-80" aria-hidden />
         <span className="flex-1 truncate">{t('consciousness_sidebar.level_badge', { level })}</span>
-        {mood && <span className="truncate text-muted-foreground/60">{mood}</span>}
+        {mood && <span className="truncate text-muted-foreground">{mood}</span>}
         <span className="relative flex h-2 w-2 shrink-0">
           <span
             className={cn(
@@ -87,7 +87,7 @@ export function ConsciousnessSidebarWidget() {
             />
           </div>
 
-          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground/70">
+          <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
             <span>{t('consciousness_sidebar.episodes', { count: episodes })}</span>
             <span>{getConsciousnessLevelLabel(level)}</span>
           </div>
@@ -153,11 +153,11 @@ function MiniQualiaBar({ label, value, color }: { label: string; value: number; 
   const pct = Math.round(((value + 1) / 2) * 100)
   return (
     <div className="flex items-center gap-2">
-      <span className="w-12 truncate text-xs text-muted-foreground/60">{label}</span>
+      <span className="w-12 truncate text-xs text-muted-foreground">{label}</span>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
         <div className={cn('h-full rounded-full', color)} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-6 text-right text-xs tabular-nums text-muted-foreground/60">{pct}</span>
+      <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">{pct}</span>
     </div>
   )
 }
@@ -166,7 +166,7 @@ function QuickLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="w-full rounded px-2 py-1 text-left text-[11px] text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary"
+      className="w-full rounded px-2 py-1 text-left text-[11px] text-foreground transition-colors hover:bg-primary/10 hover:text-primary"
     >
       {label}
     </button>

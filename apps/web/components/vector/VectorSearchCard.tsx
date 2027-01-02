@@ -51,7 +51,7 @@ export function VectorSearchCard({
 
         {results.length > 0 && (
           <div className="space-y-1">
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               {results.length} results in {searchTime?.toFixed(1)}ms
             </p>
             {results.map((r, i) => (
@@ -62,14 +62,14 @@ export function VectorSearchCard({
                     {(r.score * 100).toFixed(1)}%
                   </span>
                 </div>
-                {r.id && <p className="text-xs text-muted-foreground/60 font-mono">{r.id}</p>}
+                {r.id && <p className="text-xs text-muted-foreground font-mono">{r.id}</p>}
               </div>
             ))}
           </div>
         )}
 
         {results.length === 0 && !searching && query && (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">No results found</p>
+          <p className="text-xs text-muted-foreground text-center py-3">No results found</p>
         )}
       </CardContent>
     </Card>

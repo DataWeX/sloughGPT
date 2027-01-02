@@ -231,7 +231,7 @@ export function OverviewTab() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
                 <StatusDot tone="success" pulse />
-                <span className="text-success font-medium">
+                <span className="text-success-text font-medium">
                   {stats?.active_training_jobs} training job
                   {stats?.active_training_jobs !== 1 ? 's' : ''} running
                 </span>
@@ -265,7 +265,7 @@ export function OverviewTab() {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Completed</span>
-                <span className="font-medium text-success">{trainingByStatus.completed}</span>
+                <span className="font-medium text-success-text">{trainingByStatus.completed}</span>
               </div>
               <div className="w-full bg-muted rounded-full h-1.5">
                 <div
@@ -278,7 +278,7 @@ export function OverviewTab() {
 
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Running</span>
-                <span className="font-medium text-info">{trainingByStatus.running}</span>
+                <span className="font-medium text-info-text">{trainingByStatus.running}</span>
               </div>
               <div className="w-full bg-muted rounded-full h-1.5">
                 <div
@@ -291,7 +291,7 @@ export function OverviewTab() {
 
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Failed</span>
-                <span className="font-medium text-destructive">{trainingByStatus.failed}</span>
+                <span className="font-medium text-destructive-text">{trainingByStatus.failed}</span>
               </div>
               <div className="w-full bg-muted rounded-full h-1.5">
                 <div
@@ -324,7 +324,7 @@ export function OverviewTab() {
                       <span
                         className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
                           type === 'training'
-                            ? 'bg-info/15 text-info dark:bg-info/10 dark:text-info'
+                            ? 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text'
                             : type === 'audit'
                               ? 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary'
                               : 'bg-muted text-muted-foreground'
@@ -376,7 +376,7 @@ export function OverviewTab() {
                   }
                 />
                 <span className="font-medium capitalize">Workspace {healthStatus}</span>
-                {healthStatus === 'error' && <AlertTriangle className="h-3 w-3 text-warning" />}
+                {healthStatus === 'error' && <AlertTriangle className="h-3 w-3 text-warning-text" />}
               </div>
               <button
                 type="button"
@@ -435,11 +435,11 @@ export function OverviewTab() {
                         <span
                           className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                             a.status === 'completed' || a.status === 'success'
-                              ? 'bg-success/15 text-success dark:bg-success/10 dark:text-success'
+                              ? 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text'
                               : a.status === 'failed' || a.status === 'failure'
-                                ? 'bg-destructive/15 text-destructive dark:bg-destructive/10 dark:text-destructive'
+                                ? 'bg-destructive/15 text-destructive-text dark:bg-destructive/10 dark:text-destructive-text'
                                 : a.status === 'running'
-                                  ? 'bg-info/15 text-info dark:bg-info/10 dark:text-info'
+                                  ? 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text'
                                   : 'bg-muted text-muted-foreground'
                           }`}
                         >

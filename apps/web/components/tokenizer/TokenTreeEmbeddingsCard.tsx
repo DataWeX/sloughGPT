@@ -76,7 +76,7 @@ export function TokenTreeEmbeddingsCard() {
                 {result.top.map(([dim, value]) => (
                   <div key={dim} className="flex items-center justify-between py-1 text-xs font-mono">
                     <span className="text-muted-foreground">dim {dim}</span>
-                    <span className={value >= 0 ? 'text-primary' : 'text-destructive'}>
+                    <span className={value >= 0 ? 'text-primary' : 'text-destructive-text'}>
                       {value >= 0 ? '+' : ''}
                       {value.toFixed(4)}
                     </span>

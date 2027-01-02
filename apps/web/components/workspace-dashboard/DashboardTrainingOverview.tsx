@@ -48,7 +48,7 @@ export function DashboardTrainingOverview({
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Completed</span>
-            <span className="font-medium text-success">{training.completed}</span>
+            <span className="font-medium text-success-text">{training.completed}</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5">
             <div className="bg-success h-1.5 rounded-full" style={{ width: `${completedPct}%` }} />
@@ -56,7 +56,7 @@ export function DashboardTrainingOverview({
 
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Running</span>
-            <span className="font-medium text-info">{training.running}</span>
+            <span className="font-medium text-info-text">{training.running}</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5">
             <div className="bg-info h-1.5 rounded-full" style={{ width: `${runningPct}%` }} />
@@ -64,7 +64,7 @@ export function DashboardTrainingOverview({
 
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Failed</span>
-            <span className="font-medium text-destructive">{training.failed}</span>
+            <span className="font-medium text-destructive-text">{training.failed}</span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5">
             <div className="bg-destructive h-1.5 rounded-full" style={{ width: `${failedPct}%` }} />

@@ -30,7 +30,7 @@ export const MessageImages = memo(function MessageImages({ images, role }: Messa
               aria-label={`Image unavailable: ${img.name}`}
             >
               <span className="text-muted-foreground">Image unavailable</span>
-              <span className="text-foreground/70 truncate max-w-[10rem]">{img.name}</span>
+              <span className="text-foreground truncate max-w-[10rem]">{img.name}</span>
             </div>
           ) : (
             <button

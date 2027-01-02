@@ -156,14 +156,14 @@ export default function PersonalityProfileCard({
                   <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button
                       type="button"
-                      className="text-xs text-primary hover:text-primary/80 px-1.5 py-0.5 rounded hover:bg-primary/10"
+                      className="text-xs text-primary hover:text-primary px-1.5 py-0.5 rounded hover:bg-primary/10"
                       onClick={() => handleLoadSnapshot(s.name)}
                     >
                       Load
                     </button>
                     <button
                       type="button"
-                      className="text-xs text-destructive hover:text-destructive/80 px-1.5 py-0.5 rounded hover:bg-destructive/10"
+                      className="text-xs text-destructive-text hover:text-destructive-text px-1.5 py-0.5 rounded hover:bg-destructive/10"
                       onClick={() => handleDeleteSnapshot(s.name)}
                     >
                       Delete

@@ -229,7 +229,7 @@ export function V86TerminalPanel({
 
       {/* Error display */}
       {error && (
-        <div className="border-t border-border px-3 py-2 text-xs text-destructive">{error}</div>
+        <div className="border-t border-border px-3 py-2 text-xs text-destructive-text">{error}</div>
       )}
     </div>
   )

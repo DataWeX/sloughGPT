@@ -251,30 +251,30 @@ export const ChatInput = memo(function ChatInput({
 
         {!loading && !value && hasModel && (
           <div
-            className="flex items-center justify-center gap-3 text-xs text-muted-foreground/40 pt-1"
+            className="flex items-center justify-center gap-3 text-xs text-muted-foreground pt-1"
             aria-hidden="true"
           >
             <span className="flex items-center gap-1">
               <kbd className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[11px]">Enter</kbd>
               <span>send</span>
             </span>
-            <span className="text-muted-foreground/20">·</span>
+            <span className="text-muted-foreground">·</span>
             <span className="flex items-center gap-1">
               <kbd className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[11px]">
                 Shift+Enter
               </kbd>
               <span>newline</span>
             </span>
-            <span className="text-muted-foreground/20">·</span>
+            <span className="text-muted-foreground">·</span>
             <span className="flex items-center gap-1">
               <kbd className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[11px]">/</kbd>
               <span>commands</span>
             </span>
             {consciousnessStatus && consciousnessStatus.enabled && (
               <>
-                <span className="text-muted-foreground/20">·</span>
+                <span className="text-muted-foreground">·</span>
                 <span
-                  className="flex items-center gap-1 text-primary/60"
+                  className="flex items-center gap-1 text-primary"
                   title={`Consciousness ${getConsciousnessLevelLabel(consciousnessStatus.level)}: ${getQualiaMood(consciousnessStatus.current_qualia)}`}
                 >
                   <span className="h-1 w-1 rounded-full bg-primary" />
@@ -284,12 +284,12 @@ export const ChatInput = memo(function ChatInput({
             )}
             {personas.length > 0 && (
               <>
-                <span className="text-muted-foreground/20">·</span>
+                <span className="text-muted-foreground">·</span>
                 <select
                   value={activePersona ?? ''}
                   onChange={(e) => handlePersonaChange(e.target.value)}
                   title={t('chat.switchPersona')}
-                  className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs text-primary/70 outline-none cursor-pointer hover:bg-primary/20 transition-colors"
+                  className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs text-primary outline-none cursor-pointer hover:bg-primary/20 transition-colors"
                 >
                   <option value="">{t('chat.defaultPersona')}</option>
                   {personas.map((p) => (

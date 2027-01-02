@@ -431,7 +431,7 @@ export default function ConsciousnessDebugPage() {
                     <div className="flex items-center gap-2">
                       <Badge
                         variant="outline"
-                        className="font-mono text-[11px] border px-1.5 py-0 shrink-0 bg-success/15 text-success border-success/30"
+                        className="font-mono text-[11px] border px-1.5 py-0 shrink-0 bg-success/15 text-success-text border-success/30"
                       >
                         GET
                       </Badge>
@@ -628,10 +628,10 @@ export default function ConsciousnessDebugPage() {
               )}
               {lastError && (
                 <div>
-                  <p className="text-xs font-medium text-destructive mb-1">
+                  <p className="text-xs font-medium text-destructive-text mb-1">
                     {t('consciousness_debug.last_error')}
                   </p>
-                  <pre className="max-h-24 overflow-auto rounded border border-destructive/20 bg-destructive/5 p-2 text-xs font-mono text-destructive whitespace-pre-wrap">
+                  <pre className="max-h-24 overflow-auto rounded border border-destructive/20 bg-destructive/5 p-2 text-xs font-mono text-destructive-text whitespace-pre-wrap">
                     {lastError}
                   </pre>
                 </div>

@@ -76,10 +76,10 @@ export function SettingsConnectionCard({
             {connectionTest.status === 'testing' ? 'Testing...' : 'Test connection'}
           </Button>
           {connectionTest.status === 'ok' && (
-            <span className="text-xs text-success font-normal">Connected ({connectionTest.latency}ms)</span>
+            <span className="text-xs text-success-text font-normal">Connected ({connectionTest.latency}ms)</span>
           )}
           {connectionTest.status === 'error' && (
-            <span className="text-xs text-destructive font-normal">{connectionTest.error}</span>
+            <span className="text-xs text-destructive-text font-normal">{connectionTest.error}</span>
           )}
         </div>
       </CardContent>

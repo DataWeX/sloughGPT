@@ -121,7 +121,7 @@ export const AdvancedSearch = memo(function AdvancedSearch({
             setCurrentMatch(0)
           }}
           placeholder="Search messages..."
-          className="flex-1 text-xs bg-transparent border-0 p-0 focus:outline-none focus:ring-0 placeholder:text-muted-foreground/50"
+          className="flex-1 text-xs bg-transparent border-0 p-0 focus:outline-none focus:ring-0 placeholder:text-muted-foreground"
         />
         {query && (
           <span className="text-xs text-muted-foreground shrink-0">

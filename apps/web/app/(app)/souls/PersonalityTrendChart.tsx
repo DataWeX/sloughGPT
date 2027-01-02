@@ -95,7 +95,7 @@ export const PersonalityTrendChart = memo(function PersonalityTrendChart({
         <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
           {title}
         </span>
-        <span className="text-xs text-muted-foreground/60">
+        <span className="text-xs text-muted-foreground">
           Across {history.length} interactions
         </span>
       </div>
@@ -110,7 +110,7 @@ export const PersonalityTrendChart = memo(function PersonalityTrendChart({
             />
             <span>{labels[key] ?? key}</span>
             {typeof latest[key] === 'number' && (
-              <span className="tabular-nums text-muted-foreground/60">
+              <span className="tabular-nums text-muted-foreground">
                 {formatPercent(latest[key])}
               </span>
             )}

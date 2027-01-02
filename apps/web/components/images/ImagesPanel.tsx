@@ -110,7 +110,7 @@ export function ImagesPanel() {
                   'px-2.5 py-1 text-xs font-medium rounded-full transition-colors',
                   selectedStyle === s.key
                     ? 'bg-primary/15 text-primary border border-primary/30'
-                    : 'bg-muted/30 text-muted-foreground/60 border border-border/40 hover:bg-muted/50',
+                    : 'bg-muted/30 text-muted-foreground border border-border/40 hover:bg-muted/50',
                 )}
               >
                 {s.name}
@@ -126,7 +126,7 @@ export function ImagesPanel() {
             >
               {generating ? 'Generating...' : 'Generate'}
             </Button>
-            {lastGenerated && <span className="text-xs text-success">Generated</span>}
+            {lastGenerated && <span className="text-xs text-success-text">Generated</span>}
           </div>
           {genError && <StatusBanner variant="error" message={genError} dismissible={false} />}
         </CardContent>
@@ -153,7 +153,7 @@ export function ImagesPanel() {
         </CardHeader>
         <CardContent className="px-2.5 pb-2.5">
           {gallery.length === 0 ? (
-            <div className="text-center py-6 text-xs text-muted-foreground/60 space-y-1.5">
+            <div className="text-center py-6 text-xs text-muted-foreground space-y-1.5">
               <div>No images generated yet.</div>
               <Button
                 size="sm"
@@ -177,7 +177,7 @@ export function ImagesPanel() {
                     className="w-full aspect-square object-cover"
                     loading="lazy"
                   />
-                  <div className="px-2 py-1 text-xs text-muted-foreground/60 truncate font-mono tabular-nums">
+                  <div className="px-2 py-1 text-xs text-muted-foreground truncate font-mono tabular-nums">
                     {new Date(img.created * 1000).toLocaleDateString()}
                   </div>
                 </div>

@@ -157,7 +157,7 @@ export function RunHistoryCard({
                       ))}
                     </div>
                     <div className="flex-1" />
-                    <div className="flex gap-1.5 text-xs text-muted-foreground/60">
+                    <div className="flex gap-1.5 text-xs text-muted-foreground">
                       <span>{runs.filter((r) => r.status === 'completed').length} completed</span>
                       <span>{runs.filter((r) => r.status === 'failed').length} failed</span>
                       <span>
@@ -247,7 +247,7 @@ export function RunHistoryCard({
                               {run.completed_count}/{run.completed_count + run.failed_count} tasks
                             </span>
                             {run.started_at && (
-                              <span className="shrink-0 text-xs text-muted-foreground/70">
+                              <span className="shrink-0 text-xs text-muted-foreground">
                                 {formatElapsed(run.started_at, run.finished_at)}
                               </span>
                             )}
@@ -281,7 +281,7 @@ export function RunHistoryCard({
                                               >
                                                 {name}: {s.completed}/{s.total}
                                                 {s.failed > 0 && (
-                                                  <span className="text-destructive ml-1">
+                                                  <span className="text-destructive-text ml-1">
                                                     ({s.failed} failed)
                                                   </span>
                                                 )}
@@ -316,7 +316,7 @@ export function RunHistoryCard({
                                               {task.description}
                                             </span>
                                             {task.result_preview && (
-                                              <span className="text-xs text-muted-foreground/50 truncate max-w-[200px]">
+                                              <span className="text-xs text-muted-foreground truncate max-w-[200px]">
                                                 {task.result_preview}
                                               </span>
                                             )}
@@ -369,7 +369,7 @@ export function RunHistoryCard({
                             </span>
                             <span className="text-[11px] flex-1 truncate">{run.goal}</span>
                             {run.started_at && (
-                              <span className="text-xs text-muted-foreground/70">
+                              <span className="text-xs text-muted-foreground">
                                 {formatElapsed(run.started_at, run.finished_at)}
                               </span>
                             )}
@@ -409,7 +409,7 @@ export function RunHistoryCard({
                               )
                             })}
                             {run.tasks.length === 0 && (
-                              <p className="text-xs text-muted-foreground/60 italic">
+                              <p className="text-xs text-muted-foreground italic">
                                 No tasks recorded
                               </p>
                             )}

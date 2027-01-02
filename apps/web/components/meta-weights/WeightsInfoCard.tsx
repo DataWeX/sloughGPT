@@ -9,7 +9,7 @@ export function WeightsInfoCard() {
         <CardTitle className="text-xs font-semibold">How It Works</CardTitle>
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5">
-        <div className="text-xs text-muted-foreground/60 space-y-1">
+        <div className="text-xs text-muted-foreground space-y-1">
           <p>
             Meta-weights adjust inference parameters based on feedback from similar conversations.
             When you rate a response, the system learns which settings produce better outputs.

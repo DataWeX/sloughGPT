@@ -254,7 +254,7 @@ export const ChatSessionNotes = memo(function ChatSessionNotes({
                         title="Delete"
                         aria-label="Delete note"
                       >
-                        <span className="text-destructive text-xs">×</span>
+                        <span className="text-destructive-text text-xs">×</span>
                       </Button>
                     </div>
                   </div>

@@ -160,7 +160,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }: KeyboardShortcut
                             <span key={keyIndex} className="flex items-center gap-0.5">
                               <KeyboardKey k={keyName} aria-describedby={`shortcut-desc-${index}`} />
                               {keyIndex < shortcut.keys.length - 1 && (
-                                <span className="text-muted-foreground/50 text-xs">+</span>
+                                <span className="text-muted-foreground text-xs">+</span>
                               )}
                             </span>
                           ))}

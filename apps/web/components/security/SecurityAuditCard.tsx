@@ -33,8 +33,8 @@ interface Finding {
 }
 
 const SEVERITY_STYLE: Record<Severity, string> = {
-  critical: 'bg-destructive/15 text-destructive border-destructive/30',
-  warning: 'bg-warning/15 text-warning border-warning/30',
+  critical: 'bg-destructive/15 text-destructive-text border-destructive/30',
+  warning: 'bg-warning/15 text-warning-text border-warning/30',
   info: 'bg-primary/15 text-primary border-primary/30',
 }
 
@@ -183,12 +183,12 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
           <CardTitle className="text-base">Security Audit</CardTitle>
           <div className="flex items-center gap-2">
             {criticals > 0 && (
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-medium">
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive-text font-medium">
                 {criticals} critical
               </span>
             )}
             {warnings > 0 && (
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-medium">
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-warning/15 text-warning-text font-medium">
                 {warnings} warning{warnings !== 1 ? 's' : ''}
               </span>
             )}
@@ -219,7 +219,7 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
               <span className="font-bold text-xs shrink-0 mt-px">{SEVERITY_ICON[f.severity]}</span>
               <div className="min-w-0">
                 <p className="font-semibold">{f.title}</p>
-                <p className="text-[11px] text-muted-foreground/70 mt-0.5">{f.detail}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{f.detail}</p>
               </div>
             </div>
           ))}

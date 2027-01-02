@@ -135,7 +135,7 @@ export function RunList({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className={`h-7 px-2 ${run.bookmarked ? 'text-warning' : 'text-muted-foreground'}`}
+                    className={`h-7 px-2 ${run.bookmarked ? 'text-warning-text' : 'text-muted-foreground'}`}
                     onClick={(e) => {
                       e.stopPropagation()
                       onBookmark(run.run_id)
@@ -157,7 +157,7 @@ export function RunList({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-destructive hover:text-destructive"
+                    className="text-destructive-text hover:text-destructive-text"
                     onClick={(e) => {
                       e.stopPropagation()
                       onDelete(run.run_id)

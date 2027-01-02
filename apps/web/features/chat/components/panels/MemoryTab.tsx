@@ -183,7 +183,7 @@ export const MemoryTab = memo(function MemoryTab() {
             type="button"
             onClick={() => setPendingClear(true)}
             disabled={items.length === 0}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-destructive-text hover:bg-destructive/10 transition-colors disabled:opacity-40"
             aria-label="Clear memory"
           >
             <IconTrash className="h-3 w-3" />
@@ -342,7 +342,7 @@ export const MemoryTab = memo(function MemoryTab() {
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-1">
                     <span
-                      className="block cursor-pointer select-text hover:text-foreground/80 transition-colors"
+                      className="block cursor-pointer select-text hover:text-foreground transition-colors"
                       title="Copy to clipboard"
                       role="button"
                       tabIndex={0}
@@ -357,7 +357,7 @@ export const MemoryTab = memo(function MemoryTab() {
                       {item.content.length > 160 ? item.content.slice(0, 160) + '…' : item.content}
                     </span>
                     {copiedId === item.id && (
-                      <span className="shrink-0 text-[11px] text-success font-medium pt-0.5">
+                      <span className="shrink-0 text-[11px] text-success-text font-medium pt-0.5">
                         Copied
                       </span>
                     )}
@@ -408,7 +408,7 @@ export const MemoryTab = memo(function MemoryTab() {
                   <button
                     type="button"
                     onClick={() => deleteItem(item)}
-                    className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 text-muted-foreground hover:text-destructive transition-opacity"
+                    className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 text-muted-foreground hover:text-destructive-text transition-opacity"
                     aria-label="Delete memory item"
                   >
                     <IconTrash className="h-3 w-3" />

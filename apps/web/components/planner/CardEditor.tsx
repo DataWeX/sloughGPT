@@ -273,7 +273,7 @@ export function CardEditor({ card, onClose, onUpdate, onDelete }: CardEditorProp
           >
             <button
               onClick={() => onDelete(card.id)}
-              className="px-3 py-1.5 rounded-md text-sm text-destructive hover:brightness-125 hover:bg-[rgb(var(--destructive)/0.15)] transition-colors"
+              className="px-3 py-1.5 rounded-md text-sm text-destructive-text hover:brightness-125 hover:bg-[rgb(var(--destructive)/0.15)] transition-colors"
             >
               Delete
             </button>
@@ -359,7 +359,7 @@ export function CardEditor({ card, onClose, onUpdate, onDelete }: CardEditorProp
                             <button
                               onClick={() => handleDeleteNote(n.id)}
                               disabled={noteBusy}
-                              className="px-1.5 py-0.5 rounded text-xs text-muted-foreground hover:text-destructive hover:bg-[rgb(var(--destructive)/0.12)] disabled:opacity-40 transition-colors"
+                              className="px-1.5 py-0.5 rounded text-xs text-muted-foreground hover:text-destructive-text hover:bg-[rgb(var(--destructive)/0.12)] disabled:opacity-40 transition-colors"
                               aria-label="Delete note"
                             >
                               delete
@@ -404,7 +404,7 @@ export function CardEditor({ card, onClose, onUpdate, onDelete }: CardEditorProp
                 <span className="text-[11px] font-mono text-muted-foreground ml-auto">⌘↵</span>
               </div>
               {noteError && (
-                <p className="text-[11px] text-destructive font-mono" role="alert">
+                <p className="text-[11px] text-destructive-text font-mono" role="alert">
                   {noteError}
                 </p>
               )}

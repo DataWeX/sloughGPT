@@ -103,7 +103,7 @@ export function VMTrainingConfigForm({
                   />
                   {config.dataset.trim() !== '' &&
                     !datasetNames.includes(config.dataset.trim()) && (
-                      <p className="col-span-2 text-xs text-destructive">
+                      <p className="col-span-2 text-xs text-destructive-text">
                         Unknown dataset &quot;{config.dataset.trim()}&quot; — Training will fail
                         to start. Available: {datasetNames.slice(0,5).join(', ')}
                         {datasetNames.length > 5 ? ` +${datasetNames.length - 5} more` : ''}.
@@ -187,7 +187,7 @@ export function VMTrainingConfigForm({
           />
         </div>
         {hints.length > 0 && (
-          <ul className="space-y-0.5 text-xs text-warning">
+          <ul className="space-y-0.5 text-xs text-warning-text">
             {hints.map((hint) => (
               <li key={hint.label}>
                 <span className="font-normal">{hint.label}</span>: {hint.message}
@@ -202,7 +202,7 @@ export function VMTrainingConfigForm({
         </p>
         {role === 'user' && (
           <div className="flex items-center justify-between gap-2 rounded border border-warning/40 bg-warning/10 px-2 py-1.5">
-            <p className="text-xs text-warning">
+            <p className="text-xs text-warning-text">
               Training is denied for the user role (EAX = -2).
             </p>
             <Button size="sm" variant="outline" onClick={() => onRoleChange('admin')}>
@@ -220,12 +220,12 @@ export function VMTrainingConfigForm({
         </div>
         {launchedJob != null && (
           <div className="flex items-center justify-between gap-2 rounded border border-success/40 bg-success/10 px-2 py-1.5">
-            <p className="text-xs text-success">
+            <p className="text-xs text-success-text">
               Launched training job #{launchedJob} — the Training card below polls it to completion.
             </p>
             <button
               type="button"
-              className="text-xs underline text-success hover:text-success/80"
+              className="text-xs underline text-success-text hover:text-success-text"
               onClick={onDismissJob}
             >
               Dismiss

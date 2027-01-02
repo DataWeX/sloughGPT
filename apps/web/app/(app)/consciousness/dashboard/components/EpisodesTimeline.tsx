@@ -46,7 +46,7 @@ export function EpisodesTimeline({
                     <div className="flex flex-col items-center gap-1 text-xs sm:text-xs text-muted-foreground min-w-[48px] sm:min-w-[60px]">
                       <span>{formatTimeAgo(ep.timestamp)}</span>
                       <span
-                        className={`font-mono ${ep.growth_delta >= 0 ? 'text-success' : 'text-destructive'}`}
+                        className={`font-mono ${ep.growth_delta >= 0 ? 'text-success-text' : 'text-destructive-text'}`}
                       >
                         {ep.growth_delta >= 0 ? '+' : ''}
                         {(ep.growth_delta * 100).toFixed(1)}%

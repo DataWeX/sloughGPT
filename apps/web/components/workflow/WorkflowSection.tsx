@@ -127,7 +127,7 @@ export function WorkflowSection() {
           {triggerMsg}
           <button
             type="button"
-            className="ml-1.5 text-xs underline text-primary/70 hover:text-primary"
+            className="ml-1.5 text-xs underline text-primary hover:text-primary"
             onClick={() => setTriggerMsg(null)}
           >
             Dismiss
@@ -140,7 +140,7 @@ export function WorkflowSection() {
           <span
             className={cn(
               'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-medium',
-              status?.running ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
+              status?.running ? 'bg-success/15 text-success-text' : 'bg-muted text-muted-foreground',
             )}
           >
             <span
@@ -175,7 +175,7 @@ export function WorkflowSection() {
                 { label: 'Health Check', value: `${status.config.health_check_interval_seconds}s` },
               ].map((c) => (
                 <div key={c.label} className="rounded-lg bg-muted/30 p-2 text-center">
-                  <div className="text-xs text-muted-foreground/60">{c.label}</div>
+                  <div className="text-xs text-muted-foreground">{c.label}</div>
                   <div className="text-[11px] font-mono font-normal tabular-nums">{c.value}</div>
                 </div>
               ))}
@@ -192,25 +192,25 @@ export function WorkflowSection() {
           <CardContent>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-muted/30 p-2 text-center">
-                <div className="text-xs text-muted-foreground/60">Feedback Recorded</div>
+                <div className="text-xs text-muted-foreground">Feedback Recorded</div>
                 <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.feedback_recorded ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
-                <div className="text-xs text-muted-foreground/60">Auto-train Steps</div>
+                <div className="text-xs text-muted-foreground">Auto-train Steps</div>
                 <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.auto_train_steps ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
-                <div className="text-xs text-muted-foreground/60">Workflow Runs</div>
+                <div className="text-xs text-muted-foreground">Workflow Runs</div>
                 <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.workflow_runs ?? 0}
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-2 text-center">
-                <div className="text-xs text-muted-foreground/60">DPO Train Steps</div>
+                <div className="text-xs text-muted-foreground">DPO Train Steps</div>
                 <div className="text-[13px] font-mono font-normal tabular-nums">
                   {status.stats.dpo_train_steps ?? 0}
                 </div>

@@ -61,7 +61,7 @@ export function KnowledgeAddDialog({ wb }: { wb: KnowledgeWorkbench }) {
               aria-label="New knowledge content"
             />
             {addErrors.content && (
-              <p id="add-content-error" className="text-xs text-destructive mt-1" role="alert">
+              <p id="add-content-error" className="text-xs text-destructive-text mt-1" role="alert">
                 {addErrors.content}
               </p>
             )}

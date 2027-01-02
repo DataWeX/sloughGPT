@@ -35,7 +35,7 @@ export const PathLatenciesCard = memo(function PathLatenciesCard({
               <span className="text-[11px] px-1 py-0.5 rounded font-medium bg-primary/10 text-primary">
                 avg {p.avg_ms.toFixed(1)}ms
               </span>
-              <span className="text-[11px] px-1 py-0.5 rounded font-medium bg-warning/10 text-warning">
+              <span className="text-[11px] px-1 py-0.5 rounded font-medium bg-warning/10 text-warning-text">
                 p95 {p.p95_ms.toFixed(1)}ms
               </span>
             </div>

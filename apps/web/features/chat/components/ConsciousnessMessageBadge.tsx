@@ -27,12 +27,12 @@ export function ConsciousnessMessageBadge({ messageId }: Props) {
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
       {mood && <span className="text-primary">{mood}</span>}
       {growth !== 0 && (
-        <span className={cn('font-mono', growth > 0 ? 'text-success' : 'text-destructive')}>
+        <span className={cn('font-mono', growth > 0 ? 'text-success-text' : 'text-destructive-text')}>
           {growth > 0 ? '+' : ''}
           {growth.toFixed(3)}
         </span>
       )}
-      <span className="text-muted-foreground/50">L{event.level ?? 0}</span>
+      <span className="text-muted-foreground">L{event.level ?? 0}</span>
     </span>
   )
 }

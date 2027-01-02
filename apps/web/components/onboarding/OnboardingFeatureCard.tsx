@@ -35,7 +35,7 @@ const FEATURES: Feature[] = [
     title: 'Companion',
     description: 'Customize your AI personality — warmth, curiosity, humor, and more.',
     link: '/companion',
-    color: 'bg-warning/10 text-warning',
+    color: 'bg-warning/10 text-warning-text',
   },
   {
     id: 'voice',
@@ -43,7 +43,7 @@ const FEATURES: Feature[] = [
     title: 'Voice',
     description: 'Speak to your AI and hear responses with natural voice synthesis.',
     link: '/chat?mode=talk',
-    color: 'bg-success/10 text-success',
+    color: 'bg-success/10 text-success-text',
   },
   {
     id: 'images',
@@ -51,7 +51,7 @@ const FEATURES: Feature[] = [
     title: 'Image Generation',
     description: 'Create images from text descriptions with multiple styles.',
     link: '/files',
-    color: 'bg-destructive/10 text-destructive',
+    color: 'bg-destructive/10 text-destructive-text',
   },
   {
     id: 'files',

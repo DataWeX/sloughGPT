@@ -55,7 +55,7 @@ export function TrainStep({ form, datasets, onBack }: StepProps) {
         <CardTitle className="text-base">3. Train</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="rounded-lg bg-muted/20 border border-border/40 p-2.5 text-xs text-muted-foreground/60 space-y-0.5">
+        <div className="rounded-lg bg-muted/20 border border-border/40 p-2.5 text-xs text-muted-foreground space-y-0.5">
           <div className="flex items-center justify-between">
             <span>Method</span>
             <span className="font-medium text-foreground">{METHOD_LABELS[form.method]}</span>

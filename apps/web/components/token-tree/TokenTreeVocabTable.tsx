@@ -32,7 +32,7 @@ export function TokenTreeVocabTable({
         <div className="max-h-[400px] overflow-y-auto">
           <table className="w-full text-[11px]" aria-label="Vocabulary table">
             <thead>
-              <tr className="border-b border-border/30 text-left text-xs text-muted-foreground/60">
+              <tr className="border-b border-border/30 text-left text-xs text-muted-foreground">
                 <th scope="col" className="pb-1 font-medium">
                   ID
                 </th>
@@ -50,12 +50,12 @@ export function TokenTreeVocabTable({
             <tbody>
               {entries.map((e) => (
                 <tr key={e.id} className="border-b border-border/20">
-                  <td className="py-1 font-mono text-muted-foreground/60 tabular-nums">{e.id}</td>
+                  <td className="py-1 font-mono text-muted-foreground tabular-nums">{e.id}</td>
                   <td className="py-1 font-mono">{e.token}</td>
                   <td className="py-1 font-mono tabular-nums">{e.freq}</td>
                   <td className="py-1">
                     {e.is_special && (
-                      <span className="rounded-full bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning">
+                      <span className="rounded-full bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning-text">
                         special
                       </span>
                     )}
@@ -80,7 +80,7 @@ export function TokenTreeVocabTable({
           >
             Previous
           </Button>
-          <span className="text-xs text-muted-foreground/60 self-center font-mono tabular-nums">
+          <span className="text-xs text-muted-foreground self-center font-mono tabular-nums">
             {offset + 1}-{Math.min(offset + 50, total)} of {total}
           </span>
           <Button

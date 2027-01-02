@@ -59,7 +59,7 @@ interface TrainingLogCardProps {
 function LogSummaryStrip({ summary }: { summary: LogSummary }) {
   const cells: { label: string; value: string | null; tone?: string }[] = [
     { label: 'step', value: summary.step },
-    { label: 'loss', value: summary.loss, tone: 'text-success' },
+    { label: 'loss', value: summary.loss, tone: 'text-success-text' },
     { label: 'epoch', value: summary.epoch },
     { label: 'lr', value: summary.rate },
   ]
@@ -72,18 +72,18 @@ function LogSummaryStrip({ summary }: { summary: LogSummary }) {
               key={c.label}
               className="rounded bg-muted/40 px-1.5 py-0.5 font-mono text-xs tabular-nums"
             >
-              <span className="text-muted-foreground/60">{c.label} </span>
+              <span className="text-muted-foreground">{c.label} </span>
               <span className={c.tone ?? 'text-foreground'}>{c.value}</span>
             </code>
           ),
       )}
       {summary.errors > 0 && (
-        <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-destructive">
+        <code className="rounded bg-destructive/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-destructive-text">
           {summary.errors} error{summary.errors === 1 ? '' : 's'}
         </code>
       )}
       {summary.warnings > 0 && summary.errors === 0 && (
-        <code className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-warning">
+        <code className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-warning-text">
           {summary.warnings} warning{summary.warnings === 1 ? '' : 's'}
         </code>
       )}
@@ -150,7 +150,7 @@ export const TrainingLogCard = memo(function TrainingLogCard({
       actions={
         <>
           {expanded && trainingRunning && (
-            <span className="text-[11px] text-muted-foreground/60 animate-pulse">live</span>
+            <span className="text-[11px] text-muted-foreground animate-pulse">live</span>
           )}
           <Button
             size="sm"
@@ -186,14 +186,14 @@ export const TrainingLogCard = memo(function TrainingLogCard({
               onRetry={() => void fetchLogsLoading()}
             />
           ) : lines.length === 0 ? (
-            <p className="text-xs text-muted-foreground/60">No logs yet.</p>
+            <p className="text-xs text-muted-foreground">No logs yet.</p>
           ) : (
             <div
               ref={scrollRef}
               className="max-h-64 overflow-y-auto rounded-lg bg-muted/20 p-2.5 font-mono text-xs leading-relaxed"
             >
               {lines.length > MAX_VISIBLE_LINES && (
-                <div className="mb-1 text-[11px] text-muted-foreground/60">
+                <div className="mb-1 text-[11px] text-muted-foreground">
                   Showing last {MAX_VISIBLE_LINES} of {lines.length} lines
                 </div>
               )}

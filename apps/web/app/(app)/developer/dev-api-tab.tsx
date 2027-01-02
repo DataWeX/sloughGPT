@@ -115,11 +115,11 @@ export function ApiTab() {
   }
 
   const METHOD_COLORS: Record<string, string> = {
-    GET: 'bg-success/10 text-success border-success/20',
-    POST: 'bg-warning/10 text-warning border-warning/20',
-    PUT: 'bg-info/60/10 text-info border-info/60/20',
+    GET: 'bg-success/10 text-success-text border-success/20',
+    POST: 'bg-warning/10 text-warning-text border-warning/20',
+    PUT: 'bg-info/60/10 text-info-text border-info/60/20',
     PATCH: 'bg-primary/10 text-primary border-primary/20',
-    DELETE: 'bg-destructive/10 text-destructive border-destructive/20',
+    DELETE: 'bg-destructive/10 text-destructive-text border-destructive/20',
   }
 
   return (
@@ -127,7 +127,7 @@ export function ApiTab() {
       {/* API Playground */}
       <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
         <div className="flex items-center h-11 px-4 bg-muted/30 border-b border-border/20">
-          <span className="text-[11px] font-medium text-muted-foreground/80">API Playground</span>
+          <span className="text-[11px] font-medium text-muted-foreground">API Playground</span>
         </div>
         <div className="px-4 py-3 space-y-3">
           {/* URL bar */}
@@ -151,7 +151,7 @@ export function ApiTab() {
               value={path}
               onChange={(e) => setPath(e.target.value)}
               placeholder="/endpoint"
-              className="flex-1 h-8 rounded-lg border border-border/20 bg-muted/20 px-3 text-[12px] font-mono text-muted-foreground placeholder:text-muted-foreground/40 outline-none focus:border-white/[0.12] transition-colors"
+              className="flex-1 h-8 rounded-lg border border-border/20 bg-muted/20 px-3 text-[12px] font-mono text-muted-foreground placeholder:text-muted-foreground outline-none focus:border-white/[0.12] transition-colors"
               aria-label="Request path"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSend()
@@ -164,8 +164,8 @@ export function ApiTab() {
               className={cn(
                 'h-8 px-4 rounded-lg text-[11px] font-medium transition-all duration-200',
                 loading || !path.trim()
-                  ? 'bg-info/20 text-info/40 cursor-not-allowed'
-                  : 'bg-info/10 text-info hover:bg-info/20',
+                  ? 'bg-info/20 text-info-text cursor-not-allowed'
+                  : 'bg-info/10 text-info-text hover:bg-info/20',
               )}
             >
               {loading ? 'Sending...' : 'Send'}
@@ -177,7 +177,7 @@ export function ApiTab() {
             value={authHeader}
             onChange={(e) => setAuthHeader(e.target.value)}
             placeholder="Authorization: Bearer <token>"
-            className="w-full h-8 rounded-lg border border-border/20 bg-muted/20 px-3 text-[11px] font-mono text-muted-foreground placeholder:text-muted-foreground/40 outline-none focus:border-white/[0.12] transition-colors"
+            className="w-full h-8 rounded-lg border border-border/20 bg-muted/20 px-3 text-[11px] font-mono text-muted-foreground placeholder:text-muted-foreground outline-none focus:border-white/[0.12] transition-colors"
             aria-label="Authorization header"
           />
 
@@ -187,7 +187,7 @@ export function ApiTab() {
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder='{"key": "value"}'
-              className="w-full h-24 rounded-lg border border-border/20 bg-muted/20 px-3 py-2 text-[11px] font-mono text-muted-foreground placeholder:text-muted-foreground/40 resize-none outline-none focus:border-white/[0.12] transition-colors"
+              className="w-full h-24 rounded-lg border border-border/20 bg-muted/20 px-3 py-2 text-[11px] font-mono text-muted-foreground placeholder:text-muted-foreground resize-none outline-none focus:border-white/[0.12] transition-colors"
               aria-label="Request body"
             />
           )}
@@ -200,22 +200,22 @@ export function ApiTab() {
                   className={cn(
                     'font-mono font-medium',
                     responseStatus && responseStatus >= 200 && responseStatus < 300
-                      ? 'text-success'
+                      ? 'text-success-text'
                       : responseStatus && responseStatus >= 400
-                        ? 'text-destructive'
-                        : 'text-muted-foreground/60',
+                        ? 'text-destructive-text'
+                        : 'text-muted-foreground',
                   )}
                 >
                   {responseStatus}
                 </span>
                 {responseTime != null && (
-                  <span className="text-muted-foreground/60 font-mono">{responseTime}ms</span>
+                  <span className="text-muted-foreground font-mono">{responseTime}ms</span>
                 )}
               </div>
 
               {responseHeaders && Object.keys(responseHeaders).length > 0 && (
                 <details className="text-[11px]">
-                  <summary className="text-muted-foreground/60 cursor-pointer hover:text-muted-foreground/80 transition-colors">
+                  <summary className="text-muted-foreground cursor-pointer hover:text-muted-foreground transition-colors">
                     Response Headers
                   </summary>
                   <pre className="mt-1.5 rounded-lg border border-white/[0.04] bg-muted/20 p-2.5 font-mono text-xs text-muted-foreground overflow-auto max-h-32 leading-relaxed">
@@ -238,13 +238,13 @@ export function ApiTab() {
       {history.length > 0 && (
         <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
           <div className="flex items-center justify-between h-11 px-4 bg-muted/30 border-b border-border/20">
-            <span className="text-[11px] font-medium text-muted-foreground/80">
+            <span className="text-[11px] font-medium text-muted-foreground">
               Request History
             </span>
             <button
               type="button"
               onClick={clearHistory}
-              className="text-xs text-destructive/60 hover:text-destructive transition-colors"
+              className="text-xs text-destructive-text hover:text-destructive-text transition-colors"
             >
               Clear
             </button>
@@ -264,21 +264,21 @@ export function ApiTab() {
                   className={cn(
                     'font-mono font-medium w-10 shrink-0',
                     entry.status >= 200 && entry.status < 300
-                      ? 'text-success'
+                      ? 'text-success-text'
                       : entry.status >= 400
-                        ? 'text-destructive'
-                        : 'text-muted-foreground/60',
+                        ? 'text-destructive-text'
+                        : 'text-muted-foreground',
                   )}
                 >
                   {entry.status || 'ERR'}
                 </span>
-                <span className="font-mono text-muted-foreground/40 w-12 shrink-0">
+                <span className="font-mono text-muted-foreground w-12 shrink-0">
                   {entry.method}
                 </span>
                 <span className="font-mono text-muted-foreground truncate flex-1">
                   {entry.path}
                 </span>
-                <span className="text-muted-foreground/60 shrink-0 font-mono">
+                <span className="text-muted-foreground shrink-0 font-mono">
                   {entry.timeMs}ms
                 </span>
               </button>

@@ -40,13 +40,13 @@ export function FeedbackBar({ loading, feedbackStats }: FeedbackBarProps) {
           </div>
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1 text-xs">
-              <span className="text-success">
+              <span className="text-success-text">
                 <IconThumbUp className="h-3 w-3" />
               </span>
               <span className="font-medium tabular-nums">{thumbs_up}</span>
             </span>
             <span className="inline-flex items-center gap-1 text-xs">
-              <span className="text-destructive">
+              <span className="text-destructive-text">
                 <IconThumbDown className="h-3 w-3" />
               </span>
               <span className="font-medium tabular-nums">{thumbs_down}</span>
@@ -65,13 +65,13 @@ export function FeedbackBar({ loading, feedbackStats }: FeedbackBarProps) {
             <span
               className={cn(
                 'text-xs font-normal tabular-nums shrink-0',
-                ratio >= 0.7 ? 'text-success' : ratio >= 0.4 ? 'text-warning' : 'text-destructive',
+                ratio >= 0.7 ? 'text-success-text' : ratio >= 0.4 ? 'text-warning-text' : 'text-destructive-text',
               )}
             >
               {positivePercent}%
             </span>
           </div>
-          <Link href="/training" className="text-xs text-primary hover:text-primary/80 shrink-0">
+          <Link href="/training" className="text-xs text-primary hover:text-primary shrink-0">
             Train from feedback →
           </Link>
         </div>

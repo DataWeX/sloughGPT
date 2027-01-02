@@ -358,9 +358,9 @@ export function MembersTab() {
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                           m.role === 'admin'
-                            ? 'bg-info/15 text-info dark:bg-info/10 dark:text-info'
+                            ? 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text'
                             : m.role === 'member'
-                              ? 'bg-success/15 text-success dark:bg-success/10 dark:text-success'
+                              ? 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text'
                               : 'bg-muted text-muted-foreground'
                         }`}
                       >
@@ -374,7 +374,7 @@ export function MembersTab() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
+                        className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive-text"
                         onClick={() => removeMember(m.user_id)}
                         aria-label={`Remove ${m.username}`}
                       >

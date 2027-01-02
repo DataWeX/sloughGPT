@@ -27,7 +27,7 @@ export function MetricTrend({ children, className, positive = true }: MetricSlot
   return (
     <span className={cn(
       'inline-flex items-center gap-0.5 text-xs font-semibold rounded-full px-1.5 py-0.5',
-      positive ? 'text-success bg-success/10' : 'text-destructive bg-destructive/10',
+      positive ? 'text-success-text bg-success/10' : 'text-destructive-text bg-destructive/10',
       className,
     )}>
       {positive ? '↑' : '↓'} {children}

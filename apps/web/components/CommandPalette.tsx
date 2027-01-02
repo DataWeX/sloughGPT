@@ -354,7 +354,7 @@ export function CommandPalette() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Search pages, models, actions..."
-              className="flex-1 bg-transparent py-3 text-sm outline-none focus:ring-2 focus:ring-ring/30 rounded placeholder:text-muted-foreground/50"
+              className="flex-1 bg-transparent py-3 text-sm outline-none focus:ring-2 focus:ring-ring/30 rounded placeholder:text-muted-foreground"
             />
             <kbd className="rounded border border-border/40 bg-muted/40 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
               Esc
@@ -380,7 +380,7 @@ export function CommandPalette() {
                 return (
                   <div key={action.id}>
                     {showHeader && (
-                      <p className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground/60">
+                      <p className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                         {catLabel}
                       </p>
                     )}
@@ -409,7 +409,7 @@ export function CommandPalette() {
             )}
           </div>
           {dataPartial.length > 0 && (
-            <p className="border-t border-border/30 px-4 py-1.5 text-xs text-warning" role="status">
+            <p className="border-t border-border/30 px-4 py-1.5 text-xs text-warning-text" role="status">
               Partial results — some sources are unavailable: {dataPartial.join(', ')}
             </p>
           )}

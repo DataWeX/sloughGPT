@@ -93,8 +93,8 @@ function ErrorItem({ error, onDismiss }: { error: AppError; onDismiss: (id: stri
     <div
       className={cn(
         'flex items-start gap-2 rounded-md border p-2.5 text-[11px]',
-        isError && 'border-destructive/30 bg-destructive/10 text-destructive',
-        isWarning && 'border-warning/30 bg-warning/10 text-warning',
+        isError && 'border-destructive/30 bg-destructive/10 text-destructive-text',
+        isWarning && 'border-warning/30 bg-warning/10 text-warning-text',
         error.severity === 'info' && 'border-primary/30 bg-primary/10 text-primary',
       )}
     >
@@ -110,7 +110,7 @@ function ErrorItem({ error, onDismiss }: { error: AppError; onDismiss: (id: stri
         )}
         {error.source && <p className="mt-0.5 opacity-60 text-[11px]">Source: {error.source}</p>}
         {error.requestId && (
-          <p className="mt-0.5 text-[11px] font-mono text-muted-foreground/40">
+          <p className="mt-0.5 text-[11px] font-mono text-muted-foreground">
             ID: {error.requestId}
           </p>
         )}

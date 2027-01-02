@@ -54,7 +54,7 @@ export function AdapterHealthCard({ adapters }: AdapterHealthCardProps) {
                   className={cn(
                     'text-[11px] px-1.5 py-0.5 rounded font-medium',
                     Number(rank) > 0
-                      ? 'bg-success/15 text-success'
+                      ? 'bg-success/15 text-success-text'
                       : 'bg-muted text-muted-foreground',
                   )}
                 >

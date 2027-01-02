@@ -23,7 +23,7 @@ export function ChatSendButton({ loading, hasContent, onSend, onStop, disabled }
           ? "bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           : hasContent
             ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
-            : "bg-muted/30 text-muted-foreground/40"
+            : "bg-muted/30 text-muted-foreground"
       )}
       aria-label={loading ? "Stop generation" : "Send message"}
       data-send-button="true"

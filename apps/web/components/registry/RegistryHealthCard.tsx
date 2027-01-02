@@ -40,7 +40,7 @@ export function RegistryHealthCard({ models, stats }: RegistryHealthCardProps) {
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>{loaded.length} loaded</span>
-            {failed.length > 0 && <span className="text-destructive">{failed.length} failed</span>}
+            {failed.length > 0 && <span className="text-destructive-text">{failed.length} failed</span>}
           </div>
         </div>
       </CardHeader>
@@ -73,7 +73,7 @@ export function RegistryHealthCard({ models, stats }: RegistryHealthCardProps) {
                 </div>
                 <div className="flex items-center gap-3 shrink-0 text-muted-foreground">
                   {failures != null && failures > 0 && (
-                    <span className="text-destructive">{failures} failures</span>
+                    <span className="text-destructive-text">{failures} failures</span>
                   )}
                   {requestCount != null && <span>{requestCount} reqs</span>}
                   {lastHealth && <span>{timeAgo(lastHealth)}</span>}

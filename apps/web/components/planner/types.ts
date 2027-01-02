@@ -83,10 +83,10 @@ export interface Scene {
 }
 
 export const PRIORITY_CLASSES: Record<string, string> = {
-  low: 'bg-success/15 text-success',
-  medium: 'bg-warning/15 text-warning',
+  low: 'bg-success/15 text-success-text',
+  medium: 'bg-warning/15 text-warning-text',
   high: 'bg-accent/20 text-accent',
-  critical: 'bg-destructive/15 text-destructive',
+  critical: 'bg-destructive/15 text-destructive-text',
 }
 
 export interface HashTree {

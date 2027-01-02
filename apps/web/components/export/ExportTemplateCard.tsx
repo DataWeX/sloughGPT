@@ -167,7 +167,7 @@ export function ExportTemplateCard({ onSelect }: ExportTemplateCardProps) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-5 text-[11px] text-destructive"
+                    className="h-5 text-[11px] text-destructive-text"
                     onClick={() => handleDelete(t.id)}
                   >
                     Del

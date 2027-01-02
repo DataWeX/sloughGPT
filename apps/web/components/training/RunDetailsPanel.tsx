@@ -56,7 +56,7 @@ export function RunDetailsPanel({
             <Button
               size="sm"
               variant="ghost"
-              className={`h-6 px-2 ${run.bookmarked ? 'text-warning' : 'text-muted-foreground'}`}
+              className={`h-6 px-2 ${run.bookmarked ? 'text-warning-text' : 'text-muted-foreground'}`}
               onClick={() => onBookmark(run.run_id)}
             >
               <Star className={`h-3 w-3 ${run.bookmarked ? 'fill-current' : ''}`} />

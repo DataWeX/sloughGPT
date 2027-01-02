@@ -47,7 +47,7 @@ export default memo(function VisualComparisonCard({ chartData }: VisualCompariso
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <p className="text-xs text-muted-foreground/60 mb-1.5">
+          <p className="text-xs text-muted-foreground mb-1.5">
             Throughput (tok/s) — higher is better
           </p>
           <div className="h-44">
@@ -80,7 +80,7 @@ export default memo(function VisualComparisonCard({ chartData }: VisualCompariso
           </div>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground/60 mb-1.5">
+          <p className="text-xs text-muted-foreground mb-1.5">
             Average latency (ms) — lower is better
           </p>
           <div className="h-44">
@@ -114,7 +114,7 @@ export default memo(function VisualComparisonCard({ chartData }: VisualCompariso
           </div>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground/60 mb-1.5">
+          <p className="text-xs text-muted-foreground mb-1.5">
             Memory usage (MB) — lower is better
           </p>
           <div className="h-44">
@@ -149,7 +149,7 @@ export default memo(function VisualComparisonCard({ chartData }: VisualCompariso
         </div>
         {chartData.length >= 3 && (
           <div>
-            <p className="text-xs text-muted-foreground/60 mb-1.5">
+            <p className="text-xs text-muted-foreground mb-1.5">
               Overall profile (normalized, higher is better)
             </p>
             <div className="h-56">

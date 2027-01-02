@@ -140,9 +140,9 @@ export const SessionComparison = memo(function SessionComparison({
           <span className="text-muted-foreground">Show unchanged</span>
         </label>
         <div className="flex items-center gap-2 ml-auto">
-          <span className="text-success">+{stats.added}</span>
-          <span className="text-destructive">-{stats.removed}</span>
-          <span className="text-warning">~{stats.modified}</span>
+          <span className="text-success-text">+{stats.added}</span>
+          <span className="text-destructive-text">-{stats.removed}</span>
+          <span className="text-warning-text">~{stats.modified}</span>
           <span className="text-muted-foreground">={stats.unchanged}</span>
         </div>
       </div>
@@ -186,7 +186,7 @@ const DiffRow = memo(function DiffRow({ item, index }: { item: DiffResult; index
             </span>
           </div>
         ) : (
-          <span className="text-muted-foreground/30">—</span>
+          <span className="text-muted-foreground">—</span>
         )}
       </div>
       <div className="w-1/2 p-2 min-h-[40px]">
@@ -201,7 +201,7 @@ const DiffRow = memo(function DiffRow({ item, index }: { item: DiffResult; index
             </span>
           </div>
         ) : (
-          <span className="text-muted-foreground/30">—</span>
+          <span className="text-muted-foreground">—</span>
         )}
       </div>
     </div>

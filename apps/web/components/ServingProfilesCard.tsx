@@ -90,7 +90,7 @@ export function ServingProfilesCard() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-xs">Serving Profile</CardTitle>
-            <CardDescription className="text-xs text-muted-foreground/60">
+            <CardDescription className="text-xs text-muted-foreground">
               Predefined hardware-optimized configurations
             </CardDescription>
           </div>
@@ -107,7 +107,7 @@ export function ServingProfilesCard() {
             ))}
           </div>
         ) : profiles.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60">No profiles available</p>
+          <p className="text-xs text-muted-foreground">No profiles available</p>
         ) : (
           <div className="space-y-1.5">
             {profiles.map((p) => {
@@ -137,8 +137,8 @@ export function ServingProfilesCard() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground/60 truncate">{p.description}</p>
-                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground/60 font-mono tabular-nums">
+                    <p className="text-[11px] text-muted-foreground truncate">{p.description}</p>
+                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground font-mono tabular-nums">
                       <span>{p.device}</span>
                       {p.quantize && <span>int{p.quant_bits}</span>}
                       <span>{p.inference_pool_size} slots</span>
@@ -167,10 +167,10 @@ export function ServingProfilesCard() {
             <p className="text-xs font-medium mb-0.5">
               Last applied: <span className="text-primary">{applyResult.profile.name}</span>
             </p>
-            <div className="text-[11px] text-muted-foreground/60 space-y-px">
+            <div className="text-[11px] text-muted-foreground space-y-px">
               <p>Applied live: {Object.keys(applyResult.live_settings).join(', ') || 'none'}</p>
               {applyResult.requires_restart.length > 0 && (
-                <p className="text-warning">
+                <p className="text-warning-text">
                   Requires restart: {applyResult.requires_restart.join(', ')}
                 </p>
               )}
@@ -181,7 +181,7 @@ export function ServingProfilesCard() {
       <CardFooter className="justify-end py-2">
         <Badge
           variant="outline"
-          className="text-[11px] font-mono px-1 py-0 h-3.5 text-muted-foreground/60 border-border/40"
+          className="text-[11px] font-mono px-1 py-0 h-3.5 text-muted-foreground border-border/40"
         >
           {profiles.length} profiles
         </Badge>

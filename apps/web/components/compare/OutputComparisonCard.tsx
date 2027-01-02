@@ -113,7 +113,7 @@ export default function OutputComparisonCard({ models }: OutputComparisonCardPro
         aria-label="Comparison prompt"
       />
       <div className="flex flex-wrap items-center gap-1">
-        <span className="text-xs text-muted-foreground/60 mr-0.5">Models:</span>
+        <span className="text-xs text-muted-foreground mr-0.5">Models:</span>
         {models.map((m) => (
           <Chip
             key={m.id}
@@ -141,7 +141,7 @@ export default function OutputComparisonCard({ models }: OutputComparisonCardPro
           )}
         </Button>
         {outputLoading && (
-          <span className="text-xs text-muted-foreground/60 animate-pulse" aria-live="polite">
+          <span className="text-xs text-muted-foreground animate-pulse" aria-live="polite">
             Querying {selectedForOutput.size} model{selectedForOutput.size !== 1 ? 's' : ''}…
           </span>
         )}
@@ -168,7 +168,7 @@ export default function OutputComparisonCard({ models }: OutputComparisonCardPro
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1">
-                        <IconBrain className="h-2.5 w-2.5 text-muted-foreground/60" />
+                        <IconBrain className="h-2.5 w-2.5 text-muted-foreground" />
                         <span className="text-[11px] font-medium">{modelName}</span>
                         {r.error ? (
                           <Badge label="Error" variant="error" size="sm" />
@@ -177,7 +177,7 @@ export default function OutputComparisonCard({ models }: OutputComparisonCardPro
                         )}
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[11px] text-muted-foreground/60 tabular-nums">
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
                           {(r.elapsedMs / 1000).toFixed(1)}s
                         </span>
                         {!r.error && (
@@ -194,7 +194,7 @@ export default function OutputComparisonCard({ models }: OutputComparisonCardPro
                       </div>
                     </div>
                     {r.error ? (
-                      <p className="text-xs text-destructive">{r.error}</p>
+                      <p className="text-xs text-destructive-text">{r.error}</p>
                     ) : (
                       <div>
                         <p className="text-xs leading-relaxed whitespace-pre-wrap">

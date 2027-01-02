@@ -41,7 +41,8 @@ vi.mock('@/components/learn/LearningInsightsCard', () => ({
   ),
 }))
 
-vi.mock('@sloughgpt/strui', () => ({
+vi.mock('@sloughgpt/strui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sloughgpt/strui')>()),
   cn: (...a: any[]) => a.filter(Boolean).join(' '),
   Card: ({ children }: any) => <div>{children}</div>,
   ActionCard: ({ title, actions, children, ...p }: any) => (

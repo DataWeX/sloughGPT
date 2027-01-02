@@ -235,7 +235,7 @@ export function VoiceInput({ onTranscript, onAudioRecorded, onSend, disabled }: 
         disabled={disabled || !supported}
         className={cn(
           'h-10 w-10 transition-all duration-200',
-          isListening ? 'text-destructive hover:text-destructive' : 'text-muted-foreground',
+          isListening ? 'text-destructive-text hover:text-destructive-text' : 'text-muted-foreground',
           (disabled || !supported) && 'opacity-50 cursor-not-allowed',
         )}
         aria-label={

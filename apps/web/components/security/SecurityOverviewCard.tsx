@@ -30,10 +30,10 @@ function categorize(eventType: string): string {
 
 const CATEGORY_COLORS: Record<string, string> = {
   Auth: 'bg-primary/15 text-primary',
-  Model: 'bg-success/15 text-success',
-  Training: 'bg-warning/15 text-warning',
+  Model: 'bg-success/15 text-success-text',
+  Training: 'bg-warning/15 text-warning-text',
   Data: 'bg-accent/15 text-accent',
-  Destructive: 'bg-destructive/15 text-destructive',
+  Destructive: 'bg-destructive/15 text-destructive-text',
   System: 'bg-muted text-muted-foreground',
 }
 
@@ -63,7 +63,7 @@ export function SecurityOverviewCard({
           <StatCard
             label="API Keys"
             value={
-              <span className={apiKeyConfigured ? 'text-success' : 'text-warning'}>
+              <span className={apiKeyConfigured ? 'text-success-text' : 'text-warning-text'}>
                 {apiKeyConfigured ? apiKeyCount : 'None'}
               </span>
             }

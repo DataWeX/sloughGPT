@@ -20,13 +20,13 @@ export const SEARCH_STORES: Record<string, SearchStoreMeta> = {
   },
   training_jobs: {
     label: 'Training Jobs',
-    color: 'bg-info/15 text-info dark:bg-info/10 dark:text-info',
+    color: 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text',
     link: '/training/queue',
     icon: '🧠',
   },
   datasets: {
     label: 'Datasets',
-    color: 'bg-success/15 text-success dark:bg-success/10 dark:text-success',
+    color: 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text',
     link: '/datasets',
     icon: '🗄️',
   },
@@ -38,7 +38,7 @@ export const SEARCH_STORES: Record<string, SearchStoreMeta> = {
   },
   files: {
     label: 'Files',
-    color: 'bg-info/10 text-info dark:bg-info/15 dark:text-info',
+    color: 'bg-info/10 text-info-text dark:bg-info/15 dark:text-info-text',
     link: '/files',
     icon: '📁',
   },
@@ -50,7 +50,7 @@ export const SEARCH_STORES: Record<string, SearchStoreMeta> = {
   },
   memory: {
     label: 'Memory',
-    color: 'bg-warning/10 text-warning dark:bg-warning/15 dark:text-warning',
+    color: 'bg-warning/10 text-warning-text dark:bg-warning/15 dark:text-warning-text',
     link: '/memory',
     icon: '💭',
   },
@@ -62,19 +62,19 @@ export const SEARCH_STORES: Record<string, SearchStoreMeta> = {
   },
   docs: {
     label: 'Docs',
-    color: 'bg-warning/15 text-warning dark:bg-warning/10 dark:text-warning',
+    color: 'bg-warning/15 text-warning-text dark:bg-warning/10 dark:text-warning-text',
     link: '', // file-backed: no viewer — rendered as a non-navigable group
     icon: '📄',
   },
   dev_notes: {
     label: 'Dev Notes',
-    color: 'bg-info/15 text-info dark:bg-info/10 dark:text-info',
+    color: 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text',
     link: '',
     icon: '📝',
   },
   kanban_cards: {
     label: 'Kanban',
-    color: 'bg-success/15 text-success dark:bg-success/10 dark:text-success',
+    color: 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text',
     link: '',
     icon: '🗂️',
   },

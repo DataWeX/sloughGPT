@@ -53,7 +53,7 @@ export function EpisodeDetailDialog({
               <div>
                 <div className="sl-label mb-1">Growth Delta</div>
                 <div
-                  className={`text-sm font-mono ${episode.growth_delta >= 0 ? 'text-success' : 'text-destructive'}`}
+                  className={`text-sm font-mono ${episode.growth_delta >= 0 ? 'text-success-text' : 'text-destructive-text'}`}
                 >
                   {episode.growth_delta >= 0 ? '+' : ''}
                   {(episode.growth_delta * 100).toFixed(2)}%

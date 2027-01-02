@@ -67,7 +67,7 @@ export function ExperimentLogCard({
             <Button
               size="sm"
               variant="ghost"
-              className="text-success text-xs"
+              className="text-success-text text-xs"
               onClick={handleComplete}
               disabled={loading === 'complete'}
             >

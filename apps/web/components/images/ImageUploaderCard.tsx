@@ -126,7 +126,7 @@ export function ImageUploaderCard({ onUpload }: ImageUploaderCardProps) {
           <div className="text-sm text-muted-foreground">
             Drag & drop images or{' '}
             <button
-              className="rounded-sm text-primary underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="rounded-sm text-primary underline hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               onClick={() => fileRef.current?.click()}
             >
               browse

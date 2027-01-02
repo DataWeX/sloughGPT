@@ -115,7 +115,7 @@ export const ChatSessionFavorites = memo(function ChatSessionFavorites({
                       title="Remove from favorites"
                       aria-label="Remove from favorites"
                     >
-                      <span className="text-destructive">×</span>
+                      <span className="text-destructive-text">×</span>
                     </Button>
                   </div>
                 </div>

@@ -146,7 +146,7 @@ export const ConvRow = memo(function ConvRow({
             aria-label={c.pinned ? 'Unpin' : 'Pin'}
           >
             <IconPin
-              className={cn('h-2.5 w-2.5', c.pinned ? 'text-primary' : 'text-muted-foreground/40')}
+              className={cn('h-2.5 w-2.5', c.pinned ? 'text-primary' : 'text-muted-foreground')}
             />
           </button>
           <button
@@ -159,7 +159,7 @@ export const ConvRow = memo(function ConvRow({
               'h-7 w-7 flex items-center justify-center rounded hover:bg-muted/60 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
               c.unread
                 ? 'opacity-100 text-primary'
-                : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150 text-muted-foreground/40',
+                : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150 text-muted-foreground',
               'active:bg-muted',
             )}
             aria-label={c.unread ? 'Mark as read' : 'Mark as unread'}
@@ -177,7 +177,7 @@ export const ConvRow = memo(function ConvRow({
             aria-label={c.starred ? 'Unstar' : 'Star'}
           >
             <IconStar
-              className={cn('h-2.5 w-2.5', c.starred ? 'text-warning' : 'text-muted-foreground/40')}
+              className={cn('h-2.5 w-2.5', c.starred ? 'text-warning-text' : 'text-muted-foreground')}
               filled={c.starred}
             />
           </button>
@@ -210,7 +210,7 @@ export const ConvRow = memo(function ConvRow({
           )}
         </div>
         {lastMsg && !editing && (
-          <p className="text-[11px] text-muted-foreground/70 mt-0.5 line-clamp-1">
+          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
             {searchQuery
               ? highlightMatch(truncateMessage(lastMsg, 36), searchQuery)
               : truncateMessage(lastMsg, 36)}
@@ -221,7 +221,7 @@ export const ConvRow = memo(function ConvRow({
             <IconChat className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
             <span>{msgCount}</span>
             <IconDot className="h-2 w-2 shrink-0" aria-hidden="true" />
-            <span className="text-muted-foreground/50 truncate">
+            <span className="text-muted-foreground truncate">
               {formatDate(c.updated_at || c.updatedAt)}
             </span>
           </div>
@@ -265,7 +265,7 @@ export const ConvRow = memo(function ConvRow({
           <button
             type="button"
             onClick={(e) => onArchive?.(e, c.id, false)}
-            className="active:bg-muted h-7 w-7 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground hover:text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="active:bg-muted h-7 w-7 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground hover:text-warning-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             aria-label="Archive"
             title="Archive conversation"
           >
@@ -276,7 +276,7 @@ export const ConvRow = memo(function ConvRow({
           <button
             type="button"
             onClick={(e) => onDelete?.(e, c.id)}
-            className="active:bg-muted h-7 w-7 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="active:bg-muted h-7 w-7 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             aria-label={`Delete ${c.name}`}
             title="Delete conversation"
           >

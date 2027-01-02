@@ -85,7 +85,7 @@ export function ConversationDetailCard({
                       {msg.role}
                     </span>
                     {msg.timestamp && (
-                      <span className="text-[11px] text-muted-foreground/60">
+                      <span className="text-[11px] text-muted-foreground">
                         {formatTimestamp(msg.timestamp)}
                       </span>
                     )}
@@ -96,7 +96,7 @@ export function ConversationDetailCard({
                   {isLong && (
                     <button
                       type="button"
-                      className="text-[11px] text-primary hover:text-primary/80 mt-1"
+                      className="text-[11px] text-primary hover:text-primary mt-1"
                       onClick={() => toggleExpand(i)}
                     >
                       {expanded[i] ? 'Show less' : 'Show more'}

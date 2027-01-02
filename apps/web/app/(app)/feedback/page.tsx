@@ -233,7 +233,7 @@ export default function FeedbackPage() {
               'px-2.5 py-1 text-xs font-medium rounded-t transition-colors',
               tab === t
                 ? 'bg-primary/10 text-primary border-b-2 border-primary'
-                : 'text-muted-foreground/60 hover:text-foreground',
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {t.charAt(0).toUpperCase() + t.slice(1)}
@@ -330,7 +330,7 @@ export default function FeedbackPage() {
               />
             )}
             {conversations.length === 0 ? (
-              <p className="text-xs text-muted-foreground/60">No conversations yet.</p>
+              <p className="text-xs text-muted-foreground">No conversations yet.</p>
             ) : (
               <div className="space-y-0.5 max-h-96 overflow-y-auto">
                 {conversations
@@ -351,12 +351,12 @@ export default function FeedbackPage() {
                             </span>
                           )}
                           {conv.starred && (
-                            <span className="text-[11px] bg-warning/10 text-warning px-1.5 py-0.5 rounded-full">
+                            <span className="text-[11px] bg-warning/10 text-warning-text px-1.5 py-0.5 rounded-full">
                               starred
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-muted-foreground/60 mt-0.5 font-mono tabular-nums">
+                        <div className="text-xs text-muted-foreground mt-0.5 font-mono tabular-nums">
                           {conv.message_count} messages · {formatLocaleDate(conv.created_at) || '—'}
                         </div>
                       </div>
@@ -380,7 +380,7 @@ export default function FeedbackPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-6 text-xs text-destructive"
+                          className="h-6 text-xs text-destructive-text"
                           onClick={() => handleDeleteConversation(conv.id)}
                         >
                           Delete
@@ -416,7 +416,7 @@ export default function FeedbackPage() {
                   />
                 </KpiGrid>
               ) : (
-                <div className="text-center py-3 text-xs text-muted-foreground/60">
+                <div className="text-center py-3 text-xs text-muted-foreground">
                   No training data available.
                   <div className="mt-1.5">
                     <Button
@@ -453,7 +453,7 @@ export default function FeedbackPage() {
                     {
                       label: 'Status',
                       value: workflow.running ? 'Running' : 'Stopped',
-                      color: workflow.running ? 'text-success' : 'text-muted-foreground/60',
+                      color: workflow.running ? 'text-success-text' : 'text-muted-foreground',
                     },
                     { label: 'Workflow Runs', value: String(workflow.stats?.workflow_runs ?? 0) },
                     {
@@ -463,7 +463,7 @@ export default function FeedbackPage() {
                     { label: 'Prunes', value: String(workflow.stats?.prunes_performed ?? 0) },
                   ].map((s) => (
                     <div key={s.label} className="rounded-lg bg-muted/20 p-2 text-center">
-                      <div className="text-[11px] text-muted-foreground/60 uppercase tracking-wider">
+                      <div className="text-[11px] text-muted-foreground uppercase tracking-wider">
                         {s.label}
                       </div>
                       <div
@@ -478,7 +478,7 @@ export default function FeedbackPage() {
                   ))}
                 </div>
                 {workflow.stats?.feedback_recorded != null && (
-                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground/60">
+                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                     <span>Feedback recorded: {workflow.stats.feedback_recorded}</span>
                     <span>Exports: {workflow.stats.exports_performed ?? 0}</span>
                   </div>

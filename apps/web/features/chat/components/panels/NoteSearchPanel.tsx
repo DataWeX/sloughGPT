@@ -70,7 +70,7 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-lg bg-background border border-border/50 rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border/50">
-          <IconSearch className="h-4 w-4 text-muted-foreground/60" />
+          <IconSearch className="h-4 w-4 text-muted-foreground" />
           <input
             ref={inputRef}
             type="text"
@@ -78,7 +78,7 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
             onChange={(e) => handleQueryChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search notes across all conversations..."
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/40"
+            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             aria-label="Search notes"
           />
           {query && (
@@ -88,7 +88,7 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
                 setQuery('')
                 setResults([])
               }}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset h-5 w-5 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground/60 hover:text-foreground"
+              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset h-5 w-5 flex items-center justify-center rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground"
               aria-label="Clear search"
             >
               <IconX className="h-3.5 w-3.5" />
@@ -116,7 +116,7 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
 
           {!loading && results.length > 0 && (
             <div className="py-2">
-              <p className="text-xs text-muted-foreground/60 uppercase tracking-wider px-4 py-1">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider px-4 py-1">
                 {results.length} note{results.length !== 1 ? 's' : ''} found
               </p>
               {results.map((note) => (
@@ -130,10 +130,10 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
                   className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset w-full text-left px-4 py-2 hover:bg-muted/40 transition-colors"
                 >
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-xs text-muted-foreground/50 font-mono">
+                    <span className="text-xs text-muted-foreground font-mono">
                       {note.sessionId.slice(0, 8)}...
                     </span>
-                    <span className="text-xs text-muted-foreground/40">
+                    <span className="text-xs text-muted-foreground">
                       {new Date(note.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -147,7 +147,7 @@ export function NoteSearchPanel({ open, onClose, onNavigateToNote }: NoteSearchP
 
           {!loading && !query && (
             <div className="text-center py-8 px-4">
-              <p className="text-sm text-muted-foreground/60">
+              <p className="text-sm text-muted-foreground">
                 Type to search notes across all conversations
               </p>
             </div>

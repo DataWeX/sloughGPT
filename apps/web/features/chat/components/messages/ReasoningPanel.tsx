@@ -10,11 +10,11 @@ interface ContextLayer {
 }
 
 const LAYER_STYLES: Record<ContextLayer['type'], { dot: string; badge: string }> = {
-  knowledge: { dot: 'bg-primary', badge: 'bg-primary/10 text-primary/80 border-primary/15' },
-  memory: { dot: 'bg-accent', badge: 'bg-accent/10 text-accent-foreground/80 border-accent/15' },
-  rag: { dot: 'bg-success', badge: 'bg-success/10 text-success border-success/15' },
-  tool: { dot: 'bg-warning', badge: 'bg-warning/10 text-warning border-warning/15' },
-  soul: { dot: 'bg-primary/60', badge: 'bg-primary/5 text-primary/70 border-primary/10' },
+  knowledge: { dot: 'bg-primary', badge: 'bg-primary/10 text-primary border-primary/15' },
+  memory: { dot: 'bg-accent', badge: 'bg-accent/10 text-accent-foreground border-accent/15' },
+  rag: { dot: 'bg-success', badge: 'bg-success/10 text-success-text border-success/15' },
+  tool: { dot: 'bg-warning', badge: 'bg-warning/10 text-warning-text border-warning/15' },
+  soul: { dot: 'bg-primary/60', badge: 'bg-primary/5 text-primary border-primary/10' },
   system: {
     dot: 'bg-muted-foreground/60',
     badge: 'bg-muted text-muted-foreground border-border/40',
@@ -65,7 +65,7 @@ export const ReasoningPanel = memo(function ReasoningPanel({
             aria-hidden="true"
           >
             <IconBrain
-              className={cn('h-4 w-4', isThinking ? 'text-primary' : 'text-muted-foreground/60')}
+              className={cn('h-4 w-4', isThinking ? 'text-primary' : 'text-muted-foreground')}
             />
             {isThinking && (
               <span className="absolute inset-0 rounded-full bg-primary/20 animate-ping [animation-duration:1.5s]" />
@@ -112,8 +112,8 @@ export const ReasoningPanel = memo(function ReasoningPanel({
             'w-3.5 h-3.5 shrink-0 transition-transform duration-200',
             expanded && 'rotate-180',
             isThinking
-              ? 'text-primary/60'
-              : 'text-muted-foreground/40 group-hover:text-muted-foreground/60',
+              ? 'text-primary'
+              : 'text-muted-foreground group-hover:text-muted-foreground',
           )}
           aria-hidden="true"
         />
@@ -138,9 +138,9 @@ export const ReasoningPanel = memo(function ReasoningPanel({
                           className={cn('shrink-0 mt-1 w-1.5 h-1.5 rounded-full', styles.dot)}
                         />
                         <div className="flex-1 min-w-0">
-                          <span className="font-medium text-foreground/80">{layer.label}</span>
+                          <span className="font-medium text-foreground">{layer.label}</span>
                           {layer.detail && (
-                            <span className="text-muted-foreground/50 ml-1.5 font-mono text-xs">
+                            <span className="text-muted-foreground ml-1.5 font-mono text-xs">
                               {layer.detail}
                             </span>
                           )}
@@ -150,7 +150,7 @@ export const ReasoningPanel = memo(function ReasoningPanel({
                   })}
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
                   {isThinking
                     ? 'Generating response with contextual understanding of conversation history, model parameters, and applied knowledge signals.'
                     : 'No context layers were applied for this response.'}

@@ -103,14 +103,14 @@ export const MessageContent = memo(function MessageContent({
         <article className="leading-relaxed text-sm" aria-label={`${role} message`}>
           <Markdown content={visibleContent} isStreaming={isStreaming} />
           {isCollapsible && isCollapsed && (
-            <span className="text-muted-foreground/40 select-none">…</span>
+            <span className="text-muted-foreground select-none">…</span>
           )}
           {isStreaming && <StreamingCursor />}
           {isCollapsible && (
             <button
               type="button"
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset block mt-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset block mt-1.5 text-xs font-medium text-primary hover:text-primary transition-colors"
               aria-expanded={!isCollapsed}
             >
               {isCollapsed ? `Show more (${content.length - collapsibleLength} more)` : 'Show less'}
@@ -189,7 +189,7 @@ export const MessageContent = memo(function MessageContent({
           <span
             className={cn(
               'select-none text-sm',
-              role === 'user' ? 'text-primary/60' : 'text-primary-foreground/50',
+              role === 'user' ? 'text-primary' : 'text-primary-foreground',
             )}
           >
             …
@@ -202,8 +202,8 @@ export const MessageContent = memo(function MessageContent({
             className={cn(
               'active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset mt-1 text-xs font-normal transition-colors',
               role === 'user'
-                ? 'text-primary/70 hover:text-primary'
-                : 'text-primary-foreground/70 hover:text-primary-foreground',
+                ? 'text-primary hover:text-primary'
+                : 'text-primary-foreground hover:text-primary-foreground',
             )}
             aria-expanded={!isCollapsed}
           >
@@ -219,7 +219,7 @@ export const MessageContent = memo(function MessageContent({
       role={role}
       footer={footer}
       fullWidth={isEditing && role === 'user'}
-      className={cn(isError && role === 'assistant' && 'text-destructive')}
+      className={cn(isError && role === 'assistant' && 'text-destructive-text')}
     >
       {images && images.length > 0 && <MessageImages images={images} role={role} />}
       {body}

@@ -162,7 +162,7 @@ export function NotificationsPanel() {
                         <span
                           className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
                             n.type === 'training'
-                              ? 'bg-info/15 text-info dark:bg-info/10 dark:text-info'
+                              ? 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text'
                               : n.type === 'member'
                                 ? 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary'
                                 : 'bg-muted text-muted-foreground'
@@ -179,9 +179,9 @@ export function NotificationsPanel() {
                         <span
                           className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                             n.status === 'completed'
-                              ? 'bg-success/15 text-success dark:bg-success/10 dark:text-success'
+                              ? 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text'
                               : n.status === 'failed'
-                                ? 'bg-destructive/15 text-destructive dark:bg-destructive/10 dark:text-destructive'
+                                ? 'bg-destructive/15 text-destructive-text dark:bg-destructive/10 dark:text-destructive-text'
                                 : 'bg-muted text-muted-foreground'
                           }`}
                         >
