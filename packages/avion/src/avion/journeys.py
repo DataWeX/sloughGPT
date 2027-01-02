@@ -1,26 +1,26 @@
-"""Step builders for UX_FLOWS journeys (avion TaskStep factories).
+"""Data-driven journey steps for the avion testing package.
 
-Engine: avion (packages/avion) on Firefox — chromium never commits
-navigations on this hardware.
+Avion is the user journey / usability testing engine; *journeys themselves
+are declared as metadata* (see ``packages/journeys/src/journeys/flows.toml``
+for SloughGPT's own). This module is the interpreter: declarative step data
+(one mapping per step, ``{"op": "wait", "text": "Chat"}``) becomes avion
+``TaskStep`` objects via the factories below, and :func:`build_steps` is the
+dispatch from data to factories.
+
+Step factories (``s_goto``, ``s_wait``, ...) are the programmatic API;
+``build_steps`` is the metadata API. Both end at the same TaskSteps.
+
+Engine note: the Playwright backend on Firefox — chromium never commits
+navigations on some hardware, which is a backend concern, not a step concern.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
-import sys
 import time
+from collections.abc import Mapping, Sequence
 from typing import Any, Callable
-
-_ROOT = os.path.abspath(__file__)
-while _ROOT != os.path.dirname(_ROOT) and not os.path.isdir(
-    os.path.join(_ROOT, "packages", "avion", "src")
-):
-    _ROOT = os.path.dirname(_ROOT)
-for _sub in ("avion", "arken"):
-    _src = os.path.join(_ROOT, "packages", _sub, "src")
-    if os.path.isdir(_src) and _src not in sys.path:
-        sys.path.insert(0, _src)
 
 ASSISTANT_BUBBLE = '[aria-label="Message from Assistant"]'
 
@@ -79,8 +79,8 @@ def s_click_button(name: str, timeout: float = 15):
 
     For tab bars and toolbars where the label also appears in surrounding
     headings — plain text search can resolve to the first, possibly
-    non-clickable, match (e.g. the plugins page title contains "Plugins"
-    before the Plugins tab does).
+    non-clickable, match (e.g. a page title containing "Plugins" before the
+    Plugins tab does).
     """
 
     async def action(ctx):
@@ -105,8 +105,8 @@ def s_any_text(texts: tuple[str, ...], timeout: float = 20):
 
     For screens with more than one honest end state — e.g. voice mode either
     listens or degrades with a plain-language notice depending on whether the
-    runner box has a microphone. Asserting a single branch is what let
-    ``7-talk`` wait forever on copy the app had stopped rendering.
+    runner box has a microphone. Asserting a single branch is what let a
+    journey wait forever on copy the app had stopped rendering.
     """
 
     async def action(ctx):
@@ -175,3 +175,52 @@ def s_upload(path: str):
 def s_note(description: str, fn: Callable[[dict[str, Any]], Any]):
     """Record an observation (never fails the flow unless fn raises)."""
     return _step(description, fn)
+
+
+# ── Metadata interpreter ────────────────────────────────────────────────────
+# One mapping per step; required keys per op (all other keys optional):
+#   goto         url, verify?
+#   wait         text, timeout?
+#   click        text, optional?, timeout?
+#   click_button name, timeout?
+#   fill         selector, text, description?
+#   send         prompt, reply_timeout?
+#   any_text     texts (list), timeout?
+#   exists       selector, description, timeout?
+#   upload       path
+# ``note`` is intentionally not data-expressible (it wraps a callable);
+# programmatic callers use s_note directly.
+
+_OPS = {
+    "goto": lambda s: s_goto(s["url"], verify=s.get("verify")),
+    "wait": lambda s: s_wait(s["text"], timeout=s.get("timeout", 20)),
+    "click": lambda s: s_click(
+        s["text"], optional=s.get("optional", False), timeout=s.get("timeout", 10)
+    ),
+    "click_button": lambda s: s_click_button(s["name"], timeout=s.get("timeout", 15)),
+    "fill": lambda s: s_fill(s["selector"], s["text"], description=s.get("description")),
+    "send": lambda s: s_send(s["prompt"], reply_timeout=s.get("reply_timeout", 90)),
+    "any_text": lambda s: s_any_text(tuple(s["texts"]), timeout=s.get("timeout", 20)),
+    "exists": lambda s: s_exists(
+        s["selector"], s["description"], timeout=s.get("timeout", 15)
+    ),
+    "upload": lambda s: s_upload(s["path"]),
+}
+
+
+def build_steps(step_data: Sequence[Mapping[str, Any]]) -> list:
+    """Interpret declarative step data into avion TaskSteps.
+
+    Raises ValueError on an unknown op — a typo'd journey must fail at load
+    time, not mid-sweep in a browser.
+    """
+    steps = []
+    for entry in step_data:
+        op = entry.get("op")
+        factory = _OPS.get(op)
+        if factory is None:
+            raise ValueError(
+                f"unknown journey step op: {op!r} (known: {', '.join(sorted(_OPS))})"
+            )
+        steps.append(factory(entry))
+    return steps

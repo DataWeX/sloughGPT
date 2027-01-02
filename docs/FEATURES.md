@@ -289,8 +289,8 @@ journey suite cannot drift apart.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
-| Flow registry | `journeys/flows.py` | 13 flows, each spec-anchored to a `UX_FLOWS.md` heading |
-| Step builders | `journeys/steps.py` | avion builders, repo-root discovery independent of cwd |
+| Flow registry | `packages/journeys/src/journeys/flows.toml` | 13 flows as metadata (loader: `journeys.flows`), each spec-anchored to a `UX_FLOWS.md` heading |
+| Step interpreter | `avion.journeys` (packages/avion) | avion testing package: step factories + `build_steps` dispatch from flows.toml step data |
 | Runner | `python -m journeys` | `--list`, `--flow <id>`, `--strict-errors` |
 | Registry tests | `tests/test_ux_flows_library.py` | offline: ids + spec headings + step construction; live sweep behind `SLO_UX_LIVE=1` (slow) |
 

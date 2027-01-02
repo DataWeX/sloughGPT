@@ -9,7 +9,7 @@ Shared libraries consumed by apps.
 - `sdk-py/` — Python SDK (`sloughgpt_sdk`); see **`sdk-py/sloughgpt_sdk/README.md`**.
 - `sdk-ts/typescript-sdk/` — TypeScript SDK (npm package); see **`sdk-ts/typescript-sdk/README.md`**.
 - `standards/` — contracts/schemas; see **`standards/README.md`**.
-- `journeys/` — spec-linked UX journey library: the declarative `Flow` registry for `docs/UX_FLOWS.md` (`journeys.flows`, web + mobile), step builders (`journeys.steps`), and the avion-based live runner (`python -m journeys`, `slo-journeys`). Registry integrity is gated by `tests/test_ux_flows_library.py`; per-journey traceability by `scripts/journey_report.py`.
+- `journeys/` — SloughGPT's journey **metadata** + thin loader/runner: all 13 flows (web + mobile) are declared as data in `src/journeys/flows.toml` (identity, `docs/UX_FLOWS.md` spec link, impl/tests/features/owner, steps as data) and loaded by `journeys.flows`; execution machinery (step factories + `build_steps` interpreter) lives in **`avion.journeys`** — avion is the journey/usability testing package, journeys is the content it runs. Live runner: `python -m journeys` / `slo-journeys`. Registry integrity is gated by `tests/test_ux_flows_library.py`; per-journey traceability by `scripts/journey_report.py`.
 
 Install from the **repository root** so imports resolve: `python3 -m pip install -e ".[dev]"` (see **pyproject.toml**). Layout overview: **docs/STRUCTURE.md**.
 

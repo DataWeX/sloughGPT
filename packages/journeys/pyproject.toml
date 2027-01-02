@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "journeys"
 version = "0.1.0"
-description = "SloughGPT UX_FLOWS journey library: spec-linked declarative flow registry (docs/UX_FLOWS.md) + avion-based live runner (`python -m journeys`)."
+description = "SloughGPT journey metadata + loader: flows declared as TOML data (flows.toml, spec-linked to docs/UX_FLOWS.md), interpreted by avion's testing engine (`python -m journeys`)."
 requires-python = ">=3.11"
 # No hard deps: avion (the browser engine) is resolved from the tree like the
 # other shared packages (scripts/python + pytest.ini pythonpath), and the

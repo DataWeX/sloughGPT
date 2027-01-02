@@ -24,7 +24,7 @@ the mic button), and "Train My AI" is `/training`. File questions are asked
 in the same chat by attaching a file.
 
 **Executable registry (Nov 2026):** Every flow below is also an executable
-spec-linked journey in `packages/journeys/src/journeys/flows.py` — each `Flow` carries its
+spec-linked journey in `packages/journeys/src/journeys/flows.toml` — each `Flow` carries its
 exact heading from this document as its `spec`, and
 `tests/test_ux_flows_library.py` fails the suite if a heading is renamed or
 a flow loses its anchor. Run them with
@@ -269,7 +269,7 @@ ends by handing the trained AI over to chat.
 The operator journeys — the planner board (`ux/kanban`) and watching the
 factory (`ux/agents`) — are for Jon and Maya. They keep the spine running; they
 never justify changing it. Their `ux/<slug>` headings are their authority;
-every Alex journey above is cited by its `packages/journeys/src/journeys/flows.py` id.
+every Alex journey above is cited by its `packages/journeys/src/journeys/flows.toml` id.
 
 ### Training: 3-Click Flow
 
@@ -492,7 +492,7 @@ button and the result is invisible except for a status light.
 Same golden rule as the web: plain language, no jargon, no technical terms.
 These journeys are the in-code test paths for the mobile app — each one is
 mapped to its implementation files and its tests in
-`packages/journeys/src/journeys/flows.py`, and `scripts/journey_report.py` shows per-journey
+`packages/journeys/src/journeys/flows.toml`, and `scripts/journey_report.py` shows per-journey
 results.
 
 ### Mobile: Organize My Conversations
