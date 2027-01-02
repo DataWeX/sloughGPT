@@ -429,3 +429,190 @@ class TestReadPathColumnValidation:
         declared = {c["name"] for c in board.columns}
         offenders = [c.id for c in board.cards if c.column not in declared]
         assert offenders == [], f"cards outside declared columns: {offenders}"
+
+
+def test_move_card_engine_validates_legacy_board_and_alias_targets(tmp_path):
+    """A legacy board migrates to canonical columns on load and is then
+    engine-validated; legacy target aliases (wip→doing) are accepted and
+    illegal canonical transitions are rejected, not forced."""
+    from grib.kanban import Board, ColumnDef, KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    legacy = Board(
+        name="legacy",
+        columns=[
+            ColumnDef(name="todo", wip_limit=0, order=0),
+            ColumnDef(name="wip", wip_limit=0, order=1),
+            ColumnDef(name="review", wip_limit=0, order=2),
+            ColumnDef(name="done", wip_limit=0, order=3),
+        ],
+        cards=[],
+    )
+    store._bk.save(legacy, allow_wipe=True)
+
+    # loading migrates legacy columns to canonical (todo→ready, wip→doing)
+    loaded = store.load_board()
+    names = {c.name for c in loaded.columns}
+    assert "ready" in names and "doing" in names and "todo" not in names
+
+    card = store.add_card("legacy move", column="ready")
+    # legacy target alias "wip" -> doing: ready->doing legal
+    moved = store.move_card(card.id, "wip", validate=True)
+    assert moved is not None and moved.column == "doing"
+    # doing -> done illegal -> rejected, not forced
+    assert store.move_card(card.id, "done", validate=True) is None
+    after = next(c for c in store.load_board().cards if c.id == card.id)
+    assert after.column == "doing"
+
+
+def test_engine_board_view_maps_legacy_and_rejects_ambiguous():
+    from grib.kanban import Board, ColumnDef, _engine_board_view
+
+    ok = Board(
+        name="ok",
+        columns=[
+            ColumnDef(name="todo", wip_limit=0, order=0),
+            ColumnDef(name="wip", wip_limit=0, order=1),
+            ColumnDef(name="done", wip_limit=0, order=2),
+        ],
+        cards=[],
+    )
+    cols, _cards, col_map = _engine_board_view(ok)
+    assert col_map == {"todo": "ready", "wip": "doing", "done": "done"}
+    assert cols[0]["name"] == "ready" and cols[1]["name"] == "doing"
+
+    # ambiguous: two columns mapping to the same state -> None (no half-validate)
+    amb = Board(
+        name="amb",
+        columns=[
+            ColumnDef(name="todo", wip_limit=0, order=0),
+            ColumnDef(name="ready", wip_limit=0, order=1),
+        ],
+        cards=[],
+    )
+    assert _engine_board_view(amb) is None
+
+    # unmappable column -> None
+    bad = Board(
+        name="bad",
+        columns=[
+            ColumnDef(name="todo", wip_limit=0, order=0),
+            ColumnDef(name="customcol", wip_limit=0, order=1),
+        ],
+        cards=[],
+    )
+    assert _engine_board_view(bad) is None
+
+
+def test_move_card_unmappable_column_falls_back_to_raw(tmp_path):
+    """A board with an unmappable column still allows raw moves (no half-validate)."""
+    from grib.kanban import Board, ColumnDef, KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    board = Board(
+        name="odd",
+        columns=[
+            ColumnDef(name="todo", wip_limit=0, order=0),
+            ColumnDef(name="customcol", wip_limit=0, order=1),
+        ],
+        cards=[],
+    )
+    store._bk.save(board, allow_wipe=True)
+    # load normalizes todo→ready but leaves customcol; customcol is unmappable
+    card = store.add_card("odd move", column="ready")
+    moved = store.move_card(card.id, "customcol", validate=True)
+    assert moved is not None
+    assert moved.column == "customcol"
+
+
+def test_delete_card_clears_blocked_by_references(tmp_path):
+    """Deleting a blocker must not leave dangling blocked_by references."""
+    from grib.kanban import KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    blocker = store.add_card("blocker", column="inbox")
+    target = store.add_card("target", column="inbox")
+    assert store.block_card(target.id, blocker.id) is not None
+
+    assert store.delete_card(blocker.id) is True
+    after = next(c for c in store.load_board().cards if c.id == target.id)
+    assert after.blocked_by == []
+
+
+def test_move_column_reorders_and_respects_bounds(tmp_path):
+    from grib.kanban import Board, ColumnDef, KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    board = Board(
+        name="b",
+        columns=[
+            ColumnDef(name="a", wip_limit=0, order=0),
+            ColumnDef(name="b", wip_limit=0, order=1),
+            ColumnDef(name="c", wip_limit=0, order=2),
+        ],
+        cards=[],
+    )
+    store._bk.save(board, allow_wipe=True)
+
+    assert store.move_column("a", 1) is True
+    names = [c.name for c in store.load_board().columns]
+    assert names == ["b", "a", "c"]
+    assert [c.order for c in store.load_board().columns] == [0, 1, 2]
+
+    # boundary: "b" is now first; moving up is a no-op False
+    assert store.move_column("b", -1) is False
+    # missing column -> False
+    assert store.move_column("zzz", 1) is False
+
+
+def test_move_column_to_before_and_after(tmp_path):
+    from grib.kanban import Board, ColumnDef, KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    board = Board(
+        name="b",
+        columns=[
+            ColumnDef(name="a", wip_limit=0, order=0),
+            ColumnDef(name="b", wip_limit=0, order=1),
+            ColumnDef(name="c", wip_limit=0, order=2),
+        ],
+        cards=[],
+    )
+    store._bk.save(board, allow_wipe=True)
+
+    assert store.move_column_to("b", "c", before=False) is True
+    assert [x.name for x in store.load_board().columns] == ["a", "c", "b"]
+    assert store.move_column_to("c", "a", before=True) is True
+    assert [x.name for x in store.load_board().columns] == ["c", "a", "b"]
+    # same column -> no-op True
+    assert store.move_column_to("a", "a") is True
+    # missing target -> False
+    assert store.move_column_to("a", "zzz") is False
+
+
+def test_checklist_crud_and_roundtrip(tmp_path):
+    from grib.kanban import KanbanStore
+
+    store = KanbanStore(board_dir=tmp_path / "board")
+    card = store.add_card("task with checklist", column="inbox")
+
+    it = store.add_checklist_item(card.id, "write tests")
+    assert it is not None and it["done"] is False
+    store.add_checklist_item(card.id, "ship it")
+    assert store.set_checklist_item(card.id, it["id"], True)["done"] is True
+
+    # persists through reload (to_dict/from_dict round-trip)
+    reloaded = store.load_board()
+    c = next(x for x in reloaded.cards if x.id == card.id)
+    assert len(c.checklist) == 2
+    assert any(i["text"] == "write tests" and i["done"] is True for i in c.checklist)
+    assert any(i["text"] == "ship it" and i["done"] is False for i in c.checklist)
+
+    assert store.delete_checklist_item(card.id, it["id"]) is True
+    after = next(x for x in store.load_board().cards if x.id == card.id)
+    assert len(after.checklist) == 1
+
+    # guards
+    assert store.add_checklist_item(card.id, "   ") is None
+    assert store.set_checklist_item(card.id, "nope", True) is None
+    assert store.delete_checklist_item(card.id, "nope") is False
