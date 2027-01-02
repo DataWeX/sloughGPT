@@ -127,6 +127,7 @@ _CARD_FIELDS = (
     "assignee",
     "sprint",
     "blocked_by",
+    "checklist",
     "history",
 )
 _CARD_ALIASES = {
@@ -169,6 +170,8 @@ class Card:
     sprint: str = ""
     blocked_by: list[str] = field(default_factory=list)
     notes: list[Note] = field(default_factory=list)
+    # Checklist / subtasks (task management). List of {id, text, done} dicts.
+    checklist: list[dict] = field(default_factory=list)
     history: list[dict] = field(default_factory=list)
     # Fields this legacy model doesn't know (gh, chain_*, root_hash, ...) are
     # kept here and written back on save, so GUI writes never destroy data
@@ -202,6 +205,7 @@ class Card:
                 "sprint": self.sprint,
                 "blocked_by": list(self.blocked_by),
                 "notes": [n.to_dict() for n in self.notes],
+                "checklist": list(self.checklist),
                 "history": list(self.history),
             }
         )
@@ -229,7 +233,7 @@ class Card:
                 clean["effort"] = float(known["effort"] or 0.0)
             except (TypeError, ValueError):
                 pass
-        for key in ("tags", "blocked_by", "history"):
+        for key in ("tags", "blocked_by", "checklist", "history"):
             if key in known:
                 clean[key] = list(known[key]) if isinstance(known[key], list) else []
         notes = [Note.from_dict(n) for n in notes_raw if isinstance(n, dict)]
@@ -349,6 +353,41 @@ def _engine_speaks_board(board: Board) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _engine_board_view(board: Board):
+    """Canonical (CardState) view of a board whose columns are mappable via
+    the legacy aliases, or ``None`` when it can't be mapped unambiguously.
+
+    Returns ``(cols_dict, cards_dict, col_map)`` where ``col_map`` maps each
+    real column name to its CardState. Ambiguous boards — two columns mapping
+    to the same state, an unmappable column, or a card in an undeclared
+    column — return ``None`` so callers fall back to raw assignment rather
+    than half-validating.
+    """
+    from planner.engine import CardState
+
+    col_map: dict[str, str] = {}
+    seen: set[str] = set()
+    for c in board.columns:
+        canon = config.normalize_column_name(c.name)
+        try:
+            CardState(canon)
+        except ValueError:
+            return None
+        if canon in seen:
+            return None
+        seen.add(canon)
+        col_map[c.name] = canon
+    for c in board.cards:
+        if c.column not in col_map:
+            return None
+    cols_dict = [
+        {"name": col_map[c.name], "wip_limit": c.wip_limit, "order": c.order}
+        for c in board.columns
+    ]
+    cards_dict = [{"id": c.id, "column": col_map[c.column], "title": c.title} for c in board.cards]
+    return cols_dict, cards_dict, col_map
 
 
 def _card_line(card: Card) -> str:
@@ -693,6 +732,12 @@ class KanbanStore:
         card = self._find_one(board, card_id)
         if card is None:
             return False
+        # Integrity: drop this card from any other card's blocked_by so no
+        # dangling blocker references survive the deletion.
+        for other in board.cards:
+            if other is not card and card_id in other.blocked_by:
+                other.blocked_by.remove(card_id)
+                other.updated_at = datetime.now(UTC).isoformat()
         board.cards.remove(card)
         self._bk.save(board, baseline=baseline)
         return True
@@ -711,11 +756,10 @@ class KanbanStore:
         vocabulary (every column is a CardState: inbox/ready/doing/review/
         verify/done/blocked), the transition goes through the engine's state
         machine: legal-transition check + WIP enforcement (returns None when
-        rejected). Boards on the legacy column vocabulary (todo/wip/...) fall
-        back to raw column assignment — the engine cannot reason about
-        states it does not know, and rejecting every move would break the
-        running board; mapping the vocabularies is a product decision, not
-        this store's.
+        rejected). Boards on the legacy vocabulary that map cleanly onto it
+        (``todo``→ready, ``wip``/``in_progress``→doing) are validated through
+        a canonical view; ambiguous boards (overlapping or unmappable columns)
+        fall back to raw assignment rather than half-validate.
 
         An unknown column always fails (board integrity), regardless of
         *validate* — that flag is reserved for engine-owned transition/WIP
@@ -725,6 +769,7 @@ class KanbanStore:
         """
         board = self.load_board()
         baseline = _clone_board(board)
+        column = config.normalize_column_name(column)
         col_names = {c.name for c in board.columns}
         if column not in col_names:
             logger.warning("Unknown column '%s'. Known: %s", column, sorted(col_names))
@@ -732,23 +777,39 @@ class KanbanStore:
         card = self._find_one(board, card_id)
         if card is None:
             return None
-        if validate and _engine_speaks_board(board):
+        if validate:
             from planner.engine import KanbanEngine
 
-            cols_dict = [
-                {"name": c.name, "wip_limit": c.wip_limit, "order": c.order} for c in board.columns
-            ]
-            cards_dict = [{"id": c.id, "column": c.column, "title": c.title} for c in board.cards]
-            result = KanbanEngine().transition(
-                cols_dict,
-                cards_dict,
-                card.id,
-                column,
-                actor=actor,
-                force=force,
-            )
-            if not result.ok:
-                return None
+            if _engine_speaks_board(board):
+                cols_dict = [
+                    {"name": c.name, "wip_limit": c.wip_limit, "order": c.order} for c in board.columns
+                ]
+                cards_dict = [{"id": c.id, "column": c.column, "title": c.title} for c in board.cards]
+                result = KanbanEngine().transition(
+                    cols_dict,
+                    cards_dict,
+                    card.id,
+                    column,
+                    actor=actor,
+                    force=force,
+                )
+                if not result.ok:
+                    return None
+            else:
+                view = _engine_board_view(board)
+                if view is not None:
+                    cols_dict, cards_dict, col_map = view
+                    result = KanbanEngine().transition(
+                        cols_dict,
+                        cards_dict,
+                        card.id,
+                        col_map[column],
+                        actor=actor,
+                        force=force,
+                    )
+                    if not result.ok:
+                        return None
+                # else: unmappable legacy board -> fall through to raw assignment
         card.column = column
         card.updated_at = datetime.now(UTC).isoformat()
         if actor:
@@ -855,6 +916,70 @@ class KanbanStore:
         self._bk.save(board, baseline=baseline)
         return True
 
+    @staticmethod
+    def _checklist_item_matches(it: dict, item_id: str) -> bool:
+        if it.get("id") == item_id:
+            return True
+        # tolerate the readable tail (after the timestamp bucket) but never
+        # match on a leading 8-char prefix — every item shares that date prefix.
+        return str(it.get("id", "")).rsplit("_", 1)[-1] == str(item_id)
+
+    def _find_checklist_item(self, card: "Card", item_id: str) -> dict | None:
+        for it in card.checklist:
+            if self._checklist_item_matches(it, item_id):
+                return it
+        return None
+
+    def add_checklist_item(self, card_id: str, text: str) -> dict | None:
+        text = (text or "").strip()
+        if not text:
+            return None
+        board = self.load_board()
+        baseline = _clone_board(board)
+        card = self._find_one(board, card_id)
+        if card is None:
+            return None
+        item = {
+            "id": _make_id(f"check-{text[:40]}", {str(i.get("id", "")) for i in card.checklist}),
+            "text": text,
+            "done": False,
+        }
+        card.checklist.append(item)
+        card.updated_at = datetime.now(UTC).isoformat()
+        self._bk.save(board, baseline=baseline)
+        return item
+
+    def set_checklist_item(self, card_id: str, item_id: str, done: bool) -> dict | None:
+        board = self.load_board()
+        baseline = _clone_board(board)
+        card = self._find_one(board, card_id)
+        if card is None:
+            return None
+        item = self._find_checklist_item(card, item_id)
+        if item is None:
+            return None
+        item["done"] = bool(done)
+        card.updated_at = datetime.now(UTC).isoformat()
+        self._bk.save(board, baseline=baseline)
+        return item
+
+    def delete_checklist_item(self, card_id: str, item_id: str) -> bool:
+        board = self.load_board()
+        baseline = _clone_board(board)
+        card = self._find_one(board, card_id)
+        if card is None:
+            return False
+        before = len(card.checklist)
+        card.checklist = [
+            it for it in card.checklist
+            if not self._checklist_item_matches(it, item_id)
+        ]
+        if len(card.checklist) == before:
+            return False
+        card.updated_at = datetime.now(UTC).isoformat()
+        self._bk.save(board, baseline=baseline)
+        return True
+
     def list_columns(self) -> list[ColumnDef]:
         return self.load_board().columns
 
@@ -892,6 +1017,49 @@ class KanbanStore:
         for card in board.cards:
             if card.column == name:
                 card.column = move_to
+        self._bk.save(board, baseline=baseline)
+        return True
+
+    def move_column(self, name: str, delta: int) -> bool:
+        """Move column *name* one slot up (delta=-1) or down (delta=+1),
+        rewriting orders. Returns False when the column doesn't exist or the
+        move is at a boundary."""
+        board = self.load_board()
+        cols = board.columns
+        idx = next((i for i, c in enumerate(cols) if c.name == name), None)
+        if idx is None:
+            return False
+        new_idx = idx + delta
+        if new_idx < 0 or new_idx >= len(cols):
+            return False
+        baseline = _clone_board(board)
+        cols[idx], cols[new_idx] = cols[new_idx], cols[idx]
+        for i, c in enumerate(cols):
+            c.order = i
+        self._bk.save(board, baseline=baseline)
+        return True
+
+    def move_column_to(self, name: str, target: str, before: bool = True) -> bool:
+        """Move column *name* to just before/after *target*, rewriting orders.
+
+        Returns False if either column is missing; ``True`` (no-op) if they
+        are the same column.
+        """
+        board = self.load_board()
+        cols = board.columns
+        if not any(c.name == name for c in cols) or not any(c.name == target for c in cols):
+            return False
+        if name == target:
+            return True
+        baseline = _clone_board(board)
+        remaining = [c for c in cols if c.name != name]
+        tidx = next(i for i, c in enumerate(remaining) if c.name == target)
+        insert = tidx if before else tidx + 1
+        col = next(c for c in cols if c.name == name)
+        remaining.insert(insert, col)
+        for i, c in enumerate(remaining):
+            c.order = i
+        board.columns[:] = remaining
         self._bk.save(board, baseline=baseline)
         return True
 

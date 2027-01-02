@@ -80,9 +80,14 @@ def _card_to_dict(card: Any) -> dict:
         "description": card.description,
         "column": card.column,
         "priority": card.priority,
+        "card_type": card.card_type,
+        "effort": card.effort,
+        "sprint": card.sprint,
         "tags": list(card.tags),
         "due_date": card.due_date,
         "assignee": card.assignee,
+        "blocked_by": list(card.blocked_by),
+        "checklist": list(card.checklist),
         "notes": [{"id": n.id, "text": n.text, "author": n.author} for n in card.notes],
     }
 
@@ -226,6 +231,30 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._handle_create_note(body)
             if path == "/api/board/move":
                 return self._handle_move(body)
+            if path == "/api/board/cards":
+                return self._handle_create_card(body)
+            if path.startswith("/api/board/cards/") and path.endswith("/notes"):
+                card_id = _unquote_path(path[len("/api/board/cards/") : -len("/notes")])
+                return self._handle_add_card_note(card_id, body)
+            if path.startswith("/api/board/cards/") and path.endswith("/block"):
+                card_id = _unquote_path(path[len("/api/board/cards/") : -len("/block")])
+                return self._handle_block_card(card_id, body)
+            if path.startswith("/api/board/cards/") and path.endswith("/unblock"):
+                card_id = _unquote_path(path[len("/api/board/cards/") : -len("/unblock")])
+                return self._handle_unblock_card(card_id, body)
+            if path == "/api/board/columns":
+                return self._handle_add_column(body)
+            if path == "/api/board/columns/remove":
+                return self._handle_remove_column(body)
+            if path == "/api/board/columns/rename":
+                return self._handle_rename_column(body)
+            if path == "/api/board/columns/move":
+                return self._handle_move_column(body)
+            if path == "/api/board/columns/move_to":
+                return self._handle_move_column_to(body)
+            if path.startswith("/api/board/cards/") and path.endswith("/checklist"):
+                card_id = _unquote_path(path[len("/api/board/cards/") : -len("/checklist")])
+                return self._handle_add_checklist_item(card_id, body)
             if path == "/api/board/transition":
                 return self._handle_transition(body)
             if path == "/api/board/export":
@@ -234,6 +263,8 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._handle_import_board(body)
             if path == "/api/sync":
                 return self._handle_sync()
+            if path == "/api/board/clear-done":
+                return self._handle_clear_done()
             return self._error(404, f"not found: {path}")
         except ValueError as exc:
             return self._error(400, str(exc))
@@ -243,6 +274,27 @@ class GuiHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        if path.startswith("/api/board/cards/") and "/checklist/" in path:
+            rest = path[len("/api/board/cards/") :]
+            card_id, _, item_id = rest.partition("/checklist/")
+            try:
+                body = self._read_json()
+                return self._handle_set_checklist_item(_unquote_path(card_id), _unquote_path(item_id), body)
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("PUT %s failed", path)
+                self._error(500, str(exc))
+        if path.startswith("/api/board/cards/"):
+            card_id = _unquote_path(path[len("/api/board/cards/") :])
+            try:
+                body = self._read_json()
+                return self._handle_update_card(card_id, body)
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("PUT %s failed", path)
+                self._error(500, str(exc))
         if not path.startswith("/api/notes/"):
             return self._error(404, f"not found: {path}")
         note_id = _unquote_path(path[len("/api/notes/") :])
@@ -257,6 +309,21 @@ class GuiHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        if path.startswith("/api/board/cards/"):
+            if "/checklist/" in path:
+                rest = path[len("/api/board/cards/") :]
+                card_id, _, item_id = rest.partition("/checklist/")
+                return self._handle_delete_checklist_item(_unquote_path(card_id), _unquote_path(item_id))
+            if "/notes/" in path:
+                rest = path[len("/api/board/cards/") :]
+                card_id, _, note_id = rest.partition("/notes/")
+                return self._handle_delete_card_note(_unquote_path(card_id), _unquote_path(note_id))
+            card_id = _unquote_path(path[len("/api/board/cards/") :])
+            try:
+                return self._handle_delete_card(card_id)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("DELETE %s failed", path)
+                self._error(500, str(exc))
         if not path.startswith("/api/notes/"):
             return self._error(404, f"not found: {path}")
         note_id = _unquote_path(path[len("/api/notes/") :])
@@ -309,6 +376,37 @@ class GuiHandler(BaseHTTPRequestHandler):
             return self._error(404, f"note not found: {note_id}")
         self._send(200, {"note": _note_to_dict(note)})
 
+    def _move_card_validated(self, card_id: str, column: str, actor: str = "", force: bool = False):
+        """Validate + perform a move through grib's own kanban store.
+
+        Returns ``(status, payload, card)``. Uses ``KanbanStore.move_card``
+        with ``validate=True`` so legal-transition/WIP rules (delegating to
+        the engine when the board speaks CardState vocabulary) are enforced —
+        no client-side force bypass on normal moves. Unknown column → 404,
+        missing card → 404, illegal/WIP → 409. On success the matching note
+        status is synced.
+        """
+        with self.stores.lock:
+            board = self.stores.kanban_store.load_board()
+            known = {c.name for c in board.columns}
+            if column not in known:
+                return 404, {"error": f"unknown column: {column}"}, None
+            card = self.stores.kanban_store.move_card(
+                card_id, column, validate=True, actor=actor, force=force
+            )
+            if card is None:
+                exists = any(c.id == card_id or c.id.startswith(card_id) for c in board.cards)
+                if not exists:
+                    return 404, {"error": f"card not found: {card_id}"}, None
+                return 409, {"error": f"illegal transition or WIP limit: {card_id} → {column}"}, None
+            new_status = COLUMN_TO_STATUS.get(column)
+            if new_status:
+                for note in self.stores.note_ctl.list_notes(limit=9999):
+                    if note.title == card.title and note.status != new_status:
+                        self.stores.note_ctl.update(note.id, status=new_status)
+                        break
+            return 200, {"card": _card_to_dict(card)}, card
+
     def _handle_move(self, body: dict) -> None:
         card_id = (body.get("id") or "").strip()
         column = (body.get("column") or "").strip()
@@ -316,37 +414,264 @@ class GuiHandler(BaseHTTPRequestHandler):
         force = bool(body.get("force", False))
         if not card_id or not column:
             return self._error(400, "id and column are required")
+        status, payload, _card = self._move_card_validated(card_id, column, actor=actor, force=force)
+        if status != 200:
+            return self._error(status, payload["error"])
+        self._send(200, payload)
+
+    def _handle_create_card(self, body: dict) -> None:
+        title = (body.get("title") or "").strip()
+        if not title:
+            return self._error(400, "title is required")
+        column = (body.get("column") or "").strip()
+        force = bool(body.get("force", False))
         with self.stores.lock:
-            card = self.stores.kanban_store.move_card(
-                card_id,
-                column,
-                validate=True,
-                actor=actor,
-                force=force,
-            )
-            if card is None:
-                # Distinguish "card not found" / "column not found" (404)
-                # from "illegal transition / WIP" (409)
-                board = self.stores.kanban_store.load_board()
-                exists = any(c.id == card_id or c.id.startswith(card_id) for c in board.cards)
-                known_cols = {c.name for c in board.columns}
-                if column not in known_cols:
-                    return self._error(404, f"unknown column: {column}")
-                if not exists:
-                    return self._error(404, f"card not found: {card_id}")
-                if column not in {c.name for c in board.columns}:
-                    return self._error(404, f"column not found: {column}")
-                return self._error(
-                    409,
-                    f"illegal transition or WIP limit: {card_id} → {column}",
+            board = self.stores.kanban_store.load_board()
+            known = {c.name: c for c in board.columns}
+            if column and column not in known:
+                return self._error(400, f"unknown column: {column}")
+            # WIP guard on create: a full column won't silently accept new work.
+            if not force and column in known and known[column].wip_limit > 0:
+                count = sum(1 for c in board.cards if c.column == column)
+                if count >= known[column].wip_limit:
+                    return self._error(
+                        409,
+                        f"WIP limit exceeded for '{column}': "
+                        f"{count}/{known[column].wip_limit} "
+                        f"(send force=true to override)",
+                    )
+            try:
+                card = self.stores.kanban_store.add_card(
+                    title=title,
+                    column=column,
+                    priority=body.get("priority") or "medium",
+                    card_type=body.get("card_type") or "task",
+                    effort=float(body.get("effort") or 0),
+                    sprint=body.get("sprint") or "",
+                    description=body.get("description") or "",
+                    tags=_coerce_tags(body.get("tags")),
+                    due_date=body.get("due_date") or "",
+                    assignee=body.get("assignee") or "",
                 )
-            new_status = COLUMN_TO_STATUS.get(column)
-            if new_status:
-                for note in self.stores.note_ctl.list_notes(limit=9999):
-                    if note.title == card.title and note.status != new_status:
-                        self.stores.note_ctl.update(note.id, status=new_status)
-                        break
+            except Exception as exc:  # noqa: BLE001
+                return self._error(400, str(exc))
         self._send(200, {"card": _card_to_dict(card)})
+
+    def _handle_update_card(self, card_id: str, body: dict) -> None:
+        with self.stores.lock:
+            card = None
+            if "column" in body:
+                column = (body.get("column") or "").strip()
+                if not column:
+                    return self._error(400, "column is required")
+                # Validate the move through grib's own kanban store (no force bypass
+                # unless the client explicitly asks for it).
+                status, payload, moved = self._move_card_validated(
+                    card_id,
+                    column,
+                    actor=(body.get("actor") or "").strip(),
+                    force=bool(body.get("force", False)),
+                )
+                if status != 200:
+                    return self._error(status, payload["error"])
+                card = moved
+            kwargs: dict[str, Any] = {}
+            for key in (
+                "title",
+                "description",
+                "priority",
+                "card_type",
+                "effort",
+                "sprint",
+                "tags",
+                "due_date",
+                "assignee",
+            ):
+                if key in body:
+                    if key == "tags":
+                        kwargs[key] = _coerce_tags(body[key])
+                    elif key == "effort":
+                        kwargs[key] = float(body[key] or 0)
+                    else:
+                        kwargs[key] = body[key]
+            if kwargs:
+                updated = self.stores.kanban_store.update_card(card_id, **kwargs)
+                card = updated or card
+            if card is None:
+                return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"card": _card_to_dict(card)})
+
+    def _handle_delete_card(self, card_id: str) -> None:
+        with self.stores.lock:
+            gone = self.stores.kanban_store.delete_card(card_id)
+        if not gone:
+            return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"ok": True})
+
+    def _handle_add_card_note(self, card_id: str, body: dict) -> None:
+        text = (body.get("text") or "").strip()
+        if not text:
+            return self._error(400, "note text is required")
+        actor = (body.get("author") or "").strip()
+        with self.stores.lock:
+            note = self.stores.kanban_store.add_note(card_id, text, author=actor)
+        if note is None:
+            return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"note": {"id": note.id, "text": note.text, "author": note.author}})
+
+    def _handle_delete_card_note(self, card_id: str, note_id: str) -> None:
+        with self.stores.lock:
+            gone = self.stores.kanban_store.delete_note(card_id, note_id)
+        if not gone:
+            return self._error(404, f"note not found: {note_id}")
+        self._send(200, {"ok": True})
+
+    def _handle_block_card(self, card_id: str, body: dict) -> None:
+        blocker = (body.get("blocker_id") or "").strip()
+        if not blocker:
+            return self._error(400, "blocker_id is required")
+        with self.stores.lock:
+            card = self.stores.kanban_store.block_card(card_id, blocker)
+        if card is None:
+            return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"card": _card_to_dict(card)})
+
+    def _handle_unblock_card(self, card_id: str, body: dict) -> None:
+        blocker = (body.get("blocker_id") or "").strip()
+        if not blocker:
+            return self._error(400, "blocker_id is required")
+        with self.stores.lock:
+            card = self.stores.kanban_store.unblock_card(card_id, blocker)
+        if card is None:
+            return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"card": _card_to_dict(card)})
+
+    def _handle_add_column(self, body: dict) -> None:
+        name = (body.get("name") or "").strip()
+        if not name:
+            return self._error(400, "name is required")
+        try:
+            wip = int(body.get("wip_limit") or 0)
+        except (TypeError, ValueError):
+            return self._error(400, "wip_limit must be an integer")
+        with self.stores.lock:
+            col = self.stores.kanban_store.add_column(name, wip_limit=wip)
+        if col is None:
+            return self._error(409, f"column already exists: {name}")
+        self._send(200, {"column": {"name": col.name, "wip_limit": col.wip_limit, "order": col.order}})
+
+    def _handle_remove_column(self, body: dict) -> None:
+        name = (body.get("name") or "").strip()
+        move_to = (body.get("move_to") or "ready").strip()
+        force = bool(body.get("force", False))
+        if not name:
+            return self._error(400, "name is required")
+        with self.stores.lock:
+            store = self.stores.kanban_store
+            board = store.load_board()
+            cols = {c.name: c for c in board.columns}
+            if name not in cols:
+                return self._error(404, f"column not found: {name}")
+            if move_to not in cols:
+                return self._error(400, f"unknown move_to column: {move_to}")
+            moving = [c for c in board.cards if c.column == name]
+            target = cols[move_to]
+            if target.wip_limit > 0 and not force:
+                count = sum(1 for c in board.cards if c.column == move_to)
+                if count + len(moving) > target.wip_limit:
+                    return self._error(
+                        409,
+                        f"WIP limit exceeded for '{move_to}': "
+                        f"{count}+{len(moving)} > {target.wip_limit} "
+                        f"(send force=true to override)",
+                    )
+            ok = store.remove_column(name, move_to=move_to)
+        if not ok:
+            return self._error(409, f"could not remove column: {name}")
+        self._send(200, {"ok": True, "moved_to": move_to, "moved": len(moving)})
+
+    def _handle_rename_column(self, body: dict) -> None:
+        name = (body.get("name") or "").strip()
+        new_name = (body.get("new_name") or "").strip()
+        if not name or not new_name:
+            return self._error(400, "name and new_name are required")
+        if name == new_name:
+            return self._error(400, "new_name must differ from name")
+        with self.stores.lock:
+            board = self.stores.kanban_store.load_board()
+            if not any(c.name == name for c in board.columns):
+                return self._error(404, f"column not found: {name}")
+            if any(c.name == new_name for c in board.columns):
+                return self._error(409, f"column already exists: {new_name}")
+            ok = self.stores.kanban_store.rename_column(name, new_name)
+        if not ok:
+            return self._error(404, f"column not found: {name}")
+        self._send(200, {"ok": True, "name": new_name})
+
+    def _handle_move_column(self, body: dict) -> None:
+        name = (body.get("name") or "").strip()
+        try:
+            delta = int(body.get("delta") or 0)
+        except (TypeError, ValueError):
+            return self._error(400, "delta must be an integer")
+        if delta not in (-1, 1):
+            return self._error(400, "delta must be -1 or 1")
+        with self.stores.lock:
+            ok = self.stores.kanban_store.move_column(name, delta)
+        if not ok:
+            # Distinguish "no such column" (404) from "at boundary" (409).
+            with self.stores.lock:
+                exists = any(c.name == name for c in self.stores.kanban_store.load_board().columns)
+            if not exists:
+                return self._error(404, f"column not found: {name}")
+            return self._error(409, f"cannot move '{name}' that far (at column boundary)")
+        self._send(200, {"ok": True})
+
+    def _handle_move_column_to(self, body: dict) -> None:
+        name = (body.get("name") or "").strip()
+        target = (body.get("target") or "").strip()
+        before = bool(body.get("before", True))
+        if not name or not target:
+            return self._error(400, "name and target are required")
+        with self.stores.lock:
+            ok = self.stores.kanban_store.move_column_to(name, target, before=before)
+        if not ok:
+            with self.stores.lock:
+                cols = {c.name for c in self.stores.kanban_store.load_board().columns}
+            if name not in cols or target not in cols:
+                return self._error(404, "column not found")
+            return self._error(409, f"cannot move '{name}' next to '{target}'")
+        self._send(200, {"ok": True})
+
+    def _handle_add_checklist_item(self, card_id: str, body: dict) -> None:
+        text = (body.get("text") or "").strip()
+        if not text:
+            return self._error(400, "checklist item text is required")
+        with self.stores.lock:
+            item = self.stores.kanban_store.add_checklist_item(card_id, text)
+        if item is None:
+            return self._error(404, f"card not found: {card_id}")
+        self._send(200, {"item": item})
+
+    def _handle_set_checklist_item(self, card_id: str, item_id: str, body: dict) -> None:
+        done = bool(body.get("done", False))
+        with self.stores.lock:
+            item = self.stores.kanban_store.set_checklist_item(card_id, item_id, done)
+        if item is None:
+            return self._error(404, f"checklist item not found: {item_id}")
+        self._send(200, {"item": item})
+
+    def _handle_delete_checklist_item(self, card_id: str, item_id: str) -> None:
+        with self.stores.lock:
+            gone = self.stores.kanban_store.delete_checklist_item(card_id, item_id)
+        if not gone:
+            return self._error(404, f"checklist item not found: {item_id}")
+        self._send(200, {"ok": True})
+
+    def _handle_clear_done(self) -> None:
+        with self.stores.lock:
+            removed = self.stores.kanban_store.archive_done()
+        self._send(200, {"ok": True, "removed": removed})
 
     def _handle_transition(self, body: dict) -> None:
         """POST /api/board/transition — engine-validated move with full result."""
@@ -561,8 +886,10 @@ GUI_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+<script src="https://cdn.tailwindcss.com"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Planner</title>
+<title>Grib</title>
 <style>
 :root{
   --bg:#111016; --panel:#17151e; --card:#1c1926; --border:#342e48;
@@ -584,6 +911,7 @@ header h1 span{color:var(--primary)}
   padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
 .tabs button.active{background:var(--primary);color:#151220;font-weight:600}
 .tabs button:hover:not(.active){color:var(--fg);border-color:var(--border)}
+.btn.ghost.active{background:var(--card);color:var(--fg);border-color:var(--primary)}
 .spacer{flex:1}
 input[type=text],select,textarea{background:var(--card);border:1px solid var(--border);
   color:var(--fg);border-radius:8px;padding:7px 10px;font-size:13px;outline:none}
@@ -669,29 +997,65 @@ main{padding:18px;max-width:1400px;margin:0 auto}
 </head>
 <body>
 <header>
-  <h1>Planner<span>.</span></h1>
+  <h1>Grib<span>.</span></h1>
   <nav class="tabs">
     <button data-tab="board" class="active">Board</button>
     <button data-tab="notes">Notes</button>
     <button data-tab="stats">Stats</button>
   </nav>
   <input type="text" id="search" placeholder="Search notes / cards..." style="flex:1;max-width:320px" />
+  <select id="searchScope" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+    <option value="tab">This tab</option>
+    <option value="all">All cards &amp; notes</option>
+  </select>
   <div class="spacer"></div>
   <button class="btn ghost" id="syncBtn">Sync board</button>
   <button class="btn ghost" id="exportBtn">Export</button>
   <button class="btn ghost" id="importBtn">Import</button>
   <input type="file" id="importFile" accept=".json" style="display:none" />
   <button class="btn" id="newBtn">+ New note</button>
+  <button class="btn ghost" id="newCardBtn">+ New card</button>
+  <button class="btn ghost" id="columnsBtn">Columns</button>
 </header>
 
 <main>
   <section id="tab-board">
+    <div class="flex flex-wrap gap-2 items-center mb-3">
+      <select id="boardTagFilter" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+        <option value="">All tags</option>
+      </select>
+      <select id="boardSort" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+        <option value="manual">Manual order</option>
+        <option value="priority">Priority</option>
+        <option value="effort">Effort (high first)</option>
+        <option value="due">Due date</option>
+      </select>
+      <select id="boardAssigneeFilter" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+        <option value="">All assignees</option>
+      </select>
+      <button type="button" class="btn ghost sm" id="selectAllBtn">Select all</button>
+      <button type="button" class="btn ghost sm" id="overdueToggle">Overdue</button>
+      <button type="button" class="btn ghost sm" id="viewToggle">View: Board</button>
+      <button type="button" class="btn ghost sm" id="clearDoneBtn">Clear done</button>
+      <span id="newDrag" draggable="true" title="Drag onto a column to create a card" style="cursor:grab;border:1px dashed var(--border);border-radius:8px;padding:4px 9px;font-size:12px;color:var(--muted)">＋ new</span>
+    </div>
     <div class="board" id="board"></div>
   </section>
   <section id="tab-notes" class="hidden">
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
       <select id="authorFilter" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
         <option value="">All authors</option>
+      </select>
+      <select id="notesStatusFilter" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+        <option value="">All statuses</option>
+        <option value="open">open</option>
+        <option value="wip">wip</option>
+        <option value="review">review</option>
+        <option value="done">done</option>
+        <option value="blocked">blocked</option>
+      </select>
+      <select id="notesTagFilter" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:13px">
+        <option value="">All tags</option>
       </select>
     </div>
     <div id="notes-list"></div>
@@ -701,7 +1065,22 @@ main{padding:18px;max-width:1400px;margin:0 auto}
   </section>
 </main>
 
+<div id="bulkBar" style="display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 14px;gap:10px;align-items:center;z-index:30">
+  <span id="bulkCount" class="text-sm font-semibold">0 selected</span>
+  <select id="bulkMoveCol" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:5px 8px;font-size:13px"></select>
+  <button type="button" class="btn sm" id="bulkMove">Move</button>
+  <button type="button" class="btn sm" id="bulkDuplicate">Duplicate</button>
+  <input type="text" id="bulkTag" placeholder="tag" style="width:90px" />
+  <button type="button" class="btn sm" id="bulkTagAdd">Tag+</button>
+  <button type="button" class="btn sm" id="bulkTagRemove">Tag-</button>
+  <button type="button" class="btn danger sm" id="bulkDelete">Delete</button>
+  <button type="button" class="btn ghost sm" id="bulkClear">Clear</button>
+</div>
+
 <div id="toast"></div>
+<footer style="text-align:center;color:var(--muted2);font-size:11px;padding:12px;border-top:1px solid var(--border);margin-top:24px">
+  Shortcuts: <kbd>n</kbd> new note &middot; <kbd>/</kbd> search &middot; <kbd>a</kbd> select all &middot; <kbd>c</kbd> new card &middot; <kbd>d</kbd> duplicate &middot; <kbd>x</kbd> delete &middot; <kbd>m</kbd> move &middot; <kbd>v</kbd> view &middot; <kbd>o</kbd> overdue &middot; <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> tabs &middot; <kbd>Esc</kbd> close/clear
+</footer>
 
 <div class="overlay hidden" id="editor">
   <div class="modal">
@@ -756,12 +1135,134 @@ main{padding:18px;max-width:1400px;margin:0 auto}
   </div>
 </div>
 
+<div class="overlay hidden" id="cardEditor">
+  <div class="modal">
+    <h2 id="cardEditorTitle">New card</h2>
+    <form id="cardForm">
+      <div class="form-grid">
+        <div class="field full">
+          <label>Title</label>
+          <input type="text" id="c_title" required maxlength="120" />
+        </div>
+        <div class="field">
+          <label>Column</label>
+          <select id="c_column"></select>
+        </div>
+        <div class="field">
+          <label>Priority</label>
+          <select id="c_priority">
+            <option value="low">low</option>
+            <option value="medium" selected>medium</option>
+            <option value="high">high</option>
+            <option value="critical">critical</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Type</label>
+          <select id="c_type">
+            <option value="task" selected>task</option>
+            <option value="bug">bug</option>
+            <option value="feature">feature</option>
+            <option value="chore">chore</option>
+            <option value="spike">spike</option>
+            <option value="docs">docs</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Effort (points)</label>
+          <input type="number" id="c_effort" min="0" step="0.5" value="0" />
+        </div>
+        <div class="field">
+          <label>Sprint</label>
+          <input type="text" id="c_sprint" placeholder="S1, 2026-Q3" />
+        </div>
+        <div class="field">
+          <label>Due date</label>
+          <input type="date" id="c_due" />
+        </div>
+        <div class="field">
+          <label>Assignee</label>
+          <input type="text" id="c_assignee" placeholder="username" />
+        </div>
+        <div class="field full">
+          <label>Tags (comma separated)</label>
+          <input type="text" id="c_tags" placeholder="core, bugfix" />
+        </div>
+        <div class="field full">
+          <label>Description</label>
+          <textarea id="c_description" placeholder="Details..."></textarea>
+        </div>
+        <div class="field full">
+          <label>Notes</label>
+          <div id="c_notes" class="flex flex-col gap-2 mb-2"></div>
+          <div class="flex gap-2">
+            <input type="text" id="c_note_text" placeholder="Add a note..." style="flex:1" />
+            <button type="button" class="btn sm" id="c_note_add">Add</button>
+          </div>
+        </div>
+        <div class="field full">
+          <label>Checklist</label>
+          <div id="c_checklist" class="flex flex-col gap-2 mb-2"></div>
+          <div class="flex gap-2">
+            <input type="text" id="c_check_text" placeholder="Add a checklist item..." style="flex:1" />
+            <button type="button" class="btn sm" id="c_check_add">Add</button>
+          </div>
+        </div>
+        <div class="field full">
+          <label>Blocked by</label>
+          <div id="c_blockers" class="flex flex-col gap-2 mb-2"></div>
+          <div class="flex gap-2">
+            <select id="c_blocker" style="flex:1"></select>
+            <button type="button" class="btn sm" id="c_block_add">Block</button>
+          </div>
+        </div>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn ghost" id="cardCancelBtn">Cancel</button>
+        <button type="button" class="btn danger hidden" id="cardDeleteBtn">Delete</button>
+        <button type="submit" class="btn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay hidden" id="columnsEditor">
+  <div class="modal">
+    <h2>Columns</h2>
+    <form id="columnForm">
+      <div class="form-grid">
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="c_col_name" required maxlength="40" placeholder="e.g. review" />
+        </div>
+        <div class="field">
+          <label>WIP limit (0 = none)</label>
+          <input type="number" id="c_col_wip" min="0" value="0" />
+        </div>
+      </div>
+      <div class="acts"><button type="submit" class="btn">Add column</button></div>
+    </form>
+    <div id="columns_list" class="flex flex-col gap-2 mt-4"></div>
+    <div class="acts"><button type="button" class="btn ghost" id="columnsClose">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="cardDrawer">
+  <div class="modal" style="max-width:720px">
+    <div class="flex items-center justify-between mb-2">
+      <h2 id="drawerTitle" class="text-lg font-bold">Card</h2>
+      <button type="button" class="btn ghost sm" id="drawerClose">Close</button>
+    </div>
+    <div id="cardDrawerBody"></div>
+  </div>
+</div>
+
 <script>
 "use strict";
 const SICON = {open:"\u25cb", wip:"\u25d0", done:"\u25cf", blocked:"\u2715", review:"\u25c8"};
 const SCOL  = {open:"#968cac", wip:"#f0c050", done:"#48c08c", blocked:"#eb646e", review:"#c0aaf4"};
 const PICO  = {low:"", medium:"!", high:"!!", critical:"!!!"};
-let state = { tab:"board", notes:[], board:null, tags:[], stats:null, editing:null };
+let state = { tab:"board", notes:[], board:null, tags:[], stats:null, editing:null, cardEditing:null, justDragged:false, boardTag:"", boardSort:"manual", selected:new Set(), anchorId:null, visibleIds:[], notesStatus:"", notesTag:"", boardOverdue:false, boardAssignee:"", boardView:"board", searchScope:"tab" };
 
 const $ = id => document.getElementById(id);
 
@@ -788,16 +1289,38 @@ function esc(s) {
 
 function statusColor(s){ return SCOL[s] || "#968cac"; }
 
+async function createCard(payload) {
+  try {
+    return await api("/api/board/cards", {method:"POST", body:JSON.stringify(payload)});
+  } catch (err) {
+    if (/WIP limit/.test(err.message) && confirm(`${err.message}\n\nAdd anyway (override WIP)?`)) {
+      return api("/api/board/cards", {method:"POST", body:JSON.stringify({...payload, force: true})});
+    }
+    throw err;
+  }
+}
+
 /* ---------------- loaders ---------------- */
 
 async function refresh() {
-  await Promise.all([loadBoard(), loadNotes()]);
+  await Promise.all([loadBoard(), loadNotes(), loadBoardTags()]);
   render();
 }
 
 async function loadBoard() {
   const data = await api("/api/board");
   state.board = data.board;
+  fillBoardAssignee();
+}
+
+function fillBoardAssignee() {
+  const sel = $("boardAssigneeFilter");
+  if (!sel || !state.board) return;
+  const prev = sel.value;
+  const names = [...new Set((state.board.cards || []).map(c => c.assignee).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All assignees</option>' +
+    names.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+  sel.value = prev || "";
 }
 
 async function loadNotes() {
@@ -812,40 +1335,122 @@ async function loadNotes() {
     sel.value = prev || "";
     sel.onchange = () => render();
   }
+  const tagSel = $("notesTagFilter");
+  if (tagSel) {
+    const prev = tagSel.value;
+    const tags = [...new Set(state.notes.flatMap(n => n.tags || []))].sort();
+    tagSel.innerHTML = '<option value="">All tags</option>' +
+      tags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+    tagSel.value = prev || "";
+    tagSel.onchange = () => render();
+  }
 }
 
 async function loadStats() {
   state.stats = await api("/api/stats");
+}
+
+async function loadBoardTags() {
   const t = await api("/api/tags");
   state.tags = t.tags;
+  const sel = $("boardTagFilter");
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">All tags</option>' +
+      t.tags.map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join("");
+    sel.value = prev || "";
+  }
 }
 
 /* ---------------- tabs ---------------- */
 
+function renderAllSearch(q) {
+  const cards = (state.board?.cards || []).filter(c =>
+    c.title.toLowerCase().includes(q) ||
+    (c.tags || []).join(" ").toLowerCase().includes(q) ||
+    (c.description || "").toLowerCase().includes(q));
+  const notes = state.notes.filter(n =>
+    n.title.toLowerCase().includes(q) ||
+    n.body.toLowerCase().includes(q) ||
+    (n.tags || []).join(" ").toLowerCase().includes(q));
+  $("board").innerHTML = `<div class="space-y-3">
+    <div><div class="text-sm font-semibold mb-1">Cards (${cards.length})</div>${
+      cards.length ? cards.map(c => cardHtml(c)).join("") : '<div class="text-xs" style="color:var(--muted2)">No cards.</div>'
+    }</div>
+    <div><div class="text-sm font-semibold mb-1">Notes (${notes.length})</div>${
+      notes.length ? notes.map(n => `<div class="note-row"><div class="body"><div class="title">${esc(n.title)}</div>${(n.body||"") ? `<div class="preview">${esc(n.body.replace(/\s+/g," ").trim().slice(0,160))}</div>` : ""}<div class="tags">${(n.tags||[]).map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div></div></div>`).join("") : '<div class="text-xs" style="color:var(--muted2)">No notes.</div>'
+    }</div>
+  </div>`;
+  bindBoard();
+  updateBulkBar();
+}
+
 function render() {
+  if (state.tab !== "board") $("bulkBar").style.display = "none";
   const q = ($("search").value || "").trim().toLowerCase();
-  if (state.tab === "board") renderBoard(q);
-  else if (state.tab === "notes") renderNotes(q);
+  if (state.searchScope === "all" && q) { renderAllSearch(q); return; }
+  if (state.tab === "board") {
+    if (state.boardView === "list") renderListBoard(q);
+    else renderBoard(q);
+  } else if (state.tab === "notes") renderNotes(q);
   else if (state.tab === "stats") renderStats();
+}
+
+const PRIORITY_RANK = {low:0, medium:1, high:2, critical:3};
+
+function sortCards(items, mode) {
+  const arr = [...items];
+  if (mode === "priority") return arr.sort((a,b) => (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
+  if (mode === "effort") return arr.sort((a,b) => (b.effort || 0) - (a.effort || 0));
+  if (mode === "due") return arr.sort((a,b) => (a.due_date || "9999-99-99").localeCompare(b.due_date || "9999-99-99"));
+  return arr;
+}
+
+function visibleCards(q) {
+  const b = state.board;
+  if (!b) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  return b.cards.filter(c => {
+    if (state.boardTag && !(c.tags || []).includes(state.boardTag)) return false;
+    if (state.boardOverdue && !(c.due_date && c.due_date < today && c.column !== "done")) return false;
+    if (state.boardAssignee && c.assignee !== state.boardAssignee) return false;
+    if (!q) return true;
+    return c.title.toLowerCase().includes(q) ||
+      (c.tags || []).join(" ").toLowerCase().includes(q) ||
+      (c.description || "").toLowerCase().includes(q);
+  });
+}
+
+function renderListBoard(q) {
+  const cards = sortCards(visibleCards(q), state.boardSort);
+  state.visibleIds = cards.map(c => c.id);
+  $("board").innerHTML = cards.length
+    ? '<div class="flex flex-col gap-2">' + cards.map(c => cardHtml(c)).join("") + '</div>'
+    : '<div class="empty">No cards.</div>';
+  bindBoard();
+  updateBulkBar();
 }
 
 function renderBoard(q) {
   const b = state.board;
   if (!b) { $("board").innerHTML = '<div class="empty">Loading...</div>'; return; }
-  const cards = b.cards.filter(c => !q ||
-    c.title.toLowerCase().includes(q) ||
-    c.tags.join(" ").toLowerCase().includes(q));
+  const cards = visibleCards(q);
+  state.visibleIds = [];
   $("board").innerHTML = b.columns.map(col => {
-    const items = cards.filter(c => c.column === col.name);
+    const items = sortCards(cards.filter(c => c.column === col.name), state.boardSort);
+    state.visibleIds.push(...items.map(c => c.id));
     const wip = col.wip_limit ? `<span class="count">${items.length}/${col.wip_limit}</span>`
                               : `<span class="count">${items.length}</span>`;
     return `<div class="col" data-col="${esc(col.name)}" data-wip="${col.wip_limit}">
-      <h2>${esc(col.name)} ${wip}</h2>
+      <h2><span class="col-grip" draggable="true" data-col="${esc(col.name)}" title="Drag to reorder">⠿</span> ${esc(col.name)} ${wip}</h2>
       <div class="cards">${
         items.map(c => cardHtml(c)).join("")
-      }</div></div>`;
+      }</div>
+      <div class="quickadd"><input type="text" class="quickadd-input" placeholder="+ Add card" style="width:100%" /></div>
+    </div>`;
   }).join("");
   bindBoard();
+  updateBulkBar();
 }
 
 function cardHtml(c) {
@@ -859,9 +1464,15 @@ function cardHtml(c) {
   const effort = c.effort ? `<span class="effort">${c.effort}pts</span>` : "";
   const sprint = c.sprint ? `<span class="sprint">${esc(c.sprint)}</span>` : "";
   const n = c.notes.length ? `<span class="chip">${c.notes.length} note${c.notes.length>1?"s":""}</span>` : "";
+  const ck = c.checklist || [];
+  const ckDone = ck.filter(i => i.done).length;
+  const ckChip = ck.length ? `<span class="chip">${ckDone}/${ck.length}</span>` : "";
+  const assignee = c.assignee ? `<span class="chip">@${esc(c.assignee)}</span>` : "";
+  const check = `<label class="flex items-center mr-1"><input type="checkbox" class="card-check" data-id="${esc(c.id)}"${state.selected.has(c.id) ? " checked" : ""} /></label>`;
   return `<div class="card" draggable="true" data-id="${esc(c.id)}" title="${esc(c.description||"")}">
+    ${check}
     <div class="t">${typeIcon} ${esc(c.title)}</div>
-    <div class="meta">${PICO[c.priority] ? `<span class="pri">${PICO[c.priority]}</span>` : ""}${effort}${sprint}${tags}${n}${due}${overdue}${blocked}</div>
+    <div class="meta">${PICO[c.priority] ? `<span class="pri">${PICO[c.priority]}</span>` : ""}${effort}${sprint}${tags}${n}${ckChip}${assignee}${due}${overdue}${blocked}</div>
   </div>`;
 }
 
@@ -871,16 +1482,75 @@ function bindBoard() {
       e.dataTransfer.setData("text/plain", card.dataset.id);
       card.classList.add("dragging");
     });
-    card.addEventListener("dragend", () => card.classList.remove("dragging"));
+    card.addEventListener("dragend", () => { card.classList.remove("dragging"); state.justDragged = true; setTimeout(() => state.justDragged = false, 0); });
+    card.addEventListener("click", () => {
+      if (state.justDragged) return;
+      openCardDrawer(card.dataset.id);
+    });
+    const check = card.querySelector(".card-check");
+    if (check) {
+      check.checked = state.selected.has(card.dataset.id);
+      check.addEventListener("click", e => {
+        e.stopPropagation();
+        const id = card.dataset.id;
+        if (e.shiftKey && state.anchorId && state.anchorId !== id) {
+          const ids = state.visibleIds;
+          const a = ids.indexOf(state.anchorId);
+          const b = ids.indexOf(id);
+          if (a !== -1 && b !== -1) {
+            const [lo, hi] = a < b ? [a, b] : [b, a];
+            state.selected = new Set();
+            for (let i = lo; i <= hi; i++) state.selected.add(ids[i]);
+          }
+        } else {
+          state.anchorId = id;
+          if (state.selected.has(id)) state.selected.delete(id);
+          else state.selected.add(id);
+        }
+        check.checked = state.selected.has(id);
+        updateBulkBar();
+      });
+    }
   });
+  document.querySelectorAll(".col-grip").forEach(grip => {
+    grip.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("colreorder", grip.dataset.col);
+      e.dataTransfer.effectAllowed = "move";
+    });
+  });
+  const newDrag = $("newDrag");
+  if (newDrag) {
+    newDrag.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("newcard", "1");
+      e.dataTransfer.effectAllowed = "copy";
+    });
+  }
   document.querySelectorAll(".col").forEach(col => {
     col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
     col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
     col.addEventListener("drop", async e => {
       e.preventDefault();
       col.classList.remove("drag-over");
-      const id = e.dataTransfer.getData("text/plain");
       const target = col.dataset.col;
+      const reorder = e.dataTransfer.getData("colreorder");
+      if (reorder && reorder !== target) {
+        try {
+          await api("/api/board/columns/move_to", {method:"POST", body:JSON.stringify({name: reorder, target, before: true})});
+          await refresh();
+          toast("Column reordered");
+        } catch (err) { toast(err.message, true); }
+        return;
+      }
+      if (e.dataTransfer.getData("newcard")) {
+        try {
+          const res = await createCard({title: "New card", column: target});
+          await refresh();
+          if (res && res.card) openCardEditor(res.card);
+          toast("New card — give it a title");
+        } catch (err) { toast(err.message, true); }
+        return;
+      }
+      const id = e.dataTransfer.getData("text/plain");
       try {
         const res = await api("/api/board/move", {method:"POST", body:JSON.stringify({id, column:target})});
         await refresh();
@@ -889,10 +1559,27 @@ function bindBoard() {
       } catch (err) { toast(err.message, true); }
     });
   });
+  document.querySelectorAll(".quickadd-input").forEach(inp => {
+    inp.addEventListener("keydown", async e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const title = inp.value.trim();
+      if (!title) return;
+      const col = inp.closest(".col").dataset.col;
+      try {
+        await createCard({title, column: col});
+        inp.value = "";
+        await refresh();
+        toast(`Added to ${col}`);
+      } catch (err) { toast(err.message, true); }
+    });
+  });
 }
 
 function renderNotes(q) {
   const authorFilter = $("authorFilter")?.value || "";
+  const statusFilter = $("notesStatusFilter")?.value || "";
+  const tagFilter = $("notesTagFilter")?.value || "";
   const notes = state.notes.filter(n => {
     const matchesQ = !q ||
       n.title.toLowerCase().includes(q) ||
@@ -900,7 +1587,9 @@ function renderNotes(q) {
       n.body.toLowerCase().includes(q) ||
       (n.author || "").toLowerCase().includes(q);
     const matchesAuthor = !authorFilter || n.author === authorFilter;
-    return matchesQ && matchesAuthor;
+    const matchesStatus = !statusFilter || n.status === statusFilter;
+    const matchesTag = !tagFilter || (n.tags || []).includes(tagFilter);
+    return matchesQ && matchesAuthor && matchesStatus && matchesTag;
   });
   const box = $("tab-notes");
   if (!notes.length) { box.innerHTML = '<div class="empty">No notes found.</div>'; return; }
@@ -961,7 +1650,24 @@ async function renderStats() {
   const totalEffort = (state.board?.cards || []).reduce((sum, c) => sum + (c.effort || 0), 0);
   const doneEffort = (state.board?.cards || []).filter(c => c.column === "done").reduce((sum, c) => sum + (c.effort || 0), 0);
   const burndown = computeBurndown(state.board?.cards || []);
+  const cards = state.board?.cards || [];
+  const boardDone = cards.filter(c => c.column === "done").length;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const boardOverdue = cards.filter(c => c.due_date && c.due_date < todayStr && c.column !== "done").length;
+  const byCol = {};
+  cards.forEach(c => byCol[c.column] = (byCol[c.column] || 0) + 1);
+  const colRows = Object.entries(byCol).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div class="stat"><div class="n" style="font-size:22px">${v}</div><div class="l">${esc(k)}</div></div>`).join("");
   $("stats").innerHTML = `
+    <div class="stat" style="grid-column:1/-1">
+      <div class="l" style="margin-bottom:10px">Board</div>
+      <div class="stats-grid">
+        <div class="stat"><div class="n">${cards.length}</div><div class="l">Cards</div></div>
+        <div class="stat"><div class="n">${boardDone}</div><div class="l">Done</div></div>
+        <div class="stat"><div class="n" style="${boardOverdue ? "color:var(--destructive)" : ""}">${boardOverdue}</div><div class="l">Overdue</div></div>
+        ${colRows}
+      </div>
+    </div>
     <div class="stat"><div class="n">${s.total||0}</div><div class="l">Total notes</div></div>
     <div class="stat"><div class="n">${s.today||0}</div><div class="l">Created today</div></div>
     <div class="stat"><div class="n">${totalEffort.toFixed(1)}</div><div class="l">Total effort (pts)</div></div>
@@ -1029,6 +1735,549 @@ function drawBurndown(data) {
     ctx.fill();
   });
 }
+
+/* ---------------- columns ---------------- */
+
+function renderColumns() {
+  const box = $("columns_list");
+  const cols = state.board?.columns || [];
+  if (!cols.length) { box.innerHTML = '<div class="text-xs" style="color:var(--muted2)">No columns.</div>'; return; }
+  box.innerHTML = cols.map(c => `
+    <div class="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-2">
+      <div class="flex-1 min-w-0">
+        <div class="text-sm font-semibold">${esc(c.name)}</div>
+        <div class="text-xs" style="color:var(--muted2)">wip limit: ${c.wip_limit || "none"}</div>
+      </div>
+      <button type="button" class="btn ghost sm" data-rename="${esc(c.name)}">Rename</button>
+      <button type="button" class="btn ghost sm" data-moveup="${esc(c.name)}" title="Move up">↑</button>
+      <button type="button" class="btn ghost sm" data-movedown="${esc(c.name)}" title="Move down">↓</button>
+      <button type="button" class="btn danger sm" data-remove="${esc(c.name)}">Remove</button>
+    </div>`).join("");
+  box.querySelectorAll("[data-rename]").forEach(b => b.addEventListener("click", () => renameColumn(b.dataset.rename)));
+  box.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => removeColumn(b.dataset.remove)));
+  box.querySelectorAll("[data-moveup]").forEach(b => b.addEventListener("click", () => moveColumn(b.dataset.moveup, -1)));
+  box.querySelectorAll("[data-movedown]").forEach(b => b.addEventListener("click", () => moveColumn(b.dataset.movedown, 1)));
+}
+
+async function moveColumn(name, delta) {
+  try {
+    await api("/api/board/columns/move", {method:"POST", body:JSON.stringify({name, delta})});
+    await refresh();
+    renderColumns();
+    toast("Column reordered");
+  } catch (err) { toast(err.message, true); }
+}
+
+async function renameColumn(name) {
+  const input = prompt(`Rename column "${name}" to:`);
+  if (!input) return;
+  const next = input.trim();
+  if (!next || next === name) return;
+  try {
+    await api("/api/board/columns/rename", {method:"POST", body:JSON.stringify({name, new_name: next})});
+    await refresh();
+    renderColumns();
+    toast("Renamed");
+  } catch (err) { toast(err.message, true); }
+}
+
+async function removeColumn(name) {
+  if (!confirm(`Remove column "${name}"? Its cards will move to "ready".`)) return;
+  const body = {name, move_to: "ready"};
+  try {
+    await api("/api/board/columns/remove", {method:"POST", body:JSON.stringify(body)});
+    await refresh();
+    renderColumns();
+    toast("Column removed");
+  } catch (err) {
+    if (/WIP limit/.test(err.message) && confirm(`${err.message}\n\nRemove anyway (override WIP)?`)) {
+      try {
+        await api("/api/board/columns/remove", {method:"POST", body:JSON.stringify({...body, force: true})});
+        await refresh();
+        renderColumns();
+        toast("Column removed (WIP override)");
+      } catch (e2) { toast(e2.message, true); }
+    } else {
+      toast(err.message, true);
+    }
+  }
+}
+
+$("columnForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const payload = {name: $("c_col_name").value.trim(), wip_limit: parseInt($("c_col_wip").value, 10) || 0};
+  try {
+    await api("/api/board/columns", {method:"POST", body:JSON.stringify(payload)});
+    $("c_col_name").value = "";
+    await refresh();
+    renderColumns();
+    toast("Column added");
+  } catch (err) { toast(err.message, true); }
+});
+
+function openColumns() {
+  $("columnsEditor").classList.remove("hidden");
+  renderColumns();
+}
+$("columnsBtn").addEventListener("click", openColumns);
+$("columnsClose").addEventListener("click", () => $("columnsEditor").classList.add("hidden"));
+$("columnsEditor").addEventListener("click", e => { if (e.target === $("columnsEditor")) $("columnsEditor").classList.add("hidden"); });
+
+/* ---------------- card editor ---------------- */
+
+function openCardEditor(card) {
+  state.cardEditing = card ? card.id : null;
+  $("cardEditorTitle").textContent = card ? "Edit card" : "New card";
+  $("c_title").value = card ? card.title : "";
+  $("c_description").value = card ? (card.description || "") : "";
+  $("c_tags").value = card ? (card.tags || []).join(", ") : "";
+  $("c_sprint").value = card ? (card.sprint || "") : "";
+  $("c_assignee").value = card ? (card.assignee || "") : "";
+  $("c_due").value = card ? (card.due_date || "") : "";
+  $("c_priority").value = card ? (card.priority || "medium") : "medium";
+  $("c_type").value = card ? (card.card_type || "task") : "task";
+  $("c_effort").value = card ? (card.effort || 0) : 0;
+  const cols = (state.board?.columns || []).map(c => c.name);
+  const sel = $("c_column");
+  sel.innerHTML = cols.map(n => `<option value="${esc(n)}"${card && card.column === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+  if (!card && cols.length) sel.value = cols[0];
+  $("cardDeleteBtn").classList.toggle("hidden", !card);
+  $("cardEditor").classList.remove("hidden");
+  $("c_title").focus();
+  renderCardNotes();
+  fillBlockerSelect();
+  renderCardBlockers();
+  renderChecklist();
+}
+
+function closeCardEditor() {
+  $("cardEditor").classList.add("hidden");
+  state.cardEditing = null;
+}
+
+$("cardForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const payload = {
+    title: $("c_title").value.trim(),
+    column: $("c_column").value,
+    priority: $("c_priority").value,
+    card_type: $("c_type").value,
+    effort: parseFloat($("c_effort").value) || 0,
+    sprint: $("c_sprint").value.trim(),
+    due_date: $("c_due").value,
+    assignee: $("c_assignee").value.trim(),
+    tags: $("c_tags").value.split(",").map(s => s.trim()).filter(Boolean),
+    description: $("c_description").value,
+  };
+  try {
+    if (state.cardEditing) {
+      await api("/api/board/cards/" + encodeURIComponent(state.cardEditing), {method:"PUT", body:JSON.stringify(payload)});
+      toast("Card updated");
+    } else {
+      await createCard(payload);
+      toast("Card created");
+    }
+    closeCardEditor();
+    await refresh();
+  } catch (err) { toast(err.message, true); }
+});
+
+$("cardDeleteBtn").addEventListener("click", async () => {
+  if (!state.cardEditing || !confirm("Delete this card?")) return;
+  try {
+    await api("/api/board/cards/" + encodeURIComponent(state.cardEditing), {method:"DELETE"});
+    closeCardEditor();
+    await refresh();
+    toast("Deleted");
+  } catch (err) { toast(err.message, true); }
+});
+$("cardCancelBtn").addEventListener("click", closeCardEditor);
+$("cardEditor").addEventListener("click", e => { if (e.target === $("cardEditor")) closeCardEditor(); });
+$("newCardBtn").addEventListener("click", () => openCardEditor(null));
+
+/* ---------------- bulk actions ---------------- */
+
+function updateBulkBar() {
+  const bar = $("bulkBar");
+  const n = state.selected.size;
+  bar.style.display = n ? "flex" : "none";
+  if (!n) return;
+  $("bulkCount").textContent = `${n} selected`;
+  const sel = $("bulkMoveCol");
+  if (sel && !sel.options.length) {
+    sel.innerHTML = (state.board?.columns || []).map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("");
+  }
+}
+
+async function bulkMove() {
+  const col = $("bulkMoveCol").value;
+  const ids = [...state.selected];
+  if (!col || !ids.length) return;
+  try {
+    for (const id of ids) await api("/api/board/move", {method:"POST", body:JSON.stringify({id, column: col})});
+    state.selected.clear();
+    await refresh();
+    toast(`Moved ${ids.length} → ${col}`);
+  } catch (err) { toast(err.message, true); }
+}
+
+async function bulkDelete() {
+  const ids = [...state.selected];
+  if (!ids.length || !confirm(`Delete ${ids.length} card(s)?`)) return;
+  try {
+    for (const id of ids) await api("/api/board/cards/" + encodeURIComponent(id), {method:"DELETE"});
+    state.selected.clear();
+    await refresh();
+    toast(`Deleted ${ids.length}`);
+  } catch (err) { toast(err.message, true); }
+}
+
+$("bulkMove").addEventListener("click", bulkMove);
+$("bulkDuplicate").addEventListener("click", bulkDuplicate);
+$("bulkDelete").addEventListener("click", bulkDelete);
+$("bulkClear").addEventListener("click", () => { state.selected.clear(); render(); });
+
+async function bulkSetTag(add, remove) {
+  const tag = (add || remove || "").trim();
+  if (!tag) return;
+  const ids = [...state.selected];
+  const byId = new Map((state.board?.cards || []).map(c => [c.id, c]));
+  let n = 0;
+  try {
+    for (const id of ids) {
+      const c = byId.get(id);
+      if (!c) continue;
+      const tags = (c.tags || []).slice();
+      const idx = tags.map(t => t.toLowerCase()).indexOf(tag.toLowerCase());
+      if (add) { if (idx === -1) tags.push(tag); }
+      else { if (idx !== -1) tags.splice(idx, 1); }
+      await api("/api/board/cards/" + encodeURIComponent(id), {method:"PUT", body:JSON.stringify({tags})});
+      n++;
+    }
+    state.selected.clear();
+    await refresh();
+    toast(`${add ? "Added" : "Removed"} "${tag}" on ${n}`);
+  } catch (err) { toast(err.message, true); }
+}
+$("bulkTagAdd").addEventListener("click", () => bulkSetTag($("bulkTag").value, ""));
+$("bulkTagRemove").addEventListener("click", () => bulkSetTag("", $("bulkTag").value));
+
+async function bulkDuplicate() {
+  const ids = [...state.selected];
+  if (!ids.length) return;
+  const byId = new Map((state.board?.cards || []).map(c => [c.id, c]));
+  const copies = ids.map(id => byId.get(id)).filter(Boolean);
+  if (!copies.length) return;
+  let n = 0;
+  try {
+    for (const c of copies) {
+      await createCard({
+        title: `${c.title} (copy)`,
+        column: c.column,
+        priority: c.priority,
+        card_type: c.card_type,
+        effort: c.effort || 0,
+        sprint: c.sprint || "",
+        due_date: c.due_date || "",
+        assignee: c.assignee || "",
+        tags: c.tags || [],
+        description: c.description || "",
+      });
+      n++;
+    }
+    state.selected.clear();
+    await refresh();
+    toast(`Duplicated ${n}`);
+  } catch (err) { toast(err.message, true); }
+}
+
+/* ---------------- card detail drawer ---------------- */
+let detailId = null;
+
+function openCardDrawer(id) { detailId = id; $("cardDrawer").classList.remove("hidden"); renderCardDrawer(); }
+function closeCardDrawer() { $("cardDrawer").classList.add("hidden"); detailId = null; }
+function currentDetailCard() { return (state.board?.cards || []).find(c => c.id === detailId) || null; }
+
+function renderCardDrawer() {
+  const card = currentDetailCard();
+  const body = $("cardDrawerBody");
+  $("drawerTitle").textContent = card ? card.title : "Card";
+  if (!card) { body.innerHTML = '<div class="empty">Not found.</div>'; return; }
+  const ck = card.checklist || [];
+  const notes = card.notes || [];
+  const blocked = card.blocked_by || [];
+  const byId = new Map((state.board?.cards || []).map(c => [c.id, c]));
+  body.innerHTML = `
+    <div class="flex flex-wrap gap-2 mb-2">
+      <span class="chip">col: ${esc(card.column)}</span>
+      <span class="chip">pri: ${esc(card.priority)}</span>
+      <span class="chip">type: ${esc(card.card_type)}</span>
+      ${card.effort ? `<span class="chip">${card.effort}pts</span>` : ""}
+      ${card.sprint ? `<span class="chip">${esc(card.sprint)}</span>` : ""}
+      ${card.due_date ? `<span class="chip">due ${esc(card.due_date)}</span>` : ""}
+      ${card.assignee ? `<span class="chip">@${esc(card.assignee)}</span>` : ""}
+      ${(card.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}
+      ${blocked.length ? `<span class="chip" style="color:var(--warning)">blocked by ${blocked.map(b => esc(byId.get(b)?.title || b)).join(", ")}</span>` : ""}
+    </div>
+    <div class="flex items-center gap-2 mb-2">
+      <label class="text-sm">Move to</label>
+      <select id="drawerCol" style="background:var(--card);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:5px 8px">
+        ${(state.board?.columns || []).map(col => `<option value="${esc(col.name)}" ${col.name === card.column ? "selected" : ""}>${esc(col.name)}</option>`).join("")}
+      </select>
+    </div>
+    <div class="flex items-center gap-2 mb-2">
+      <input type="text" id="drawerTagInput" placeholder="add tag" style="width:120px" />
+      <button type="button" class="btn sm" id="drawerTagAdd">Add tag</button>
+    </div>
+    ${card.description ? `<div class="mb-2 whitespace-pre-wrap">${esc(card.description)}</div>` : ""}
+    <div class="mb-2"><div class="text-sm font-semibold mb-1">Checklist ${ck.filter(i => i.done).length}/${ck.length}</div>
+      ${ck.length ? ck.map(it => `<div class="flex items-center gap-2 py-1"><input type="checkbox" data-draw-check="${esc(it.id)}" ${it.done ? "checked" : ""} /><span class="${it.done ? "line-through" : ""}" style="${it.done ? "color:var(--muted2)" : ""}">${esc(it.text)}</span></div>`).join("") : '<div class="text-xs" style="color:var(--muted2)">No checklist items.</div>'}
+    </div>
+    <div><div class="text-sm font-semibold mb-1">Notes (${notes.length})</div>
+      ${notes.length ? notes.map(n => `<div class="flex items-start gap-2 mb-1"><div class="flex-1"><div class="text-xs" style="color:var(--muted2)">${esc(n.author || "anon")}</div><div>${esc(n.text)}</div></div><button type="button" class="btn ghost sm" data-del-note="${esc(n.id)}" title="Delete note">&#10005;</button></div>`).join("") : '<div class="text-xs" style="color:var(--muted2)">No notes.</div>'}
+    </div>
+    <div class="flex gap-2 mt-1">
+      <input type="text" id="drawerNoteText" placeholder="Add a note..." style="flex:1" />
+      <button type="button" class="btn sm" id="drawerNoteAdd">Add</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn" id="drawerEdit">Edit</button>
+      <button type="button" class="btn" id="drawerDuplicate">Duplicate</button>
+      <button type="button" class="btn danger" id="drawerDelete">Delete</button>
+    </div>`;
+  body.querySelectorAll("[data-draw-check]").forEach(cb => cb.addEventListener("change", async () => {
+    await setCheckItem(detailId, cb.dataset.drawCheck, cb.checked);
+    renderCardDrawer();
+  }));
+  $("drawerEdit").addEventListener("click", () => { closeCardDrawer(); openCardEditor(card); });
+  $("drawerDelete").addEventListener("click", async () => {
+    if (!confirm("Delete this card?")) return;
+    try {
+      await api("/api/board/cards/" + encodeURIComponent(detailId), {method:"DELETE"});
+      closeCardDrawer();
+      await refresh();
+      toast("Deleted");
+    } catch (err) { toast(err.message, true); }
+  });
+  $("drawerNoteAdd").addEventListener("click", async () => {
+    const input = $("drawerNoteText");
+    const text = input.value.trim();
+    if (!text || !detailId) return;
+    try {
+      await api(`/api/board/cards/${encodeURIComponent(detailId)}/notes`, {method:"POST", body:JSON.stringify({text})});
+      input.value = "";
+      await refresh();
+      renderCardDrawer();
+      toast("Note added");
+    } catch (err) { toast(err.message, true); }
+  });
+  $("drawerCol").addEventListener("change", async e => {
+    try {
+      await api("/api/board/move", {method:"POST", body:JSON.stringify({id: detailId, column: e.target.value})});
+      await refresh();
+      renderCardDrawer();
+      toast("Moved");
+    } catch (err) { toast(err.message, true); renderCardDrawer(); }
+  });
+  $("drawerTagAdd").addEventListener("click", async () => {
+    const input = $("drawerTagInput");
+    const tag = input.value.trim();
+    const card = currentDetailCard();
+    if (!tag || !card) return;
+    const tags = (card.tags || []).slice();
+    if (!tags.some(t => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
+    try {
+      await api("/api/board/cards/" + encodeURIComponent(detailId), {method:"PUT", body:JSON.stringify({tags})});
+      input.value = "";
+      await refresh();
+      renderCardDrawer();
+      toast("Tag added");
+    } catch (err) { toast(err.message, true); }
+  });
+  $("drawerDuplicate").addEventListener("click", async () => {
+    const card = currentDetailCard();
+    if (!card) return;
+    try {
+      await api("/api/board/cards", {method:"POST", body:JSON.stringify({
+        title: card.title + " (copy)", column: card.column, priority: card.priority,
+        card_type: card.card_type, effort: card.effort || 0, sprint: card.sprint || "",
+        due_date: card.due_date || "", assignee: card.assignee || "",
+        tags: card.tags || [], description: card.description || "",
+      })});
+      await refresh();
+      renderCardDrawer();
+      toast("Duplicated");
+    } catch (err) { toast(err.message, true); }
+  });
+  body.querySelectorAll("[data-del-note]").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm("Delete this note?")) return;
+    try {
+      await api(`/api/board/cards/${encodeURIComponent(detailId)}/notes/${encodeURIComponent(b.dataset.delNote)}`, {method:"DELETE"});
+      await refresh();
+      renderCardDrawer();
+      toast("Note deleted");
+    } catch (err) { toast(err.message, true); }
+  }));
+}
+
+$("drawerClose").addEventListener("click", closeCardDrawer);
+$("cardDrawer").addEventListener("click", e => { if (e.target === $("cardDrawer")) closeCardDrawer(); });
+
+/* ---------------- card checklist ---------------- */
+
+function renderChecklist() {
+  const box = $("c_checklist");
+  const card = currentEditingCard();
+  if (!card) { box.innerHTML = ""; return; }
+  const items = card.checklist || [];
+  const done = items.filter(i => i.done).length;
+  if (!items.length) {
+    box.innerHTML = '<div class="text-xs" style="color:var(--muted2)">No checklist items.</div>';
+    return;
+  }
+  box.innerHTML = `<div class="text-xs" style="color:var(--muted2)">${done}/${items.length} done</div>` + items.map(it => `
+    <div class="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-2">
+      <input type="checkbox" class="check-item" data-id="${esc(it.id)}" ${it.done ? "checked" : ""} />
+      <span class="flex-1 text-sm ${it.done ? "line-through" : ""}" style="${it.done ? "color:var(--muted2)" : ""}">${esc(it.text)}</span>
+      <button type="button" class="btn ghost sm" data-del-check="${esc(it.id)}" title="Remove">&#10005;</button>
+    </div>`).join("");
+  box.querySelectorAll(".check-item").forEach(cb =>
+    cb.addEventListener("change", () => setCheckItem(state.cardEditing, cb.dataset.id, cb.checked)));
+  box.querySelectorAll("[data-del-check]").forEach(b =>
+    b.addEventListener("click", () => deleteCheckItem(state.cardEditing, b.dataset.delCheck)));
+}
+
+async function setCheckItem(cardId, itemId, done) {
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(cardId)}/checklist/${encodeURIComponent(itemId)}`, {method:"PUT", body:JSON.stringify({done})});
+    await refresh();
+    renderChecklist();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function deleteCheckItem(cardId, itemId) {
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(cardId)}/checklist/${encodeURIComponent(itemId)}`, {method:"DELETE"});
+    await refresh();
+    renderChecklist();
+    toast("Item removed");
+  } catch (err) { toast(err.message, true); }
+}
+
+$("c_check_add").addEventListener("click", async () => {
+  const input = $("c_check_text");
+  const text = input.value.trim();
+  if (!text || !state.cardEditing) return;
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(state.cardEditing)}/checklist`, {method:"POST", body:JSON.stringify({text})});
+    input.value = "";
+    await refresh();
+    renderChecklist();
+    toast("Checklist item added");
+  } catch (err) { toast(err.message, true); }
+});
+
+/* ---------------- card notes ---------------- */
+
+function currentEditingCard() {
+  if (!state.cardEditing) return null;
+  return (state.board?.cards || []).find(c => c.id === state.cardEditing) || null;
+}
+
+function renderCardNotes() {
+  const box = $("c_notes");
+  const card = currentEditingCard();
+  if (!card) { box.innerHTML = ""; return; }
+  const notes = card.notes || [];
+  if (!notes.length) {
+    box.innerHTML = '<div class="text-xs" style="color:var(--muted2)">No notes yet.</div>';
+    return;
+  }
+  box.innerHTML = notes.map(n => `
+    <div class="flex items-start gap-2 bg-card border border-border rounded-lg px-3 py-2">
+      <div class="flex-1 min-w-0">
+        <div class="text-sm">${esc(n.text)}</div>
+        <div class="text-xs" style="color:var(--muted2)">${esc(n.author || "anon")}</div>
+      </div>
+      <button type="button" class="btn ghost sm" data-del-note="${esc(n.id)}" title="Delete note">&#10005;</button>
+    </div>`).join("");
+  box.querySelectorAll("[data-del-note]").forEach(btn =>
+    btn.addEventListener("click", () => deleteCardNote(state.cardEditing, btn.dataset.delNote)));
+}
+
+async function deleteCardNote(cardId, noteId) {
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(cardId)}/notes/${encodeURIComponent(noteId)}`, {method:"DELETE"});
+    await refresh();
+    renderCardNotes();
+    toast("Note deleted");
+  } catch (err) { toast(err.message, true); }
+}
+
+$("c_note_add").addEventListener("click", async () => {
+  const input = $("c_note_text");
+  const text = input.value.trim();
+  if (!text || !state.cardEditing) return;
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(state.cardEditing)}/notes`, {method:"POST", body:JSON.stringify({text, author: ""})});
+    input.value = "";
+    await refresh();
+    renderCardNotes();
+    toast("Note added");
+  } catch (err) { toast(err.message, true); }
+});
+
+/* ---------------- card blocking ---------------- */
+
+function renderCardBlockers() {
+  const box = $("c_blockers");
+  const card = currentEditingCard();
+  if (!card) { box.innerHTML = ""; return; }
+  const blockers = card.blocked_by || [];
+  if (!blockers.length) {
+    box.innerHTML = '<div class="text-xs" style="color:var(--muted2)">Not blocked.</div>';
+    return;
+  }
+  const byId = new Map((state.board?.cards || []).map(c => [c.id, c]));
+  box.innerHTML = blockers.map(b => {
+    const t = byId.get(b);
+    return `<div class="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-2">
+      <div class="flex-1 min-w-0 text-sm">${t ? esc(t.title) : esc(b)}</div>
+      <button type="button" class="btn ghost sm" data-unblock="${esc(b)}" title="Unblock">&#10005;</button>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-unblock]").forEach(btn =>
+    btn.addEventListener("click", () => unblockCard(state.cardEditing, btn.dataset.unblock)));
+}
+
+function fillBlockerSelect() {
+  const sel = $("c_blocker");
+  const me = state.cardEditing;
+  const opts = (state.board?.cards || [])
+    .filter(c => c.id !== me)
+    .map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`);
+  sel.innerHTML = opts.length ? opts.join("") : '<option value="">No other cards</option>';
+}
+
+async function unblockCard(cardId, blockerId) {
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(cardId)}/unblock`, {method:"POST", body:JSON.stringify({blocker_id: blockerId})});
+    await refresh();
+    renderCardBlockers();
+    toast("Unblocked");
+  } catch (err) { toast(err.message, true); }
+}
+
+$("c_block_add").addEventListener("click", async () => {
+  const blockerId = $("c_blocker").value;
+  if (!blockerId || !state.cardEditing) return;
+  try {
+    await api(`/api/board/cards/${encodeURIComponent(state.cardEditing)}/block`, {method:"POST", body:JSON.stringify({blocker_id: blockerId})});
+    await refresh();
+    renderCardBlockers();
+    toast("Blocked");
+  } catch (err) { toast(err.message, true); }
+});
 
 /* ---------------- editor ---------------- */
 
@@ -1110,6 +2359,53 @@ $("search").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(render, 120);
 });
+$("boardTagFilter").addEventListener("change", e => { state.boardTag = e.target.value; render(); });
+$("boardSort").addEventListener("change", e => { state.boardSort = e.target.value; render(); });
+$("notesStatusFilter").addEventListener("change", () => render());
+$("notesTagFilter").addEventListener("change", () => render());
+$("overdueToggle").addEventListener("click", () => {
+  state.boardOverdue = !state.boardOverdue;
+  $("overdueToggle").classList.toggle("active", state.boardOverdue);
+  render();
+});
+$("boardAssigneeFilter").addEventListener("change", e => { state.boardAssignee = e.target.value; render(); });
+async function bulkMovePrompt() {
+  const input = prompt("Move selected card(s) to column:");
+  if (!input) return;
+  const col = input.trim();
+  if (!col) return;
+  const ids = [...state.selected];
+  let n = 0, failed = 0;
+  for (const id of ids) {
+    try {
+      await api("/api/board/move", {method:"POST", body:JSON.stringify({id, column: col})});
+      n++;
+    } catch (e) { failed++; }
+  }
+  state.selected.clear();
+  await refresh();
+  toast(failed ? `Moved ${n}, failed ${failed}` : `Moved ${n} → ${col}`);
+}
+
+$("viewToggle").addEventListener("click", () => {
+  state.boardView = state.boardView === "list" ? "board" : "list";
+  $("viewToggle").textContent = state.boardView === "list" ? "View: Board" : "View: List";
+  render();
+});
+$("searchScope").addEventListener("change", e => { state.searchScope = e.target.value; render(); });
+$("clearDoneBtn").addEventListener("click", async () => {
+  if (!confirm("Remove ALL done cards from the board? This cannot be undone.")) return;
+  try {
+    const r = await api("/api/board/clear-done", {method:"POST"});
+    await refresh();
+    toast(`Cleared ${r.removed} done card(s)`);
+  } catch (err) { toast(err.message, true); }
+});
+$("selectAllBtn").addEventListener("click", () => {
+  state.selected = new Set(state.visibleIds);
+  state.anchorId = state.visibleIds.length ? state.visibleIds[state.visibleIds.length - 1] : null;
+  render();
+});
 $("newBtn").addEventListener("click", () => openEditor(null));
 
 $("syncBtn").addEventListener("click", async () => {
@@ -1151,6 +2447,41 @@ $("importFile").addEventListener("change", async e => {
   } catch (err) { toast(err.message, true); }
   e.target.value = "";
 });
+
+/* ---------------- keyboard shortcuts ---------------- */
+document.addEventListener("keydown", e => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+  if (e.key === "n") { e.preventDefault(); openEditor(null); }
+  else if (e.key === "/") { e.preventDefault(); $("search").focus(); }
+  else if (e.key === "1") { document.querySelector('[data-tab="board"]').click(); }
+  else if (e.key === "2") { document.querySelector('[data-tab="notes"]').click(); }
+  else if (e.key === "3") { document.querySelector('[data-tab="stats"]').click(); }
+  else if (e.key === "a" && (state.tab === "board")) { e.preventDefault(); selectAllVisible(); }
+  else if (e.key === "c" && (state.tab === "board")) { e.preventDefault(); openCardEditor(null); }
+  else if (e.key === "d" && state.selected.size) { e.preventDefault(); bulkDuplicate(); }
+  else if (e.key === "x" && state.selected.size) { e.preventDefault(); bulkDelete(); }
+  else if (e.key === "m" && state.selected.size) { e.preventDefault(); bulkMovePrompt(); }
+  else if (e.key === "v" && (state.tab === "board")) { e.preventDefault(); $("viewToggle").click(); }
+  else if (e.key === "o" && (state.tab === "board")) { e.preventDefault(); $("overdueToggle").click(); }
+  else if (e.key === "Escape") {
+    if (!$("editor").classList.contains("hidden")) closeEditor();
+    else if (!$("cardEditor").classList.contains("hidden")) closeCardEditor();
+    else if (!$("cardDrawer").classList.contains("hidden")) closeCardDrawer();
+    else clearSelection();
+  }
+});
+
+function clearSelection() {
+  state.selected.clear();
+  state.anchorId = null;
+  render();
+}
+
+function selectAllVisible() {
+  state.selected = new Set(state.visibleIds);
+  state.anchorId = state.visibleIds.length ? state.visibleIds[state.visibleIds.length - 1] : null;
+  render();
+}
 
 /* ---------------- boot ---------------- */
 refresh().catch(err => toast(err.message, true));
