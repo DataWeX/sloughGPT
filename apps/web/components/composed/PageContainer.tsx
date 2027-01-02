@@ -2,10 +2,9 @@
 
 import type { ReactNode } from 'react'
 
-import { cn, EmptyCard } from '@sloughgpt/strui'
+import { PageContainer as StrPageContainer } from '@sloughgpt/strui'
 import { AppRouteHeader, AppRouteHeaderLead } from '@/components/AppRouteHeader'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
-import { StatusBanner } from '@sloughgpt/strui'
 import { PageKicker } from '@/components/composed/PageKicker'
 import { usePageKicker } from '@/hooks/usePageKicker'
 
@@ -55,26 +54,11 @@ interface PageContainerProps {
 }
 
 /**
- * Standard page container — single source of truth for all app pages.
- * Noir Violet design system — all colors via CSS variables, spacing via tokens.
+ * Standard page container — app-level adapter around the strui PageContainer
+ * state machine. Supplies the app-specific header (AppRouteHeader/PageKicker)
+ * and loading skeleton (PageSkeleton); strui owns layout + loading/error/empty.
  *
- * Structure:
- *   .sl-page (outer, handles responsive page padding + bg)
- *     └─ .mx-auto max-w-* w-full (inner, centered column)
- *          ├─ AppRouteHeader (title / subtitle / headerRight)
- *          ├─ toolbar (optional)
- *          └─ content | skeleton | error | empty
- *
- * Responsive:
- * - Padding via .sl-page: 12px → 16px → 24px → 32px (640/768/1024 breakpoints)
- * - Header: flex-wrap, gap-x-4, wraps on <sm
- * - Toolbar: full-width, min-h 44px touch targets
- * - Content: mt-6 space-y-4, animate-in fade-in (respects prefers-reduced-motion)
- * - No nested scroll — parent .sl-app-content handles overflow
- *
- * A11y:
- * - Title always h1 via AppRouteHeaderLead (sl-h1)
- * - Loading: aria-busy, Error: role=alert via StatusBanner, Empty: EmptyCard
+ * Public props and rendered contract are unchanged (see PageContainer.test.tsx).
  */
 export function PageContainer({
   kicker,
@@ -98,103 +82,40 @@ export function PageContainer({
   emptyAction,
   children,
 }: PageContainerProps) {
-  const innerClass = cn('mx-auto w-full', maxWidth)
   const autoKicker = usePageKicker()
   const resolvedKicker = kicker ?? autoKicker
 
-  // ── Loading ───────────────────────────────────────────────────────────────
-  if (loading) {
-    if (loadingContent) {
-      return (
-        <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
-          <div className={innerClass}>
-            {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
-            <AppRouteHeader
-              left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
-              right={headerRight}
-            />
-            {toolbar && <div className="mb-4 mt-4">{toolbar}</div>}
-            <div className="mt-6" aria-busy="true" aria-live="polite">
-              {loadingContent}
-            </div>
-          </div>
-        </div>
-      )
-    }
-    return (
-      <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="loading">
-        <div className={innerClass}>
-          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
-          <AppRouteHeader
-            left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
-            right={headerRight}
-          />
-          {toolbar && <div className="mb-4 mt-4">{toolbar}</div>}
-          <div className="mt-6">
-            <PageSkeleton cards={loadingCards} grid={loadingGrid} header={false} />
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const header = (
+    <>
+      {resolvedKicker ? <PageKicker>{resolvedKicker}</PageKicker> : null}
+      <AppRouteHeader
+        left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
+        right={headerRight}
+      />
+    </>
+  )
 
-  // ── Error ─────────────────────────────────────────────────────────────────
-  if (error) {
-    return (
-      <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="error">
-        <div className={innerClass}>
-          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
-          <AppRouteHeader
-            left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
-            right={headerRight}
-          />
-          {toolbar && <div className="mb-4 mt-4">{toolbar}</div>}
-          <div className="mt-6 flex min-h-[40vh] flex-col items-center justify-center px-4 py-16 text-center sm:px-0">
-            <div className="max-w-sm space-y-3" role="alert">
-              <StatusBanner variant="error" message={error} dismissible={false} onRetry={onRetry} />
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const skeleton = <PageSkeleton cards={loadingCards} grid={loadingGrid} header={false} />
 
-  // ── Empty ─────────────────────────────────────────────────────────────────
-  if (empty) {
-    return (
-      <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="empty">
-        <div className={innerClass}>
-          {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
-          <AppRouteHeader
-            left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
-            right={headerRight}
-          />
-          {toolbar && <div className="mb-4 mt-4">{toolbar}</div>}
-          <div className="mt-6 flex min-h-[40vh] flex-col items-center justify-center px-4 py-16 text-center sm:px-0">
-            <EmptyCard
-              message={emptyMessage}
-              description={emptyDescription}
-              icon={emptyIcon as any}
-              action={(emptyAction ?? null) as any}
-            />
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // ── Default ───────────────────────────────────────────────────────────────
   return (
-    <div className={cn('sl-page view-pane', className)} data-testid="page-container" data-state="ready">
-      <div className={innerClass}>
-        {resolvedKicker && <PageKicker>{resolvedKicker}</PageKicker>}
-        <AppRouteHeader
-          left={<AppRouteHeaderLead title={title} subtitle={subtitle} />}
-          right={headerRight}
-        />
-        {toolbar && <div className="mb-4 mt-4">{toolbar}</div>}
-        <div className={cn('mt-6 space-y-4', contentClassName)}>{children}</div>
-      </div>
-    </div>
+    <StrPageContainer
+      header={header}
+      toolbar={toolbar}
+      maxWidth={maxWidth}
+      className={className}
+      contentClassName={contentClassName}
+      loading={loading}
+      loadingContent={loadingContent}
+      skeleton={skeleton}
+      error={error}
+      onRetry={onRetry}
+      empty={empty}
+      emptyMessage={emptyMessage}
+      emptyDescription={emptyDescription}
+      emptyIcon={emptyIcon}
+      emptyAction={emptyAction}
+    >
+      {children}
+    </StrPageContainer>
   )
 }
