@@ -10,6 +10,8 @@ delegates to it.
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 
@@ -142,3 +144,75 @@ def test_package_root_exports_app_interface():
     for name in ("Flow", "RunnerConfig", "build_steps", "get_flow", "load_flows", "run_flows"):
         assert hasattr(avion, name), f"avion root must export {name}"
     assert "AvionApp" in avion.__all__
+
+
+# ── recorded runs: listing + comparison through the app ─────────────────────
+
+
+def _make_run(root: Path, run_id: str, flow_id: str, step_status: str) -> Path:
+    """Minimal recorded run dir: run.json + one flow's result.json (no shots)."""
+    run = root / run_id
+    (run / flow_id).mkdir(parents=True)
+    (run / "run.json").write_text(json.dumps({"id": run_id}), encoding="utf-8")
+    (run / flow_id / "result.json").write_text(
+        json.dumps(
+            {
+                "status": "passed",
+                "steps": [{"name": "goto /", "status": step_status, "duration_ms": 1.0}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return run
+
+
+@pytest.fixture()
+def runs_root(tmp_path, monkeypatch):
+    root = tmp_path / "runs"
+    root.mkdir()
+    monkeypatch.setenv("SLO_JOURNEY_RUNS", str(root))
+    return root
+
+
+def test_list_runs_oldest_first_skips_non_runs(runs_root):
+    _make_run(runs_root, "2026-01-01T00-00-00", "0-home", "passed")
+    _make_run(runs_root, "2026-01-02T00-00-00", "0-home", "passed")
+    (runs_root / "scratch").mkdir()  # no run.json -> not a recorded run
+
+    app = AvionApp(flows=[])
+    assert [p.name for p in app.list_runs()] == [
+        "2026-01-01T00-00-00",
+        "2026-01-02T00-00-00",
+    ]
+
+
+def test_compare_runs_defaults_to_previous_run(runs_root):
+    _make_run(runs_root, "2026-01-01T00-00-00", "0-home", "passed")
+    new = _make_run(runs_root, "2026-01-02T00-00-00", "0-home", "failed")
+
+    result = AvionApp(flows=[]).compare_runs(new)
+
+    assert result["old"] == "2026-01-01T00-00-00"
+    assert result["new"] == "2026-01-02T00-00-00"
+    assert result["changed"] is True
+    [flow] = result["flows"]
+    assert flow["flow"] == "0-home"
+    assert flow["old_status"] == flow["new_status"] == "passed"
+    assert flow["changed"] is True  # the step flipped passed -> failed
+    assert [(s["kind"], s["detail"]) for s in flow["steps"]] == [("status", "passed -> failed")]
+
+
+def test_compare_runs_explicit_old_run(runs_root):
+    old = _make_run(runs_root, "2026-01-01T00-00-00", "0-home", "passed")
+    new = _make_run(runs_root, "2026-01-02T00-00-00", "0-home", "passed")
+
+    result = AvionApp(flows=[]).compare_runs(new, old)
+
+    assert result["changed"] is False  # identical runs
+
+
+def test_compare_runs_without_previous_raises(runs_root):
+    only = _make_run(runs_root, "2026-01-01T00-00-00", "0-home", "passed")
+
+    with pytest.raises(ValueError, match="no previous recorded run"):
+        AvionApp(flows=[]).compare_runs(only)

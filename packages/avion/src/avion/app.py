@@ -15,6 +15,8 @@ Usage::
     await app.run_flows([flow])          # one sweep, report written
     await app.run_flow("1-chat")         # convenience for a single journey
     app.main(["--flows", "flows.toml", "--list"])   # the CLI form
+    runs = app.list_runs()               # recorded runs, oldest first
+    diff = app.compare_runs(runs[-1])    # latest vs previous, JSON-ready dict
 
 Journey *definitions* stay metadata (a flows.toml — see
 :func:`avion.journeys.load_flows`); this package ships no journey content,
@@ -112,6 +114,36 @@ class AvionApp:
     async def run_flow(self, flow_id: str, **kwargs: Any) -> int:
         """Run one journey by id (looked up across all surfaces)."""
         return await self.run_flows([self.get_flow(flow_id)], **kwargs)
+
+    # ── recorded runs ─────────────────────────────────────────────────
+
+    def list_runs(self) -> list[Path]:
+        """Recorded run dirs in the runs root (``SLO_JOURNEY_RUNS``), oldest first."""
+        from avion.recording.compare import list_runs as _list_runs
+
+        return _list_runs()
+
+    def compare_runs(
+        self, new_run: str | Path, old_run: str | Path | None = None
+    ) -> dict[str, Any]:
+        """Diff a recorded run against the previous one (or an explicit dir).
+
+        Returns the JSON-ready comparison (per-flow status transitions,
+        step diffs, screenshot diffs — see ``avion.recording.compare``).
+        With ``old_run`` omitted, the newest other recorded run is used;
+        raises ``ValueError`` when there is none.
+        """
+        from avion.recording.compare import compare_runs as _compare_runs
+
+        new = Path(new_run)
+        if old_run is None:
+            others = [p for p in self.list_runs() if p != new]
+            if not others:
+                raise ValueError(f"no previous recorded run to compare {new.name} against")
+            old = others[-1]
+        else:
+            old = Path(old_run)
+        return _compare_runs(old, new).to_dict()
 
     # ── CLI ───────────────────────────────────────────────────────────
 
