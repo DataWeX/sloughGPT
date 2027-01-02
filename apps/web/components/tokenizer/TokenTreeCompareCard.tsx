@@ -104,7 +104,11 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
         {loadFailed ? (
           <div className="text-center py-4 text-sm text-muted-foreground">
             Could not load saved trees.{' '}
-            <button type="button" onClick={load} className="text-primary underline">
+            <button
+              type="button"
+              className="rounded-sm text-primary underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              onClick={load}
+            >
               Retry
             </button>
           </div>
