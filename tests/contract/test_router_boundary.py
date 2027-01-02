@@ -78,8 +78,14 @@ def test_no_new_legacy_domains_patch_targets() -> None:
     so the mock never intercepts the router's binding. The pinned baseline
     below may only shrink; adding a target is a contract violation.
     """
+    def _normalize(target: str) -> str:
+        # Hoisted out of the f-string below: the pattern's embedded double
+        # quote inside a double-quoted f-string expression is a SyntaxError
+        # on Python < 3.12 (the old tokenizer ends the f-string there).
+        return re.sub(r'patch\(\s*"', 'patch("', target)
+
     targets = {
-        f"{py.name}|{re.sub(r'patch\(\s*"', 'patch("', t)}"
+        f"{py.name}|{_normalize(t)}"
         for py in TESTS_DIR.glob("test_*.py")
         for t in re.findall(
             r'patch\(\s*"domains\.[^"]*"', py.read_text(encoding="utf-8"), re.DOTALL

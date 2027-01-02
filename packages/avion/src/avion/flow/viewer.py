@@ -250,16 +250,15 @@ def _detail_panel(index: int, step: FlowStep) -> str:
         if src
         else ""
     )
+    instr = html.escape(
+        f"\u2192 {step.label}"
+        if not step.is_pick
+        else f"\u2192 pick: {step.data.get('best') or step.label}"
+    )
     return f"""
     <section class="detail" id="d{index}"{" hidden" if index else ""}>
       <h2>Step {step.seq}: {html.escape(step.type)}{kind}</h2>
-      <p class="instr">{
-        html.escape(
-            f"\u2192 {step.label}"
-            if not step.is_pick
-            else f"\u2192 pick: {step.data.get('best') or step.label}"
-        )
-    }</p>
+      <p class="instr">{instr}</p>
       <p class="meta">{status}{dur}</p>
       {err}
       {img}
@@ -418,6 +417,7 @@ def _player_html(rec: RecordingData, step_frames: list[int]) -> str:
         if rec.truncated
         else ""
     )
+    meta_text = html.escape(" \u00b7 ".join(meta_bits))
     return f"""<section class="player" id="player" aria-label="Recording player">
   <div class="stage" id="stage">
     <img id="frame" alt="recorded frame 1" src="{first.src}">
@@ -428,7 +428,7 @@ def _player_html(rec: RecordingData, step_frames: list[int]) -> str:
       checked> box overlays</label>
     <input type="range" id="scrub" min="0" max="{len(rec.frames) - 1}" value="0"
       aria-label="Scrub recorded frames" oninput="showFrame(+this.value)">
-    <span class="fmeta" id="fmeta">{html.escape(" \u00b7 ".join(meta_bits))}</span>
+    <span class="fmeta" id="fmeta">{meta_text}</span>
   </div>
   {note}
   <script>

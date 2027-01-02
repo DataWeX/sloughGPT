@@ -5,11 +5,14 @@ Run the UX_FLOWS user journeys (docs/UX_FLOWS.md) against a live stack.
 Engine: avion (packages/avion, formerly voyager/arken) on Firefox — chromium
 never commits navigations on this hardware.
 
-This is a thin shim over the canonical runner ``journeys.runner`` (one runner,
-one behaviour). It historically carried its own copy of the runner — which
-still double-started a browser (an eager default-chromium start before the
-intended backend) and drifted from the canonical fix. The body now delegates
-to ``journeys.runner.main`` so the script and ``python -m journeys`` can never
+This is a thin shim over avion's composed app interface (``AvionApp`` in
+``avion.app``) pointed at the in-tree journey metadata
+(``packages/journeys/flows.toml`` — journeys are data, avion is the testing
+engine). It historically carried its own copy of the runner — which still
+double-started a browser (an eager default-chromium start before the
+intended backend) and drifted from the canonical fix. The body now
+delegates to ``AvionApp(flows_path=...).main()`` so this script and
+``python -m avion journeys --flows packages/journeys/flows.toml`` can never
 diverge again. The documented CLI/env contract below is preserved.
 
 Usage:
@@ -29,16 +32,17 @@ from __future__ import annotations
 import os
 import sys
 
-# Repo root (for the ``journeys`` package) and avion's src (for the lazy
-# ``from avion import ...`` inside the runner) — the same path setup this
+# Avion's src (for ``from avion import AvionApp``) — the same path setup this
 # script has always provided, so behaviour is unchanged for callers that
-# invoke it directly rather than via ``python -m journeys``.
+# invoke it directly rather than via ``python -m avion journeys``.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in (ROOT, os.path.join(ROOT, "packages", "avion", "src")):
+for _p in (os.path.join(ROOT, "packages", "avion", "src"),):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from journeys.runner import main  # noqa: E402  (path setup must precede import)
+from avion import AvionApp  # noqa: E402  (path setup must precede import)
+
+_FLOWS_TOML = os.path.join(ROOT, "packages", "journeys", "flows.toml")
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(AvionApp(flows_path=_FLOWS_TOML).main())

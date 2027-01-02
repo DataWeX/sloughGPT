@@ -161,7 +161,7 @@ setup_env() {
 # Application
 SLO_ENV=development
 SLO_HOST=0.0.0.0
-SLO_PORT=8000
+SLO_API_PORT=8000
 SLO_LOG_LEVEL=INFO
 
 # Database

@@ -1,0 +1,386 @@
+# SloughGPT UX_FLOWS journey registry — METADATA, not code.
+#
+# This file is the single source of truth for the journeys: every flow's
+# identity, spec link, traceability (impl/tests/features/owner) and, for
+# web flows, its steps as declarative data. There is deliberately NO Python
+# in this package — avion (the journey/usability testing package) loads and
+# interprets this metadata via avion.journeys.load_flows / build_steps;
+# to add or change a journey, edit here.
+#
+# Every flow links to its spec heading in docs/UX_FLOWS.md (`spec`) — the
+# registry-integrity tests in tests/test_ux_flows_library.py fail the build
+# if a spec heading is renamed or a flow loses its link. Mobile flows are
+# in-code journeys (no live URL, no steps): asserted by their jest suites
+# plus the in-process vertical tests in tests/test_journeys_vertical.py.
+#
+# Step ops (see avion.journeys._OPS): goto{url,verify?} wait{text,timeout?}
+# click{text,optional?,timeout?} click_button{name,timeout?}
+# fill{selector,text,description?} send{prompt,reply_timeout?}
+# any_text{texts[],timeout?} exists{selector,description,timeout?} upload{path}
+
+# ── Web flows (live browser sweep via `python -m avion journeys --flows …`) ──
+
+[[flows]]
+id = "0-home"
+label = "Home screen + sidebar"
+url = "/"
+spec = "## Navigation & Layout (Plain English)"
+surface = "web"
+
+[[flows.steps]]
+op = "goto"
+url = "/"
+
+[[flows.steps]]
+op = "wait"
+text = "Teach me"
+
+[[flows.steps]]
+op = "wait"
+text = "Chat"
+
+[[flows]]
+id = "1-chat"
+label = "Chat That Remembers Me"
+url = "/chat"
+spec = "### 1. Chat That Remembers Me"
+surface = "web"
+features = ["### 1. Chat That Remembers Me"]
+impl = [
+    "apps/web/features/chat/ChatPage.tsx",
+    "apps/web/features/chat/hooks/useChatPageController.ts",
+]
+tests = ["apps/web/app/(app)/chat/page.test.tsx"]
+owner = "web lane"
+
+[[flows.steps]]
+op = "goto"
+url = "/chat"
+verify = "Chat"
+
+[[flows.steps]]
+op = "send"
+prompt = "What was that recipe we talked about yesterday?"
+
+[[flows]]
+id = "7-talk"
+label = "Talk Out Loud"
+url = "/chat?mode=talk"
+spec = "### 7. Talk Out Loud"
+surface = "web"
+
+# Voice mode auto-starts listening, and the engine picks a recognizer at
+# runtime: Web Speech API where present, server transcription otherwise.
+# A runner box without a microphone ends in a plain-language notice instead
+# of listening. Both ends are honest; assert either, never the specific copy
+# of one branch (the old step waited on "Speech recognition not supported",
+# which the engine stopped emitting when it gained server-transcription
+# failover).
+
+[[flows.steps]]
+op = "goto"
+url = "/chat?mode=talk"
+verify = "Chat"
+
+[[flows.steps]]
+op = "exists"
+selector = 'button[aria-label="Exit voice mode"]'
+description = "voice mode open"
+
+[[flows.steps]]
+op = "any_text"
+texts = ["Speak naturally...", "Microphone access denied"]
+timeout = 20
+
+[[flows]]
+id = "12-training"
+label = "Train My AI (3-click)"
+url = "/training"
+spec = "### Training: 3-Click Flow"
+surface = "web"
+
+[[flows.steps]]
+op = "goto"
+url = "/training"
+verify = "Teach"
+
+[[flows.steps]]
+op = "wait"
+text = "Pick your data"
+
+[[flows.steps]]
+op = "wait"
+text = "Next: Configure"
+
+[[flows.steps]]
+op = "click"
+text = "Next: Configure"
+optional = true
+
+[[flows]]
+id = "13-agents-loop"
+label = "Watch the Factory — Agent Loop"
+url = "/agents"
+spec = "### Watch the Factory — ux/agents"
+surface = "web"
+features = ["### Watch the Factory — ux/agents"]
+impl = [
+    "apps/web/app/(app)/agents/agents-loop-card.tsx",
+    "apps/web/app/(app)/agents/useAgentLoopRun.ts",
+    "apps/web/app/(app)/agents/agents-loop-frames.ts",
+    "apps/api/server/routers/agents.py",
+]
+tests = [
+    "apps/web/app/(app)/agents/agents-loop-frames.test.ts",
+    "apps/web/app/(app)/agents/useAgentLoopRun.test.tsx",
+    "tests/server/test_agents_router.py",
+]
+owner = "web lane"
+
+# Two honest ends: with a model serving, the run settles into a Result;
+# without one, the panel says so in plain language. Assert either branch,
+# never specific model output.
+
+[[flows.steps]]
+op = "goto"
+url = "/agents"
+verify = "Agents"
+
+[[flows.steps]]
+op = "wait"
+text = "Agent Loop"
+
+[[flows.steps]]
+op = "fill"
+selector = "#agent-loop-task"
+text = "Search the web for the latest Python release"
+
+[[flows.steps]]
+op = "click"
+text = "Run agent"
+
+[[flows.steps]]
+op = "any_text"
+texts = ["Result", "No AI model is running yet."]
+timeout = 90
+
+[[flows]]
+id = "15-embeddings"
+label = "Knowledge Embedder"
+url = "/knowledge"
+spec = "### Knowledge Embedder — ux/embeddings"
+surface = "web"
+features = ["### Knowledge Embedder — ux/embeddings"]
+impl = [
+    "apps/web/components/knowledge/KnowledgeIntelligenceCard.tsx",
+    "apps/web/lib/knowledge-controller.ts",
+    "apps/api/server/routers/kb.py",
+]
+tests = [
+    "apps/web/components/knowledge/KnowledgeIntelligenceCard.test.tsx",
+    "apps/web/app/(app)/knowledge/page.test.tsx",
+]
+owner = "web lane"
+
+[[flows.steps]]
+op = "goto"
+url = "/knowledge"
+verify = "Knowledge"
+
+[[flows.steps]]
+op = "wait"
+text = "Embedder"
+
+[[flows.steps]]
+op = "click"
+text = "Train"
+
+[[flows.steps]]
+op = "any_text"
+texts = ["Trained", "Not trained"]
+
+[[flows]]
+id = "14-kanban"
+label = "Manage My Work (Kanban Board)"
+url = "/kanban"
+spec = "### 13. Manage My Work (Kanban Board)"
+surface = "web"
+features = ["### 13. Manage My Work (Kanban Board)"]
+impl = [
+    "apps/web/app/(app)/kanban/page.tsx",
+    "apps/web/lib/planner-client.ts",
+]
+tests = ["apps/web/app/(app)/kanban/page.test.tsx"]
+owner = "web lane"
+
+[[flows.steps]]
+op = "goto"
+url = "/kanban"
+verify = "Kanban"
+
+[[flows.steps]]
+op = "wait"
+text = "List"
+
+[[flows.steps]]
+op = "click"
+text = "3D"
+
+[[flows.steps]]
+op = "any_text"
+texts = ["Loading 3D scene…", "WebGL is not available — staying in DOM view"]
+
+[[flows]]
+id = "16-workspace"
+label = "Workspace & Team"
+url = "/workspace"
+spec = "### Workspace & Team — ux/workspace"
+surface = "web"
+features = ["### Workspace & Team — ux/workspace"]
+impl = [
+    "apps/web/app/(app)/workspace/page.tsx",
+    "apps/web/components/workspace/WorkspaceTabBar.tsx",
+    "apps/web/components/workspace/workspace-tabs.ts",
+]
+tests = [
+    "apps/web/app/(app)/workspace/page.test.tsx",
+    "apps/web/components/workspace/WorkspaceTabBar.test.tsx",
+]
+owner = "web lane"
+
+[[flows.steps]]
+op = "goto"
+url = "/workspace"
+verify = "Workspace"
+
+[[flows.steps]]
+op = "wait"
+text = "Members, data, usage and settings for your workspace"
+
+[[flows]]
+id = "17-plugins"
+label = "Add an Ability (Plugins)"
+url = "/plugins-cloud"
+spec = "### 14. Add an Ability (Plugins)"
+surface = "web"
+features = ["### 14. Add an Ability (Plugins)"]
+impl = [
+    "apps/web/app/(app)/plugins-cloud/page.tsx",
+    "apps/web/components/mole/MolePluginPanel.tsx",
+    "apps/api/server/routers/plugins.py",
+    "plugins/mole.py",
+]
+tests = [
+    "apps/web/app/(app)/plugins-cloud/page.test.tsx",
+    "apps/web/components/plugins-cloud/PluginsList.test.tsx",
+    "apps/api/server/tests/test_plugins_router.py",
+]
+owner = "web lane"
+
+# The page opens on its Cloud Training tab; the spec's Plugins list (and the
+# Mole site-checks panel, when the plugin is loaded) lives behind the
+# Plugins tab. Two honest ends after the tab opens: the Mole card when the
+# plugin ships loaded (plugins/mole.py), or the empty-state copy when no
+# plugin is installed. The tab is clicked by role, not text — "Plugins"
+# also appears in the page title, which a text search would resolve to first.
+
+[[flows.steps]]
+op = "goto"
+url = "/plugins-cloud"
+verify = "Plugins & Cloud Training"
+
+[[flows.steps]]
+op = "click_button"
+name = "Plugins"
+
+[[flows.steps]]
+op = "wait"
+text = "Installed Plugins"
+
+[[flows.steps]]
+op = "click"
+text = "Reload Plugins"
+optional = true
+
+[[flows.steps]]
+op = "any_text"
+texts = ["Mole — Site Checks", "No plugins installed"]
+timeout = 30
+
+# ── Mobile flows (in-code; jest + vertical tests, no live URL/steps) ───────
+
+[[flows]]
+id = "m1-organize"
+label = "Mobile: Organize My Conversations"
+url = ""
+spec = "### Mobile: Organize My Conversations"
+surface = "mobile"
+features = ["### Mobile: Organize My Conversations"]
+impl = [
+    "apps/mobile/src/components/ChatDrawer.tsx",
+    "apps/mobile/src/services/folders.ts",
+    "apps/mobile/src/stores/chat-store.ts",
+]
+tests = [
+    "apps/mobile/src/components/__tests__/journeys/session-organization.test.tsx",
+    "apps/mobile/src/services/__tests__/folders.test.ts",
+    "tests/test_journeys_vertical.py",
+]
+owner = "mobile lane"
+
+[[flows]]
+id = "m2-context"
+label = "Mobile: See What the AI Sees"
+url = ""
+spec = "### Mobile: See What the AI Sees"
+surface = "mobile"
+features = ["### Mobile: See What the AI Sees"]
+impl = [
+    "apps/mobile/src/components/ContextInjectionBar.tsx",
+    "apps/mobile/src/components/ContextWindowViewer.tsx",
+    "apps/mobile/src/services/context-items.ts",
+]
+tests = [
+    "apps/mobile/src/components/__tests__/journeys/context-window.test.tsx",
+    "apps/mobile/src/components/__tests__/ContextWindowViewer.test.tsx",
+    "tests/test_journeys_vertical.py",
+]
+owner = "mobile lane"
+
+[[flows]]
+id = "m3-branch"
+label = "Mobile: Branch a Conversation"
+url = ""
+spec = "### Mobile: Branch a Conversation"
+surface = "mobile"
+features = ["### Mobile: Branch a Conversation"]
+impl = [
+    "apps/mobile/src/stores/chat-store.ts",
+    "apps/mobile/src/components/MessageBubble.tsx",
+    "apps/mobile/src/components/ChatBottomSheets.tsx",
+    "apps/api/server/routers/inference.py",
+]
+tests = [
+    "apps/mobile/src/components/__tests__/journeys/conversation-branch.test.tsx",
+    "tests/server/test_session_branch.py",
+]
+owner = "mobile lane"
+
+[[flows]]
+id = "m4-notes"
+label = "Mobile: Annotate a Message"
+url = ""
+spec = "### Mobile: Annotate a Message"
+surface = "mobile"
+features = ["### Mobile: Annotate a Message"]
+impl = [
+    "apps/mobile/src/services/message-notes.ts",
+    "apps/mobile/src/stores/chat-store.ts",
+    "apps/mobile/src/components/MessageBubble.tsx",
+    "domain/infrastructure/_internal/session_core.py",
+]
+tests = [
+    "apps/mobile/src/components/__tests__/journeys/message-notes.test.tsx",
+    "tests/server/test_session_id_passthrough.py",
+]
+owner = "mobile lane"

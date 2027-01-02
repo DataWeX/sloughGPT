@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "journeys"
+version = "0.1.0"
+description = "SloughGPT journey metadata (flows.toml): declarations only — no code. Execution lives in avion, the user journey/usability testing package (`python -m avion journeys --flows flows.toml`)."
+requires-python = ">=3.11"
+dependencies = []
+
+# Data-only package: flows.toml is the artifact; there is no Python module
+# tree to install. Consumers load it through avion.journeys.load_flows.
+[tool.setuptools]
+packages = []

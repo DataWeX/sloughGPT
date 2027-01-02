@@ -5,7 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "avion"
 version = "0.1.0"
-description = "Avion — computer-use agent + journey library: perception-action agent, 7 backends (Playwright/CDP/Selenium/API/CLI/Appium/Desktop), skills, vision, event replay, and the `avion` CDP CLI (formerly arken/voyager)."
+description = "Avion — user journey and usability testing package (computer-use agent + journey library): perception-action agent, 7 backends (Playwright/CDP/Selenium/API/CLI/Appium/Desktop), skills, vision, event replay, recorded-run comparison, and the `avion` CDP CLI (formerly arken/voyager)."
+readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.11"
 dependencies = []
 

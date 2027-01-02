@@ -21,6 +21,7 @@ import argparse
 import ast
 import re
 import sys
+import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -69,7 +70,7 @@ ENVIRONMENTS: list[dict[str, str]] = [
         "id": "journey-sweep",
         "where": "dev machine with dev-stack (never CI)",
         "trigger": "manual",
-        "command": "SLO_UX_LIVE=1 python -m journeys",
+        "command": "SLO_UX_LIVE=1 python -m avion journeys --flows packages/journeys/flows.toml",
         "covers": "browser journeys against :5173 + :8000 (Playwright)",
         "skips": "skips via tests/skip_gate_identity.py when stack/Playwright absent",
     },
@@ -276,13 +277,11 @@ def collect_feature_tags(root: Path) -> list[str]:
 
 
 def collect_flows(root: Path) -> list[str]:
-    flows_py = root / "journeys" / "flows.py"
-    if not flows_py.is_file():
+    flows_toml = root / "packages" / "journeys" / "flows.toml"
+    if not flows_toml.is_file():
         return []
-    tree = ast.parse(flows_py.read_text(encoding="utf-8", errors="replace"))
-    return sorted(
-        n.name for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("flow_")
-    )
+    data = tomllib.loads(flows_toml.read_text(encoding="utf-8", errors="replace"))
+    return sorted(f["id"] for f in data.get("flows", []))
 
 
 def collect_stats(root: Path = ROOT) -> dict:
@@ -290,7 +289,7 @@ def collect_stats(root: Path = ROOT) -> dict:
         "python": collect_python(root),
         "web": collect_web(root),
         "feature_tag_files": collect_feature_tags(root),
-        "flow_builders": collect_flows(root),
+        "flows": collect_flows(root),
     }
 
 
@@ -356,8 +355,8 @@ def render(stats: dict) -> str:
     lines.append("## Journey charter")
     lines.append("")
     lines.append(
-        "Web flow builders in `journeys/flows.py`: "
-        + ", ".join(f"`{n}`" for n in stats["flow_builders"])
+        "Journeys declared in `packages/journeys/flows.toml` (web + mobile): "
+        + ", ".join(f"`{n}`" for n in stats["flows"])
         + ". Each links to its `docs/UX_FLOWS.md` spec heading and records "
         "impl/tests/features/owner (`scripts/journey_report.py` prints status)."
     )

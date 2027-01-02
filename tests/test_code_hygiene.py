@@ -52,7 +52,7 @@ SKIP_DIRS = frozenset(
     }
 )
 
-SCAN_ROOTS = ("domain", "journeys", "packages", "apps", "scripts")
+SCAN_ROOTS = ("domain", "packages", "apps", "scripts")
 PY = (".py",)
 MARKER_EXTS = (".py", ".ts", ".tsx")
 
@@ -80,13 +80,14 @@ PRINT_ALLOWLIST = {
     "domain/shell/_internal/world_driver.py": "TUI/world renderer — print is the frame writer",
     "domain/multimodal/_internal/phoneme_encoder_cli.py": "CLI tool — stdout is its output channel",
     "domain/infrastructure/_internal/inference_engine.py": "ENGINE_READY parent-process protocol handshake",
+    "domain/infrastructure/_internal/local_model_registry.py": "argparse CLI entrypoint (list/info/save) — checkpoint tables ARE its stdout output",
     "domain/logging/_internal/config.py": "bootstrap warning — cannot log while configuring logging",
     "domain/shell/_internal/input_device.py": "terminal echo in readline()",
     "domain/shell/_internal/vm.py": "guest console: _sys_write sends VM stdout/stderr to the process console (the capsys syscall contract)",
     "domain/shell/_internal/realm_live.py": "argparse CLI run summary",
     "domain/shell/_internal/world_stream.py": "argparse CLI run summary in main() — python -m entry, stdout is its report",
     "domain/training/_internal/lm_eval_char.py": "--json machine-readable stdout mode",
-    "journeys/runner.py": "argparse CLI journey runner — [PASS]/[FAIL] report IS stdout",
+    "packages/avion/src/avion/journeys.py": "argparse CLI journey runner — [PASS]/[FAIL] report IS stdout",
     "domain/shell/_internal/cmds/dashboard.py": "dashboard watch-loop renderer — terminal frames ARE its output",
     "domain/shell/_internal/cmds/status.py": "status --json machine-readable stdout mode (CLI result channel)",
 }

@@ -14,7 +14,7 @@ from typing import Any, TypeVar
 T = TypeVar("T")
 
 
-def make_singleton[T](factory: Callable[[], T]) -> Callable[[], T]:
+def make_singleton(factory: Callable[[], T]) -> Callable[[], T]:
     """Create a thread-safe singleton getter from a factory function.
 
     Usage:

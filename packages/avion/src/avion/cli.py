@@ -1435,6 +1435,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--rebuild", action="store_true", help="re-derive boxes before encoding")
     sp.add_argument("--json", action="store_true", help="print the capability report as JSON")
 
+    sp = sub.add_parser(
+        "journeys",
+        help="run metadata-defined journeys from a flows.toml registry "
+        "(remaining args pass through: --flows/--flow/--list/--headed/--strict-errors/--record)",
+    )
+    sp.add_argument("rest", nargs=argparse.REMAINDER)
+
     sp = sub.add_parser("launch", help="start a persistent-profile browser")
     sp.add_argument("--profile", default="default", help="named profile (logins persist in it)")
     sp.add_argument("--headless", action="store_true", help="run without a visible window")
@@ -1580,10 +1587,24 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # ``journeys`` passes its remaining args through untouched (its own
+    # --flows/--flow/... parser lives on avion.app.AvionApp.main). Intercept
+    # before the main parse: argparse treats options after a positional
+    # REMAINDER as unrecognized once any known flag precedes the subcommand.
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "journeys":
+        from avion.app import AvionApp
+
+        return AvionApp().main(argv[1:])
     args = build_parser().parse_args(argv)
     if not args.cmd:
         build_parser().print_help()
         return 0
+    if args.cmd == "journeys":
+        from avion.app import AvionApp
+
+        return AvionApp().main(args.rest)
     if args.cmd == "repl":
         return asyncio.run(
             _cmd_repl(args.cdp, record_path=args.record, widget_enabled=_widget_enabled(args))

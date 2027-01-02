@@ -26,8 +26,11 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO))
+sys.path.insert(0, str(_REPO / "packages" / "avion" / "src"))
 
-from journeys.flows import ALL_FLOWS, Flow  # noqa: E402
+from avion import AvionApp, Flow  # noqa: E402
+
+ALL_FLOWS = AvionApp(flows_path=_REPO / "packages" / "journeys" / "flows.toml").list_flows()
 
 _DEFAULT_REPORT = (
     Path(os.environ.get("SLO_JOURNEY_CACHE", os.path.expanduser("~/.cache/slog-journeys")))

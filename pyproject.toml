@@ -18,12 +18,11 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.24.0",
     "scipy>=1.10.0",
@@ -47,6 +46,10 @@ dependencies = [
     "requests>=2.28.0",
     "tqdm>=4.66.0",
     "pyyaml>=6.0.0",
+    # Imported at module level by domain/infrastructure/_internal/compressed_transfer.py
+    # (found 2027-01-02: declared nowhere, so a fresh install broke collection
+    # of tests/core-py/test_compressed_transfer.py).
+    "lz4>=4.3.0",
     "downcraft>=0.2.0",
     "coloredlogs>=15.0.0",
 ]
@@ -149,11 +152,11 @@ warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_functions = ["test_*"]
-asyncio_mode = "auto"
+# NOTE: no [tool.pytest.ini_options] here — pytest.ini at the repo root is the
+# single pytest config (testpaths, pythonpath for the src/flat packages,
+# asyncio mode, per-test timeout). A duplicate block here only produced
+# pytest's "ignoring pytest config in pyproject.toml" warning on every run;
+# removed 2027-01-02.
 
 [tool.coverage.run]
 source = ["domain"]

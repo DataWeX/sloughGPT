@@ -200,7 +200,8 @@ def _show_welcome_banner():
     _show_server_status()
 
     _line()
-    _line(f"  {_c("Run 'sloughgpt --help' to see all commands", _DIM)}")
+    _help_hint = "Run 'sloughgpt --help' to see all commands"
+    _line(f"  {_c(_help_hint, _DIM)}")
     _line()
 
 
@@ -865,7 +866,8 @@ def simulate(
             source = model if model.endswith(".slnc") else f"huggingface:{model}"
             result = npu.ioctl("LOAD", source, model)
             if not result.success:
-                _p(f"  {_c(f"⚠ Could not load '{model}': {result.error}", _YELLOW)}")
+                _msg = f"⚠ Could not load '{model}': {result.error}"
+                _p(f"  {_c(_msg, _YELLOW)}")
                 _p(
                     f"  {_c('Falling back to mock model. Install transformers for real models.', _DIM)}"
                 )

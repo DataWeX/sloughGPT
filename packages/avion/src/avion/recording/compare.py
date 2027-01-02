@@ -1,7 +1,7 @@
 """Run-vs-run journey comparison — step traces + screenshot pixels.
 
-A *run* is one recorded pass of the journey suite (``python -m journeys
---record``)::
+A *run* is one recorded pass of the journey suite (``python -m avion
+journeys --flows flows.toml --record``)::
 
     <runs_root>/<run-id>/            # run-id sorts chronologically
       run.json                       # meta: id, started, git sha, browser, flows

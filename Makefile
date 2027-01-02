@@ -3,7 +3,7 @@ PY := $(CURDIR)/scripts/python
 # Env bin dir (conda env or .venv) — where console scripts such as chargectl land.
 ENVBIN := $(dir $(shell $(PY) --resolve))
 
-.PHONY: api api-daemon api-stop web tsc lint test-py test-py-training test-web test dev install build precommit test-repo-root colab-smoke colab-test setup-git test-doctor test-doctor-health test-doctor-flake test-doctor-recent
+.PHONY: api api-daemon api-stop web tsc lint test-py test-py-training test-web test dev install build precommit test-repo-root colab-smoke colab-test setup-git test-doctor test-doctor-health test-doctor-flake test-doctor-recent bootstrap live live-check
 
 # ── Dev Servers ──────────────────────────────────────────
 api:
@@ -63,6 +63,21 @@ test-web-changed:
 	cd apps/web && npm run test:changed
 
 test: test-py-fast test-web-lib
+
+# ── Bootstrap & Live Smoke ──────────────────────────────
+# bootstrap: create .venv + install the lean live requirements (no torch).
+# live:      boot the real API server on a free port and probe it over HTTP
+#            (compile gate + /health* + OpenAPI + docs + 404). See
+#            docs/LIVE_TESTING.md.
+# live-check: probe an already-running stack ($(ARGS)=--base-url URL ...).
+bootstrap:
+	./scripts/bootstrap.sh $(ARGS)
+
+live:
+	$(PY) scripts/live_smoke.py $(ARGS)
+
+live-check:
+	$(PY) scripts/live_smoke.py --skip-compile $(ARGS)
 
 # ── Build ────────────────────────────────────────────────
 build: quant-core

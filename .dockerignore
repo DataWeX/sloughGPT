@@ -27,7 +27,10 @@ Thumbs.db
 infra/
 docs/
 scripts/
-tests/
+# NOTE: tests/ is intentionally NOT ignored — infra/docker/Dockerfile.test
+# COPYs it (self-contained test image). It was excluded here until
+# 2027-01-02, which made that image unbuildable for 4+ months
+# (scripts/dockerfile_context_baseline.json tracked it as accepted rot).
 **/node_modules
 apps/web/.next
 apps/web/dist-vite

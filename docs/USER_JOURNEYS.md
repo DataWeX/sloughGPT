@@ -99,7 +99,7 @@ previous recorded run and prints a concise summary:
 
 ```bash
 # Record a run; automatically compares vs the previous run
-SLO_WEB_URL=http://localhost:5173 .venv/bin/python -m journeys --record
+SLO_WEB_URL=http://localhost:5173 .venv/bin/python -m avion journeys --flows packages/journeys/flows.toml --record
 
 # Compare any two runs by hand (exit 0 = identical, 1 = changed, 2 = error)
 .venv/bin/python -m avion compare <old-run-dir> <new-run-dir>

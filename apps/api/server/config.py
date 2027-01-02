@@ -129,7 +129,11 @@ class ServerConfig:
 
     @classmethod
     def from_env(cls) -> ServerConfig:
-        raw_port = os.getenv("SLO_API_PORT", "").strip()
+        # SLO_PORT is the historical compose/Dockerfile spelling; SLO_API_PORT
+        # is canonical (dev-stack.sh, live_smoke.py). Accept both, canonical wins
+        # — silently ignoring SLO_PORT made containers bind the default while
+        # every layer believed otherwise (found 2027-01-02).
+        raw_port = os.getenv("SLO_API_PORT", "").strip() or os.getenv("SLO_PORT", "").strip()
         port = int(raw_port) if raw_port else 8000
         return cls(
             port=port,

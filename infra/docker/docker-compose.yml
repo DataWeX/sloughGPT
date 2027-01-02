@@ -18,7 +18,7 @@ services:
       - SLO_ENV=production
       - SLO_LOG_LEVEL=INFO
       - SLO_HOST=0.0.0.0
-      - SLO_PORT=8000
+      - SLO_API_PORT=8000
       - SLO_AUTO_WORKFLOW=${SLO_AUTO_WORKFLOW:-false}
     volumes:
       - api-models:/app/models

@@ -2,25 +2,48 @@
 
 Runs without a live stack — validates the declarative registry against
 docs/UX_FLOWS.md so a renamed spec heading or dropped flow fails the suite.
-The live sweep is `python -m journeys` (marked slow, only when
+The live sweep is `python -m avion journeys --flows packages/journeys/flows.toml`
+(marked slow, only when
 SLO_UX_LIVE=1).
 """
 
 from __future__ import annotations
 
-import ast
 import os
 import re
+import tomllib
 import urllib.request
 from pathlib import Path
 
 import pytest
 
-from journeys import ALL_FLOWS, FLOWS, MOBILE_FLOWS, get_flow, list_all_flows, list_flows
+from avion import AvionApp
 
 _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
-_FLOWS_PY = _REPO / "journeys" / "flows.py"
+_FLOWS_TOML = _REPO / "packages" / "journeys" / "flows.toml"
+
+# Journeys are metadata (flows.toml); AvionApp interprets. Load once here.
+_APP = AvionApp(flows_path=_FLOWS_TOML)
+FLOWS = _APP.list_flows("web")
+MOBILE_FLOWS = _APP.list_flows("mobile")
+ALL_FLOWS = _APP.list_flows()
+
+
+def get_flow(flow_id: str):
+    # Web-only lookup (the registry-integrity semantics this module gates on).
+    for flow in FLOWS:
+        if flow.id == flow_id:
+            return flow
+    raise KeyError(flow_id)
+
+
+def list_flows():
+    return list(FLOWS)
+
+
+def list_all_flows():
+    return list(ALL_FLOWS)
 
 # Copy that reaches the DOM through a shared component or a runtime string is
 # allowed here by explicit, reviewed exception — the gate's default is "the
@@ -57,8 +80,8 @@ _UNMAPPED_WEB_BASELINE = 3
 
 
 def test_web_flows_registry():
-    assert len(FLOWS) == 8
-    assert len({f.id for f in FLOWS}) == 8, "flow ids must be unique"
+    assert len(FLOWS) == 9
+    assert len({f.id for f in FLOWS}) == 9, "flow ids must be unique"
     assert {f.id for f in FLOWS} == {
         "0-home",
         "1-chat",
@@ -68,6 +91,7 @@ def test_web_flows_registry():
         "14-kanban",
         "15-embeddings",
         "16-workspace",
+        "17-plugins",
     }
 
 
@@ -131,40 +155,28 @@ def test_list_flows_preserves_registry_order():
 def _flow_text_assertions() -> set[str]:
     """Every literal a flow waits for, clicks, or verifies by text.
 
-    Parsed statically: building the flows would only yield opaque closures.
+    Read from the flows.toml metadata — the same step data the live sweep
+    interprets through avion, without building opaque closures.
     """
-    tree = ast.parse(_FLOWS_PY.read_text())
+    data = tomllib.loads(_FLOWS_TOML.read_text(encoding="utf-8"))
     found: set[str] = set()
-
-    def _str(node: ast.AST) -> str | None:
-        return (
-            node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
-        )
-
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
-        if name in {"s_wait", "s_click"} and node.args:
-            text = _str(node.args[0])
-            if text:
-                found.add(text)
-        elif name == "s_any_text" and node.args:
-            arg = node.args[0]
-            items = arg.elts if isinstance(arg, ast.Tuple) else [arg]
-            found.update(t for t in (_str(i) for i in items) if t)
-        elif name == "s_goto":
-            for kw in node.keywords:
-                if kw.arg == "verify":
-                    text = _str(kw.value)
-                    if text:
-                        found.add(text)
-        elif name == "s_exists" and node.args:
-            selector = _str(node.args[0])
-            if selector:
-                found.update(re.findall(r'"([^"]+)"', selector))
-
+    for flow in data["flows"]:
+        for step in flow.get("steps", []):
+            op = step.get("op")
+            if op in {"wait", "click"}:
+                if text := step.get("text"):
+                    found.add(text)
+            elif op == "any_text":
+                found.update(t for t in step.get("texts", []) if t)
+            elif op == "goto":
+                if text := step.get("verify"):
+                    found.add(text)
+            elif op == "click_button":
+                if name := step.get("name"):
+                    found.add(name)
+            elif op == "exists":
+                if selector := step.get("selector"):
+                    found.update(re.findall(r'"([^"]+)"', selector))
     return found
 
 
@@ -193,7 +205,7 @@ def test_flow_text_assertions_are_rendered_by_web_sources():
     before a browser sweep pays for it.
     """
     assertions = _flow_text_assertions()
-    assert assertions, "flow AST parse found no text assertions — gate would pass vacuously"
+    assert assertions, "flows.toml parse found no text assertions — gate would pass vacuously"
 
     haystack = _web_source_haystack()
     assert haystack, "web source roots missing — gate would pass vacuously"
@@ -219,7 +231,7 @@ def _api_ok() -> bool:
 
 @pytest.mark.slow
 def test_live_home_flow_smoke():
-    """Single-flow live smoke — the full sweep is `python -m journeys`."""
+    """Single-flow live smoke — the full sweep is `python -m avion journeys ...`."""
     if os.environ.get("SLO_UX_LIVE") != "1":
         pytest.skip("set SLO_UX_LIVE=1 to run live journeys")
     if not _api_ok():
@@ -227,7 +239,8 @@ def test_live_home_flow_smoke():
 
     import asyncio
 
-    from journeys.runner import run
-
-    rc = asyncio.run(run([get_flow("0-home")], headed=False, strict_errors=False))
+    # Fresh app at call time so the SLO_* env contract resolves now, not at
+    # module import (module-level _APP above is only for registry gating).
+    app = AvionApp(flows_path=_FLOWS_TOML)
+    rc = asyncio.run(app.run_flows([get_flow("0-home")], headed=False, strict_errors=False))
     assert rc == 0, "home journey failed"

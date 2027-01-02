@@ -11,7 +11,14 @@ import pytest
 
 import domain.feedback._internal.database as db_mod
 
-torch = pytest.importorskip("torch")
+# torch is optional in this project (SloNet/NumPy is the default path), so it
+# must not skip the whole module — only the two tests that patch torch
+# backends need it. Module-level importorskip silently dropped every other
+# test in torch-free environments (found by the 2027-01-02 live run).
+import importlib.util
+
+_HAS_TORCH = importlib.util.find_spec("torch") is not None
+requires_torch = pytest.mark.skipif(not _HAS_TORCH, reason="torch not installed")
 
 
 # =============================================================================
@@ -30,12 +37,14 @@ class TestModelLoaderPlatformDetection:
 
         assert isinstance(_cuda_available(), bool)
 
+    @requires_torch
     def test_mps_available_handles_exception(self):
         from domain.infrastructure._internal.ml_types import _mps_available
 
         with patch("torch.backends.mps.is_available", side_effect=AttributeError("no mps")):
             assert _mps_available() is False
 
+    @requires_torch
     def test_cuda_available_handles_exception(self):
         from domain.infrastructure._internal.ml_types import _cuda_available
 

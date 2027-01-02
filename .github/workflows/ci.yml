@@ -299,6 +299,33 @@ jobs:
       - name: Run mogdb tests
         run: python3 -m pytest tests/mogdb/test_mogdb.py -q -o "addopts=" -o "filterwarnings="
 
+  live-smoke:
+    name: Live stack smoke
+    runs-on: ubuntu-latest
+    # Boots the real API server and probes it over HTTP (compile gate for the
+    # declared Python floor + /health* + OpenAPI + docs + 404). This is the
+    # job that caught, on 2027-01-02, the 3.12-only syntax breaking every
+    # 3.11 entrypoint — unit suites alone never boot the server. Lean deps
+    # only (requirements-live.txt); no model required (degraded is honest).
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements-live.txt
+      - name: Install lean live requirements
+        run: python -m pip install -r requirements-live.txt
+      - name: Boot the real server and probe it over HTTP
+        run: python scripts/live_smoke.py --report live-report.json
+      - name: Upload live report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-smoke-report
+          path: live-report.json
+
   feature-tags:
     name: Feature Tags
     runs-on: ubuntu-latest

@@ -16,7 +16,7 @@ Self-hosted LLM infrastructure with local model training, inference, and a web U
 
 ## Prerequisites
 
-- Python >= 3.9
+- Python >= 3.11
 - Node.js >= 20
 
 ## Quick Start
