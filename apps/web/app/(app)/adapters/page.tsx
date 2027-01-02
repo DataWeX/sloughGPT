@@ -170,7 +170,11 @@ export default function AdaptersPage() {
       {aggregateResult && (
         <div className="rounded-md bg-primary/10 border border-primary/20 p-2 text-sm text-primary">
           {aggregateResult}
-          <button type="button" className="ml-2 underline" onClick={() => setAggregateResult(null)}>
+          <button
+            type="button"
+            className="ml-2 rounded-sm underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            onClick={() => setAggregateResult(null)}
+          >
             Dismiss
           </button>
         </div>
