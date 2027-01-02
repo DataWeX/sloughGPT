@@ -586,7 +586,7 @@ def check_journeys(report_path: str | None = None) -> list[dict[str, Any]]:
                 "check": "journeys",
                 "message": (
                     f"no journey report at {report_path} — run "
-                    "`python -m journeys` to sweep the UX flows"
+                    "`python -m avion journeys --flows packages/journeys/flows.toml` to sweep the UX flows"
                 ),
             }
         ]

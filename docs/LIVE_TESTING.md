@@ -53,10 +53,10 @@ mixing them in one invocation breaks on the `tests` package aliasing in
 cd apps/api/server && ../../scripts/python -m pytest tests/ -q -n auto
 ```
 
-User journeys: `./scripts/python -m journeys --list` enumerates the
-`packages/journeys/src/journeys/flows.toml` registry without a browser; full browser runs need
+User journeys: `./scripts/python -m avion journeys --flows packages/journeys/flows.toml --list` enumerates the
+`packages/journeys/flows.toml` registry without a browser; full browser runs need
 avion + a browser driver and a live web+API stack
-(`SLO_WEB_URL`/`SLO_API_URL`, see `packages/journeys/src/journeys/runner.py`).
+(`SLO_WEB_URL`/`SLO_API_URL`, see `avion.journeys` in packages/avion).
 
 ## Container images
 
@@ -114,7 +114,7 @@ Measured live results (this sandbox, Python 3.11.2):
 - Root suite: **51,436 tests collect** (2 collection errors pre-fix, rows
   10–11; 0 after). A full root run was not executed in the authoring
   sandbox (2 cores); the suites above plus CI's sharded jobs cover it.
-- Journeys registry: `-m journeys --list` enumerates all 9 web flows
+- Journeys registry: `avion journeys --list` enumerates all 9 web flows
   (`17-plugins` built in the follow-up pass: Plugins tab → Installed
   Plugins → Mole site-checks card or empty state, with a new role-based
   `s_click_button` step helper in `avion.journeys` — flows are metadata in

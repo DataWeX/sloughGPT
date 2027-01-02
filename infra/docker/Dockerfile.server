@@ -19,7 +19,7 @@ ENV PYTHONUNBUFFERED=1 \
     SLO_LOG_LEVEL="INFO" \
     SLO_HOST="0.0.0.0" \
     SLO_API_PORT=8000 \
-    PYTHONPATH="/app:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py:/app/packages/journeys/src"
+    PYTHONPATH="/app:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py"
 
 WORKDIR /app
 

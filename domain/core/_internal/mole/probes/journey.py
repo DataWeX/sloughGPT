@@ -1,11 +1,11 @@
-"""Journey probe — reads the UX sweep report written by ``journeys``.
+"""Journey probe — reads the UX sweep report written by avion's runner.
 
-The journey runner freezes ``SLO_WEB_URL`` / ``SLO_API_URL`` as module
-globals at *import* time, and its web default is stale (``:5175``; the
+The sweep runner (``avion.journeys``) resolves ``SLO_WEB_URL`` /
+``SLO_API_URL`` from the environment at sweep time via
+``RunnerConfig.from_env()``, and its web default is stale (``:5175``; the
 live vite dev server is ``:5173``). This probe therefore calls
-``os.environ.setdefault`` for the live truth BEFORE importing anything
-from ``journeys`` — the fix lives mole-side; journey files are
-never edited.
+``os.environ.setdefault`` for the live truth BEFORE invoking the sweep —
+the fix lives mole-side; journey metadata is never edited for it.
 
 Findings (component ``journeys``):
     failed flows        critical when >= 25% of flows fail or >= 3 fail,
@@ -33,7 +33,7 @@ _FAIL_CRITICAL_COUNT = 3
 
 
 def _set_env_defaults() -> None:
-    """Freeze live-stack env BEFORE ``journeys`` import freezes it."""
+    """Seed live-stack env BEFORE ``avion.journeys`` resolves its config."""
     os.environ.setdefault("SLO_WEB_URL", "http://localhost:5173")
     os.environ.setdefault("SLO_API_URL", "http://localhost:8000")
 
@@ -66,15 +66,18 @@ def _sweep() -> tuple[str, str]:
     import asyncio
     import importlib
 
-    # importlib returns whatever sys.modules holds (stub-friendly) and
-    # runs journeys.__init__ only if it has not been imported yet.
-    runner = importlib.import_module("journeys.runner")
-    journeys = importlib.import_module("journeys")
+    from domain.shared import find_repo_root
+
+    # importlib returns whatever sys.modules holds (stub-friendly).
+    # Journeys are metadata (packages/journeys/flows.toml); avion interprets.
+    runner = importlib.import_module("avion.journeys")
+    flows_path = find_repo_root() / "packages" / "journeys" / "flows.toml"
+    flows = [f for f in runner.load_flows(flows_path) if f.surface == "web"]
     try:
-        asyncio.run(runner.run(list(journeys.FLOWS), headed=False, strict_errors=False))
+        asyncio.run(runner.run_flows(flows, headed=False, strict_errors=False))
     except Exception as exc:  # a crashed sweep must still yield a probe result
-        return runner.REPORT, f"sweep crashed: {exc}"
-    return runner.REPORT, ""
+        return _report_path(), f"sweep crashed: {exc}"
+    return _report_path(), ""
 
 
 def run_probe(run_sweep: bool) -> ProbeResult:

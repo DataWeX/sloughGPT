@@ -2,7 +2,8 @@
 
 Runs without a live stack — validates the declarative registry against
 docs/UX_FLOWS.md so a renamed spec heading or dropped flow fails the suite.
-The live sweep is `python -m journeys` (marked slow, only when
+The live sweep is `python -m avion journeys --flows packages/journeys/flows.toml`
+(marked slow, only when
 SLO_UX_LIVE=1).
 """
 
@@ -16,11 +17,30 @@ from pathlib import Path
 
 import pytest
 
-from journeys import ALL_FLOWS, FLOWS, MOBILE_FLOWS, get_flow, list_all_flows, list_flows
+from avion.journeys import get_flow as _avion_get_flow
+from avion.journeys import load_flows
 
 _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
-_FLOWS_TOML = _REPO / "packages" / "journeys" / "src" / "journeys" / "flows.toml"
+_FLOWS_TOML = _REPO / "packages" / "journeys" / "flows.toml"
+
+# Journeys are metadata (flows.toml); avion interprets. Load once here.
+_ALL = load_flows(_FLOWS_TOML)
+FLOWS = [f for f in _ALL if f.surface == "web"]
+MOBILE_FLOWS = [f for f in _ALL if f.surface == "mobile"]
+ALL_FLOWS = list(_ALL)
+
+
+def get_flow(flow_id: str):
+    return _avion_get_flow(FLOWS, flow_id)
+
+
+def list_flows():
+    return list(FLOWS)
+
+
+def list_all_flows():
+    return list(ALL_FLOWS)
 
 # Copy that reaches the DOM through a shared component or a runtime string is
 # allowed here by explicit, reviewed exception — the gate's default is "the
@@ -208,7 +228,7 @@ def _api_ok() -> bool:
 
 @pytest.mark.slow
 def test_live_home_flow_smoke():
-    """Single-flow live smoke — the full sweep is `python -m journeys`."""
+    """Single-flow live smoke — the full sweep is `python -m avion journeys ...`."""
     if os.environ.get("SLO_UX_LIVE") != "1":
         pytest.skip("set SLO_UX_LIVE=1 to run live journeys")
     if not _api_ok():
@@ -216,7 +236,7 @@ def test_live_home_flow_smoke():
 
     import asyncio
 
-    from journeys.runner import run
+    from avion.journeys import run_flows
 
-    rc = asyncio.run(run([get_flow("0-home")], headed=False, strict_errors=False))
+    rc = asyncio.run(run_flows([get_flow("0-home")], headed=False, strict_errors=False))
     assert rc == 0, "home journey failed"

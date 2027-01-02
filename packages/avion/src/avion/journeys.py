@@ -1,14 +1,20 @@
-"""Data-driven journey steps for the avion testing package.
+"""Data-driven journeys for the avion testing package.
 
-Avion is the user journey / usability testing engine; *journeys themselves
-are declared as metadata* (see ``packages/journeys/src/journeys/flows.toml``
-for SloughGPT's own). This module is the interpreter: declarative step data
-(one mapping per step, ``{"op": "wait", "text": "Chat"}``) becomes avion
-``TaskStep`` objects via the factories below, and :func:`build_steps` is the
-dispatch from data to factories.
+Avion is the user journey / usability testing package; *journeys themselves
+are declared as metadata* — this package ships no journey definitions, it
+interprets them. In-tree definitions live at
+``packages/journeys/flows.toml`` (SloughGPT's flows); any app's flows.toml
+works the same way.
 
-Step factories (``s_goto``, ``s_wait``, ...) are the programmatic API;
-``build_steps`` is the metadata API. Both end at the same TaskSteps.
+APIs:
+  - Step factories (``s_goto``, ``s_wait``, ...) — the programmatic API.
+  - :func:`build_steps` — the metadata API: declarative step data (one
+    mapping per step, ``{"op": "wait", "text": "Chat"}``) becomes avion
+    ``TaskStep`` objects.
+  - :class:`Flow` + :func:`load_flows` — parse a flows.toml registry into
+    journey models with traceability fields (spec/impl/tests/owner).
+  - :func:`run_flows` / :func:`journeys_main` — the live sweep runner
+    (``python -m avion journeys --flows flows.toml``).
 
 Engine note: the Playwright backend on Firefox — chromium never commits
 navigations on some hardware, which is a backend concern, not a step concern.
@@ -16,10 +22,16 @@ navigations on some hardware, which is a backend concern, not a step concern.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+import json
 import os
 import time
+import tomllib
+import urllib.request
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable
 
 ASSISTANT_BUBBLE = '[aria-label="Message from Assistant"]'
@@ -224,3 +236,355 @@ def build_steps(step_data: Sequence[Mapping[str, Any]]) -> list:
             )
         steps.append(factory(entry))
     return steps
+
+
+# ── Journey metadata model + loader ─────────────────────────────────────────
+# A journey *definition* is data (see packages/journeys/flows.toml in-tree).
+# Flow is avion's model of one declared journey; load_flows parses a TOML
+# registry file into Flows. Traceability fields (spec/features/impl/tests/
+# owner) are opaque to avion — they ride along for reporters and gates.
+
+
+@dataclass
+class Flow:
+    id: str
+    label: str
+    url: str
+    spec: str
+    surface: str = "web"  # "web" | "mobile"
+    features: tuple[str, ...] = ()  # spec headings exercised
+    impl: tuple[str, ...] = ()  # repo-relative implementation paths
+    tests: tuple[str, ...] = ()  # repo-relative asserting test files
+    owner: str = ""
+    step_data: tuple[dict[str, Any], ...] = ()
+
+    def build(self) -> list:
+        """Interpret this flow's step data into avion TaskSteps ([] if none)."""
+        return build_steps(list(self.step_data)) if self.step_data else []
+
+
+def load_flows(path: str | Path) -> list[Flow]:
+    """Parse a flows.toml registry file into Flow objects (file order kept)."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    flows: list[Flow] = []
+    for raw in data["flows"]:
+        surface = raw.get("surface", "web")
+        if surface not in ("web", "mobile"):
+            raise ValueError(f"{path}: {raw['id']}: unknown surface {surface!r}")
+        flows.append(
+            Flow(
+                id=raw["id"],
+                label=raw["label"],
+                url=raw.get("url", ""),
+                spec=raw["spec"],
+                surface=surface,
+                features=tuple(raw.get("features", ())),
+                impl=tuple(raw.get("impl", ())),
+                tests=tuple(raw.get("tests", ())),
+                owner=raw.get("owner", ""),
+                step_data=tuple(raw.get("steps", ())),
+            )
+        )
+    return flows
+
+
+def get_flow(flows: Sequence[Flow], flow_id: str) -> Flow:
+    for flow in flows:
+        if flow.id == flow_id:
+            return flow
+    raise KeyError(flow_id)
+
+
+# ── Live sweep runner ───────────────────────────────────────────────────────
+# Generic sweep machinery (boot avion, run Tasks, screenshots, recorded-run
+# diffs, JSON report). Target/report defaults honour the in-tree SloughGPT
+# env contract (SLO_WEB_URL, SLO_API_URL, SLO_JOURNEY_BROWSER,
+# SLO_JOURNEY_CACHE/SHOTS/REPORT/RUNS) so existing stacks need no changes.
+
+
+def _cache_root() -> str:
+    return os.environ.get("SLO_JOURNEY_CACHE", os.path.expanduser("~/.cache/slog-journeys"))
+
+
+@dataclass
+class RunnerConfig:
+    web_url: str = "http://localhost:5175"
+    api_url: str = "http://localhost:8000"
+    browser: str = "firefox"
+    shots_dir: str = ""
+    report_path: str = ""
+
+    def __post_init__(self) -> None:
+        cache = _cache_root()
+        if not self.shots_dir:
+            self.shots_dir = os.path.join(cache, "shots", "ux")
+        if not self.report_path:
+            self.report_path = os.path.join(cache, "ux-flows-report.json")
+
+    @classmethod
+    def from_env(cls) -> RunnerConfig:
+        return cls(
+            web_url=os.environ.get("SLO_WEB_URL", "http://localhost:5175"),
+            api_url=os.environ.get("SLO_API_URL", "http://localhost:8000"),
+            browser=os.environ.get("SLO_JOURNEY_BROWSER", "firefox"),
+            shots_dir=os.environ.get("SLO_JOURNEY_SHOTS", ""),
+            report_path=os.environ.get("SLO_JOURNEY_REPORT", ""),
+        )
+
+
+REPORT = RunnerConfig().report_path  # default report path (no env consulted)
+
+
+def _http_ok(url: str, timeout: float = 5) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return 200 <= r.status < 300
+    except Exception:
+        return False
+
+
+def _shot_hook(page: Any, shots_dir: Path, counter: dict[str, int]):
+    """Per-step checkpoint screenshot for Task.on_step (observational)."""
+    from avion.recording.compare import shot_name
+
+    seen: dict[str, int] = {}
+
+    async def hook(step_name: str, status: str) -> None:
+        counter["n"] += 1
+        filename, _key = shot_name(counter["n"], step_name, seen)
+        try:
+            await page.screenshot(path=str(shots_dir / filename))
+        except Exception:
+            pass  # a dead page must never fail the journey
+
+    return hook
+
+
+def _finalize_run(run_dir: Path, results: list[dict[str, Any]], config: RunnerConfig) -> None:
+    """Write run.json, diff vs the previous run, prune history (bounded)."""
+    from avion.recording.compare import (
+        COMPARISON_NAME,
+        RUN_META,
+        compare_runs,
+        git_sha,
+        list_runs,
+        prune_runs,
+        render_summary,
+        runs_root,
+    )
+
+    meta = {
+        "id": run_dir.name,
+        "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "web": config.web_url,
+        "browser": config.browser,
+        "git": git_sha(),
+        "flows": [
+            {"id": r["task"], "status": r["status"], "duration_s": r.get("duration_s")}
+            for r in results
+        ],
+        "passed": sum(1 for r in results if r["status"] == "passed"),
+        "failed": sum(1 for r in results if r["status"] != "passed"),
+    }
+    (run_dir / RUN_META).write_text(json.dumps(meta, indent=2))
+
+    runs = [p for p in list_runs(runs_root()) if p != run_dir]
+    if runs:
+        previous = runs[-1]  # list_runs is oldest-first; runs[-1] is the newest other
+        try:
+            cmp = compare_runs(previous, run_dir)
+            (run_dir / COMPARISON_NAME).write_text(json.dumps(cmp.to_dict(), indent=2))
+            print("\n" + render_summary(cmp), flush=True)
+            print(f"comparison: {run_dir / COMPARISON_NAME}", flush=True)
+        except (OSError, ValueError) as exc:
+            print(f"comparison skipped: {exc}", flush=True)
+    else:
+        print(f"\nrecorded run {run_dir.name} (first run — nothing to compare yet)", flush=True)
+
+    removed = prune_runs(runs_root())
+    if removed:
+        print(f"pruned {len(removed)} old run(s) — history stays bounded", flush=True)
+
+
+async def run_flows(
+    flows: Sequence[Flow],
+    headed: bool = False,
+    strict_errors: bool = False,
+    record: bool = False,
+    config: RunnerConfig | None = None,
+) -> int:
+    """Run web flows against a live stack; write the JSON report; return exit code."""
+    from avion import Avion
+    from avion.backends.playwright import PlaywrightBackend
+    from avion.core.task import Task
+
+    config = config or RunnerConfig.from_env()
+    os.makedirs(config.shots_dir, exist_ok=True)
+    backend = PlaywrightBackend(headless=not headed, browser_type=config.browser)
+    console_errors: list[str] = []
+    network_errors: list[str] = []
+
+    results: list[dict[str, Any]] = []
+    run_dir: Path | None = None
+    if record:
+        from avion.recording.compare import new_run_id, runs_root
+
+        run_dir = runs_root() / new_run_id()
+        run_dir.mkdir(parents=True, exist_ok=True)
+        print(f"recording run -> {run_dir}", flush=True)
+
+    def persist() -> dict[str, Any]:
+        """Write the report after every flow — a crash mid-run must not lose results."""
+        report = {
+            "started_web": config.web_url,
+            "browser": config.browser,
+            "flows": results,
+            "passed": sum(1 for r in results if r["status"] == "passed"),
+            "failed": sum(1 for r in results if r["status"] != "passed"),
+            "console_error_count": len(console_errors),
+            "network_error_count": len(network_errors),
+            "console_errors_sample": console_errors[:20],
+            "network_errors_sample": network_errors[:20],
+        }
+        with open(config.report_path, "w") as f:
+            json.dump(report, f, indent=2)
+        return report
+
+    a = Avion(base_url=config.web_url)
+    await a.start(backend)
+    page = backend.page
+    page.on(
+        "console",
+        lambda m: console_errors.append(m.text[:300]) if m.type == "error" else None,
+    )
+    page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"[:300]))
+    page.on(
+        "response",
+        lambda r: network_errors.append(f"{r.status} {r.url[:160]}") if r.status >= 400 else None,
+    )
+
+    for flow in flows:
+        t0 = time.perf_counter()
+        task = Task(name=flow.id, description=flow.label, steps=flow.build())
+        shot_counter = {"n": 0}
+        if run_dir is not None:
+            shots_dir = run_dir / flow.id / "shots"
+            shots_dir.mkdir(parents=True, exist_ok=True)
+            task.on_step = _shot_hook(page, shots_dir, shot_counter)
+        result = await a.run_task(task)
+        dur = time.perf_counter() - t0
+        rec = result.to_dict()
+        rec["label"] = flow.label
+        rec["url"] = flow.url
+        rec["spec"] = flow.spec
+        rec["duration_s"] = round(dur, 2)
+        if run_dir is not None:
+            flow_dir = run_dir / flow.id
+            flow_dir.mkdir(parents=True, exist_ok=True)
+            (flow_dir / "result.json").write_text(json.dumps(rec, indent=2))
+        if result.status.value != "passed":
+            try:
+                shot = os.path.join(config.shots_dir, f"{flow.id}-FAIL.png")
+                await page.screenshot(path=shot)
+                rec["screenshot"] = shot
+            except Exception:
+                pass
+        results.append(rec)
+        mark = "PASS" if result.status.value == "passed" else "FAIL"
+        print(
+            f"[{mark}] {flow.id:14s} {flow.label} ({dur:.1f}s) {result.error}".rstrip(),
+            flush=True,
+        )
+        persist()
+
+    try:
+        print(a._reporter.report("terminal"))
+    except Exception:
+        pass
+
+    await a.stop()
+
+    report = persist()
+    print(
+        f"\n{report['passed']}/{len(results)} journeys passed | "
+        f"console_errors={report['console_error_count']} "
+        f"network_errors={report['network_error_count']}",
+        flush=True,
+    )
+    print(f"report: {config.report_path}", flush=True)
+    if run_dir is not None:
+        _finalize_run(run_dir, results, config)
+
+    failed = report["failed"]
+    if strict_errors and (console_errors or network_errors):
+        print("strict-errors: console/network errors present → failing")
+        failed = max(failed, 1)
+    return 1 if failed else 0
+
+
+def journeys_main(
+    argv: list[str] | None = None,
+    *,
+    flows: Sequence[Flow] | None = None,
+    flows_path: str | Path | None = None,
+) -> int:
+    """CLI for metadata-defined journeys: ``avion journeys --flows flows.toml``.
+
+    Programmatic callers may pass pre-loaded ``flows``; otherwise the TOML
+    registry is loaded from ``--flows`` (or ``flows_path``). Only web flows
+    run live; ``--list`` prints them.
+    """
+    ap = argparse.ArgumentParser(
+        prog="avion journeys",
+        description="Run metadata-defined user journeys against a live stack.",
+    )
+    ap.add_argument("--flows", help="path to a flows.toml registry file")
+    ap.add_argument("--flow", action="append", help="run only these flow ids (repeatable)")
+    ap.add_argument("--list", action="store_true", help="list flow ids and exit")
+    ap.add_argument("--headed", action="store_true", help="show the browser window")
+    ap.add_argument("--strict-errors", action="store_true", help="fail on console/network errors")
+    ap.add_argument(
+        "--record",
+        action="store_true",
+        help="record steps+screenshots into a run dir and diff vs the previous run",
+    )
+    args = ap.parse_args(argv)
+
+    if flows is None:
+        path = args.flows or flows_path
+        if not path:
+            print("journeys: pass --flows PATH (a flows.toml registry file)")
+            return 2
+        flows = load_flows(path)
+    web_flows = [f for f in flows if f.surface == "web"]
+
+    if args.list:
+        for f in web_flows:
+            print(f"{f.id:14s} {f.label:32s} {f.spec}")
+        return 0
+
+    selected = web_flows
+    if args.flow:
+        wanted = set(args.flow)
+        selected = [f for f in web_flows if f.id in wanted or f.id.split("-", 1)[-1] in wanted]
+        if not selected:
+            print(f"no flows match {sorted(wanted)}")
+            return 2
+
+    config = RunnerConfig.from_env()
+    if not _http_ok(f"{config.api_url}/health"):
+        print(f"API not reachable at {config.api_url}/health — start the API first")
+        return 2
+    if not _http_ok(f"{config.web_url}/"):
+        print(f"web not reachable at {config.web_url}/ — start the web server first")
+        return 2
+
+    return asyncio.run(
+        run_flows(
+            selected,
+            headed=args.headed,
+            strict_errors=args.strict_errors,
+            record=args.record,
+            config=config,
+        )
+    )

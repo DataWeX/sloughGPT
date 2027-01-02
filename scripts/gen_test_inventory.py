@@ -70,7 +70,7 @@ ENVIRONMENTS: list[dict[str, str]] = [
         "id": "journey-sweep",
         "where": "dev machine with dev-stack (never CI)",
         "trigger": "manual",
-        "command": "SLO_UX_LIVE=1 python -m journeys",
+        "command": "SLO_UX_LIVE=1 python -m avion journeys --flows packages/journeys/flows.toml",
         "covers": "browser journeys against :5173 + :8000 (Playwright)",
         "skips": "skips via tests/skip_gate_identity.py when stack/Playwright absent",
     },
@@ -277,7 +277,7 @@ def collect_feature_tags(root: Path) -> list[str]:
 
 
 def collect_flows(root: Path) -> list[str]:
-    flows_toml = root / "packages" / "journeys" / "src" / "journeys" / "flows.toml"
+    flows_toml = root / "packages" / "journeys" / "flows.toml"
     if not flows_toml.is_file():
         return []
     data = tomllib.loads(flows_toml.read_text(encoding="utf-8", errors="replace"))
@@ -355,7 +355,7 @@ def render(stats: dict) -> str:
     lines.append("## Journey charter")
     lines.append("")
     lines.append(
-        "Journeys declared in `packages/journeys/src/journeys/flows.toml` (web + mobile): "
+        "Journeys declared in `packages/journeys/flows.toml` (web + mobile): "
         + ", ".join(f"`{n}`" for n in stats["flows"])
         + ". Each links to its `docs/UX_FLOWS.md` spec heading and records "
         "impl/tests/features/owner (`scripts/journey_report.py` prints status)."

@@ -51,3 +51,43 @@ def test_unknown_op_fails_loudly():
 
 def test_empty_data_builds_no_steps():
     assert build_steps([]) == []
+
+
+def test_load_flows_parses_registry_metadata(tmp_path):
+    path = tmp_path / "flows.toml"
+    path.write_text(
+        '[[flows]]\n'
+        'id = "1-chat"\nlabel = "Chat"\nurl = "/chat"\n'
+        'spec = "### 1. Chat That Remembers Me"\nowner = "web lane"\n'
+        'tests = ["tests/test_example.py"]\n\n'
+        '[[flows.steps]]\nop = "goto"\nurl = "/chat"\nverify = "Chat"\n\n'
+        '[[flows]]\n'
+        'id = "m1"\nlabel = "Mobile thing"\nurl = ""\n'
+        'spec = "### Mobile: Thing"\nsurface = "mobile"\n',
+        encoding="utf-8",
+    )
+    from avion.journeys import get_flow, load_flows
+
+    flows = load_flows(path)
+    assert [f.id for f in flows] == ["1-chat", "m1"]
+    chat = get_flow(flows, "1-chat")
+    assert chat.owner == "web lane"
+    assert chat.tests == ("tests/test_example.py",)
+    assert [s.name for s in chat.build()] == ["goto /chat"]
+    assert get_flow(flows, "m1").build() == []  # mobile: no steps, no avion needed
+    with pytest.raises(KeyError):
+        get_flow(flows, "nope")
+
+
+def test_journeys_main_list_needs_no_browser(tmp_path, capsys):
+    path = tmp_path / "flows.toml"
+    path.write_text(
+        '[[flows]]\nid = "0-home"\nlabel = "Home"\nurl = "/"\n'
+        'spec = "## Navigation & Layout (Plain English)"\n',
+        encoding="utf-8",
+    )
+    from avion.journeys import journeys_main
+
+    assert journeys_main(["--flows", str(path), "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "0-home" in out and "Home" in out

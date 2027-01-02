@@ -289,14 +289,14 @@ journey suite cannot drift apart.
 
 | Piece | Where | Notes |
 |-------|-------|-------|
-| Flow registry | `packages/journeys/src/journeys/flows.toml` | 13 flows as metadata (loader: `journeys.flows`), each spec-anchored to a `UX_FLOWS.md` heading |
+| Flow registry | `packages/journeys/flows.toml` | 13 flows as metadata (loader: `journeys.flows`), each spec-anchored to a `UX_FLOWS.md` heading |
 | Step interpreter | `avion.journeys` (packages/avion) | avion testing package: step factories + `build_steps` dispatch from flows.toml step data |
-| Runner | `python -m journeys` | `--list`, `--flow <id>`, `--strict-errors` |
+| Runner | `python -m avion journeys --flows packages/journeys/flows.toml` | `--list`, `--flow <id>`, `--strict-errors` |
 | Registry tests | `tests/test_ux_flows_library.py` | offline: ids + spec headings + step construction; live sweep behind `SLO_UX_LIVE=1` (slow) |
 
 ```bash
-.venv/bin/python -m journeys --list  # registry + spec links, no stack needed
-.venv/bin/python -m journeys         # live sweep against a running stack
+.venv/bin/python -m avion journeys --flows packages/journeys/flows.toml --list  # registry + spec links, no stack needed
+.venv/bin/python -m avion journeys --flows packages/journeys/flows.toml  # live sweep against a running stack
 ```
 
 `scripts/run_ux_flows.py` is the legacy runner; this library is the

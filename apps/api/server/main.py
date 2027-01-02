@@ -62,13 +62,13 @@ _SERVER_ROOT = _HERE.parent
 _SGLOADER_ROOT = _REPO_ROOT / "packages" / "downcraft"
 _CHARGECTL_ROOT = _REPO_ROOT / "packages" / "chargectl" / "src"
 _GRIB_ROOT = _REPO_ROOT / "packages" / "grib" / "src"
-_JOURNEYS_ROOT = _REPO_ROOT / "packages" / "journeys" / "src"
+_AVION_ROOT = _REPO_ROOT / "packages" / "avion" / "src"
 
 _HF_CACHE = _SHARED_ROOT / "models" / "hf-cache"
 _HF_CACHE.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("HF_HOME", str(_HF_CACHE))
 
-for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _GRIB_ROOT, _JOURNEYS_ROOT, _REPO_ROOT):
+for _p in (_SERVER_ROOT, _SGLOADER_ROOT, _CHARGECTL_ROOT, _GRIB_ROOT, _AVION_ROOT, _REPO_ROOT):
     _s = str(_p)
     if _s not in sys.path:
         sys.path.insert(0, _s)
