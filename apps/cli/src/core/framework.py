@@ -598,13 +598,14 @@ def format_help(
     p("    sloughgpt shell                    Interactive shell")
     p()
     p(f"  {c('Tips:', BOLD)}")
+    _md = "'sloughgpt md'"
+    _shell_cmd = "'sloughgpt shell'"
+    _confirm_on = "'confirm on'"
+    p(f"    {c('•', GREEN)} Use fuzzy matching — {c(_md, CYAN)} finds {c('model', CYAN)}")
     p(
-        f"    {c('•', GREEN)} Use fuzzy matching — {c("'sloughgpt md'", CYAN)} finds {c('model', CYAN)}"
+        f"    {c('•', GREEN)} Run {c(_shell_cmd, CYAN)} then {c(_confirm_on, CYAN)} to skip all download prompts"
     )
-    p(
-        f"    {c('•', GREEN)} Run {c("'sloughgpt shell'", CYAN)} then {c("'confirm on'", CYAN)} to skip all download prompts"
-    )
-    p(f"    {c('•', GREEN)} Run {c("'sloughgpt shell'", CYAN)} for 40+ built-in commands")
+    p(f"    {c('•', GREEN)} Run {c(_shell_cmd, CYAN)} for 40+ built-in commands")
     p(f"    {c('•', GREEN)} Add {c('--yes/-y', CYAN)} to skip confirmations for a single command")
     p()
 
@@ -692,7 +693,8 @@ def _show_error(group: Group, cmd_name: str) -> None:
         for name in all_names:
             p(f"    {c(name, CYAN)}")
         p()
-        p(f"  {c("Tip: Use 'sloughgpt --help' to see all commands", DIM)}")
+        _tip = "Tip: Use 'sloughgpt --help' to see all commands"
+        p(f"  {c(_tip, DIM)}")
         p()
     sys.exit(1)
 

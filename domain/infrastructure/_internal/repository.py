@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol, TypeVar, runtime_checkable
+from typing import Any, Generic, Protocol, TypeVar, runtime_checkable
 
 logger = logging.getLogger("slo.repository")
 
@@ -43,7 +43,7 @@ class Serializer(Protocol[T]):
     def deserialize(self, data: dict[str, Any]) -> T: ...
 
 
-class JsonSerializer[T]:
+class JsonSerializer(Generic[T]):
     """Generic JSON serializer for dataclass-like objects."""
 
     def __init__(self, cls: type[T], date_format: str = "iso"):
@@ -134,7 +134,7 @@ class Repository(Protocol[T]):
     def search(self, query: str, fields: list[str] | None = None) -> list[T]: ...
 
 
-class FileRepository[T]:
+class FileRepository(Generic[T]):
     """JSON file-backed repository. Each record is one JSON file in a directory."""
 
     def __init__(
@@ -278,7 +278,7 @@ class FileRepository[T]:
 
 
 @dataclass
-class _CacheEntry[T]:
+class _CacheEntry(Generic[T]):
     value: T
     ts: float
 
@@ -286,7 +286,7 @@ class _CacheEntry[T]:
 # ── Caching wrapper ──
 
 
-class CachedRepository[T]:
+class CachedRepository(Generic[T]):
     """Wraps any Repository with an LRU-like TTL cache."""
 
     def __init__(self, inner: Repository[T], ttl: float = 5.0):
@@ -332,7 +332,7 @@ class CachedRepository[T]:
 # ── Memory repository (for testing) ──
 
 
-class MemoryRepository[T]:
+class MemoryRepository(Generic[T]):
     """In-memory repository for testing."""
 
     def __init__(self):

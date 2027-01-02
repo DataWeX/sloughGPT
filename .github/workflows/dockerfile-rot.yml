@@ -17,9 +17,9 @@ name: Dockerfile rot gate
 #     which ones rotted instead of stopping at the first.
 #   * gha cache is scoped per matrix entry so the seven builds never evict
 #     each other's layers.
-#   * infra/docker/Dockerfile.test is deliberately absent: it cannot build
-#     (see scripts/dockerfile_context_baseline.json) and awaits a ruling —
-#     fix its context vs retire an image that only mirrors the CI test job.
+#   * infra/docker/Dockerfile.test joined the matrix 2027-01-02: its context
+#     was fixed (.dockerignore no longer excludes tests/) and its stale CMD /
+#     torch deps repaired, retiring the baseline entry that tracked it.
 #
 # Sequencing: dispatched manually first to prove the matrix green; `schedule`
 # is armed only once proven, so main never carries an unverified red.
@@ -69,6 +69,7 @@ jobs:
           - { name: gateway, file: infra/docker/Dockerfile.gateway }
           - { name: gpu, file: infra/docker/Dockerfile.gpu }
           - { name: buildroot, file: buildroot/Dockerfile }
+          - { name: test, file: infra/docker/Dockerfile.test }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

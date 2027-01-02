@@ -44,7 +44,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar
 
 logger = logging.getLogger("slo.infrastructure.producer_consumer")
 
@@ -61,7 +61,7 @@ class ShutdownMode(StrEnum):
 
 
 @dataclass(order=True)
-class _PriorityItem[T]:
+class _PriorityItem(Generic[T]):
     """Wraps an item with priority and sequence number for stable ordering."""
 
     priority: int
@@ -69,7 +69,7 @@ class _PriorityItem[T]:
     item: T = field(compare=False)
 
 
-class ProducerConsumerQueue[T]:
+class ProducerConsumerQueue(Generic[T]):
     """Thread-safe producer-consumer queue with backpressure and priority.
 
     Args:

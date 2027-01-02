@@ -15,7 +15,7 @@ passed explicitly — callers never need to thread it manually.
 from __future__ import annotations
 
 import logging
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -26,7 +26,7 @@ _audit_logger = logging.getLogger("audit")
 T = TypeVar("T")
 
 
-class StandardResponse[T](BaseModel):
+class StandardResponse(BaseModel, Generic[T]):
     """Unified response envelope for all API endpoints.
 
     Attributes:

@@ -35,7 +35,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
+
+T = TypeVar("T")
 
 from .pugqeep.engine import Process, ProcessStatus
 from .pugqeep.singleton import get_engine
@@ -48,7 +50,7 @@ class EngineCancelled(RuntimeError):
     ``cancel_process``, interpreter shutdown) before producing a result."""
 
 
-async def run_on_engine[T](
+async def run_on_engine(
     fn: Callable[..., T],
     *args: Any,
     name: str = "",

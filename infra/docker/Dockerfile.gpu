@@ -1,9 +1,20 @@
+# GPU API image (NVIDIA CUDA) — local build only; NOT published by CI
+# (the published API image is the CPU infra/docker/Dockerfile).
+# Build from the REPO ROOT context:
+#   docker build -f infra/docker/Dockerfile.gpu -t sloughgpt/api:gpu .
+#
 # NVIDIA purged the 12.1.x tags from Docker Hub (12.1.0-cudnn-runtime-ubuntu22.04
 # answers 404 as of 2026-11-03), so this file had not been buildable since the
 # purge — caught by the rot gate, not by anyone building it. 12.4.1 is the
 # oldest still-published 12.x tag, the smallest jump that resolves. torch stays
 # on the cu121 wheels: pip wheels ship their own bundled CUDA/cuDNN runtime, so
 # the toolkit version in the base image does not select the wheel ABI.
+#
+# This is the one image that DOES install torch — CUDA inference is its whole
+# purpose. Source layout matches the CPU images (full python trees +
+# PYTHONPATH); the previous version pip-installed `-e .` over a tree with no
+# `domain/` copied, so the runtime stage had no importable source at all.
+
 FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -31,27 +42,21 @@ RUN apt-get update && apt-get install -y \
 RUN python3.11 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-COPY apps/api/server/requirements.txt /tmp/requirements-api.txt
+COPY requirements-live.txt /tmp/requirements-live.txt
 RUN pip install --upgrade pip && \
     pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121 && \
-    pip install --no-cache-dir -r /tmp/requirements-api.txt && \
-    pip install --no-cache-dir scipy psutil
+    pip install --no-cache-dir -r /tmp/requirements-live.txt
 
-COPY apps/api/server /build/apps/api/server
-COPY packages/sdk-py/sloughgpt_sdk /build/packages/sdk-py/sloughgpt_sdk
-COPY pyproject.toml README.md LICENSE /build/
-
-RUN pip install --no-cache-dir -e /build \
-    && pip install --no-cache-dir -e /build/packages/sdk-py/sloughgpt_sdk
-
-# ─── Runtime stage (no build tools, no CUDA dev libs) ───────────
+# ─── Runtime stage (CUDA runtime + venv + source trees) ─────────
 FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04 AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     SLO_ENV=production \
-    CUDA_VISIBLE_DEVICES=0
+    SLO_API_PORT=8000 \
+    CUDA_VISIBLE_DEVICES=0 \
+    PYTHONPATH="/app:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py"
 
 WORKDIR /app
 
@@ -62,13 +67,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf /usr/bin/python3.11 /usr/bin/python
 
-# Copy installed Python packages from builder
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Copy app code
-COPY apps/api/server /app/apps/api/server
-COPY packages/sdk-py/sloughgpt_sdk /app/packages/sdk-py/sloughgpt_sdk
+COPY domain/ /app/domain/
+COPY apps/api/ /app/apps/api/
+COPY packages/ /app/packages/
+COPY config/ /app/config/
+COPY config.yaml /app/config.yaml
 COPY pyproject.toml README.md LICENSE /app/
 
 RUN mkdir -p /app/models /app/datasets /app/data /app/logs /app/cache && chmod -R 755 /app

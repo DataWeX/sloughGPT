@@ -1,4 +1,12 @@
-# Lightweight model/API image — same layout as Dockerfile; trim pip extras here if needed.
+# Lightweight model/API image on Python 3.11 — the floor declared in
+# pyproject.toml (requires-python >=3.11; the tree compiles clean on 3.11
+# since the PEP 695/701 syntax was removed 2027-01-02).
+# Build from the REPO ROOT context:
+#   docker build -f infra/docker/Dockerfile.server -t sloughgpt/server .
+# Layout/dependency contract is identical to infra/docker/Dockerfile (the
+# published image): full python trees + explicit PYTHONPATH, lean deps from
+# requirements-live.txt, interpreter-based healthcheck (slim has no curl).
+
 FROM python:3.11-slim
 
 LABEL maintainer="SloughGPT"
@@ -8,32 +16,28 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     SLO_ENV="production" \
-    SLO_LOG_LEVEL="INFO"
+    SLO_LOG_LEVEL="INFO" \
+    SLO_HOST="0.0.0.0" \
+    SLO_API_PORT=8000 \
+    PYTHONPATH="/app:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py"
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    git \
-    libpq5 \
-    && rm -rf /var/lib/apt/lists/*
+COPY requirements-live.txt /tmp/requirements-live.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-live.txt
 
-COPY apps/api/server/requirements.txt /tmp/requirements-api.txt
-RUN pip install --no-cache-dir -r /tmp/requirements-api.txt \
-    && pip install --no-cache-dir scipy psutil
-
-COPY apps/api/server /app/apps/api/server
-COPY packages/sdk-py/sloughgpt_sdk /app/packages/sdk-py/sloughgpt_sdk
+COPY domain/ /app/domain/
+COPY apps/api/ /app/apps/api/
+COPY packages/ /app/packages/
+COPY config/ /app/config/
+COPY config.yaml /app/config.yaml
 COPY pyproject.toml README.md LICENSE /app/
 
 RUN mkdir -p /app/data /app/logs /app/cache /app/models /app/datasets
 
-ENV CUDA_VISIBLE_DEVICES=""
-
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)" || exit 1
 
 CMD ["python", "/app/apps/api/server/main.py"]

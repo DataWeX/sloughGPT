@@ -1,46 +1,46 @@
-# SloughGPT test image — mirrors .github/workflows/reusable-ci-core.yml test job.
-# Build from repository root: docker build -f infra/docker/Dockerfile.test -t sloughgpt:test .
+# SloughGPT test image — self-contained: source trees + tests/ + pytest.ini,
+# running the same lean dependency closure as CI (requirements-live.txt).
+# Build from the REPO ROOT context:
+#   docker build -f infra/docker/Dockerfile.test -t sloughgpt:test .
+#   docker run --rm sloughgpt:test
+#
+# History: this file was unbuildable from 2026-06-21 (.dockerignore excluded
+# the tests/ it COPYs; tracked as accepted rot in
+# scripts/dockerfile_context_baseline.json) and, once reachable, still
+# couldn't run: its deps stage copied only pyproject.toml before
+# `pip install -e .`, its CMD named tests/test_server_main_api.py (does not
+# exist), and it installed torch the CI jobs deliberately dropped. All three
+# fixed 2027-01-02; the image is now in the dockerfile-rot gate matrix.
 
-FROM python:3.12-slim AS base
+FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
     SLO_ENV="testing" \
     SLO_LOG_LEVEL="DEBUG" \
     TESTING="true" \
-    DATABASE_URL="sqlite:///:memory:" \
-    CACHE_TYPE="memory"
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    git \
-    libpq-dev \
-    libssl-dev \
-    libffi-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-FROM base AS deps
+    PYTHONPATH="/app:/app/apps/api/server:/app/packages/aml:/app/packages/arken/src:/app/packages/avion/src:/app/packages/bawl/src:/app/packages/chargectl/src:/app/packages/devtools/src:/app/packages/downcraft:/app/packages/grib/src:/app/packages/infra-lib:/app/packages/mogdb/src:/app/packages/planner/src:/app/packages/sdk-py:/app/packages/voyager/src:/app/packages/wire-py"
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
-COPY apps/api/server/requirements.txt apps/api/server/requirements.txt
+COPY requirements-live.txt /tmp/requirements-live.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-live.txt
 
-RUN pip install --upgrade pip && \
-    pip install torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install transformers fastapi uvicorn pydantic httpx numpy scipy psutil && \
-    pip install pytest pytest-cov pytest-asyncio && \
-    pip install -e .
+COPY domain/ /app/domain/
+COPY apps/ /app/apps/
+COPY packages/ /app/packages/
+COPY tests/ /app/tests/
+COPY journeys/ /app/journeys/
+COPY config/ /app/config/
+COPY config.yaml /app/config.yaml
+COPY pyproject.toml README.md LICENSE /app/
+COPY pytest.ini conftest.py /app/
 
-FROM deps AS test
-
-COPY tests/ tests/
-
+# The default CMD runs the same suites the live-smoke gate exercises locally
+# (fast, model-free, no browser). Broader runs: override the command, e.g.
+#   docker run --rm sloughgpt:test python -m pytest tests/core-py -q
 CMD ["python", "-m", "pytest", \
-    "tests/test_quantization.py", "tests/test_optimizations.py", "tests/test_benchmarking.py", \
-    "tests/test_inference.py", "tests/test_api.py", "tests/test_server_main_api.py", \
-    "tests/test_server_settings.py", "tests/test_security.py", \
-    "-v", "--tb=short", \
-    "--ignore=tests/test_core.py", "--ignore=tests/server/", "--ignore=tests/cli/", \
-    "--ignore=tests/web/", "--ignore=tests/ml/"]
+    "tests/mogdb", "tests/test_infrastructure.py", \
+    "tests/test_dockerignore_sources.py", "tests/test_journeys_vertical.py", \
+    "-q", "-p", "no:cacheprovider"]

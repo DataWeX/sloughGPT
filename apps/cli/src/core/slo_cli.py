@@ -637,13 +637,14 @@ def _format_help(group: Group, ctx: Context) -> str:
     _p()
 
     _p(f"  {_c('Tips:', _BOLD)}")
+    _md = "'sloughgpt md'"
+    _shell_cmd = "'sloughgpt shell'"
+    _confirm_on = "'confirm on'"
+    _p(f"    {_c('•', _GREEN)} Use fuzzy matching — {_c(_md, _CYAN)} finds {_c('model', _CYAN)}")
     _p(
-        f"    {_c('•', _GREEN)} Use fuzzy matching — {_c("'sloughgpt md'", _CYAN)} finds {_c('model', _CYAN)}"
+        f"    {_c('•', _GREEN)} Run {_c(_shell_cmd, _CYAN)} then {_c(_confirm_on, _CYAN)} to skip all download prompts"
     )
-    _p(
-        f"    {_c('•', _GREEN)} Run {_c("'sloughgpt shell'", _CYAN)} then {_c("'confirm on'", _CYAN)} to skip all download prompts"
-    )
-    _p(f"    {_c('•', _GREEN)} Run {_c("'sloughgpt shell'", _CYAN)} for 40+ built-in commands")
+    _p(f"    {_c('•', _GREEN)} Run {_c(_shell_cmd, _CYAN)} for 40+ built-in commands")
     _p(
         f"    {_c('•', _GREEN)} Add {_c('--yes/-y', _CYAN)} to skip confirmations for a single command"
     )
@@ -955,5 +956,6 @@ def _show_error(group: Group, cmd_name: str):
         for name in all_names:
             _p(f"    {_c(name, _CYAN)}")
         _p()
-        _p(f"  {_c("Tip: Use 'sloughgpt --help' to see all commands", _DIM)}")
+        _tip = "Tip: Use 'sloughgpt --help' to see all commands"
+        _p(f"  {_c(_tip, _DIM)}")
         _p()

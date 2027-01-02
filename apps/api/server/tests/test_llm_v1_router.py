@@ -72,6 +72,15 @@ def _fake_provider(*, fail_stream: bool = False) -> MagicMock:
     return provider
 
 
+def _async_returning(value):
+    """A real async function returning *value* (signatures stay introspectable)."""
+
+    async def _fn(*args, **kwargs):
+        return value
+
+    return _fn
+
+
 @contextmanager
 def _engine(
     *,
@@ -100,16 +109,24 @@ def _engine(
         )
         if provider is not None:
             stack.enter_context(patch("domain.models.get_provider", return_value=provider))
+        # Real async functions, not AsyncMock: InferRouter.__init__ registers
+        # routes from these bound methods, and FastAPI's signature inspection
+        # (inspect.signature(eval_str=True)) cannot introspect a Mock's
+        # __code__. This was the 2027-01-02 live-run failure (4 reds).
         if infer_info is not None:
             stack.enter_context(
                 patch.object(
-                    infer_mod.InferRouter, "infer_info", new=AsyncMock(return_value=infer_info)
+                    infer_mod.InferRouter,
+                    "infer_info",
+                    new=_async_returning(infer_info),
                 )
             )
         if infer_embed is not None:
             stack.enter_context(
                 patch.object(
-                    infer_mod.InferRouter, "infer_embed", new=AsyncMock(return_value=infer_embed)
+                    infer_mod.InferRouter,
+                    "infer_embed",
+                    new=_async_returning(infer_embed),
                 )
             )
         yield
