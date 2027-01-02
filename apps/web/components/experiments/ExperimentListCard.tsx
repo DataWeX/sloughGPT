@@ -82,7 +82,13 @@ export function ExperimentListCard({
                 )}
                 data-testid={`experiment-${exp.id}`}
               >
-                <button className="flex-1 text-left min-w-0" onClick={() => onSelect?.(exp.id)}>
+                <button
+                  className={cn(
+                    'flex-1 rounded-sm text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                    selectedId === exp.id ? 'hover:bg-primary/5' : 'hover:bg-muted/50',
+                  )}
+                  onClick={() => onSelect?.(exp.id)}
+                >
                   <div className="text-xs font-normal truncate">{exp.name ?? exp.id}</div>
                   <div className="flex items-center gap-2 mt-0.5">
                     {exp.status && (

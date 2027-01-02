@@ -69,7 +69,10 @@ export function RunDetailsPanel({
             >
               <Download className="h-3 w-3 mr-1" /> Export
             </Button>
-            <button onClick={onClose}>
+            <button
+              className="rounded-sm p-1 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              onClick={onClose}
+            >
               <X className="h-4 w-4 text-muted-foreground" />
             </button>
           </div>
