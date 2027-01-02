@@ -21,10 +21,10 @@ export function MagazineTypography() {
                   className="flex flex-col gap-1 border-b border-border/40 pb-3 last:border-0 last:pb-0"
                 >
                   <div className="flex items-baseline justify-between">
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                       {t.role}
                     </span>
-                    <span className="font-mono text-[10px] text-muted-foreground">{t.class}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{t.class}</span>
                   </div>
                   <p className={cn(t.class, t.font)}>{t.sample}</p>
                 </div>

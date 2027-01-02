@@ -122,7 +122,7 @@ export const typographyScale = [
   },
   {
     role: 'Badge',
-    class: 'text-[10px] font-medium',
+    class: 'text-xs font-medium',
     sample: 'Active',
     font: 'font-[family-name:var(--font-rubik)]',
     weight: '500',

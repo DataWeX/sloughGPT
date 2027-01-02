@@ -38,9 +38,9 @@ export function Swatch({
         aria-label={`${label}: rgb(${rgb})`}
       />
       <div className="text-center">
-        <div className="text-[10px] font-medium">{label}</div>
-        <div className="font-mono text-[10px] text-muted-foreground">{rgb}</div>
-        {description && <div className="text-[10px] text-muted-foreground">{description}</div>}
+        <div className="text-xs font-medium">{label}</div>
+        <div className="font-mono text-xs text-muted-foreground">{rgb}</div>
+        {description && <div className="text-xs text-muted-foreground">{description}</div>}
       </div>
     </div>
   )

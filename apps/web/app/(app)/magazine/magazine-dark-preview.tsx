@@ -24,7 +24,7 @@ export function MagazineDarkPreview() {
                 Dark Mode Palette
               </h3>
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-xs"
                 style={{ color: 'rgb(var(--muted-foreground))' }}
               >
                 html.dark
@@ -65,7 +65,7 @@ export function MagazineDarkPreview() {
                 Outline Button
               </button>
               <span
-                className="rounded-md px-2 py-0.5 text-[10px] font-medium"
+                className="rounded-md px-2 py-0.5 text-xs font-medium"
                 style={{
                   backgroundColor: 'rgb(var(--success))',
                   color: 'rgb(var(--primary-foreground))',
@@ -74,7 +74,7 @@ export function MagazineDarkPreview() {
                 Success Badge
               </span>
               <span
-                className="rounded-md px-2 py-0.5 text-[10px] font-medium"
+                className="rounded-md px-2 py-0.5 text-xs font-medium"
                 style={{
                   backgroundColor: 'rgb(var(--accent))',
                   color: 'rgb(var(--primary-foreground))',

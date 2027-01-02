@@ -45,13 +45,13 @@ export function MagazineInteractiveStates() {
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
               Focus:{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">
+              <code className="font-mono text-xs bg-muted px-1 rounded">
                 ring-2 ring-ring ring-offset-2
               </code>
               . Active:{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">scale-[0.98]</code>{' '}
+              <code className="font-mono text-xs bg-muted px-1 rounded">scale-[0.98]</code>{' '}
               press feedback. Disabled:{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">
+              <code className="font-mono text-xs bg-muted px-1 rounded">
                 opacity-40 pointer-events-none
               </code>
               .
