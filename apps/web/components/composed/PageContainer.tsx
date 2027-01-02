@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { cn, EmptyCard } from '@sloughgpt/strui'
 import { AppRouteHeader, AppRouteHeaderLead } from '@/components/AppRouteHeader'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
-import { StatusBanner } from '@/components/composed/StatusBanner'
+import { StatusBanner } from '@sloughgpt/strui'
 import { PageKicker } from '@/components/composed/PageKicker'
 import { usePageKicker } from '@/hooks/usePageKicker'
 

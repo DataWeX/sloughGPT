@@ -308,6 +308,7 @@ export {
 export { ProgressBar, type ProgressBarProps } from './components/composed/progress-bar'
 export { StepIndicator, type StepIndicatorProps } from './components/composed/step-indicator'
 export { SectionHeader, type SectionHeaderProps } from './components/composed/section-header'
+export { SectionLabel, type SectionLabelProps } from './components/composed/section-label'
 export { ScrollPanel, type ScrollPanelProps } from './components/composed/scroll-panel'
 export {
   StatusDot,
@@ -315,6 +316,7 @@ export {
   type StatusDotProps,
   type StatusDotTone,
 } from './components/composed/status-dot'
+export { StatusBanner, type StatusBannerProps, type StatusBannerVariant } from './components/composed/status-banner'
 export { StatusBadge, type StatusBadgeProps } from './components/composed/status-badge'
 export {
   ModelStatusPill,
