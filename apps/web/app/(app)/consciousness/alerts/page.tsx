@@ -11,6 +11,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  KpiGrid,
+  StatCard,
   Input,
   Skeleton,
   StatusDot,
@@ -386,48 +388,26 @@ export default function ConsciousnessAlertsPage() {
   return (
     <PageContainer title={t('consciousness_alerts.page_title')}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_alerts.health_score')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div
-                className={`text-xl font-bold ${health && health.health_score > 70 ? 'text-success' : health && health.health_score > 40 ? 'text-warning' : 'text-destructive'}`}
-              >
-                {health?.health_score?.toFixed(0) ?? '—'}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_alerts.active_alerts')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div
-                className={`text-xl font-bold ${activeCount > 0 ? 'text-destructive' : 'text-success'}`}
-              >
-                {activeCount}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_alerts.last_check')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xs text-muted-foreground font-mono">
+        <KpiGrid columns={3}>
+          <StatCard
+            label={t('consciousness_alerts.health_score')}
+            value={health?.health_score?.toFixed(0) ?? '—'}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_alerts.active_alerts')}
+            value={activeCount}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_alerts.last_check')}
+            value={
+              <span className="text-xs font-normal font-mono text-muted-foreground">
                 {formatTimeAgo(lastCheck)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </span>
+            }
+          />
+        </KpiGrid>
 
         <Card>
           <CardHeader className="pb-3">

@@ -4,7 +4,16 @@ import { notify } from '@/lib/notify'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { PageContainer } from '@/components/composed/PageContainer'
 import { consciousnessController } from '@/lib/consciousness-controller'
-import { Card, CardContent, CardHeader, CardTitle, Skeleton, Switch } from '@sloughgpt/strui'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  KpiGrid,
+  StatCard,
+  Skeleton,
+  Switch,
+} from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
 import { addGlobalError } from '@/lib/error-store'
@@ -311,154 +320,69 @@ export default function ConsciousnessHealthPage() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-5">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.enabled')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div
-                className={`text-lg font-bold ${health?.enabled ? 'text-success' : 'text-destructive'}`}
-              >
-                {health?.enabled ? t('consciousness_health.yes') : t('consciousness_health.no')}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.level')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-lg font-bold">{health?.level ?? '—'}/3</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.episodes')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-lg font-bold">
-                {health?.episodes ?? episodesData?.total ?? '—'}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.training_pairs')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-lg font-bold">{trainingPairs}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.last_reflection')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xs text-muted-foreground truncate">
+        <KpiGrid columns={5}>
+          <StatCard
+            label={t('consciousness_health.enabled')}
+            value={health?.enabled ? t('consciousness_health.yes') : t('consciousness_health.no')}
+          />
+          <StatCard
+            label={t('consciousness_health.level')}
+            value={`${health?.level ?? '—'}/3`}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.episodes')}
+            value={health?.episodes ?? episodesData?.total ?? '—'}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.training_pairs')}
+            value={trainingPairs}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.last_reflection')}
+            value={
+              <span className="text-xs font-normal text-muted-foreground">
                 {health?.last_reflection || status?.last_reflection || '—'}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </span>
+            }
+          />
+        </KpiGrid>
 
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.avg_growth')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div
-                className={`text-xl font-bold ${health && health.avg_growth >= 0 ? 'text-success' : 'text-destructive'}`}
-              >
-                {health ? `${health.avg_growth >= 0 ? '+' : ''}${avgGrowthPct}%` : '—'}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→'}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.positive_ratio')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold">{positiveRatioPct}</div>
-              <div className="h-2 mt-2 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${(health?.positive_ratio ?? 0) * 100}%`,
-                    backgroundColor: scoreColor,
-                  }}
-                />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.qualia_diversity')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold">{qualiaActive}/7</div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {t('consciousness_health.dimensions_active')}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.belief_stability')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold">
-                {evalData?.metrics?.belief_stability?.score?.toFixed(0) ?? '—'}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.narrative_coherence')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold">
-                {evalData?.metrics?.narrative_coherence?.score?.toFixed(0) ?? '—'}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs text-muted-foreground">
-                {t('consciousness_health.feedback_alignment')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl font-bold">
-                {evalData?.metrics?.feedback_alignment?.score?.toFixed(0) ?? '—'}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <KpiGrid columns={3}>
+          <StatCard
+            label={t('consciousness_health.avg_growth')}
+            value={health ? `${health.avg_growth >= 0 ? '+' : ''}${avgGrowthPct}%` : '—'}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.positive_ratio')}
+            value={positiveRatioPct}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.qualia_diversity')}
+            value={`${qualiaActive}/7`}
+            description={t('consciousness_health.dimensions_active')}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.belief_stability')}
+            value={evalData?.metrics?.belief_stability?.score?.toFixed(0) ?? '—'}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.narrative_coherence')}
+            value={evalData?.metrics?.narrative_coherence?.score?.toFixed(0) ?? '—'}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_health.feedback_alignment')}
+            value={evalData?.metrics?.feedback_alignment?.score?.toFixed(0) ?? '—'}
+            numeric
+          />
+        </KpiGrid>
 
         {evalData && evalData.diagnostics && evalData.diagnostics.length > 0 && (
           <Card>
