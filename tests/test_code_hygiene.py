@@ -80,6 +80,7 @@ PRINT_ALLOWLIST = {
     "domain/shell/_internal/world_driver.py": "TUI/world renderer — print is the frame writer",
     "domain/multimodal/_internal/phoneme_encoder_cli.py": "CLI tool — stdout is its output channel",
     "domain/infrastructure/_internal/inference_engine.py": "ENGINE_READY parent-process protocol handshake",
+    "domain/infrastructure/_internal/local_model_registry.py": "argparse CLI entrypoint (list/info/save) — checkpoint tables ARE its stdout output",
     "domain/logging/_internal/config.py": "bootstrap warning — cannot log while configuring logging",
     "domain/shell/_internal/input_device.py": "terminal echo in readline()",
     "domain/shell/_internal/vm.py": "guest console: _sys_write sends VM stdout/stderr to the process console (the capsys syscall contract)",

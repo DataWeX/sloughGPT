@@ -39,6 +39,10 @@ ALLOWLIST: dict[str, str] = {
     "domain/infrastructure/_internal/inference_engine.py": (
         "ENGINE_READY port=... readiness line consumed over stdout by a parent process"
     ),
+    "domain/infrastructure/_internal/local_model_registry.py": (
+        "argparse CLI entrypoint (list/info/save subcommands) — the checkpoint "
+        "tables it prints ARE the command's stdout output"
+    ),
     "domain/logging/_internal/config.py": (
         "writes to stderr during logging bootstrap — a logging failure cannot be logged"
     ),
