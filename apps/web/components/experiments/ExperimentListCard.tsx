@@ -22,9 +22,9 @@ interface ExperimentListCardProps {
 
 const STATUS_COLORS: Record<string, string> = {
   running: 'bg-primary/15 text-primary',
-  completed: 'bg-success/15 text-success',
-  failed: 'bg-destructive/15 text-destructive',
-  queued: 'bg-warning/15 text-warning',
+  completed: 'bg-success/15 text-success-text',
+  failed: 'bg-destructive/15 text-destructive-text',
+  queued: 'bg-warning/15 text-warning-text',
 }
 
 export function ExperimentListCard({
@@ -115,7 +115,7 @@ export function ExperimentListCard({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-6 text-xs text-destructive shrink-0"
+                    className="h-6 text-xs text-destructive-text shrink-0"
                     onClick={() => onDelete(exp.id)}
                   >
                     Del

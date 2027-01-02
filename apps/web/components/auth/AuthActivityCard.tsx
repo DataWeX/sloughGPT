@@ -27,11 +27,11 @@ function saveActivity(events: AuthEvent[]) {
 }
 
 const EVENT_ICONS: Record<string, { icon: string; color: string }> = {
-  login: { icon: '→', color: 'text-success' },
+  login: { icon: '→', color: 'text-success-text' },
   logout: { icon: '←', color: 'text-muted-foreground' },
   register: { icon: '+', color: 'text-primary' },
-  token_refresh: { icon: '↻', color: 'text-warning' },
-  failed_login: { icon: '✗', color: 'text-destructive' },
+  token_refresh: { icon: '↻', color: 'text-warning-text' },
+  failed_login: { icon: '✗', color: 'text-destructive-text' },
 }
 
 export function recordAuthEvent(type: AuthEvent['type'], details?: string) {
@@ -77,7 +77,7 @@ export function AuthActivityCard() {
             <Button
               size="sm"
               variant="ghost"
-              className="text-destructive text-xs"
+              className="text-destructive-text text-xs"
               onClick={handleClear}
             >
               Clear

@@ -44,7 +44,7 @@ export function SettingsProcess({ wb }: { wb: SettingsWorkbench }) {
             <div className="space-y-2 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Status</span>
-                <span className={processGuard.active ? 'text-success' : 'text-muted-foreground'}>
+                <span className={processGuard.active ? 'text-success-text' : 'text-muted-foreground'}>
                   {processGuard.active
                     ? 'Active'
                     : processGuard.enabled
@@ -63,7 +63,7 @@ export function SettingsProcess({ wb }: { wb: SettingsWorkbench }) {
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Alive</span>
                     <span
-                      className={processGuard.health.alive ? 'text-success' : 'text-destructive'}
+                      className={processGuard.health.alive ? 'text-success-text' : 'text-destructive-text'}
                     >
                       {processGuard.health.alive ? 'Yes' : 'No'}
                     </span>

@@ -77,13 +77,13 @@ export default memo(function ComparisonTableCard({
                         className={cn(
                           'text-right py-2.5 px-3 whitespace-nowrap tabular-nums',
                           isBest && isFiniteVal
-                            ? 'text-success font-semibold'
-                            : 'text-foreground/80',
+                            ? 'text-success-text font-semibold'
+                            : 'text-foreground',
                         )}
                       >
                         {isFiniteVal ? col.fmt(val) : '—'}
                         {isBest && isFiniteVal && (
-                          <span className="ml-1 text-[11px] text-success">●</span>
+                          <span className="ml-1 text-[11px] text-success-text">●</span>
                         )}
                       </td>
                     )

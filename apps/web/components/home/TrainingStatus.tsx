@@ -38,7 +38,7 @@ export function TrainingStatus({
                   style={{ width: `${(modelReadiness.step / modelReadiness.total) * 100}%` }}
                 />
               </div>
-              <p className="text-xs text-muted-foreground/60">
+              <p className="text-xs text-muted-foreground">
                 First startup may take 90 seconds while AI components load.
               </p>
             </CardContent>
@@ -70,7 +70,7 @@ export function TrainingStatus({
                     {runningTraining.status_message}
                   </p>
                 </div>
-                <span className="text-xs text-primary/60 shrink-0">View →</span>
+                <span className="text-xs text-primary shrink-0">View →</span>
               </div>
             </CardContent>
           </Card>

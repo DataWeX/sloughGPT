@@ -24,8 +24,8 @@ interface CodeExecutionResultsProps {
 }
 
 function getStatusColor(exitCode: number): string {
-  if (exitCode === 0) return 'text-success'
-  return 'text-destructive'
+  if (exitCode === 0) return 'text-success-text'
+  return 'text-destructive-text'
 }
 
 function getStatusIcon(exitCode: number): React.ReactNode {
@@ -135,8 +135,8 @@ export const CodeExecutionResults = memo(function CodeExecutionResults({
 
               {exec.error && (
                 <div className="border-t">
-                  <div className="px-3 py-1 text-xs text-destructive bg-destructive/10">Error</div>
-                  <pre className="p-3 text-xs font-mono text-destructive bg-destructive/5 overflow-x-auto max-h-[150px] overflow-y-auto">
+                  <div className="px-3 py-1 text-xs text-destructive-text bg-destructive/10">Error</div>
+                  <pre className="p-3 text-xs font-mono text-destructive-text bg-destructive/5 overflow-x-auto max-h-[150px] overflow-y-auto">
                     {exec.error}
                   </pre>
                 </div>

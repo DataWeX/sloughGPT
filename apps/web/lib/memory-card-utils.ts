@@ -100,9 +100,9 @@ export function archiveTypeLabel(taskType: string): string {
 
 export function archiveBadgeClass(taskType: string): string {
   const classes: Record<string, string> = {
-    'memory.store': 'bg-success/15 text-success',
+    'memory.store': 'bg-success/15 text-success-text',
     'memory.remember': 'bg-primary/10 text-primary',
-    'memory.consolidate': 'bg-warning/15 text-warning',
+    'memory.consolidate': 'bg-warning/15 text-warning-text',
   }
   return classes[taskType] || 'bg-muted text-muted-foreground'
 }

@@ -200,9 +200,9 @@ export default function ConsciousnessHealthPage() {
   }
 
   const severityColor = (sev: string) => {
-    if (sev === 'error') return 'text-destructive bg-destructive/10'
-    if (sev === 'warning') return 'text-warning bg-warning/10'
-    return 'text-info bg-info/10'
+    if (sev === 'error') return 'text-destructive-text bg-destructive/10'
+    if (sev === 'warning') return 'text-warning-text bg-warning/10'
+    return 'text-info-text bg-info/10'
   }
 
   if (loading) {
@@ -310,7 +310,7 @@ export default function ConsciousnessHealthPage() {
               {t('consciousness_health.trend')}:{' '}
               <span
                 className={
-                  trend === 'up' ? 'text-success' : trend === 'down' ? 'text-destructive' : ''
+                  trend === 'up' ? 'text-success-text' : trend === 'down' ? 'text-destructive-text' : ''
                 }
               >
                 {trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→'}{' '}

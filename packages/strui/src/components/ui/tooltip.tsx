@@ -206,9 +206,9 @@ const tooltipContentVariants = cva(
         default: 'bg-foreground text-background',
         muted: 'bg-card border border-border text-foreground',
         primary: 'bg-primary/15 text-primary',
-        success: 'bg-success/15 text-success',
-        warning: 'bg-warning/15 text-warning',
-        destructive: 'bg-destructive/15 text-destructive',
+        success: 'bg-success/15 text-success-text',
+        warning: 'bg-warning/15 text-warning-text',
+        destructive: 'bg-destructive/15 text-destructive-text',
       },
       size: {
         sm: 'px-2 py-1 text-[11px]',

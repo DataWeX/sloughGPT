@@ -306,7 +306,7 @@ export const MessageActions = memo(function MessageActions({
             disabled={savedToKnowledge}
           >
             {savedToKnowledge ? (
-              <IconCheckCircle className={cn('h-3.5 w-3.5 text-success')} aria-hidden="true" />
+              <IconCheckCircle className={cn('h-3.5 w-3.5 text-success-text')} aria-hidden="true" />
             ) : (
               <IconMapPin className="h-3.5 w-3.5" aria-hidden="true" />
             )}
@@ -346,7 +346,7 @@ export const MessageActions = memo(function MessageActions({
             size="icon-sm"
             onClick={() => onDelete(messageId)}
             aria-label="Delete message"
-            className="hover:text-destructive text-muted-foreground p-2"
+            className="hover:text-destructive-text text-muted-foreground p-2"
           >
             <IconTrash className="h-3.5 w-3.5" />
           </Button>

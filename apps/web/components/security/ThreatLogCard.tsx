@@ -27,9 +27,9 @@ interface ThreatEntry {
 }
 
 const SEVERITY_STYLES: Record<Severity, string> = {
-  critical: 'bg-destructive/15 text-destructive border-destructive/30',
+  critical: 'bg-destructive/15 text-destructive-text border-destructive/30',
   high: 'bg-accent/15 text-accent border-accent/30',
-  medium: 'bg-warning/15 text-warning border-warning/30',
+  medium: 'bg-warning/15 text-warning-text border-warning/30',
   low: 'bg-primary/15 text-primary border-primary/30',
   info: 'bg-muted text-muted-foreground border-border/40',
 }
@@ -143,7 +143,7 @@ export function ThreatLogCard({ logs }: ThreatLogCardProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="text-base">Threat Log</CardTitle>
           {totalAnomalies > 0 && (
-            <span className="text-xs px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-medium">
+            <span className="text-xs px-1.5 py-0.5 rounded bg-destructive/15 text-destructive-text font-medium">
               {totalAnomalies} anomal{totalAnomalies === 1 ? 'y' : 'ies'}
             </span>
           )}
@@ -214,12 +214,12 @@ export function ThreatLogCard({ logs }: ThreatLogCardProps) {
                       {timeAgo(entry.log.timestamp)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground/70 mt-0.5">{entry.reason}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{entry.reason}</p>
                   {entry.log.user && (
-                    <span className="text-[11px] text-muted-foreground/60">@{entry.log.user} </span>
+                    <span className="text-[11px] text-muted-foreground">@{entry.log.user} </span>
                   )}
                   {entry.log.ip && (
-                    <span className="text-[11px] text-muted-foreground/60">
+                    <span className="text-[11px] text-muted-foreground">
                       from {entry.log.ip}
                     </span>
                   )}

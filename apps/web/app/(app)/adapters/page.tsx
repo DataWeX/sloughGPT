@@ -172,7 +172,7 @@ export default function AdaptersPage() {
           {aggregateResult}
           <button
             type="button"
-            className="ml-2 rounded-sm underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="ml-2 rounded-sm underline hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={() => setAggregateResult(null)}
           >
             Dismiss
@@ -231,7 +231,7 @@ export default function AdaptersPage() {
         <CardContent className="px-2.5 pb-2.5">
           {adapters.length === 0 ? (
             <div className="text-center py-6 space-y-2">
-              <p className="text-xs text-muted-foreground/60">No adapters yet.</p>
+              <p className="text-xs text-muted-foreground">No adapters yet.</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -240,7 +240,7 @@ export default function AdaptersPage() {
               >
                 Start a chat
               </Button>
-              <p className="text-xs text-muted-foreground/60">
+              <p className="text-xs text-muted-foreground">
                 and give feedback to create adapters.
               </p>
             </div>
@@ -266,7 +266,7 @@ export default function AdaptersPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-destructive"
+                    className="text-destructive-text"
                     onClick={() => setPendingResetUserId(a.user_id)}
                   >
                     <IconTrash className="h-4 w-4" />
@@ -296,9 +296,9 @@ export default function AdaptersPage() {
                       className={cn(
                         'rounded-full text-[11px] px-1.5 py-0.5 font-medium',
                         r.verdict === 'accept'
-                          ? 'bg-success/15 text-success'
+                          ? 'bg-success/15 text-success-text'
                           : r.verdict === 'reject'
-                            ? 'bg-destructive/15 text-destructive'
+                            ? 'bg-destructive/15 text-destructive-text'
                             : 'bg-muted text-muted-foreground',
                       )}
                     >

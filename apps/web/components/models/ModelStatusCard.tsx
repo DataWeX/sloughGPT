@@ -62,18 +62,18 @@ export default memo(function ModelStatusCard({
               )}
               {currentSoul && (
                 <>
-                  <span className="text-muted-foreground/30 text-xs">→</span>
+                  <span className="text-muted-foreground text-xs">→</span>
                   <Chip label={currentSoul} />
                 </>
               )}
               {activeCheckpoint && (
                 <>
-                  <span className="text-muted-foreground/30 text-xs">→</span>
+                  <span className="text-muted-foreground text-xs">→</span>
                   <Chip label={activeCheckpoint} />
                 </>
               )}
               {h.inference_count != null && (
-                <span className="ml-auto text-xs text-muted-foreground/50 tabular-nums">
+                <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                   {h.inference_count} inferences
                 </span>
               )}
@@ -106,7 +106,7 @@ export default memo(function ModelStatusCard({
               checkpointsCount.toString()
             )
           }
-          icon={<IconTraining className="h-3.5 w-3.5 text-success" />}
+          icon={<IconTraining className="h-3.5 w-3.5 text-success-text" />}
         />
       </KpiGrid>
     </>

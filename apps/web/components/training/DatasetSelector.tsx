@@ -49,7 +49,7 @@ export function DatasetSelector({
     <div className="flex items-center gap-1.5">
       {visible.length === 0 ? (
         <>
-          <span className="text-xs text-muted-foreground/60">
+          <span className="text-xs text-muted-foreground">
             No datasets — import one to get started.
           </span>
           <Button

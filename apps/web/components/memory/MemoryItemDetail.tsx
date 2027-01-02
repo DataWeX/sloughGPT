@@ -56,7 +56,7 @@ export function MemoryItemDetail({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-6 text-xs text-destructive"
+                    className="h-6 text-xs text-destructive-text"
                     onClick={() => onDelete?.(item.id)}
                   >
                     Delete
@@ -79,15 +79,15 @@ export function MemoryItemDetail({
             />
           ) : (
             <div className="space-y-2 text-[11px]">
-              <div className="flex gap-3 text-xs text-muted-foreground/60">
+              <div className="flex gap-3 text-xs text-muted-foreground">
                 <span>Topic: {item.topic ?? '--'}</span>
                 <span>Importance: {((item.importance ?? 0) * 100).toFixed(0)}%</span>
               </div>
               {item.source && (
-                <p className="text-xs text-muted-foreground/60">Source: {item.source}</p>
+                <p className="text-xs text-muted-foreground">Source: {item.source}</p>
               )}
               {item.timestamp && (
-                <p className="text-xs text-muted-foreground/60">
+                <p className="text-xs text-muted-foreground">
                   Created: {new Date(item.timestamp).toLocaleString()}
                 </p>
               )}
@@ -95,7 +95,7 @@ export function MemoryItemDetail({
             </div>
           )
         ) : (
-          <p className="text-xs text-muted-foreground/60">Click a memory item to view details.</p>
+          <p className="text-xs text-muted-foreground">Click a memory item to view details.</p>
         )}
       </CardContent>
     </Card>

@@ -19,7 +19,7 @@ export function ChatSearchBar() {
   return (
     <div className="relative w-36 sm:w-44">
       <IconSearch
-        className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground/60 pointer-events-none"
+        className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none"
         aria-hidden
       />
       <input
@@ -28,7 +28,7 @@ export function ChatSearchBar() {
         placeholder="Search..."
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}
-        className="w-full pl-7 pr-6 py-1.5 text-xs rounded-lg border border-input bg-background/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset placeholder:text-muted-foreground/50 transition-shadow hover:shadow-sm"
+        className="w-full pl-7 pr-6 py-1.5 text-xs rounded-lg border border-input bg-background/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset placeholder:text-muted-foreground transition-shadow hover:shadow-sm"
         aria-label="Search messages"
       />
       {searchQuery && (

@@ -58,7 +58,7 @@ export function CompanionTraitsCard({ traits, onSave, onReset }: CompanionTraits
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-destructive text-xs"
+                className="text-destructive-text text-xs"
                 onClick={onReset}
               >
                 Reset

@@ -82,14 +82,14 @@ export function ComparisonView({
                   >
                     {snap.name}
                   </button>
-                  <span className="text-[11px] text-muted-foreground/60 tabular-nums">
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
                     {new Date(snap.savedAt).toLocaleDateString()}
                   </span>
                   <button
                     type="button"
                     onClick={() => onDeleteSnapshot(snap.id)}
                     aria-label={`Delete snapshot ${snap.name}`}
-                    className="text-xs text-muted-foreground/60 hover:text-destructive ml-0.5"
+                    className="text-xs text-muted-foreground hover:text-destructive-text ml-0.5"
                   >
                     ×
                   </button>
@@ -112,8 +112,8 @@ export function ComparisonView({
       {completedResults.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center space-y-2">
-            <p className="text-[11px] text-muted-foreground/60">No benchmark results yet.</p>
-            <p className="text-xs text-muted-foreground/50 max-w-sm mx-auto">
+            <p className="text-[11px] text-muted-foreground">No benchmark results yet.</p>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               Run benchmarks on your models to see side-by-side comparisons. Click &ldquo;Benchmark
               all&rdquo; or use the benchmark button on each model card above.
             </p>
@@ -126,7 +126,7 @@ export function ComparisonView({
             >
               Benchmark all
             </Button>
-            <div className="flex items-center justify-center gap-3 text-[11px] text-muted-foreground/40 pt-1">
+            <div className="flex items-center justify-center gap-3 text-[11px] text-muted-foreground pt-1">
               <span>
                 <kbd className="px-1 py-0.5 rounded bg-muted/50 border border-border/50 font-mono">
                   R

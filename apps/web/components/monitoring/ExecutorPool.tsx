@@ -70,13 +70,13 @@ export const ExecutorPool = memo(function ExecutorPool({ status, onRefresh }: Ex
                     className={cn(
                       'text-[11px] px-1 py-0.5 rounded font-medium',
                       ds === 'running'
-                        ? 'bg-warning/15 text-warning'
+                        ? 'bg-warning/15 text-warning-text'
                         : ds === 'cancelling'
-                          ? 'bg-warning/15 text-warning'
+                          ? 'bg-warning/15 text-warning-text'
                           : ds === 'completed'
-                            ? 'bg-success/15 text-success'
+                            ? 'bg-success/15 text-success-text'
                             : ds === 'failed'
-                              ? 'bg-destructive/15 text-destructive'
+                              ? 'bg-destructive/15 text-destructive-text'
                               : 'bg-muted text-muted-foreground',
                     )}
                   >
@@ -84,7 +84,7 @@ export const ExecutorPool = memo(function ExecutorPool({ status, onRefresh }: Ex
                   </span>
                   <span className="truncate">{j.job_id}</span>
                   {j.elapsed_s != null && (
-                    <span className="text-muted-foreground/50 tabular-nums">
+                    <span className="text-muted-foreground tabular-nums">
                       {j.elapsed_s.toFixed(1)}s
                     </span>
                   )}
@@ -92,7 +92,7 @@ export const ExecutorPool = memo(function ExecutorPool({ status, onRefresh }: Ex
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-[11px] h-5 text-destructive hover:text-destructive ml-auto"
+                      className="text-[11px] h-5 text-destructive-text hover:text-destructive-text ml-auto"
                       onClick={async () => {
                         await systemController.cancelExecutorJob(j.job_id)
                         onRefresh()
@@ -105,7 +105,7 @@ export const ExecutorPool = memo(function ExecutorPool({ status, onRefresh }: Ex
               )
             })}
             {status.jobs.length > 4 && (
-              <div className="text-muted-foreground/40 text-[11px]">
+              <div className="text-muted-foreground text-[11px]">
                 +{status.jobs.length - 4} more
               </div>
             )}

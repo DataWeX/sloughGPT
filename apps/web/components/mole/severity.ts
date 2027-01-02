@@ -30,18 +30,18 @@ export const SEVERITY_TONE: Record<
 
 /** Text token class per severity (contrast-safe on both themes). */
 export const SEVERITY_TEXT_CLASS: Record<MoleSeverity, string> = {
-  critical: 'text-destructive',
-  warn: 'text-warning',
+  critical: 'text-destructive-text',
+  warn: 'text-warning-text',
   info: 'text-primary',
-  ok: 'text-success',
+  ok: 'text-success-text',
 }
 
 /** Subtle chip background per severity. */
 export const SEVERITY_CHIP_CLASS: Record<MoleSeverity, string> = {
-  critical: 'bg-destructive/10 text-destructive border-destructive/30',
-  warn: 'bg-warning/10 text-warning border-warning/30',
+  critical: 'bg-destructive/10 text-destructive-text border-destructive/30',
+  warn: 'bg-warning/10 text-warning-text border-warning/30',
   info: 'bg-primary/10 text-primary border-primary/30',
-  ok: 'bg-success/10 text-success border-success/30',
+  ok: 'bg-success/10 text-success-text border-success/30',
 }
 
 /**

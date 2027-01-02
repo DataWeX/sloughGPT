@@ -132,11 +132,11 @@ export function OutputPanel({ open, onClose }: OutputPanelProps) {
                 'px-1.5 py-0.5 rounded text-xs font-medium transition-colors',
                 filterLevel.size === 0 || filterLevel.has(level)
                   ? level === 'error'
-                    ? 'bg-destructive/15 text-destructive'
+                    ? 'bg-destructive/15 text-destructive-text'
                     : level === 'warning'
-                      ? 'bg-warning/15 text-warning'
+                      ? 'bg-warning/15 text-warning-text'
                       : 'bg-muted text-muted-foreground'
-                  : 'bg-muted/30 text-muted-foreground/50',
+                  : 'bg-muted/30 text-muted-foreground',
               )}
             >
               {level}
@@ -190,15 +190,15 @@ export function OutputPanel({ open, onClose }: OutputPanelProps) {
                 className={cn(
                   'shrink-0 w-10',
                   line.level === 'error'
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : line.level === 'warning'
-                      ? 'text-warning'
+                      ? 'text-warning-text'
                       : 'text-muted-foreground',
                 )}
               >
                 {line.level}
               </span>
-              <span className="text-muted-foreground/60 shrink-0 w-16 truncate" title={line.source}>
+              <span className="text-muted-foreground shrink-0 w-16 truncate" title={line.source}>
                 {line.source}
               </span>
               <span className="flex-1 min-w-0 break-all">{line.text}</span>

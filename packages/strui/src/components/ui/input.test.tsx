@@ -51,8 +51,8 @@ describe('Input', () => {
     expect(inputFieldClassName).toContain('disabled:bg-muted')
   })
 
-  it('placeholder uses /50 opacity', () => {
-    expect(inputFieldClassName).toContain('placeholder:text-muted-foreground/50')
+  it('placeholder uses the full muted token', () => {
+    expect(inputFieldClassName).toContain('placeholder:text-muted-foreground')
   })
 
   it('applies error classes when error prop is true', () => {

@@ -69,10 +69,10 @@ interface ModelDetail {
 }
 
 const STATUS_CONFIG: Record<string, { color: string; icon: typeof CheckCircle }> = {
-  ready: { color: 'text-success', icon: CheckCircle },
-  degraded: { color: 'text-warning', icon: AlertTriangle },
-  error: { color: 'text-destructive', icon: AlertTriangle },
-  loading: { color: 'text-info', icon: Activity },
+  ready: { color: 'text-success-text', icon: CheckCircle },
+  degraded: { color: 'text-warning-text', icon: AlertTriangle },
+  error: { color: 'text-destructive-text', icon: AlertTriangle },
+  loading: { color: 'text-info-text', icon: Activity },
   unloaded: { color: 'text-muted-foreground', icon: Clock },
 }
 
@@ -141,7 +141,7 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
               </div>
             )}
             {!detailLoading && detailError && (
-              <span className="text-xs text-destructive">{detailError}</span>
+              <span className="text-xs text-destructive-text">{detailError}</span>
             )}
             {!detailLoading && detail && (
               <>
@@ -208,7 +208,7 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                         <div className="text-xs text-muted-foreground">P99 (ms)</div>
                       </div>
                       <div>
-                        <div className="text-base font-bold text-destructive">
+                        <div className="text-base font-bold text-destructive-text">
                           {detail.error_count ?? 0}
                         </div>
                         <div className="text-xs text-muted-foreground">Errors</div>
@@ -259,7 +259,7 @@ export function ModelsPanel({ selectedId }: { selectedId: string | null }) {
                         value={detail.warmup_completed ? 'Complete' : 'Pending'}
                       />
                       {detail.warmup_error && (
-                        <div className="text-xs text-destructive mt-2">{detail.warmup_error}</div>
+                        <div className="text-xs text-destructive-text mt-2">{detail.warmup_error}</div>
                       )}
                       {detail.last_request_at && (
                         <ListRow

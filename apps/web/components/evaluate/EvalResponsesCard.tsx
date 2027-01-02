@@ -41,7 +41,7 @@ export function EvalResponsesCard({ responses, onRefresh, onClear }: EvalRespons
             <Button
               size="sm"
               variant="ghost"
-              className="text-destructive h-6 text-xs"
+              className="text-destructive-text h-6 text-xs"
               onClick={onClear}
             >
               Clear
@@ -51,7 +51,7 @@ export function EvalResponsesCard({ responses, onRefresh, onClear }: EvalRespons
       </CardHeader>
       <CardContent className="px-2.5 pb-2.5">
         {responses.length === 0 ? (
-          <div className="text-center py-6 text-xs text-muted-foreground/60">
+          <div className="text-center py-6 text-xs text-muted-foreground">
             No responses logged yet.
           </div>
         ) : (

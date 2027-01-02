@@ -39,7 +39,7 @@ export function AdminAuthFormCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {error && (
-          <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-[11px] text-destructive" data-testid="auth-error">
+          <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-[11px] text-destructive-text" data-testid="auth-error">
             {error}
           </div>
         )}
@@ -81,7 +81,7 @@ export function AdminAuthFormCard({
           {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
           <button
             type="button"
-            className="text-primary underline hover:text-primary/80"
+            className="text-primary underline hover:text-primary"
             onClick={onModeChange}
           >
             {mode === 'login' ? 'Register' : 'Login'}

@@ -15,12 +15,12 @@ export function formatSize(bytes: number | undefined | null): string {
 function TooltipStat({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
   return (
     <div className="rounded-md bg-muted/40 px-2 py-1.5">
-      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
       <p
         className={`font-numeric text-xs font-semibold ${
-          muted ? 'text-muted-foreground/50' : 'text-foreground'
+          muted ? 'text-muted-foreground' : 'text-foreground'
         }`}
       >
         {value}
@@ -33,8 +33,8 @@ function TooltipStat({ label, value, muted }: { label: string; value: string; mu
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="shrink-0 text-muted-foreground/60">{label}</span>
-      <span className="truncate text-right text-foreground/80">{value}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="truncate text-right text-foreground">{value}</span>
     </div>
   )
 }
@@ -58,7 +58,7 @@ export function DatasetTooltipContent({ dataset }: { dataset: Dataset }) {
             {label}
           </div>
           {dataset.name !== label && (
-            <div className="truncate font-mono text-xs leading-tight text-muted-foreground/50">
+            <div className="truncate font-mono text-xs leading-tight text-muted-foreground">
               {dataset.id || dataset.name}
             </div>
           )}
@@ -115,11 +115,11 @@ export function DatasetTooltipContent({ dataset }: { dataset: Dataset }) {
 
       {/* Footer — honesty notes */}
       {isEmpty ? (
-        <div className="rounded-md bg-warning/10 px-2 py-1 text-[11px] font-medium text-warning">
+        <div className="rounded-md bg-warning/10 px-2 py-1 text-[11px] font-medium text-warning-text">
           Empty — no training text retrieved
         </div>
       ) : !hasSize && !hasSamples ? (
-        <div className="text-[11px] italic text-muted-foreground/60">
+        <div className="text-[11px] italic text-muted-foreground">
           No size data available — preview for details
         </div>
       ) : null}

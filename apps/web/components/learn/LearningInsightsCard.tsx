@@ -49,7 +49,7 @@ export function LearningInsightsCard({ facts }: LearningInsightsCardProps) {
           <StatCard label="Avg Importance" value={avgImportance} />
           <StatCard
             label="High Priority"
-            value={<span className="text-success">{highImportance}</span>}
+            value={<span className="text-success-text">{highImportance}</span>}
           />
           <StatCard label="Avg Length" value={`${avgContentLen}ch`} />
         </KpiGrid>

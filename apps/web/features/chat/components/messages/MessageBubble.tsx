@@ -113,14 +113,14 @@ export const MessageBubble = memo(function MessageBubble({
         {isError && <StatusDot tone="destructive" aria-hidden />}
         {role === 'user' ? 'You' : 'Assistant'}
         {isBookmarked && (
-          <span className="text-warning" aria-label="Bookmarked">
+          <span className="text-warning-text" aria-label="Bookmarked">
             <IconStar className="h-2.5 w-2.5 inline" filled />
           </span>
         )}
       </span>
       {role === 'assistant' && model && !isError && hasContent && <span>{model}</span>}
       {metricsText && <span>{metricsText}</span>}
-      {isError && <span className="text-destructive">Interrupted</span>}
+      {isError && <span className="text-destructive-text">Interrupted</span>}
       {/* Timestamp = the entry-closed marker; don't claim a finished entry
           before the first token lands. Role label + StatusDot still signal
           the in-progress turn. */}

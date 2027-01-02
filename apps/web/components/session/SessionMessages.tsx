@@ -30,7 +30,7 @@ export function SessionMessages({ messages, title }: SessionMessagesProps) {
                 <span
                   className={cn(
                     'text-xs font-normal',
-                    msg.role === 'assistant' ? 'text-primary' : 'text-muted-foreground/60',
+                    msg.role === 'assistant' ? 'text-primary' : 'text-muted-foreground',
                   )}
                 >
                   {msg.role}

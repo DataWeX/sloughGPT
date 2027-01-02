@@ -134,7 +134,7 @@ export function SettingsExternalProviderCard({ version }: SettingsExternalProvid
           </div>
         )}
         {loadError && (
-          <p className="text-xs text-destructive" role="alert">
+          <p className="text-xs text-destructive-text" role="alert">
             {loadError}
           </p>
         )}
@@ -174,7 +174,7 @@ export function SettingsExternalProviderCard({ version }: SettingsExternalProvid
                 aria-describedby={urlError ? 'providerurl-error' : 'providerurl-help'}
               />
               {urlError && (
-                <p id="providerurl-error" className="text-xs text-destructive" role="alert">
+                <p id="providerurl-error" className="text-xs text-destructive-text" role="alert">
                   {urlError}
                 </p>
               )}
@@ -236,10 +236,10 @@ export function SettingsExternalProviderCard({ version }: SettingsExternalProvid
                 {saving ? 'Saving...' : 'Save provider'}
               </Button>
               {registered === true && (
-                <span className="text-xs text-success font-normal">Registered</span>
+                <span className="text-xs text-success-text font-normal">Registered</span>
               )}
               {enabled && registered === false && (
-                <span className="text-xs text-warning font-normal">Not registered</span>
+                <span className="text-xs text-warning-text font-normal">Not registered</span>
               )}
             </div>
           </>

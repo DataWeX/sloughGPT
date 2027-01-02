@@ -17,7 +17,7 @@ export function PersonalityConflictWarnings({ conflicts }: PersonalityConflictWa
   return (
     <Card className="border-warning/50">
       <CardHeader>
-        <CardTitle className="text-warning dark:text-warning">Personality Conflicts</CardTitle>
+        <CardTitle className="text-warning-text dark:text-warning-text">Personality Conflicts</CardTitle>
         <CardDescription>These settings may work against each other</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">

@@ -109,7 +109,7 @@ export function PermissionMatrixCard({ keys }: PermissionMatrixCardProps) {
                 <tr key={key.id} className="border-b border-border/20 last:border-0">
                   <td className="py-1.5 pr-2">
                     <div className="font-medium truncate max-w-[120px]">{key.name}</div>
-                    <div className="text-[11px] text-muted-foreground/60">
+                    <div className="text-[11px] text-muted-foreground">
                       {formatTimestamp(key.created_at)}
                     </div>
                   </td>
@@ -154,7 +154,7 @@ export function PermissionMatrixCard({ keys }: PermissionMatrixCardProps) {
             <span className="inline-block h-2 w-2 rounded-sm bg-muted/50" /> Denied
           </span>
           {activeKeys.some((k) => k.scopes.includes(WILDCARD)) && (
-            <span className="text-warning">* Wildcard scope active</span>
+            <span className="text-warning-text">* Wildcard scope active</span>
           )}
         </div>
       </CardContent>

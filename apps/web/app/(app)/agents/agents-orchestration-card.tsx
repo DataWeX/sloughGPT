@@ -103,7 +103,7 @@ export function OrchestrationCard({
               aria-describedby={orchErrors.goal ? 'orch-goal-error' : undefined}
             />
             {orchErrors.goal && (
-              <p id="orch-goal-error" className="text-xs text-destructive mt-1" role="alert">
+              <p id="orch-goal-error" className="text-xs text-destructive-text mt-1" role="alert">
                 {orchErrors.goal}
               </p>
             )}
@@ -224,7 +224,7 @@ export function OrchestrationCard({
                     <span className="min-w-[72px] text-sm font-semibold">{task.agent}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">{task.description}</span>
                     {task.depends_on && task.depends_on.length > 0 && (
-                      <span className="shrink-0 text-xs text-muted-foreground/60">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         after: {task.depends_on.join(', ')}
                       </span>
                     )}

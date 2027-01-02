@@ -37,17 +37,17 @@ const EVENT_COLORS: Record<string, { bg: string; border: string; text: string }>
   success: {
     bg: 'bg-success/10',
     border: 'border-l-success',
-    text: 'text-success',
+    text: 'text-success-text',
   },
   warning: {
     bg: 'bg-warning/10',
     border: 'border-l-warning',
-    text: 'text-warning',
+    text: 'text-warning-text',
   },
   destructive: {
     bg: 'bg-destructive/10',
     border: 'border-l-destructive',
-    text: 'text-destructive',
+    text: 'text-destructive-text',
   },
 }
 

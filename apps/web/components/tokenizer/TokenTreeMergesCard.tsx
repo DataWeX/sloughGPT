@@ -146,7 +146,7 @@ export function TokenTreeMergesCard({ refreshKey = 0 }: TokenTreeMergesCardProps
                 </span>
                 <span className="font-mono flex-1">
                   <span className="text-muted-foreground">{display(m.left)}</span>
-                  <span className="text-muted-foreground/50 mx-1">+</span>
+                  <span className="text-muted-foreground mx-1">+</span>
                   <span className="text-muted-foreground">{display(m.right)}</span>
                   <span className="text-primary mx-2">→</span>
                   <span className="text-primary">{display(m.token)}</span>
@@ -158,7 +158,7 @@ export function TokenTreeMergesCard({ refreshKey = 0 }: TokenTreeMergesCardProps
                   <div className="text-xs text-muted-foreground mb-1">
                     Merge lineage of{' '}
                     <span className="font-mono text-primary">{'"' + display(m.token) + '"'}</span>
-                    <span className="text-muted-foreground/70">
+                    <span className="text-muted-foreground">
                       {' '}
                       — {lineage?.leaves.length ?? '…'} character leaves
                     </span>

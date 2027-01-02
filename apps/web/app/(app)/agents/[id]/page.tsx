@@ -387,10 +387,10 @@ export default function AgentDetailPage() {
               <CardContent className="space-y-2">
                 {runs.slice(0, 5).map((run) => (
                   <div key={run.id} className="flex items-center gap-2 text-xs">
-                    {run.status === 'completed' && <CheckCircle className="h-3 w-3 text-success" />}
-                    {run.status === 'failed' && <XCircle className="h-3 w-3 text-destructive" />}
+                    {run.status === 'completed' && <CheckCircle className="h-3 w-3 text-success-text" />}
+                    {run.status === 'failed' && <XCircle className="h-3 w-3 text-destructive-text" />}
                     {run.status === 'running' && (
-                      <Loader2 className="h-3 w-3 text-info animate-spin" />
+                      <Loader2 className="h-3 w-3 text-info-text animate-spin" />
                     )}
                     <span className="flex-1 truncate">{run.goal}</span>
                     <span className="text-muted-foreground">
@@ -417,7 +417,7 @@ export default function AgentDetailPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[11px] text-destructive border-destructive/30"
+                  className="h-7 text-[11px] text-destructive-text border-destructive/30"
                   onClick={handleDelete}
                 >
                   <Trash2 className="h-3 w-3 mr-1" /> Delete

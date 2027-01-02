@@ -26,7 +26,7 @@ const RESOURCE_ICONS: Record<string, typeof Database> = {
 }
 
 const RESOURCE_COLORS: Record<string, string> = {
-  dataset: 'bg-success/15 text-success dark:bg-success/10 dark:text-success',
+  dataset: 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text',
   knowledge: 'bg-accent/15 text-accent dark:bg-accent/10 dark:text-accent',
   api_key: 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary',
 }
@@ -367,7 +367,7 @@ export function DataTab() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-5 text-[11px] text-destructive"
+                          className="h-5 text-[11px] text-destructive-text"
                           onClick={() => handleRevoke(s.id)}
                         >
                           Revoke

@@ -575,7 +575,7 @@ export function DatasetImportDialog({
           {di.success && (
             <div
               ref={successRef}
-              className="rounded-md bg-success/10 px-4 py-3 text-sm text-success"
+              className="rounded-md bg-success/10 px-4 py-3 text-sm text-success-text"
               role="status"
               aria-live="polite"
             >

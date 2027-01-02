@@ -42,9 +42,9 @@ const TONE_DOT: Record<ActionTone, StatusDotTone> = {
 }
 
 const TONE_BADGE: Record<ActionTone, string> = {
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  error: 'bg-destructive/15 text-destructive',
+  success: 'bg-success/15 text-success-text',
+  warning: 'bg-warning/15 text-warning-text',
+  error: 'bg-destructive/15 text-destructive-text',
   info: 'bg-muted text-muted-foreground',
 }
 
@@ -125,7 +125,7 @@ export const ActionHistoryCard = memo(function ActionHistoryCard() {
       </div>
 
       {error && (
-        <p className="text-[11px] text-destructive/80 mb-1" role="alert">
+        <p className="text-[11px] text-destructive-text mb-1" role="alert">
           Server feed unavailable: {error}
         </p>
       )}
@@ -141,7 +141,7 @@ export const ActionHistoryCard = memo(function ActionHistoryCard() {
             <Spinner />
           </div>
         ) : visible.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">
+          <p className="text-xs text-muted-foreground text-center py-3">
             {merged.length === 0 ? 'Nothing has happened yet' : 'No actions match this filter'}
           </p>
         ) : (
@@ -192,19 +192,19 @@ function ActionRow({ event }: { event: ActionEvent }) {
           {event.category}
         </span>
         <span
-          className="shrink-0 text-[11px] px-1 py-0.5 rounded bg-muted text-muted-foreground/70"
+          className="shrink-0 text-[11px] px-1 py-0.5 rounded bg-muted text-muted-foreground"
           title={event.source === 'server' ? 'Recorded by the API' : 'Recorded by this browser'}
         >
           {event.source}
         </span>
-        <span className="text-[11px] text-muted-foreground/40 ms-auto font-mono tabular-nums">
+        <span className="text-[11px] text-muted-foreground ms-auto font-mono tabular-nums">
           {timeAgo(event.ts)}
         </span>
       </div>
-      <p className="text-xs text-foreground/90 mt-0.5 break-words">{event.message}</p>
+      <p className="text-xs text-foreground mt-0.5 break-words">{event.message}</p>
       {event.detail && (
         <FoldSection heading="Detail">
-          <pre className="text-[11px] text-muted-foreground/70 whitespace-pre-wrap break-words">
+          <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap break-words">
             {event.detail}
           </pre>
         </FoldSection>

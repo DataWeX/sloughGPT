@@ -107,7 +107,7 @@ export const ConversationArchive = memo(function ConversationArchive({
                     {conv.messageCount} messages ·{' '}
                     {new Date(conv.lastActivity).toLocaleDateString()}
                     {conv.archived && conv.archivedAt && (
-                      <span className="ml-2 text-warning">
+                      <span className="ml-2 text-warning-text">
                         · Archived {new Date(conv.archivedAt).toLocaleDateString()}
                       </span>
                     )}
@@ -140,7 +140,7 @@ export const ConversationArchive = memo(function ConversationArchive({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className={cn('h-6 w-6', confirmDelete === conv.id && 'text-destructive')}
+                    className={cn('h-6 w-6', confirmDelete === conv.id && 'text-destructive-text')}
                     onClick={() => handleDelete(conv.id)}
                     title={confirmDelete === conv.id ? 'Click again to confirm' : 'Delete'}
                     aria-label={

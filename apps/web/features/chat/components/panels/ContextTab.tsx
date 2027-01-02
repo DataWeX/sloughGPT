@@ -178,7 +178,7 @@ export function ContextTab() {
                 const traits = Object.entries(group).slice(0, 3)
                 return (
                   <div key={key} className="space-y-0.5">
-                    <span className="text-[11px] text-muted-foreground/70 uppercase">{label}</span>
+                    <span className="text-[11px] text-muted-foreground uppercase">{label}</span>
                     {traits.map(([trait, value]) => (
                       <div key={trait} className="flex items-center gap-2">
                         <span className="w-16 shrink-0 text-xs text-muted-foreground truncate capitalize">
@@ -218,7 +218,7 @@ export function ContextTab() {
                 ))}
               </div>
               {inspector.frame_history_size != null && (
-                <p className="text-[11px] text-muted-foreground/60">
+                <p className="text-[11px] text-muted-foreground">
                   Context frames: {inspector.frame_history_size}
                 </p>
               )}
@@ -233,7 +233,7 @@ export function ContextTab() {
                     {showPrompt ? 'Hide' : 'Show'} system prompt
                   </button>
                   {showPrompt && (
-                    <p className="mt-1 text-xs text-muted-foreground/80 leading-relaxed whitespace-pre-wrap max-h-32 overflow-y-auto">
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap max-h-32 overflow-y-auto">
                       {inspector.system_prompt}
                     </p>
                   )}

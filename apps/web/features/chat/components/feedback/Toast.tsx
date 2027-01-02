@@ -22,8 +22,8 @@ interface ToastItemProps {
 }
 
 const TYPE_STYLES: Record<ToastType, { bar: string; icon: string }> = {
-  success: { bar: 'bg-success', icon: 'text-success' },
-  error: { bar: 'bg-destructive', icon: 'text-destructive' },
+  success: { bar: 'bg-success', icon: 'text-success-text' },
+  error: { bar: 'bg-destructive', icon: 'text-destructive-text' },
   info: { bar: 'bg-primary', icon: 'text-primary' },
 }
 
@@ -34,9 +34,9 @@ function ToastIcon({ type, className }: { type: ToastType; className?: string })
   return (
     <span className={cn('text-sm', className)}>
       {type === 'success' ? (
-        <IconCheckCircle className="h-4 w-4 text-success" />
+        <IconCheckCircle className="h-4 w-4 text-success-text" />
       ) : type === 'error' ? (
-        <IconError className="h-4 w-4 text-destructive" />
+        <IconError className="h-4 w-4 text-destructive-text" />
       ) : (
         <IconInfo className="h-4 w-4 text-primary" />
       )}
@@ -205,7 +205,7 @@ export const ToastContainer = memo(function ToastContainer({
         <button
           type="button"
           onClick={onClearAll}
-          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset absolute top-1 right-1 z-10 text-[11px] text-muted-foreground/50 hover:text-foreground/80 px-1.5 py-0.5 rounded bg-background/60 backdrop-blur-sm transition-colors"
+          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset absolute top-1 right-1 z-10 text-[11px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded bg-background/60 backdrop-blur-sm transition-colors"
           aria-label="Dismiss all notifications"
         >
           Clear all
@@ -255,7 +255,7 @@ export function RadixToastContainer({ toasts, onDismiss, onClearAll }: ToastCont
             <button
               type="button"
               onClick={onClearAll}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset fixed bottom-20 right-4 z-[301] text-[11px] text-muted-foreground/50 hover:text-foreground/80 px-1.5 py-0.5 rounded bg-background/60 backdrop-blur-sm transition-colors"
+              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset fixed bottom-20 right-4 z-[301] text-[11px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded bg-background/60 backdrop-blur-sm transition-colors"
               aria-label="Dismiss all notifications"
             >
               Clear all
@@ -271,9 +271,9 @@ export function RadixToastContainer({ toasts, onDismiss, onClearAll }: ToastCont
                 <div className="flex items-start gap-3 w-full">
                   <span className="mt-0.5 text-sm shrink-0">
                     {t.type === 'success' ? (
-                      <IconCheckCircle className="h-4 w-4 text-success" />
+                      <IconCheckCircle className="h-4 w-4 text-success-text" />
                     ) : t.type === 'error' ? (
-                      <IconError className="h-4 w-4 text-destructive" />
+                      <IconError className="h-4 w-4 text-destructive-text" />
                     ) : (
                       <IconInfo className="h-4 w-4 text-primary" />
                     )}

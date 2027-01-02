@@ -66,8 +66,8 @@ export function StatCard({
                 className={cn(
                   'inline-flex items-center gap-0.5 text-xs font-semibold rounded-full px-1.5 py-0.5',
                   trend.positive !== false
-                    ? 'text-success bg-success/10'
-                    : 'text-destructive bg-destructive/10',
+                    ? 'text-success-text bg-success/10'
+                    : 'text-destructive-text bg-destructive/10',
                 )}
               >
                 {trend.positive !== false ? '↑' : '↓'} {Math.abs(trend.value)}%

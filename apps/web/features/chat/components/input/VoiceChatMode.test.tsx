@@ -2,11 +2,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import React from 'react'
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   function SelectTrigger({ children, ...props }: any) {
     return <button {...props}>{children}</button>
   }
   return {
+    ...actual,
     cn: (...args: any[]) => args.filter(Boolean).join(' '),
     Button: ({ children, onClick, ...rest }: any) => (
       <button onClick={onClick} {...rest}>

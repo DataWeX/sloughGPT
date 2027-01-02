@@ -65,7 +65,7 @@ export function WorkflowPipeline({ status }: WorkflowPipelineProps) {
     return (
       <Card data-testid="workflow-pipeline">
         <CardContent className="py-5">
-          <p className="text-[11px] text-muted-foreground/60 text-center">
+          <p className="text-[11px] text-muted-foreground text-center">
             Pipeline not configured
           </p>
         </CardContent>
@@ -94,10 +94,10 @@ export function WorkflowPipeline({ status }: WorkflowPipelineProps) {
                   {i + 1}
                 </div>
                 <span className="text-xs font-normal mt-1">{step.label}</span>
-                <span className="text-[11px] text-muted-foreground/60 font-mono tabular-nums">
+                <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
                   {step.interval}
                 </span>
-                <span className="text-[11px] text-muted-foreground/50">
+                <span className="text-[11px] text-muted-foreground">
                   {timeAgo(step.lastRun)}
                 </span>
               </div>
@@ -109,7 +109,7 @@ export function WorkflowPipeline({ status }: WorkflowPipelineProps) {
             </div>
           ))}
         </div>
-        <div className="mt-2.5 flex items-center gap-3 text-[11px] text-muted-foreground/60">
+        <div className="mt-2.5 flex items-center gap-3 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-primary/15 border border-primary/30" />
             Active

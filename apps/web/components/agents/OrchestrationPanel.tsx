@@ -82,7 +82,7 @@ export function OrchestrationPanel({
             aria-describedby={errors.goal ? 'orch-goal-error' : undefined}
           />
           {errors.goal && (
-            <p id="orch-goal-error" className="text-xs text-destructive mt-1" role="alert">
+            <p id="orch-goal-error" className="text-xs text-destructive-text mt-1" role="alert">
               {errors.goal}
             </p>
           )}
@@ -183,7 +183,7 @@ export function OrchestrationPanel({
                   </span>
                   <span className="flex-1 truncate">{task.description}</span>
                   {task.depends_on && task.depends_on.length > 0 && (
-                    <span className="text-xs text-muted-foreground/50">
+                    <span className="text-xs text-muted-foreground">
                       after: {task.depends_on.join(', ')}
                     </span>
                   )}

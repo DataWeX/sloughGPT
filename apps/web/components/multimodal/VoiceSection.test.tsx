@@ -13,7 +13,8 @@ vi.mock('@/lib/notify', () => ({
 
   useToastStore: (s: any) => s({ addToast: vi.fn() }),
 }))
-vi.mock('@sloughgpt/strui', () => ({
+vi.mock('@sloughgpt/strui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sloughgpt/strui')>()),
   cn: (...a: any[]) => a.filter(Boolean).join(' '),
   Card: ({ children, ...p }: any) => (
     <div data-testid="card" {...p}>

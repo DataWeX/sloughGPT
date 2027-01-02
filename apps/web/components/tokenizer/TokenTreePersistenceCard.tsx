@@ -129,7 +129,7 @@ export function TokenTreePersistenceCard({
           Could not load saved trees.{' '}
           <button
             type="button"
-            className="rounded-sm text-primary underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="rounded-sm text-primary underline hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={() => load()}
           >
             Retry
@@ -182,7 +182,7 @@ export function TokenTreePersistenceCard({
                       <Chip label={`Vocab ${tree.vocab_size}`} />
                       <Chip label={`Merged ${tree.num_merges}`} />
                       {tree.trained && (
-                        <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-success/10 text-success">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded font-medium bg-success/10 text-success-text">
                           Trained
                         </span>
                       )}
@@ -203,7 +203,7 @@ export function TokenTreePersistenceCard({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-destructive"
+                    className="text-destructive-text"
                     onClick={() => handleDelete(tree)}
                     disabled={busyName !== null}
                     aria-label={`Delete ${tree.name}`}

@@ -23,6 +23,7 @@ vi.mock('@sloughgpt/strui', () => {
     CardContent: passthrough,
     CardHeader: passthrough,
     CardTitle: ({ children, className }: any) => <div className={className}>{children}</div>,
+    PageContainer: passthrough,
     Button: ({
       children,
       onClick,
@@ -311,7 +312,7 @@ describe('DatasetDetailPage', () => {
     mockGet.mockResolvedValue(mockDataset)
     const { container } = render(<DatasetDetailPage />)
     await waitForName()
-    const deleteBtn = container.querySelector('button.text-destructive') as HTMLElement
+    const deleteBtn = container.querySelector('button.text-destructive-text') as HTMLElement
     await act(async () => {
       deleteBtn.click()
     })

@@ -127,13 +127,13 @@ export function CheckpointList({
                   {cp.perplexity_delta != null && cp.perplexity_delta !== 0 && (
                     <div className="flex items-center gap-3 text-xs mt-0.5">
                       <span
-                        className={cp.perplexity_delta < 0 ? 'text-success' : 'text-destructive'}
+                        className={cp.perplexity_delta < 0 ? 'text-success-text' : 'text-destructive-text'}
                       >
                         PPL {cp.perplexity_delta > 0 ? '+' : ''}
                         {cp.perplexity_delta.toFixed(3)}
                       </span>
                       {cp.bleu_delta != null && cp.bleu_delta !== 0 && (
-                        <span className={cp.bleu_delta > 0 ? 'text-success' : 'text-destructive'}>
+                        <span className={cp.bleu_delta > 0 ? 'text-success-text' : 'text-destructive-text'}>
                           BLEU {cp.bleu_delta > 0 ? '+' : ''}
                           {cp.bleu_delta.toFixed(3)}
                         </span>
@@ -161,7 +161,7 @@ export function CheckpointList({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-destructive"
+                    className="text-destructive-text"
                     onClick={() => onDelete(cp.name)}
                     aria-label="Delete checkpoint"
                   >

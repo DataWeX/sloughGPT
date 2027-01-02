@@ -113,8 +113,8 @@ export function ExperimentDetailsCard({ experimentId }: ExperimentDetailsCardPro
                 className={cn(
                   'text-[11px] px-1.5 py-0.5 rounded font-medium',
                   status.status === 'completed'
-                    ? 'bg-success/15 text-success'
-                    : 'bg-warning/15 text-warning',
+                    ? 'bg-success/15 text-success-text'
+                    : 'bg-warning/15 text-warning-text',
                 )}
               >
                 {status.status}

@@ -133,16 +133,16 @@ export default function DownloadsCard() {
                       isActive
                         ? 'bg-primary/10 text-primary'
                         : isFailed
-                          ? 'bg-destructive/10 text-destructive'
+                          ? 'bg-destructive/10 text-destructive-text'
                           : d.status === 'completed'
-                            ? 'bg-success/10 text-success'
+                            ? 'bg-success/10 text-success-text'
                             : 'bg-muted text-muted-foreground',
                     )}
                   >
                     {d.status}
                   </span>
                 </div>
-                <div className="flex items-center gap-1 text-[11px] text-muted-foreground/60 shrink-0 tabular-nums">
+                <div className="flex items-center gap-1 text-[11px] text-muted-foreground shrink-0 tabular-nums">
                   <span>
                     {formatBytes(d.bytes_downloaded)} / {formatBytes(d.total_bytes)}
                   </span>

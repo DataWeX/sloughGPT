@@ -158,7 +158,7 @@ export function AgentsListCard({
                 value={agentSearch}
                 onChange={(e) => setAgentSearch(e.target.value)}
                 placeholder="Search agents..."
-                className="h-7 w-full max-w-xs rounded-md border border-border/40 bg-background px-2.5 text-[11px] placeholder:text-muted-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="h-7 w-full max-w-xs rounded-md border border-border/40 bg-background px-2.5 text-[11px] placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               />
             )}
             {filteredAgents.length > 0 && (
@@ -190,7 +190,7 @@ export function AgentsListCard({
                       size="sm"
                       variant="ghost"
                       onClick={handleBulkDelete}
-                      className="h-6 text-xs text-destructive hover:text-destructive"
+                      className="h-6 text-xs text-destructive-text hover:text-destructive-text"
                     >
                       Delete
                     </Button>
@@ -200,7 +200,7 @@ export function AgentsListCard({
             )}
             {filteredAgents.length === 0 ? (
               <div className="text-center py-4">
-                <p className="text-xs text-muted-foreground/60">
+                <p className="text-xs text-muted-foreground">
                   No agents matching &quot;{agentSearch}&quot;
                 </p>
                 <Button
@@ -245,7 +245,7 @@ export function AgentsListCard({
                         {editErrors.name && (
                           <p
                             id="edit-name-error"
-                            className="text-xs text-destructive mt-1"
+                            className="text-xs text-destructive-text mt-1"
                             role="alert"
                           >
                             {editErrors.name}
@@ -391,7 +391,7 @@ export function AgentsListCard({
                         </div>
                       )}
                       {agent.instructions && (
-                        <p className="text-xs text-muted-foreground/70 line-clamp-2">
+                        <p className="text-xs text-muted-foreground line-clamp-2">
                           {agent.instructions}
                         </p>
                       )}
@@ -425,7 +425,7 @@ export function AgentsListCard({
                               {execErrors.prompt && (
                                 <p
                                   id="exec-prompt-error"
-                                  className="text-xs text-destructive mt-1"
+                                  className="text-xs text-destructive-text mt-1"
                                   role="alert"
                                 >
                                   {execErrors.prompt}

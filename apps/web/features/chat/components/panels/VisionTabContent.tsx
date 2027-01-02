@@ -73,9 +73,9 @@ export const VisionTabContent = memo(function VisionTabContent({
               className={cn(
                 'text-sm font-medium',
                 meanAccuracy >= 80
-                  ? 'text-success'
+                  ? 'text-success-text'
                   : meanAccuracy >= 40
-                    ? 'text-warning'
+                    ? 'text-warning-text'
                     : 'text-muted-foreground',
               )}
             >

@@ -22,9 +22,9 @@ interface ContextWindowViewerProps {
 const TYPE_COLORS: Record<string, string> = {
   system: 'bg-primary/10 text-primary border-primary/20',
   knowledge: 'bg-accent/10 text-accent border-accent/20',
-  agent: 'bg-warning/10 text-warning border-warning/20',
-  user: 'bg-success/10 text-success border-success/20',
-  assistant: 'bg-destructive/10 text-destructive border-destructive/20',
+  agent: 'bg-warning/10 text-warning-text border-warning/20',
+  user: 'bg-success/10 text-success-text border-success/20',
+  assistant: 'bg-destructive/10 text-destructive-text border-destructive/20',
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -67,7 +67,7 @@ function ContextWindowItemCard({
           >
             {TYPE_LABELS[item.type]}
           </span>
-          <span className="text-xs text-foreground/80">{item.label}</span>
+          <span className="text-xs text-foreground">{item.label}</span>
         </div>
         <div className="flex items-center gap-2">
           {item.tokenCount && (
@@ -84,7 +84,7 @@ function ContextWindowItemCard({
       {isExpanded && (
         <div className="px-3 pb-3">
           <div className="relative">
-            <pre className="text-xs text-foreground/70 bg-muted/30 rounded p-2 overflow-x-auto max-h-48 overflow-y-auto whitespace-pre-wrap">
+            <pre className="text-xs text-foreground bg-muted/30 rounded p-2 overflow-x-auto max-h-48 overflow-y-auto whitespace-pre-wrap">
               {item.content}
             </pre>
             <Button
@@ -152,7 +152,7 @@ export const ContextWindowViewer = memo(function ContextWindowViewer({
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-normal text-foreground/80">Context Window</span>
+          <span className="text-xs font-normal text-foreground">Context Window</span>
           <span className="text-xs text-muted-foreground">
             {items.length} items · ~{estimatedTokens.toLocaleString()} tokens
           </span>

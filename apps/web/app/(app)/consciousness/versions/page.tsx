@@ -251,13 +251,13 @@ export default function ConsciousnessVersionsPage() {
       <div className="flex items-center gap-3 text-sm">
         <span className="w-24 text-muted-foreground shrink-0">{label}</span>
         <span
-          className={`flex-1 rounded px-2 py-1 font-mono text-xs ${leftType === 'same' ? 'bg-muted/50' : 'bg-destructive/10 text-destructive dark:text-destructive'}`}
+          className={`flex-1 rounded px-2 py-1 font-mono text-xs ${leftType === 'same' ? 'bg-muted/50' : 'bg-destructive/10 text-destructive-text dark:text-destructive-text'}`}
         >
           {leftVal}
         </span>
         <span className="text-muted-foreground text-xs">→</span>
         <span
-          className={`flex-1 rounded px-2 py-1 font-mono text-xs ${rightType === 'same' ? 'bg-muted/50' : 'bg-success/10 text-success dark:text-success'}`}
+          className={`flex-1 rounded px-2 py-1 font-mono text-xs ${rightType === 'same' ? 'bg-muted/50' : 'bg-success/10 text-success-text dark:text-success-text'}`}
         >
           {rightVal}
         </span>
@@ -653,7 +653,7 @@ export default function ConsciousnessVersionsPage() {
                               <Badge
                                 key={i}
                                 variant="outline"
-                                className="text-xs bg-destructive/10 text-destructive dark:text-destructive border-destructive/30"
+                                className="text-xs bg-destructive/10 text-destructive-text dark:text-destructive-text border-destructive/30"
                               >
                                 {trait}
                               </Badge>
@@ -665,7 +665,7 @@ export default function ConsciousnessVersionsPage() {
                               <Badge
                                 key={i}
                                 variant="outline"
-                                className="text-xs bg-success/10 text-success dark:text-success border-success/30"
+                                className="text-xs bg-success/10 text-success-text dark:text-success-text border-success/30"
                               >
                                 {trait}
                               </Badge>

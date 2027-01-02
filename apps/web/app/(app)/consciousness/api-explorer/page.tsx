@@ -211,11 +211,11 @@ const ENDPOINTS: Record<Category, Endpoint[]> = {
 }
 
 const METHOD_COLORS: Record<HttpMethod, string> = {
-  GET: 'bg-success/15 text-success border-success/30',
-  POST: 'bg-info/15 text-info border-info/30',
-  PUT: 'bg-warning/15 text-warning border-warning/30',
-  PATCH: 'bg-warning/15 text-warning border-warning/30',
-  DELETE: 'bg-destructive/15 text-destructive border-destructive/30',
+  GET: 'bg-success/15 text-success-text border-success/30',
+  POST: 'bg-info/15 text-info-text border-info/30',
+  PUT: 'bg-warning/15 text-warning-text border-warning/30',
+  PATCH: 'bg-warning/15 text-warning-text border-warning/30',
+  DELETE: 'bg-destructive/15 text-destructive-text border-destructive/30',
 }
 
 const ALL_ENDPOINTS = Object.values(ENDPOINTS).flat()
@@ -537,9 +537,9 @@ export default function ConsciousnessApiExplorerPage() {
                     <span
                       className={`font-mono ${
                         h.status >= 200 && h.status < 300
-                          ? 'text-success'
+                          ? 'text-success-text'
                           : h.status >= 400
-                            ? 'text-destructive'
+                            ? 'text-destructive-text'
                             : 'text-muted-foreground'
                       }`}
                     >
@@ -619,7 +619,7 @@ export default function ConsciousnessApiExplorerPage() {
                       <div key={p.name} className="flex items-center gap-2">
                         <span className="text-xs font-mono text-muted-foreground w-24 shrink-0">
                           {p.name}
-                          {p.required && <span className="text-destructive">*</span>}
+                          {p.required && <span className="text-destructive-text">*</span>}
                         </span>
                         <Input
                           value={params[i]?.value ?? ''}
@@ -719,9 +719,9 @@ export default function ConsciousnessApiExplorerPage() {
                       variant="outline"
                       className={`font-mono text-xs border ${
                         response.status >= 200 && response.status < 300
-                          ? 'bg-success/15 text-success border-success/30'
+                          ? 'bg-success/15 text-success-text border-success/30'
                           : response.status >= 400
-                            ? 'bg-destructive/15 text-destructive border-destructive/30'
+                            ? 'bg-destructive/15 text-destructive-text border-destructive/30'
                             : 'bg-muted/50 text-muted-foreground border-border/40'
                       }`}
                     >

@@ -29,7 +29,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-accent/50 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-accent transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>
@@ -48,7 +48,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-primary/40 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-primary transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>
@@ -74,7 +74,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-primary/40 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-primary transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>
@@ -100,7 +100,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-primary/40 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-primary transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>
@@ -109,7 +109,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
         className="group relative overflow-hidden rounded-lg border border-border/60 bg-gradient-to-br from-muted/40 to-transparent p-3 sm:p-4 transition-all hover:shadow-lg hover:shadow-primary/5 hover:border-primary/20"
       >
         <div className="flex items-center gap-2 sm:gap-3">
-          <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-success/10 text-success">
+          <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-success/10 text-success-text">
             <IconChart className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
           <div className="min-w-0">
@@ -119,7 +119,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-primary/40 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-primary transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>
@@ -138,7 +138,7 @@ export function NavigationGrid({ apiStatus, modelStatus, datasetStats }: Navigat
             </p>
           </div>
         </div>
-        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground/30 group-hover:text-primary/40 transition-colors">
+        <div className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground group-hover:text-primary transition-colors">
           <IconChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </Link>

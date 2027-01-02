@@ -174,7 +174,7 @@ export const KnowledgeTab = memo(function KnowledgeTab({
             onChange={(e) => setKnowledgeSearch(e.target.value)}
             placeholder="Search snippets..."
             aria-label="Search knowledge snippets"
-            className="h-6 w-full rounded border border-border/60 bg-background pl-6 pr-2 text-xs placeholder:text-muted-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="h-6 w-full rounded border border-border/60 bg-background pl-6 pr-2 text-xs placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           />
           {knowledgeSearch && (
             <button
@@ -276,14 +276,14 @@ export const KnowledgeTab = memo(function KnowledgeTab({
                       className={cn(
                         'text-[11px] px-1.5 py-0.5 rounded font-medium',
                         backendContentIds.has(item.content)
-                          ? 'bg-success/10 text-success'
+                          ? 'bg-success/10 text-success-text'
                           : 'bg-muted text-muted-foreground',
                       )}
                     >
                       {backendContentIds.has(item.content) ? 'Synced' : 'Local'}
                     </span>
                     {item.timestamp && (
-                      <span className="text-[11px] text-muted-foreground/50">
+                      <span className="text-[11px] text-muted-foreground">
                         {new Date(item.timestamp).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
@@ -306,7 +306,7 @@ export const KnowledgeTab = memo(function KnowledgeTab({
                     <button
                       type="button"
                       onClick={() => removeKnowledge(item.id)}
-                      className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-muted-foreground hover:text-destructive p-0.5"
+                      className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-muted-foreground hover:text-destructive-text p-0.5"
                       aria-label="Remove knowledge"
                     >
                       <IconX className="h-3 w-3" />
@@ -324,7 +324,7 @@ export const KnowledgeTab = memo(function KnowledgeTab({
           <button
             type="button"
             onClick={() => saveKnowledge([])}
-            className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-xs text-muted-foreground hover:text-destructive transition-colors"
+            className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-xs text-muted-foreground hover:text-destructive-text transition-colors"
           >
             Clear all
           </button>

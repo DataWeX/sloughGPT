@@ -105,7 +105,7 @@ export function CheckpointDetailDialog({ wb }: { wb: SoulsWorkbench }) {
                 <div className="flex gap-4 pt-1 border-t border-border/30">
                   <span
                     className={
-                      checkpointDetail.perplexity_delta < 0 ? 'text-success' : 'text-destructive'
+                      checkpointDetail.perplexity_delta < 0 ? 'text-success-text' : 'text-destructive-text'
                     }
                   >
                     Perplexity: {checkpointDetail.perplexity_delta > 0 ? '+' : ''}
@@ -114,7 +114,7 @@ export function CheckpointDetailDialog({ wb }: { wb: SoulsWorkbench }) {
                   {checkpointDetail.bleu_delta != null && checkpointDetail.bleu_delta !== 0 && (
                     <span
                       className={
-                        checkpointDetail.bleu_delta > 0 ? 'text-success' : 'text-destructive'
+                        checkpointDetail.bleu_delta > 0 ? 'text-success-text' : 'text-destructive-text'
                       }
                     >
                       BLEU: {checkpointDetail.bleu_delta > 0 ? '+' : ''}

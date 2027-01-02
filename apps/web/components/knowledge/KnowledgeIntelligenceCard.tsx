@@ -226,7 +226,7 @@ export function KnowledgeIntelligenceCard() {
             >
               {dupResult.is_duplicate ? (
                 <div className="space-y-1">
-                  <p className="font-medium text-warning">Duplicate found</p>
+                  <p className="font-medium text-warning-text">Duplicate found</p>
                   {dupResult.best_match && (
                     <p className="text-muted-foreground truncate">Match: {dupResult.best_match}</p>
                   )}
@@ -236,7 +236,7 @@ export function KnowledgeIntelligenceCard() {
                   </p>
                 </div>
               ) : (
-                <p className="font-medium text-success">No duplicates found</p>
+                <p className="font-medium text-success-text">No duplicates found</p>
               )}
             </div>
           )}

@@ -142,9 +142,9 @@ export function SentimentTrendCard({ history }: SentimentTrendCardProps) {
           <span
             className={`text-xs px-1.5 py-0.5 rounded font-medium ${
               stats!.trend === 'improving'
-                ? 'bg-success/15 text-success'
+                ? 'bg-success/15 text-success-text'
                 : stats!.trend === 'declining'
-                  ? 'bg-destructive/15 text-destructive'
+                  ? 'bg-destructive/15 text-destructive-text'
                   : 'bg-muted text-muted-foreground'
             }`}
           >
@@ -209,7 +209,7 @@ export function SentimentTrendCard({ history }: SentimentTrendCardProps) {
                 >
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={entry.rating === 'thumbs_up' ? 'text-success' : 'text-destructive'}
+                      className={entry.rating === 'thumbs_up' ? 'text-success-text' : 'text-destructive-text'}
                     >
                       {entry.rating === 'thumbs_up' ? '👍' : '👎'}
                     </span>
@@ -219,7 +219,7 @@ export function SentimentTrendCard({ history }: SentimentTrendCardProps) {
                       </span>
                     )}
                   </div>
-                  <span className="text-muted-foreground/60">{formatTimeAgo(entry.timestamp)}</span>
+                  <span className="text-muted-foreground">{formatTimeAgo(entry.timestamp)}</span>
                 </div>
               ))}
           </div>

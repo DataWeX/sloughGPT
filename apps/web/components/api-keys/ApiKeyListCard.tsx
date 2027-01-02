@@ -66,7 +66,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
                           Created {new Date(key.created_at * 1000).toLocaleDateString()}
                         </span>
                         {key.expires_at && (
-                          <span className="text-[11px] text-warning">
+                          <span className="text-[11px] text-warning-text">
                             Expires {new Date(key.expires_at * 1000).toLocaleDateString()}
                           </span>
                         )}
@@ -94,7 +94,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-6 text-xs text-destructive"
+                              className="h-6 text-xs text-destructive-text"
                               onClick={() => {
                                 onRevoke(key.id)
                                 setConfirmRevoke(null)
@@ -115,7 +115,7 @@ export function ApiKeyListCard({ keys, onRotate, onRevoke }: ApiKeyListCardProps
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-6 text-xs text-destructive"
+                            className="h-6 text-xs text-destructive-text"
                             onClick={() => setConfirmRevoke(key.id)}
                           >
                             Revoke

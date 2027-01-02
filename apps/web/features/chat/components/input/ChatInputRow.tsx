@@ -161,10 +161,10 @@ export const ChatInputRow = memo(function ChatInputRow({
             className={cn(
               'text-xs tabular-nums self-end mb-2 mr-1',
               value.length > 4000
-                ? 'text-destructive'
+                ? 'text-destructive-text'
                 : value.length > 2000
-                  ? 'text-warning'
-                  : 'text-muted-foreground/40',
+                  ? 'text-warning-text'
+                  : 'text-muted-foreground',
             )}
             aria-live="polite"
             aria-atomic="true"

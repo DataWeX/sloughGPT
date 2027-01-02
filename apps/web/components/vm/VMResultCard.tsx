@@ -51,7 +51,7 @@ export function VMResultCard({ result }: VMResultCardProps) {
           <span className="font-mono">{result.elapsed_ms.toFixed(1)}ms</span>
         </div>
         {result.error && (
-          <div className="text-xs text-destructive bg-destructive/10 p-2 rounded">{result.error}</div>
+          <div className="text-xs text-destructive-text bg-destructive/10 p-2 rounded">{result.error}</div>
         )}
         {result.registers.length > 0 && (
           <div className="pt-2 border-t">

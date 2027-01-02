@@ -36,9 +36,9 @@ export function TokenTreeMatrixCard() {
       {rows.map(([token, id, norm], i) => (
         <div key={`${id}-${i}`} className="flex items-center justify-between py-1 text-xs font-mono">
           <span className="text-muted-foreground">
-            <span className="text-muted-foreground/50 w-6 inline-block tabular-nums">#{i + 1}</span>
+            <span className="text-muted-foreground w-6 inline-block tabular-nums">#{i + 1}</span>
             {displayToken(token)}
-            <span className="text-muted-foreground/60 ml-1">id {id}</span>
+            <span className="text-muted-foreground ml-1">id {id}</span>
           </span>
           <span className="text-primary tabular-nums">{norm.toFixed(4)}</span>
         </div>

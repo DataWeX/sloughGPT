@@ -76,7 +76,7 @@ export function CompanionInsightsCard({ traits, presets }: CompanionInsightsCard
               ? 'bg-primary/15 text-primary'
               : value >= 0.4
                 ? 'bg-muted text-muted-foreground'
-                : 'bg-muted/50 text-muted-foreground/60',
+                : 'bg-muted/50 text-muted-foreground',
           ),
         }))}
       />

@@ -67,7 +67,7 @@ export function CompanionChatCard({ onSend }: CompanionChatCardProps) {
             <Button
               size="sm"
               variant="ghost"
-              className="text-destructive text-xs"
+              className="text-destructive-text text-xs"
               onClick={() => setMessages([])}
             >
               Clear

@@ -127,7 +127,7 @@ export const TrainingDataCard = memo(function TrainingDataCard({ addToast }: Pro
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-destructive"
+                className="text-destructive-text"
                 onClick={handleDeleteSynced}
                 aria-label="Delete all synced training data"
               >
@@ -215,11 +215,11 @@ export const TrainingDataCard = memo(function TrainingDataCard({ addToast }: Pro
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="text-[11px] text-muted-foreground/60 truncate">
+                    <p className="text-[11px] text-muted-foreground truncate">
                       User: {p.user_msg}
                     </p>
                     <p className="text-xs truncate">{p.assistant_msg}</p>
-                    <div className="flex gap-2 text-xs text-muted-foreground/50">
+                    <div className="flex gap-2 text-xs text-muted-foreground">
                       <span>Quality: {p.quality}</span>
                       <span>{new Date(p.timestamp).toLocaleDateString()}</span>
                     </div>
@@ -243,7 +243,7 @@ export const TrainingDataCard = memo(function TrainingDataCard({ addToast }: Pro
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-destructive h-6 text-xs"
+                      className="text-destructive-text h-6 text-xs"
                       onClick={() => void handleDelete(p.id)}
                       aria-label={`Delete training pair ${p.id.slice(0, 8)}`}
                     >

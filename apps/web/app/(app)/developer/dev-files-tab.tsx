@@ -17,14 +17,14 @@ export function FilesTab() {
       <FileStatsCard files={files} />
       <div className="rounded-xl border border-border/20 bg-card overflow-hidden">
         <div className="flex items-center justify-between h-11 px-4 bg-muted/30 border-b border-border/20">
-          <span className="text-[11px] font-medium text-muted-foreground/80">Documents</span>
+          <span className="text-[11px] font-medium text-muted-foreground">Documents</span>
           <div className="flex items-center gap-2">
             <input
               type="text"
               placeholder="Search..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-40 h-7 rounded-md border border-border/20 bg-muted/20 px-2.5 text-[11px] text-muted-foreground placeholder:text-muted-foreground/40 outline-none focus:border-white/[0.12] transition-colors font-mono"
+              className="w-40 h-7 rounded-md border border-border/20 bg-muted/20 px-2.5 text-[11px] text-muted-foreground placeholder:text-muted-foreground outline-none focus:border-white/[0.12] transition-colors font-mono"
               aria-label="Search files"
             />
             <button
@@ -32,7 +32,7 @@ export function FilesTab() {
               onClick={() => {
                 refetch()
               }}
-              className="h-7 w-7 flex items-center justify-center rounded-md border border-border/20 bg-muted/20 text-muted-foreground/80 hover:text-muted-foreground hover:border-white/[0.12] transition-colors"
+              className="h-7 w-7 flex items-center justify-center rounded-md border border-border/20 bg-muted/20 text-muted-foreground hover:text-muted-foreground hover:border-white/[0.12] transition-colors"
               aria-label="Refresh files"
             >
               <IconRefresh className="w-3 h-3" />
@@ -47,7 +47,7 @@ export function FilesTab() {
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground/60 py-6 text-center">
+            <p className="text-[11px] text-muted-foreground py-6 text-center">
               {search ? 'No files match your search.' : 'No files uploaded yet.'}
             </p>
           ) : (
@@ -61,7 +61,7 @@ export function FilesTab() {
                   )}
                 >
                   <span className="font-mono text-muted-foreground truncate">{f.filename}</span>
-                  <span className="text-muted-foreground/60 shrink-0 ml-3 font-mono">
+                  <span className="text-muted-foreground shrink-0 ml-3 font-mono">
                     {f.size ? `${(f.size / 1024).toFixed(1)} KB` : '—'}
                   </span>
                 </div>

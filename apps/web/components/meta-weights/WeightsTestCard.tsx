@@ -47,7 +47,7 @@ export function WeightsTestCard({
         <CardTitle className="text-xs font-semibold">Test Weights</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
-        <p className="text-xs text-muted-foreground/60">
+        <p className="text-xs text-muted-foreground">
           Enter a message to see what meta-weight adjustments the system would apply based on
           similar past feedback.
         </p>
@@ -71,7 +71,7 @@ export function WeightsTestCard({
 
         {weights && (
           <div className="space-y-2 pt-1">
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               Based on {weights.based_on_samples} feedback samples
             </p>
 
@@ -80,7 +80,7 @@ export function WeightsTestCard({
                 <div key={w.label} className="space-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-normal">{w.label}</span>
-                    <span className="text-xs font-mono tabular-nums text-muted-foreground/60">
+                    <span className="text-xs font-mono tabular-nums text-muted-foreground">
                       {w.value.toFixed(3)}
                     </span>
                   </div>
@@ -96,13 +96,13 @@ export function WeightsTestCard({
 
             <div className="grid grid-cols-2 gap-1.5 pt-1">
               <div className="border border-border/40 rounded-lg p-2">
-                <span className="text-[11px] text-muted-foreground/60 uppercase tracking-wider font-medium">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
                   Top K
                 </span>
                 <p className="text-[11px] font-semibold tabular-nums mt-0.5">{weights.top_k}</p>
               </div>
               <div className="border border-border/40 rounded-lg p-2">
-                <span className="text-[11px] text-muted-foreground/60 uppercase tracking-wider font-medium">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
                   Based on Samples
                 </span>
                 <p className="text-[11px] font-semibold tabular-nums mt-0.5">

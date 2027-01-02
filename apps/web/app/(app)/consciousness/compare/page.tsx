@@ -87,11 +87,11 @@ function getDiffColor(a: number, b: number, higherBetter = true): string {
   if (Math.abs(diff) < 0.01) return ''
   return higherBetter
     ? diff > 0
-      ? 'text-success'
-      : 'text-destructive'
+      ? 'text-success-text'
+      : 'text-destructive-text'
     : diff < 0
-      ? 'text-success'
-      : 'text-destructive'
+      ? 'text-success-text'
+      : 'text-destructive-text'
 }
 
 function getDiffIcon(a: number, b: number, higherBetter = true): string {

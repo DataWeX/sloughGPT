@@ -144,7 +144,7 @@ export function ApiKeysPanel() {
           {newKey && (
             <Card className="border-success/50 bg-success/5">
               <CardHeader>
-                <CardTitle className="text-success">New API Key</CardTitle>
+                <CardTitle className="text-success-text">New API Key</CardTitle>
                 <CardDescription>Copy this key now. It won&apos;t be shown again.</CardDescription>
               </CardHeader>
               <CardContent>
@@ -216,7 +216,7 @@ export function ApiKeysPanel() {
                           {' · '}
                           {new Date(key.created_at * 1000).toLocaleDateString()}
                           {key.expires_at && (
-                            <span className="ml-1 text-warning">
+                            <span className="ml-1 text-warning-text">
                               · expires {new Date(key.expires_at * 1000).toLocaleDateString()}
                             </span>
                           )}
@@ -243,7 +243,7 @@ export function ApiKeysPanel() {
                               title="Revoke key"
                               aria-label={`Revoke ${key.name}`}
                             >
-                              <IconTrash className="h-4 w-4 text-destructive" />
+                              <IconTrash className="h-4 w-4 text-destructive-text" />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>

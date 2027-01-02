@@ -40,8 +40,8 @@ export function UserListCard({ users, onEdit, onDelete }: UserListCardProps) {
                     <span
                       className={`text-xs px-1.5 py-0.5 rounded-full ${
                         u.status === 'active'
-                          ? 'bg-success/15 text-success'
-                          : 'bg-destructive/15 text-destructive'
+                          ? 'bg-success/15 text-success-text'
+                          : 'bg-destructive/15 text-destructive-text'
                       }`}
                     >
                       {u.status}
@@ -64,7 +64,7 @@ export function UserListCard({ users, onEdit, onDelete }: UserListCardProps) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
+                    className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive-text"
                     onClick={() => onDelete(u.id, u.username)}
                   >
                     ×

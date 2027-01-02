@@ -24,7 +24,7 @@ export function RateLimitCheckCard({
         <CardTitle className="text-xs font-semibold">Check Rate Limit</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
-        <p className="text-xs text-muted-foreground/60">
+        <p className="text-xs text-muted-foreground">
           Simulates a request check to see if the current IP would be rate limited.
         </p>
         <Button size="sm" className="h-7 text-[11px]" onClick={onCheck} disabled={checking}>
@@ -35,7 +35,7 @@ export function RateLimitCheckCard({
             <div className="flex justify-between">
               <span className="font-normal">Allowed: {checkResult.allowed ? 'Yes' : 'No'}</span>
               {!checkResult.allowed && (
-                <span className="text-warning font-mono tabular-nums">
+                <span className="text-warning-text font-mono tabular-nums">
                   Wait: {checkResult.wait_time.toFixed(1)}s
                 </span>
               )}

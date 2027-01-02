@@ -51,7 +51,7 @@ export function RunMoleButton({ onCompleted, className }: RunMoleButtonProps) {
         Run check
       </Button>
       {error ? (
-        <span role="alert" data-testid="run-mole-error" className="text-xs text-destructive">
+        <span role="alert" data-testid="run-mole-error" className="text-xs text-destructive-text">
           {error}
         </span>
       ) : null}

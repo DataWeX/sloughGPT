@@ -346,7 +346,7 @@ export const MessageContextMenu = memo(function MessageContextMenu({
                 'w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors',
                 'hover:bg-muted/50 focus:bg-muted/50 focus:outline-none disabled:opacity-40 disabled:pointer-events-none',
                 item.variant === 'destructive' &&
-                  'text-destructive hover:bg-destructive/10 focus:bg-destructive/10',
+                  'text-destructive-text hover:bg-destructive/10 focus:bg-destructive/10',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
               )}
             >

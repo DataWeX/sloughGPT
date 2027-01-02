@@ -75,7 +75,7 @@ export const ConversationBranching = memo(function ConversationBranching({
         variant="ghost"
         size="sm"
         className={cn(
-          'text-xs h-5 text-muted-foreground/50 hover:text-muted-foreground',
+          'text-xs h-5 text-muted-foreground hover:text-muted-foreground',
           className,
         )}
         onClick={handleOpen}
@@ -109,7 +109,7 @@ export const ConversationBranching = memo(function ConversationBranching({
               <span className="text-xs text-muted-foreground shrink-0 w-12">
                 {msg.role === 'user' ? 'You' : 'AI'}
               </span>
-              <span className="text-xs text-muted-foreground/70 truncate flex-1">
+              <span className="text-xs text-muted-foreground truncate flex-1">
                 {msg.content}
               </span>
             </div>

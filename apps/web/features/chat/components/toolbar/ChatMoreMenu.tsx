@@ -23,7 +23,7 @@ import {
 import { useChatToolbarContext } from '@/features/chat/contexts/ChatToolbarContext'
 
 function ShortcutHint({ keys }: { keys: string }) {
-  return <span className="ml-auto text-[11px] text-muted-foreground/50 font-mono">{keys}</span>
+  return <span className="ml-auto text-[11px] text-muted-foreground font-mono">{keys}</span>
 }
 
 export function ChatMoreMenu() {
@@ -76,7 +76,7 @@ export function ChatMoreMenu() {
                   <span
                     className={cn(
                       'mt-0.5 h-4 w-4 shrink-0 inline-flex items-center justify-center',
-                      isActive ? 'text-primary' : 'text-muted-foreground/40',
+                      isActive ? 'text-primary' : 'text-muted-foreground',
                     )}
                   >
                     {isActive ? (

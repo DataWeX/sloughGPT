@@ -323,7 +323,7 @@ const DropdownMenuItem = forwardRef<HTMLDivElement, DropdownMenuItemProps>(
           'relative flex items-center gap-2 px-2.5 py-2 text-sm rounded-md cursor-pointer outline-none transition-colors duration-150',
           'focus:bg-primary/10',
           'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-          destructive ? 'text-destructive focus:text-destructive' : 'text-foreground',
+          destructive ? 'text-destructive-text focus:text-destructive-text' : 'text-foreground',
           inset && 'pl-8',
           className,
         )}

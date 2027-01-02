@@ -530,7 +530,7 @@ export default function ConsciousnessStatisticsPage() {
   ])
 
   const healthColor =
-    healthScore > 70 ? 'text-success' : healthScore > 40 ? 'text-warning' : 'text-destructive'
+    healthScore > 70 ? 'text-success-text' : healthScore > 40 ? 'text-warning-text' : 'text-destructive-text'
   const healthBg =
     healthScore > 70 ? 'bg-success/10' : healthScore > 40 ? 'bg-warning/10' : 'bg-destructive/10'
 
@@ -571,9 +571,9 @@ export default function ConsciousnessStatisticsPage() {
                 <span
                   className={`font-medium ${
                     trend === 'improving'
-                      ? 'text-success'
+                      ? 'text-success-text'
                       : trend === 'declining'
-                        ? 'text-destructive'
+                        ? 'text-destructive-text'
                         : 'text-muted-foreground'
                   }`}
                 >
@@ -979,7 +979,7 @@ export default function ConsciousnessStatisticsPage() {
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {bestWorst.best.narrative || bestWorst.best.response}
                     </p>
-                    <span className="text-xs text-success">
+                    <span className="text-xs text-success-text">
                       {t('consciousness_statistics.rating')}: {bestWorst.best.rating}/5
                     </span>
                   </div>
@@ -992,7 +992,7 @@ export default function ConsciousnessStatisticsPage() {
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {bestWorst.worst.narrative || bestWorst.worst.response}
                     </p>
-                    <span className="text-xs text-destructive">
+                    <span className="text-xs text-destructive-text">
                       {t('consciousness_statistics.rating')}: {bestWorst.worst.rating}/5
                     </span>
                   </div>
@@ -1008,11 +1008,11 @@ export default function ConsciousnessStatisticsPage() {
                 <div className="space-y-1">
                   {beliefTrends.map((b) => (
                     <div key={b.key} className="flex items-center gap-2 text-xs">
-                      <span className={b.growing ? 'text-success' : 'text-destructive'}>
+                      <span className={b.growing ? 'text-success-text' : 'text-destructive-text'}>
                         {b.growing ? '↑' : '↓'}
                       </span>
                       <span className="text-muted-foreground">{b.key}</span>
-                      <span className={b.growing ? 'text-success' : 'text-destructive'}>
+                      <span className={b.growing ? 'text-success-text' : 'text-destructive-text'}>
                         {b.delta >= 0 ? '+' : ''}
                         {(b.delta * 100).toFixed(1)}%
                       </span>

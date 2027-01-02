@@ -15,7 +15,7 @@ export function VectorInitCard({ provider, loading, onInit }: VectorInitCardProp
         <CardTitle className="text-xs font-semibold">Initialize</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 px-2.5 pb-2.5">
-        <p className="text-xs text-muted-foreground/60">
+        <p className="text-xs text-muted-foreground">
           Choose a vector store backend. ChromaDB persists to disk; in-memory is faster but does not
           survive restarts.
         </p>

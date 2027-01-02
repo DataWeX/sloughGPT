@@ -44,7 +44,7 @@ export function ActivityTicker({ className, onExpand }: ActivityTickerProps) {
       <div
         className={cn(
           'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs',
-          'bg-success/5 border border-success/20 text-success/70',
+          'bg-success/5 border border-success/20 text-success-text',
           className,
         )}
       >
@@ -62,8 +62,8 @@ export function ActivityTicker({ className, onExpand }: ActivityTickerProps) {
         'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs text-left w-full',
         'border transition-colors',
         flash
-          ? 'bg-destructive/15 border-destructive/40 text-destructive'
-          : 'bg-destructive/5 border-destructive/20 text-destructive/80 hover:bg-destructive/10',
+          ? 'bg-destructive/15 border-destructive/40 text-destructive-text'
+          : 'bg-destructive/5 border-destructive/20 text-destructive-text hover:bg-destructive/10',
         className,
       )}
       aria-label={`${errorCount} error${errorCount !== 1 ? 's' : ''}. ${latest?.title || ''}`}
@@ -109,21 +109,21 @@ export function ErrorList({ className }: { className?: string }) {
   if (errors.length === 0) return null
 
   const severityColor: Record<string, string> = {
-    error: 'bg-destructive/10 border-destructive/30 text-destructive',
-    warning: 'bg-warning/10 border-warning/30 text-warning',
+    error: 'bg-destructive/10 border-destructive/30 text-destructive-text',
+    warning: 'bg-warning/10 border-warning/30 text-warning-text',
     info: 'bg-muted border-border/60 text-muted-foreground',
   }
 
   return (
     <div className={cn('space-y-1', className)}>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs text-muted-foreground/60 font-mono tabular-nums">
+        <span className="text-xs text-muted-foreground font-mono tabular-nums">
           {errors.length} unique error{errors.length !== 1 ? 's' : ''}
         </span>
         <button
           type="button"
           onClick={clearErrors}
-          className="text-xs text-muted-foreground/60 hover:text-foreground"
+          className="text-xs text-muted-foreground hover:text-foreground"
         >
           Clear all
         </button>

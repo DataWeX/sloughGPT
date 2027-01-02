@@ -69,7 +69,7 @@ export function WeightSnapshotsManager({
                 </div>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                   <Button size="sm" variant="ghost" onClick={() => onLoad(snap.name)}>Load</Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDelete(snap.name)} aria-label={`Delete snapshot ${snap.name}`}>
+                  <Button size="sm" variant="ghost" className="text-destructive-text" onClick={() => onDelete(snap.name)} aria-label={`Delete snapshot ${snap.name}`}>
                     <IconTrash className="h-3.5 w-3.5" />
                   </Button>
                 </div>

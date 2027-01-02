@@ -58,9 +58,9 @@ export function SoulCompareDialog({ wb }: { wb: SoulsWorkbench }) {
                         className={cn(
                           'w-12 text-right font-mono',
                           diff > 0
-                            ? 'text-success'
+                            ? 'text-success-text'
                             : diff < 0
-                              ? 'text-destructive'
+                              ? 'text-destructive-text'
                               : 'text-muted-foreground',
                         )}
                       >

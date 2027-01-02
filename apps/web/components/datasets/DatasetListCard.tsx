@@ -124,7 +124,7 @@ export function DatasetListCard({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="opacity-0 group-hover:opacity-100 h-7 text-destructive"
+                  className="opacity-0 group-hover:opacity-100 h-7 text-destructive-text"
                   onClick={(e) => {
                     e.stopPropagation()
                     onDelete(d.id)

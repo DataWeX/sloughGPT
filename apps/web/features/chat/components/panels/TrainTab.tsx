@@ -90,9 +90,9 @@ export function TrainTab({ vs }: TrainTabProps) {
               className={cn(
                 'font-medium',
                 vs.trainResult.accuracy >= 80
-                  ? 'text-success'
+                  ? 'text-success-text'
                   : vs.trainResult.accuracy >= 50
-                    ? 'text-warning'
+                    ? 'text-warning-text'
                     : 'text-muted-foreground',
               )}
             >

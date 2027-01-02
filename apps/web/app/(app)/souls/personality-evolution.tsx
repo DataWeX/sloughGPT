@@ -22,7 +22,7 @@ export function PersonalityEvolution({ wb }: { wb: PersonalityWorkbench }) {
       {showComparison && originalProfile && profile && (
         <Card className="border-info/50">
           <CardHeader>
-            <CardTitle className="text-info dark:text-info">Imported Profile — Review</CardTitle>
+            <CardTitle className="text-info-text dark:text-info-text">Imported Profile — Review</CardTitle>
             <CardDescription>Compare imported values with your current profile</CardDescription>
           </CardHeader>
           <CardContent>
@@ -40,7 +40,7 @@ export function PersonalityEvolution({ wb }: { wb: PersonalityWorkbench }) {
                     key={`new-${key}`}
                     className={
                       profile.voice[key] !== originalProfile.voice[key]
-                        ? 'text-info font-medium'
+                        ? 'text-info-text font-medium'
                         : ''
                     }
                   >

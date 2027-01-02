@@ -496,7 +496,7 @@ export function SettingsTab() {
           {/* Danger Zone */}
           <Card className="border-destructive">
             <CardHeader>
-              <CardTitle className="text-destructive">Danger Zone</CardTitle>
+              <CardTitle className="text-destructive-text">Danger Zone</CardTitle>
               <CardDescription>
                 Permanently delete this workspace and all its data. This action cannot be undone.
               </CardDescription>

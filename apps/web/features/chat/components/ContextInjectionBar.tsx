@@ -74,7 +74,7 @@ export const ContextInjectionBar = memo(function ContextInjectionBar({
         type="button"
         onClick={handleInject}
         disabled={!context.trim()}
-        className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-xs text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-xs text-primary hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed"
       >
         Send
       </button>

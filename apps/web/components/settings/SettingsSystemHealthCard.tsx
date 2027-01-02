@@ -74,7 +74,7 @@ export function SettingsSystemHealthCard({
       <CardContent className="space-y-4">
         {healthError && !detailed && !metrics ? (
           <div className="text-center py-6">
-            <p className="text-sm text-destructive mb-3">Could not connect to service</p>
+            <p className="text-sm text-destructive-text mb-3">Could not connect to service</p>
             <Button size="sm" variant="outline" onClick={onRefresh}>
               <IconRefresh className="h-3.5 w-3.5 mr-1.5" />
               Retry

@@ -129,7 +129,7 @@ export const TokenBilling = memo(function TokenBilling({ className }: TokenBilli
                 'text-xs px-2 py-0.5 rounded-full font-medium',
                 balance.tier === 'free' && 'bg-muted text-muted-foreground',
                 balance.tier === 'pro' && 'bg-primary/20 text-primary',
-                balance.tier === 'enterprise' && 'bg-success/20 text-success',
+                balance.tier === 'enterprise' && 'bg-success/20 text-success-text',
               )}
             >
               {balance.tier.charAt(0).toUpperCase() + balance.tier.slice(1)}

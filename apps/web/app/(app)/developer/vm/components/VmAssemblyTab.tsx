@@ -123,7 +123,7 @@ export function VmAssemblyTab({ vm }: { vm: VmPageState }) {
         <StatusBanner variant="error" message={result.error} dismissible={false} />
       )}
       {result && result.success && result.steps_executed >= clampSteps(vm.maxSteps) && (
-        <div className="bg-warning/10 border border-warning/30 text-warning text-xs p-2 rounded">
+        <div className="bg-warning/10 border border-warning/30 text-warning-text text-xs p-2 rounded">
           Step limit reached ({result.steps_executed} steps). Increase steps or use HLT to stop
           earlier.
         </div>

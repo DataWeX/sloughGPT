@@ -35,7 +35,7 @@ export function JobLossCard({ job }: JobLossCardProps) {
                 <span
                   className={cn(
                     'text-xs font-medium px-2 py-0.5 rounded',
-                    improving ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning',
+                    improving ? 'bg-success/10 text-success-text' : 'bg-warning/10 text-warning-text',
                   )}
                 >
                   {improving ? '↓' : '↑'} {Math.abs(Number(pctChange))}%

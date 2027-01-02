@@ -36,9 +36,9 @@ interface DebugOverlayProps {
 }
 
 function scoreColor(score: number): string {
-  if (score >= 80) return 'text-success'
-  if (score >= 50) return 'text-warning'
-  return 'text-destructive'
+  if (score >= 80) return 'text-success-text'
+  if (score >= 50) return 'text-warning-text'
+  return 'text-destructive-text'
 }
 
 function Sparkline({
@@ -212,7 +212,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
               className="flex items-center gap-1"
               title={`Error rate: ${errorRateHistory[errorRateHistory.length - 1]} errors/5s`}
             >
-              <span className="text-[11px] text-muted-foreground/40">err</span>
+              <span className="text-[11px] text-muted-foreground">err</span>
               <Sparkline data={errorRateHistory} width={40} height={10} />
             </div>
           )}
@@ -220,7 +220,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
             <span
               className={cn(
                 'text-[11px] flex items-center gap-0.5',
-                debugApiStatus === 'error' ? 'text-warning/70' : 'text-destructive/70',
+                debugApiStatus === 'error' ? 'text-warning-text' : 'text-destructive-text',
               )}
               title={
                 debugApiStatus === 'error' ? 'Debug API returned error' : 'Debug API unreachable'
@@ -236,12 +236,12 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
             </span>
           )}
           {streamConnected && (
-            <span className="text-[11px] text-success/70 flex items-center gap-0.5">
+            <span className="text-[11px] text-success-text flex items-center gap-0.5">
               <span className="inline-block h-1 w-1 rounded-full bg-success animate-pulse" />
               live
             </span>
           )}
-          <span className="text-[11px] text-muted-foreground/50">⌘⇧\</span>
+          <span className="text-[11px] text-muted-foreground">⌘⇧\</span>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
@@ -276,7 +276,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
                 { label: 'up', score: healthScore.uptime_score },
               ].map(({ label, score: s }) => (
                 <div key={label} className="text-center">
-                  <div className="text-[11px] text-muted-foreground/60">{label}</div>
+                  <div className="text-[11px] text-muted-foreground">{label}</div>
                   <div className={cn('text-xs tabular-nums', scoreColor(s))}>{s}</div>
                 </div>
               ))}
@@ -285,11 +285,11 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {Object.entries(live).map(([key, val]) => (
           <div key={key} className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground/70 shrink-0">{key}</span>
+            <span className="text-muted-foreground shrink-0">{key}</span>
             <span
               className={cn(
                 'text-right truncate max-w-[180px]',
-                key === 'srverrors' && val !== '0' && val !== '—' ? 'text-destructive' : '',
+                key === 'srverrors' && val !== '0' && val !== '—' ? 'text-destructive-text' : '',
               )}
               title={val}
             >
@@ -299,15 +299,15 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         ))}
         {modelMetrics.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Models</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Models</div>
             <div className="space-y-0.5">
               {modelMetrics.map((m, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground/60 truncate">{m.model}</span>
-                  <span className="text-muted-foreground/40 tabular-nums shrink-0">
+                  <span className="text-muted-foreground truncate">{m.model}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">
                     {m.tokens_per_sec.toFixed(1)} t/s
                   </span>
-                  <span className="text-muted-foreground/30 tabular-nums shrink-0">×{m.count}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">×{m.count}</span>
                 </div>
               ))}
             </div>
@@ -315,7 +315,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {modelEvents.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Model events</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Model events</div>
             <div className="space-y-0.5">
               {modelEvents.slice(0, 5).map((e, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
@@ -323,18 +323,18 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
                     className={cn(
                       'shrink-0',
                       e.type === 'load'
-                        ? 'text-success'
+                        ? 'text-success-text'
                         : e.type === 'unload'
-                          ? 'text-warning'
+                          ? 'text-warning-text'
                           : e.type === 'error'
-                            ? 'text-destructive'
-                            : 'text-info',
+                            ? 'text-destructive-text'
+                            : 'text-info-text',
                     )}
                   >
                     {e.type}
                   </span>
-                  <span className="text-muted-foreground/60 truncate">{e.model}</span>
-                  <span className="text-muted-foreground/30 tabular-nums shrink-0">
+                  <span className="text-muted-foreground truncate">{e.model}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">
                     {new Date(e.ts * 1000).toLocaleTimeString()}
                   </span>
                 </div>
@@ -344,15 +344,15 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {pathLats.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Slowest endpoints</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Slowest endpoints</div>
             <div className="space-y-0.5">
               {pathLats.map((p, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground/60 truncate">{p.path}</span>
-                  <span className="text-muted-foreground/40 tabular-nums shrink-0">
+                  <span className="text-muted-foreground truncate">{p.path}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">
                     {p.avg_ms.toFixed(0)}ms
                   </span>
-                  <span className="text-muted-foreground/30 tabular-nums shrink-0">×{p.count}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">×{p.count}</span>
                 </div>
               ))}
             </div>
@@ -361,10 +361,10 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         {memoryHistory.length >= 2 && (
           <div className="mt-2 pt-2 border-t border-border/30">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-muted-foreground/50 text-[11px]">Memory (RSS)</span>
+              <span className="text-muted-foreground text-[11px]">Memory (RSS)</span>
               <Sparkline data={memoryHistory.map((m) => m.rss_mb)} width={60} height={10} />
             </div>
-            <div className="text-xs text-muted-foreground/60">
+            <div className="text-xs text-muted-foreground">
               {memoryHistory[memoryHistory.length - 1]?.rss_mb.toFixed(0)} MB
               {memoryHistory[memoryHistory.length - 1]?.system_percent
                 ? ` (${memoryHistory[memoryHistory.length - 1]?.system_percent}% system)`
@@ -374,12 +374,12 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {rateViolations.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Rate limit hits</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Rate limit hits</div>
             <div className="space-y-0.5">
               {rateViolations.slice(0, 3).map((v, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-warning truncate">{v.path}</span>
-                  <span className="text-muted-foreground/40 tabular-nums shrink-0">
+                  <span className="text-warning-text truncate">{v.path}</span>
+                  <span className="text-muted-foreground tabular-nums shrink-0">
                     {v.count}/{v.limit}/s
                   </span>
                 </div>
@@ -389,12 +389,12 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {recentErrs.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Server errors</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Server errors</div>
             <div className="space-y-0.5">
               {recentErrs.map((e, i) => (
                 <div key={i} className="text-xs break-all leading-tight">
-                  <span className="text-destructive">{e.error_type}</span>
-                  <span className="text-muted-foreground/40"> {e.path}</span>
+                  <span className="text-destructive-text">{e.error_type}</span>
+                  <span className="text-muted-foreground"> {e.path}</span>
                 </div>
               ))}
             </div>
@@ -402,26 +402,26 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {recentReqs.length > 0 && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Recent requests</div>
+            <div className="text-muted-foreground text-[11px] mb-1">Recent requests</div>
             <div className="space-y-0.5">
               {recentReqs.map((r, i) => (
                 <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground/60 truncate">
+                  <span className="text-muted-foreground truncate">
                     {r.method} {r.path}
                   </span>
                   <span
                     className={cn(
                       'shrink-0 tabular-nums',
                       r.status >= 500
-                        ? 'text-destructive'
+                        ? 'text-destructive-text'
                         : r.status >= 400
-                          ? 'text-warning'
-                          : 'text-success',
+                          ? 'text-warning-text'
+                          : 'text-success-text',
                     )}
                   >
                     {r.status}
                   </span>
-                  <span className="text-muted-foreground/40 tabular-nums shrink-0">
+                  <span className="text-muted-foreground tabular-nums shrink-0">
                     {r.elapsed_ms.toFixed(0)}ms
                   </span>
                 </div>
@@ -436,8 +436,8 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {streamErrors.length === 0 && lastError && (
           <div className="mt-2 pt-2 border-t border-border/30">
-            <div className="text-muted-foreground/50 text-[11px] mb-1">Last FE error</div>
-            <div className="text-destructive text-xs break-all leading-tight">
+            <div className="text-muted-foreground text-[11px] mb-1">Last FE error</div>
+            <div className="text-destructive-text text-xs break-all leading-tight">
               {lastError.title}
               {lastError.requestId ? ` [${lastError.requestId}]` : ''}
             </div>
@@ -445,12 +445,12 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
         )}
         {/* Quick diagnostic actions */}
         <div className="mt-2 pt-2 border-t border-border/30">
-          <div className="text-muted-foreground/50 text-[11px] mb-1">Quick actions</div>
+          <div className="text-muted-foreground text-[11px] mb-1">Quick actions</div>
           <div className="flex flex-wrap gap-1">
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+              className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={async () => {
                 try {
                   const r = await authFetch('/health', { signal: AbortSignal.timeout(3000) })
@@ -473,7 +473,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+              className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={() => {
                 const data = {
                   health: health
@@ -514,7 +514,7 @@ export function DebugOverlay({ open, onOpenChange }: DebugOverlayProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 px-1.5 text-[11px] text-muted-foreground/60 hover:text-foreground"
+              className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
               onClick={() => {
                 clearStreamErrors()
                 clearFrontendErrors()

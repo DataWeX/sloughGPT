@@ -77,9 +77,9 @@ export function NotesView({ notes, onRefresh }: NotesViewProps) {
                   className={cn(
                     'inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium uppercase tracking-wider',
                     note.status === 'done'
-                      ? 'bg-success/15 text-success'
+                      ? 'bg-success/15 text-success-text'
                       : note.status === 'wip'
-                        ? 'bg-warning/15 text-warning'
+                        ? 'bg-warning/15 text-warning-text'
                         : 'bg-muted text-muted-foreground',
                   )}
                 >

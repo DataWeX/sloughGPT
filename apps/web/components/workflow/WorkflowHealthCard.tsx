@@ -42,7 +42,7 @@ export function WorkflowHealthCard({ status }: WorkflowHealthCardProps) {
   }).length
 
   const healthStatus = !running ? 'Stopped' : staleOps === 0 ? 'Healthy' : staleOps < 3 ? 'Degraded' : 'Stale'
-  const healthColor = healthStatus === 'Healthy' ? 'text-success' : healthStatus === 'Degraded' ? 'text-warning' : healthStatus === 'Stopped' ? 'text-muted-foreground' : 'text-destructive'
+  const healthColor = healthStatus === 'Healthy' ? 'text-success-text' : healthStatus === 'Degraded' ? 'text-warning-text' : healthStatus === 'Stopped' ? 'text-muted-foreground' : 'text-destructive-text'
 
   return (
     <InsightsCard
@@ -57,7 +57,7 @@ export function WorkflowHealthCard({ status }: WorkflowHealthCardProps) {
       details={lastOps.map(op => ({
         label: op.label,
         value: (
-          <span className={cn('font-mono', !op.time ? 'text-warning' : '')}>
+          <span className={cn('font-mono', !op.time ? 'text-warning-text' : '')}>
             {timeSince(op.time)}
           </span>
         ),

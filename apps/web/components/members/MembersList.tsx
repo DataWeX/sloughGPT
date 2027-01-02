@@ -61,9 +61,9 @@ export function MembersList({ members, loading, onRemove }: MembersListProps) {
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                     m.role === 'admin'
-                      ? 'bg-info/15 text-info'
+                      ? 'bg-info/15 text-info-text'
                       : m.role === 'member'
-                        ? 'bg-success/15 text-success'
+                        ? 'bg-success/15 text-success-text'
                         : 'bg-muted text-muted-foreground'
                   }`}
                 >
@@ -77,7 +77,7 @@ export function MembersList({ members, loading, onRemove }: MembersListProps) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
+                  className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive-text"
                   onClick={() => onRemove(m.user_id)}
                 >
                   ×

@@ -34,7 +34,8 @@ vi.mock('@/components/workflow/WorkflowPipeline', () => ({
   WorkflowPipeline: () => <div data-testid="pipeline" />,
 }))
 
-vi.mock('@sloughgpt/strui', () => {
+vi.mock('@sloughgpt/strui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sloughgpt/strui')>()
   const StatCard = ({ label, value }: any) => (
     <div>
       <span>{label}</span>
@@ -43,6 +44,7 @@ vi.mock('@sloughgpt/strui', () => {
   )
   const KpiGrid = ({ children }: any) => <div>{children}</div>
   return {
+    ...actual,
     cn: (...args: any[]) => args.filter(Boolean).join(' '),
     Card: ({ children }: any) => <div>{children}</div>,
     ActionCard: ({ title, actions, children, ...p }: any) => (

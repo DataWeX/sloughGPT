@@ -133,12 +133,12 @@ export function TrainingPresets({
               className="group relative flex items-center gap-1 rounded-md border border-border/40 bg-muted/30 px-2 py-1 text-[11px] hover:bg-primary/10 hover:border-primary/30 transition-colors"
             >
               <span className="font-normal">{p.name}</span>
-              <span className="text-muted-foreground/60 hidden sm:inline">{p.description}</span>
+              <span className="text-muted-foreground hidden sm:inline">{p.description}</span>
               {isCustom && (
                 <span
                   role="button"
                   tabIndex={0}
-                  className="ml-0.5 text-destructive/50 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="ml-0.5 text-destructive-text hover:text-destructive-text opacity-0 group-hover:opacity-100 transition-opacity"
                   onClick={(e) => {
                     e.stopPropagation()
                     onDelete(p.name)

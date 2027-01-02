@@ -186,7 +186,7 @@ export const ChatInputAgentBox = memo(function ChatInputAgentBox({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Type a message... (⌘+Enter to send)"
-          className="w-full min-h-[80px] max-h-[200px] bg-transparent text-sm resize-none focus:outline-none placeholder:text-muted-foreground/40"
+          className="w-full min-h-[80px] max-h-[200px] bg-transparent text-sm resize-none focus:outline-none placeholder:text-muted-foreground"
           rows={3}
         />
       </div>
@@ -201,9 +201,9 @@ export const ChatInputAgentBox = memo(function ChatInputAgentBox({
                 className={cn(
                   'text-xs font-normal',
                   stats.tokens > 4000
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : stats.tokens > 2000
-                      ? 'text-warning'
+                      ? 'text-warning-text'
                       : 'text-foreground',
                 )}
               >
@@ -252,7 +252,7 @@ export const ChatInputAgentBox = memo(function ChatInputAgentBox({
             {showStats ? 'Hide Stats' : 'Stats'}
           </Button>
         </div>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground/40">
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <kbd className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[11px]">⌘</kbd>
           <span>+</span>
           <kbd className="rounded bg-muted/50 px-1 py-0.5 font-mono text-[11px]">Enter</kbd>

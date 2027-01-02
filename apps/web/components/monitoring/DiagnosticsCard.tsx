@@ -36,10 +36,10 @@ export const DiagnosticsCard = memo(function DiagnosticsCard({ liveHealth }: Dia
           className={cn(
             'inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-xs font-medium',
             health_status === 'healthy'
-              ? 'bg-success/10 text-success'
+              ? 'bg-success/10 text-success-text'
               : health_status === 'degraded'
-                ? 'bg-warning/10 text-warning'
-                : 'bg-destructive/10 text-destructive',
+                ? 'bg-warning/10 text-warning-text'
+                : 'bg-destructive/10 text-destructive-text',
           )}
         >
           {health_score > 0 ? `${health_score}/100` : health_status}
@@ -58,7 +58,7 @@ export const DiagnosticsCard = memo(function DiagnosticsCard({ liveHealth }: Dia
               />
               <span className="capitalize font-medium w-20 shrink-0">{d.check}</span>
               <span className="text-muted-foreground flex-1">{d.message}</span>
-              <span className="font-numeric text-xs text-muted-foreground/70">
+              <span className="font-numeric text-xs text-muted-foreground">
                 {Math.round(d.score)}
               </span>
             </div>

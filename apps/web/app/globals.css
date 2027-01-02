@@ -66,7 +66,7 @@
   --secondary: 237 232 248;
   --secondary-foreground: 42 37 55;
   --muted: 244 242 248;
-  --muted-foreground: 130 122 150;
+  --muted-foreground: 113 106 131;
   --accent: 236 145 95;
   --accent-foreground: 250 248 255;
   --ring: 124 82 196;
@@ -78,6 +78,10 @@
   --destructive: 220 80 90;
   --destructive-foreground: 250 248 255;
   --info: 104 142 226;
+  --success-text: 36 121 86;
+  --warning-text: 149 96 7;
+  --destructive-text: 184 67 75;
+  --info-text: 77 106 168;
   --chart-1: 124 82 196;
   --chart-2: 52 176 125;
   --chart-3: 236 145 95;
@@ -169,6 +173,10 @@ html.dark {
   --destructive: 235 100 110;
   --destructive-foreground: 25 22 36;
   --info: 138 166 242;
+  --success-text: 72 192 140;
+  --warning-text: 251 191 36;
+  --destructive-text: 237 114 123;
+  --info-text: 138 166 242;
   --chart-1: 192 170 244;
   --chart-2: 72 192 140;
   --chart-3: 240 176 130;
@@ -1187,7 +1195,7 @@ html.palette-neural-precision {
   --secondary: 228 232 242;
   --secondary-foreground: 36 32 50;
   --muted: 234 236 244;
-  --muted-foreground: 110 104 130;
+  --muted-foreground: 108 102 128;
   --accent: 56 189 248;
   --accent-foreground: 10 12 20;
   --ring: 99 57 170;
@@ -1249,7 +1257,7 @@ html.palette-system-cobalt {
   --secondary: 220 234 252;
   --secondary-foreground: 38 47 57;
   --muted: 230 240 253;
-  --muted-foreground: 101 118 139;
+  --muted-foreground: 93 109 128;
   --accent: 0 140 170;
   --accent-foreground: 244 253 255;
   --ring: 23 89 157;
@@ -1345,7 +1353,7 @@ html.palette-rose-blue {
   --secondary: 227 231 255;
   --secondary-foreground: 42 45 59;
   --muted: 235 238 255;
-  --muted-foreground: 110 114 143;
+  --muted-foreground: 102 105 132;
   --accent: 190 62 106;
   --accent-foreground: 255 246 250;
   --ring: 90 95 192;

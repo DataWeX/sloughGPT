@@ -41,7 +41,7 @@ export function FeedbackFormCard({ onSubmit, submitting = false }: FeedbackFormC
               onClick={() => setRating('thumbs_up')}
               className={`flex items-center gap-1 px-3 py-1.5 rounded-md border text-xs transition-colors ${
                 rating === 'thumbs_up'
-                  ? 'bg-success/15 text-success border-success/30'
+                  ? 'bg-success/15 text-success-text border-success/30'
                   : 'text-muted-foreground border-border hover:text-foreground'
               }`}
               aria-label="Thumbs up"
@@ -53,7 +53,7 @@ export function FeedbackFormCard({ onSubmit, submitting = false }: FeedbackFormC
               onClick={() => setRating('thumbs_down')}
               className={`flex items-center gap-1 px-3 py-1.5 rounded-md border text-xs transition-colors ${
                 rating === 'thumbs_down'
-                  ? 'bg-destructive/15 text-destructive border-destructive/30'
+                  ? 'bg-destructive/15 text-destructive-text border-destructive/30'
                   : 'text-muted-foreground border-border hover:text-foreground'
               }`}
               aria-label="Thumbs down"

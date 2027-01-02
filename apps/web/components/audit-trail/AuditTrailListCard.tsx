@@ -23,10 +23,10 @@ const TYPE_COLORS: Record<string, string> = {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: 'bg-success/15 text-success',
-  success: 'bg-success/15 text-success',
-  failed: 'bg-destructive/15 text-destructive',
-  failure: 'bg-destructive/15 text-destructive',
+  completed: 'bg-success/15 text-success-text',
+  success: 'bg-success/15 text-success-text',
+  failed: 'bg-destructive/15 text-destructive-text',
+  failure: 'bg-destructive/15 text-destructive-text',
   running: 'bg-primary/15 text-primary',
 }
 

@@ -15,9 +15,9 @@ export interface StatusBannerProps {
 
 const STATUS_BANNER_VARIANT_CLASSES: Record<StatusBannerVariant, string> = {
   info: 'bg-primary/10 border-primary/20 text-primary',
-  success: 'bg-success/10 border-success/20 text-success',
-  warning: 'bg-warning/10 border-warning/20 text-warning',
-  error: 'bg-destructive/10 border-destructive/20 text-destructive',
+  success: 'bg-success/10 border-success/20 text-success-text',
+  warning: 'bg-warning/10 border-warning/20 text-warning-text',
+  error: 'bg-destructive/10 border-destructive/20 text-destructive-text',
 }
 
 /** Slim inline banner: message + optional Retry/Dismiss, tone via semantic tokens. */

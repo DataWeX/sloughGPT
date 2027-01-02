@@ -143,7 +143,7 @@ export default function PersonalitySummary({
   const overall = totalCount > 0 ? Math.round(totalVal / totalCount) : 0
 
   const ratingColor = (v: number) =>
-    v >= 75 ? 'text-success' : v >= 55 ? 'text-warning' : 'text-destructive'
+    v >= 75 ? 'text-success-text' : v >= 55 ? 'text-warning-text' : 'text-destructive-text'
 
   return (
     <>
@@ -168,7 +168,7 @@ export default function PersonalitySummary({
                 Overall
               </span>
               <span className={cn('text-base font-bold', ratingColor(overall))}>{overall}</span>
-              <span className="text-[11px] text-muted-foreground/50">/100</span>
+              <span className="text-[11px] text-muted-foreground">/100</span>
             </div>
           </div>
         </div>
@@ -218,7 +218,7 @@ export default function PersonalitySummary({
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   {GROUP_LABELS[group]}
                 </span>
-                <span className="text-[11px] text-muted-foreground/40">
+                <span className="text-[11px] text-muted-foreground">
                   · {entries.length} traits
                 </span>
               </div>

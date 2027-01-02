@@ -75,21 +75,21 @@ export const ErrorBanner = memo(function ErrorBanner({
     >
       <div className="mx-auto flex max-w-2xl items-start gap-2 sm:gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-destructive sm:text-sm">{info.title}</p>
-          <p className="mt-0.5 text-xs text-destructive/70">{error.message}</p>
+          <p className="text-xs font-semibold text-destructive-text sm:text-sm">{info.title}</p>
+          <p className="mt-0.5 text-xs text-destructive-text">{error.message}</p>
           {error.httpMethod && error.httpPath && (
-            <p className="mt-0.5 text-xs text-destructive/50 font-mono">
+            <p className="mt-0.5 text-xs text-destructive-text font-mono">
               {error.httpMethod} {error.httpPath}
               {error.statusCode != null && <span className="ml-1">→ {error.statusCode}</span>}
               {error.durationMs != null && <span className="ml-1">({error.durationMs}ms)</span>}
             </p>
           )}
           {(error.correlationId || error.requestId) && (
-            <p className="mt-0.5 text-xs text-destructive/40 font-mono">
+            <p className="mt-0.5 text-xs text-destructive-text font-mono">
               ID: {error.correlationId || error.requestId}
             </p>
           )}
-          <p className="mt-0.5 text-xs text-destructive/50">{info.suggestion}</p>
+          <p className="mt-0.5 text-xs text-destructive-text">{info.suggestion}</p>
         </div>
         <div className="flex shrink-0 gap-1.5 sm:gap-2">
           <Button
@@ -119,7 +119,7 @@ export const ErrorBanner = memo(function ErrorBanner({
               variant="outline"
               size="sm"
               onClick={onRetry}
-              className="h-7 text-xs sm:h-8 border-destructive/30 text-destructive hover:bg-destructive/10"
+              className="h-7 text-xs sm:h-8 border-destructive/30 text-destructive-text hover:bg-destructive/10"
               aria-label={`Retry ${info.title.toLowerCase()}`}
             >
               Retry

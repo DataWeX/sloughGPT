@@ -40,7 +40,7 @@ export function AutoTrainHistoryCard({ lastTrain }: AutoTrainHistoryCardProps) {
                 {lastTrain.completed_at ? (
                   new Date(lastTrain.completed_at).toLocaleString()
                 ) : (
-                  <span className="text-warning">In progress...</span>
+                  <span className="text-warning-text">In progress...</span>
                 )}
               </span>
             </div>

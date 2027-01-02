@@ -37,7 +37,7 @@ export function MemoryItemList({
           <div className="min-w-0">
             <div className="flex items-start justify-between gap-1">
               <span
-                className="block cursor-pointer select-text hover:text-foreground/80 transition-colors"
+                className="block cursor-pointer select-text hover:text-foreground transition-colors"
                 title="Copy to clipboard"
                 role="button"
                 tabIndex={0}
@@ -52,7 +52,7 @@ export function MemoryItemList({
                 {item.content.length > 160 ? item.content.slice(0, 160) + '…' : item.content}
               </span>
               {copiedId === item.id && (
-                <span className="shrink-0 text-[11px] text-success font-medium pt-0.5">Copied</span>
+                <span className="shrink-0 text-[11px] text-success-text font-medium pt-0.5">Copied</span>
               )}
             </div>
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
@@ -101,7 +101,7 @@ export function MemoryItemList({
             <button
               type="button"
               onClick={() => onDelete(item)}
-              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 text-muted-foreground hover:text-destructive transition-opacity"
+              className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 text-muted-foreground hover:text-destructive-text transition-opacity"
               aria-label="Delete memory item"
             >
               <IconTrash className="h-3 w-3" />

@@ -5,7 +5,7 @@ import type { DatasetPreview } from '@/lib/dataset-controller'
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/50 bg-card px-2.5 py-2">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground/70">{label}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="font-numeric text-xs tabular-nums text-foreground">{value}</p>
     </div>
   )
@@ -24,10 +24,10 @@ export function DatasetPreviewPanel({ preview }: { preview: DatasetPreview }) {
       className="space-y-2 rounded-lg border border-border bg-muted p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Preview
         </h4>
-        <span className="text-xs text-muted-foreground/60">
+        <span className="text-xs text-muted-foreground">
           first {Math.min(preview.samples.length, 3)} of{' '}
           {(preview.total_samples ?? 0).toLocaleString()} samples
         </span>
@@ -39,7 +39,7 @@ export function DatasetPreviewPanel({ preview }: { preview: DatasetPreview }) {
         <Stat label="Avg / sample" value={`${avg} chars`} />
       </div>
 
-      <div className="space-y-1 border-t border-border/40 pt-2 font-numeric text-[11px] text-muted-foreground/70">
+      <div className="space-y-1 border-t border-border/40 pt-2 font-numeric text-[11px] text-muted-foreground">
         {preview.samples.slice(0, 3).map((sample, i) => (
           <div key={i} className="truncate">
             {sample.content}

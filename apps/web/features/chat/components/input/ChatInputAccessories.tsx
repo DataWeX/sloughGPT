@@ -89,7 +89,7 @@ export const ChatInputAccessories = memo(function ChatInputAccessories({
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 text-muted-foreground/50 hover:text-foreground/70 hover:bg-muted/40 transition-colors"
+        className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
         disabled={disabled}
         onClick={handleCodeBlock}
         aria-label="Insert code block"
@@ -100,7 +100,7 @@ export const ChatInputAccessories = memo(function ChatInputAccessories({
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 text-muted-foreground/50 hover:text-foreground/70 hover:bg-muted/40 transition-colors"
+        className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
         disabled={disabled || audioLoading}
         onClick={() => audioInputRef.current?.click()}
         aria-label="Upload audio"

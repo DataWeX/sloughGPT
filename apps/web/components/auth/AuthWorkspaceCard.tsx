@@ -12,8 +12,8 @@ interface WorkspaceInfo {
 
 const ROLE_COLORS: Record<string, string> = {
   owner: 'bg-primary/15 text-primary',
-  admin: 'bg-warning/15 text-warning',
-  member: 'bg-success/15 text-success',
+  admin: 'bg-warning/15 text-warning-text',
+  member: 'bg-success/15 text-success-text',
   viewer: 'bg-muted text-muted-foreground',
 }
 
@@ -68,7 +68,7 @@ export function AuthWorkspaceCard({
                   {ws.description}
                 </div>
               )}
-              <div className="text-[11px] text-muted-foreground/60 mt-0.5 font-mono">
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono">
                 {ws.tenant_id}
               </div>
             </button>

@@ -48,13 +48,13 @@ export function Chip({
       : 'bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground',
     success: selected
       ? 'bg-success text-white shadow-sm'
-      : 'bg-success/15 text-success hover:bg-success/25',
+      : 'bg-success/15 text-success-text hover:bg-success/25',
     warning: selected
       ? 'bg-warning text-white shadow-sm'
-      : 'bg-warning/15 text-warning hover:bg-warning/25',
+      : 'bg-warning/15 text-warning-text hover:bg-warning/25',
     error: selected
       ? 'bg-destructive text-white shadow-sm'
-      : 'bg-destructive/15 text-destructive hover:bg-destructive/25',
+      : 'bg-destructive/15 text-destructive-text hover:bg-destructive/25',
   }
 
   const sizeStyles = {

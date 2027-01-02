@@ -66,7 +66,7 @@ export const MessageReactions = memo(function MessageReactions({
         <button
           type="button"
           onClick={() => setShowPicker(!showPicker)}
-          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset inline-flex items-center justify-center w-6 h-6 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted/50 transition-colors transition-opacity duration-150 opacity-0 group-hover:opacity-100"
+          className="active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset inline-flex items-center justify-center w-6 h-6 rounded-full text-muted-foreground hover:text-muted-foreground hover:bg-muted/50 transition-colors transition-opacity duration-150 opacity-0 group-hover:opacity-100"
           aria-label="Add reaction"
         >
           <svg

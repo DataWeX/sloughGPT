@@ -131,7 +131,7 @@ export const KnowledgeCategoryChart = memo(function KnowledgeCategoryChart({
           <span>{items.length} items</span>
           <span>{topics.length} topics</span>
           <span>avg importance {(avgImportance * 100).toFixed(0)}%</span>
-          {stats?.searchable && <span className="text-success">searchable</span>}
+          {stats?.searchable && <span className="text-success-text">searchable</span>}
         </div>
       </CardContent>
     </Card>

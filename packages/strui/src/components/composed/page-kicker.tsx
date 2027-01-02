@@ -24,9 +24,9 @@ const sizeClasses: Record<PageKickerSize, string> = {
 }
 
 const toneClasses: Record<PageKickerTone, string> = {
-  default: 'text-muted-foreground/60',
-  primary: 'text-primary/80',
-  accent: 'text-accent/80',
+  default: 'text-muted-foreground',
+  primary: 'text-primary',
+  accent: 'text-accent',
 }
 
 /** Small uppercase category label above a page title. */

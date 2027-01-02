@@ -43,9 +43,9 @@ export async function recordExport(format: string, fileCount: number) {
 }
 
 function formatColor(format: string): string {
-  if (format.includes('sou')) return 'bg-success/15 text-success'
+  if (format.includes('sou')) return 'bg-success/15 text-success-text'
   if (format.includes('onnx')) return 'bg-primary/15 text-primary'
-  if (format.includes('gguf')) return 'bg-warning/15 text-warning'
+  if (format.includes('gguf')) return 'bg-warning/15 text-warning-text'
   if (format.includes('torch')) return 'bg-accent/15 text-accent'
   return 'bg-muted text-muted-foreground'
 }

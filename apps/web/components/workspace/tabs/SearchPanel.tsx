@@ -122,7 +122,7 @@ export function SearchPanel() {
       {!loading && hits && (
         <>
           {partial.length > 0 && (
-            <p className="text-xs text-warning" role="status">
+            <p className="text-xs text-warning-text" role="status">
               Partial results — some sources are unavailable: {partial.join(', ')}
             </p>
           )}

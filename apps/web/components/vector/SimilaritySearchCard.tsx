@@ -52,7 +52,7 @@ export function SimilaritySearchCard({
 
         {searchResults.length > 0 && (
           <div className="space-y-1">
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               {searchResults.length} results in {searchTime?.toFixed(1)}ms
             </p>
             {searchResults.map((r, i) => (
@@ -63,14 +63,14 @@ export function SimilaritySearchCard({
                     {(r.score * 100).toFixed(1)}%
                   </span>
                 </div>
-                {r.id && <p className="text-xs text-muted-foreground/60 font-mono">{r.id}</p>}
+                {r.id && <p className="text-xs text-muted-foreground font-mono">{r.id}</p>}
               </div>
             ))}
           </div>
         )}
 
         {searchResults.length === 0 && !searching && searchQuery && (
-          <p className="text-xs text-muted-foreground/60 text-center py-3">No results found</p>
+          <p className="text-xs text-muted-foreground text-center py-3">No results found</p>
         )}
       </CardContent>
     </Card>

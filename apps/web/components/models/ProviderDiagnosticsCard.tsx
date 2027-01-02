@@ -25,7 +25,7 @@ function StatusDot({ ok }: { ok: boolean }) {
 function KvRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-baseline gap-2 text-xs">
-      <span className="text-muted-foreground/60 shrink-0 w-28">{label}</span>
+      <span className="text-muted-foreground shrink-0 w-28">{label}</span>
       <span className={cn('text-foreground truncate', mono && 'font-mono')}>{value ?? '—'}</span>
     </div>
   )
@@ -119,7 +119,7 @@ export default memo(function ProviderDiagnosticsCard() {
         </Button>
       </CardHeader>
       <CardContent className="space-y-2">
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p className="text-xs text-destructive-text">{error}</p>}
 
         {startup && <StartupBar progress={startup} />}
 
@@ -149,7 +149,7 @@ export default memo(function ProviderDiagnosticsCard() {
               <KvRow label="processors" value={defaultRouter.processors?.join(', ') ?? '—'} />
             </>
           ) : (
-            <p className="text-xs text-destructive">No default router registered</p>
+            <p className="text-xs text-destructive-text">No default router registered</p>
           )}
         </div>
 
@@ -182,14 +182,14 @@ export default memo(function ProviderDiagnosticsCard() {
             <div key={name} className="flex items-center gap-1.5 text-xs py-0.5">
               <StatusDot ok={!!info.model_id || name === 'default'} />
               <span className="font-mono text-foreground w-28 truncate">{name}</span>
-              <span className="text-muted-foreground/60">{info.type}</span>
+              <span className="text-muted-foreground">{info.type}</span>
               {info.text_provider && (
-                <span className="text-muted-foreground/60">→ {info.text_provider}</span>
+                <span className="text-muted-foreground">→ {info.text_provider}</span>
               )}
             </div>
           ))}
           {Object.keys(providers).length === 0 && (
-            <p className="text-xs text-muted-foreground/60">No providers registered</p>
+            <p className="text-xs text-muted-foreground">No providers registered</p>
           )}
         </div>
       </CardContent>

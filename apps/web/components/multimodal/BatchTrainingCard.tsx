@@ -85,7 +85,7 @@ export default function BatchTrainingCard({
             </div>
             <ProgressBar value={trainStatus.progress_pct} max={100} variant="default" />
             {trainStatus.current_image && (
-              <p className="text-xs text-muted-foreground/60 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 Processing: {trainStatus.current_image}
               </p>
             )}

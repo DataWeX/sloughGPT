@@ -53,7 +53,7 @@ function ResourceBar({
   return (
     <div className="space-y-0.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground/60">{label}</span>
+        <span className="text-xs text-muted-foreground">{label}</span>
         <span className="text-xs font-mono tabular-nums">{value.toFixed(1)}%</span>
       </div>
       <div className="relative h-1 bg-muted rounded-full overflow-hidden">
@@ -127,7 +127,7 @@ function HealthRing({ score, status }: { score: number; status: string }) {
       </svg>
       <div className="text-center z-10">
         <div className="text-[11px] font-mono font-semibold tabular-nums leading-none">{score}</div>
-        <div className="text-[11px] text-muted-foreground/60 uppercase tracking-wider mt-0.5">
+        <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-0.5">
           {status}
         </div>
       </div>
@@ -148,12 +148,12 @@ function KVPair({
 }) {
   return (
     <div className="flex items-center justify-between gap-1.5 py-px">
-      <span className="text-xs text-muted-foreground/60 truncate">{label}</span>
+      <span className="text-xs text-muted-foreground truncate">{label}</span>
       <span
         className={cn(
           'text-xs text-right truncate',
           mono && 'font-mono',
-          muted && 'text-muted-foreground/60',
+          muted && 'text-muted-foreground',
         )}
       >
         {value}
@@ -176,7 +176,7 @@ function ExpandableStrip({
     <div className="border-t border-border/50">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-medium text-muted-foreground/60 uppercase tracking-wider hover:bg-muted/20 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hover:bg-muted/20 transition-colors"
         aria-expanded={open}
       >
         <span>{title}</span>
@@ -200,9 +200,9 @@ function LifecycleBadge({ lifecycle }: { lifecycle: DetailedHealth['lifecycle'] 
   if (!lifecycle) return null
   const phaseColor =
     lifecycle.phase === 'running'
-      ? 'bg-success/10 text-success'
+      ? 'bg-success/10 text-success-text'
       : lifecycle.phase === 'draining'
-        ? 'bg-warning/10 text-warning'
+        ? 'bg-warning/10 text-warning-text'
         : lifecycle.phase === 'starting'
           ? 'bg-primary/10 text-primary'
           : 'bg-muted text-muted-foreground'
@@ -234,9 +234,9 @@ function ProcessGuardBadge({ pg }: { pg: DetailedHealth['process_guard'] }) {
       className={cn(
         'inline-flex items-center gap-1 px-1 py-0.5 rounded-full text-[11px] font-medium',
         pg.active
-          ? 'bg-success/10 text-success'
+          ? 'bg-success/10 text-success-text'
           : pg.enabled
-            ? 'bg-warning/10 text-warning'
+            ? 'bg-warning/10 text-warning-text'
             : 'bg-muted text-muted-foreground',
       )}
     >
@@ -309,10 +309,10 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
 
   const connColor =
     connectionStatus === 'connected'
-      ? 'text-success'
+      ? 'text-success-text'
       : connectionStatus === 'connecting'
-        ? 'text-warning'
-        : 'text-destructive'
+        ? 'text-warning-text'
+        : 'text-destructive-text'
   const connLabel =
     connectionStatus === 'connected'
       ? 'Connected'
@@ -360,37 +360,37 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
             )}
             {lifecycle?.error && (
               <span
-                className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-destructive/10 text-destructive text-[11px] font-medium"
+                className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-destructive/10 text-destructive-text text-[11px] font-medium"
                 title={lifecycle.error}
               >
                 lifecycle error
               </span>
             )}
           </div>
-          <div className="text-xs text-muted-foreground/60">
+          <div className="text-xs text-muted-foreground">
             Uptime{' '}
             <span className="font-mono tabular-nums">
               {formatUptime(h?.uptime_seconds ?? detailed?.uptime_seconds ?? 0)}
             </span>
             {detailed?.timestamp && (
-              <span className="ml-1.5 text-[11px] text-muted-foreground/40">
+              <span className="ml-1.5 text-[11px] text-muted-foreground">
                 snapshot {timeAgo(new Date(detailed.timestamp).getTime() / 1000)}
               </span>
             )}
           </div>
           {h?.health_summary && (
-            <p className="text-[11px] text-muted-foreground/50 line-clamp-1">{h.health_summary}</p>
+            <p className="text-[11px] text-muted-foreground line-clamp-1">{h.health_summary}</p>
           )}
         </div>
         {/* Mini sparklines */}
         {cpuHistory.length > 1 && (
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <div className="text-right">
-              <div className="text-[11px] text-muted-foreground/60">CPU</div>
+              <div className="text-[11px] text-muted-foreground">CPU</div>
               <MiniSparkline data={cpuHistory} className="w-16 h-4" />
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-muted-foreground/60">MEM</div>
+              <div className="text-[11px] text-muted-foreground">MEM</div>
               <MiniSparkline data={memHistory} className="w-16 h-4" />
             </div>
           </div>
@@ -449,9 +449,9 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                       <span
                         className={cn(
                           memPressure.pressure_level === 'high'
-                            ? 'text-destructive'
+                            ? 'text-destructive-text'
                             : memPressure.pressure_level === 'moderate'
-                              ? 'text-warning'
+                              ? 'text-warning-text'
                               : '',
                         )}
                       >
@@ -489,11 +489,11 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
               label="Status"
               value={
                 modelLoading ? (
-                  <span className="text-warning">Loading...</span>
+                  <span className="text-warning-text">Loading...</span>
                 ) : modelLoaded ? (
-                  <span className="text-success">Loaded</span>
+                  <span className="text-success-text">Loaded</span>
                 ) : (
-                  <span className="text-muted-foreground/60">Not loaded</span>
+                  <span className="text-muted-foreground">Not loaded</span>
                 )
               }
             />
@@ -516,8 +516,8 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                     <span
                       className={cn(
                         gpu.backend && gpu.backend !== 'none'
-                          ? 'text-success'
-                          : 'text-muted-foreground/60',
+                          ? 'text-success-text'
+                          : 'text-muted-foreground',
                       )}
                     >
                       {gpu.backend} · {gpu.tier}
@@ -561,7 +561,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                 <KVPair
                   label="Registry"
                   value={
-                    <span className={cn(registry.healthy ? 'text-success' : 'text-destructive')}>
+                    <span className={cn(registry.healthy ? 'text-success-text' : 'text-destructive-text')}>
                       {registry.healthy ? 'Healthy' : 'Degraded'}
                     </span>
                   }
@@ -629,7 +629,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
             <KVPair
               label="Errors"
               value={
-                <span className={cn((h?.error_count ?? 0) > 0 ? 'text-destructive' : '')}>
+                <span className={cn((h?.error_count ?? 0) > 0 ? 'text-destructive-text' : '')}>
                   {h?.error_count ?? 0}
                 </span>
               }
@@ -708,10 +708,10 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                     <span
                       className={cn(
                         processGuard.active
-                          ? 'text-success'
+                          ? 'text-success-text'
                           : processGuard.enabled
-                            ? 'text-warning'
-                            : 'text-muted-foreground/60',
+                            ? 'text-warning-text'
+                            : 'text-muted-foreground',
                       )}
                     >
                       {processGuard.active ? 'Active' : processGuard.enabled ? 'Armed' : 'Off'}
@@ -775,7 +775,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                   )}
                 />
                 <span className="font-medium capitalize">{d.check}</span>
-                <span className="text-muted-foreground/60">{d.message}</span>
+                <span className="text-muted-foreground">{d.message}</span>
               </div>
             ))}
           </div>
@@ -795,7 +795,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                 <span className="shrink-0 px-1 py-0.5 rounded bg-primary/10 text-primary font-mono tabular-nums">
                   {p.avg_ms.toFixed(1)}ms
                 </span>
-                <span className="shrink-0 px-1 py-0.5 rounded bg-warning/10 text-warning font-mono tabular-nums">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-warning/10 text-warning-text font-mono tabular-nums">
                   p95 {p.p95_ms.toFixed(1)}ms
                 </span>
               </div>
@@ -816,7 +816,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                 <span className="shrink-0 px-1 py-0.5 rounded bg-primary/10 text-primary font-mono tabular-nums">
                   {formatTokens(m.total_tokens)} tok
                 </span>
-                <span className="shrink-0 px-1 py-0.5 rounded bg-success/10 text-success font-mono tabular-nums">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-success/10 text-success-text font-mono tabular-nums">
                   {m.tokens_per_sec.toFixed(1)} t/s
                 </span>
                 <span className="shrink-0 px-1 py-0.5 rounded bg-muted font-mono tabular-nums">
@@ -836,17 +836,17 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                 key={`${e.ts}-${i}`}
                 className="flex items-start gap-1.5 text-[11px] py-0.5 border border-destructive/20 rounded px-1.5 py-1"
               >
-                <span className="shrink-0 px-1 py-0.5 rounded bg-destructive/10 text-destructive font-mono font-medium">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-destructive/10 text-destructive-text font-mono font-medium">
                   {e.status}
                 </span>
                 <span className="font-mono truncate flex-1">
                   {e.method} {e.path}
                 </span>
-                <span className="text-muted-foreground/60 truncate max-w-[120px]" title={e.message}>
-                  {e.error_type && <span className="text-destructive/80">{e.error_type}: </span>}
+                <span className="text-muted-foreground truncate max-w-[120px]" title={e.message}>
+                  {e.error_type && <span className="text-destructive-text">{e.error_type}: </span>}
                   {e.message}
                 </span>
-                <span className="shrink-0 text-muted-foreground/40 font-mono tabular-nums">
+                <span className="shrink-0 text-muted-foreground font-mono tabular-nums">
                   {timeAgo(e.ts)}
                 </span>
               </div>
@@ -861,13 +861,13 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
             {rateViolations.map((v, i) => (
               <div key={`${v.path}-${i}`} className="flex items-center gap-1.5 text-[11px] py-0.5">
                 <span className="font-mono truncate min-w-0 flex-1">{v.path}</span>
-                <span className="shrink-0 px-1 py-0.5 rounded bg-destructive/10 text-destructive font-mono tabular-nums">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-destructive/10 text-destructive-text font-mono tabular-nums">
                   {v.count} hits
                 </span>
                 <span className="shrink-0 px-1 py-0.5 rounded bg-muted font-mono tabular-nums">
                   limit {v.limit}
                 </span>
-                <span className="shrink-0 text-muted-foreground/40 font-mono tabular-nums">
+                <span className="shrink-0 text-muted-foreground font-mono tabular-nums">
                   {timeAgo(v.ts)}
                 </span>
               </div>
@@ -942,10 +942,10 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                     <span
                       className={cn(
                         modelHealth.quality_score >= 0.7
-                          ? 'text-success'
+                          ? 'text-success-text'
                           : modelHealth.quality_score >= 0.4
-                            ? 'text-warning'
-                            : 'text-destructive',
+                            ? 'text-warning-text'
+                            : 'text-destructive-text',
                       )}
                     >
                       {(modelHealth.quality_score * 100).toFixed(1)}%
@@ -958,7 +958,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
               )}
               {modelHealth.perplexity_trend && modelHealth.perplexity_trend.length > 1 && (
                 <div className="mt-0.5">
-                  <span className="text-[11px] text-muted-foreground/60">Perplexity trend</span>
+                  <span className="text-[11px] text-muted-foreground">Perplexity trend</span>
                   <MiniSparkline
                     data={modelHealth.perplexity_trend.map((p) => p.value)}
                     className="w-full h-5 mt-0.5"
@@ -967,7 +967,7 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
               )}
               {modelHealth.loss_trend && modelHealth.loss_trend.length > 1 && (
                 <div className="mt-0.5">
-                  <span className="text-[11px] text-muted-foreground/60">Loss trend</span>
+                  <span className="text-[11px] text-muted-foreground">Loss trend</span>
                   <MiniSparkline
                     data={modelHealth.loss_trend.map((p) => p.value)}
                     className="w-full h-5 mt-0.5"
@@ -995,8 +995,8 @@ export const SystemHealthPanel = memo(function SystemHealthPanel({
                   )}
                 />
                 <span className="font-medium capitalize">{e.type}</span>
-                <span className="text-muted-foreground/60 truncate max-w-[100px]">{e.model}</span>
-                <span className="text-muted-foreground/40">{e.detail}</span>
+                <span className="text-muted-foreground truncate max-w-[100px]">{e.model}</span>
+                <span className="text-muted-foreground">{e.detail}</span>
               </div>
             ))}
           </div>

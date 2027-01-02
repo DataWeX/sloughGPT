@@ -342,7 +342,7 @@ export const MemoryCard = memo(function MemoryCard() {
             <span
               className={cn(
                 'text-xs px-1.5 py-0.5 rounded-full font-medium',
-                stats.enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground',
+                stats.enabled ? 'bg-success/15 text-success-text' : 'bg-muted text-muted-foreground',
               )}
             >
               {stats.enabled ? 'Active' : 'Off'}
@@ -375,7 +375,7 @@ export const MemoryCard = memo(function MemoryCard() {
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs text-destructive"
+            className="h-7 text-xs text-destructive-text"
             onClick={() => setPendingClear(true)}
             disabled={clearing || itemCount === 0}
           >

@@ -82,9 +82,9 @@ export function DashboardActivityFeed({
                       <span
                         className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                           a.status === 'completed' || a.status === 'success'
-                            ? 'bg-success/15 text-success'
+                            ? 'bg-success/15 text-success-text'
                             : a.status === 'failed'
-                              ? 'bg-destructive/15 text-destructive'
+                              ? 'bg-destructive/15 text-destructive-text'
                               : 'bg-muted text-muted-foreground'
                         }`}
                       >

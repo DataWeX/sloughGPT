@@ -16,8 +16,8 @@ interface SystemBannerProps {
 }
 
 const STYLES: Record<SystemBannerType, string> = {
-  offline: 'border-warning/30 bg-warning/5 text-warning',
-  warning: 'border-warning/30 bg-warning/5 text-warning',
+  offline: 'border-warning/30 bg-warning/5 text-warning-text',
+  warning: 'border-warning/30 bg-warning/5 text-warning-text',
   info: 'border-primary/30 bg-primary/5 text-primary',
 }
 

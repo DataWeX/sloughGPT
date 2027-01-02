@@ -22,9 +22,9 @@ interface CollectionPipelineCardProps {
 const SOURCE_COLORS: Record<string, string> = {
   file: 'bg-primary/15 text-primary',
   url: 'bg-accent/15 text-accent',
-  rss: 'bg-warning/15 text-warning',
-  api: 'bg-success/15 text-success',
-  sse: 'bg-destructive/15 text-destructive',
+  rss: 'bg-warning/15 text-warning-text',
+  api: 'bg-success/15 text-success-text',
+  sse: 'bg-destructive/15 text-destructive-text',
   watch: 'bg-muted text-muted-foreground',
   generator: 'bg-primary/15 text-primary',
 }
@@ -92,7 +92,7 @@ export function CollectionPipelineCard({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-6 text-xs text-destructive"
+                    className="h-6 text-xs text-destructive-text"
                     onClick={() => onDelete(p.id)}
                   >
                     Del

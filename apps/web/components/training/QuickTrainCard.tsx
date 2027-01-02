@@ -205,7 +205,7 @@ export const QuickTrainCard = memo(function QuickTrainCard({
           </div>
         ) : session.turboPhase === 'complete' ? (
           <div className="space-y-2 text-sm">
-            <p className="text-success">Training complete!</p>
+            <p className="text-success-text">Training complete!</p>
             {session.turboResult && (
               <div className="space-y-1 rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                 <p>

@@ -28,7 +28,7 @@ export function AgentsApprovalBanner({
   return (
     <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3.5" role="alert">
       <div className="flex items-start gap-3">
-        <span className="rounded-full bg-warning/20 p-1.5 text-warning">
+        <span className="rounded-full bg-warning/20 p-1.5 text-warning-text">
           <AlertTriangle className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">

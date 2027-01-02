@@ -85,7 +85,7 @@ export function WorkspaceMemberCard({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-4 w-4 p-0 text-muted-foreground hover:text-destructive"
+                    className="h-4 w-4 p-0 text-muted-foreground hover:text-destructive-text"
                     onClick={() => onRemoveMember(m.user_id)}
                   >
                     <IconTrash className="h-2.5 w-2.5" />

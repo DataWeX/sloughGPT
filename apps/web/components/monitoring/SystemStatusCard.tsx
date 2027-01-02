@@ -58,7 +58,7 @@ export const SystemStatusCard = memo(function SystemStatusCard({
           Status
         </span>
         {connectionStatus === 'connected' && liveHealth && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/10 text-success text-xs font-medium">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/10 text-success-text text-xs font-medium">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
             live
           </span>
@@ -70,7 +70,7 @@ export const SystemStatusCard = memo(function SystemStatusCard({
           </span>
         )}
         {connectionStatus === 'connecting' && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-warning/10 text-warning text-xs font-medium">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-warning/10 text-warning-text text-xs font-medium">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
             reconnecting
           </span>
@@ -78,7 +78,7 @@ export const SystemStatusCard = memo(function SystemStatusCard({
         {(connectionStatus === 'offline' ||
           connectionStatus === 'reloading' ||
           connectionStatus === 'error') && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-destructive/10 text-destructive text-xs font-medium">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-destructive/10 text-destructive-text text-xs font-medium">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-destructive" />
             {connectionStatus === 'reloading'
               ? 'reloading'

@@ -77,7 +77,7 @@ export const EmptyState = memo(function EmptyState({
       <div className="relative" aria-hidden="true">
         <div className="absolute inset-0 rounded-2xl bg-primary/10 blur-2xl" />
         <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-gradient-to-br from-primary/15 via-primary/10 to-accent/10 flex items-center justify-center border border-primary/10 shadow-sm">
-          <IconChat className="h-6 w-6 sm:h-7 sm:w-7 text-primary/40" />
+          <IconChat className="h-6 w-6 sm:h-7 sm:w-7 text-primary" />
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export const EmptyState = memo(function EmptyState({
               className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset flex flex-col items-center gap-1 px-3 py-3 rounded-xl border border-border/30 bg-card/30 hover:border-primary/20 hover:bg-primary/[0.03] hover:shadow-sm transition-all duration-200 cursor-pointer"
             >
               <Icon
-                className="h-4 w-4 text-primary/60 group-hover:text-primary transition-colors"
+                className="h-4 w-4 text-primary group-hover:text-primary transition-colors"
                 aria-hidden="true"
               />
               <span className="text-sm font-semibold text-foreground">{c.title}</span>
@@ -129,10 +129,10 @@ export const EmptyState = memo(function EmptyState({
                 onClick={() => onSuggestionClick?.(s.text)}
                 className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset w-full text-left px-3 py-2 text-xs rounded-xl border border-border/30 bg-card/30 hover:border-primary/20 hover:bg-primary/[0.03] hover:shadow-sm transition-all duration-200 cursor-pointer flex items-center gap-2 group"
               >
-                <span className="text-muted-foreground group-hover:text-primary/50 shrink-0 transition-colors">
+                <span className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors">
                   {s.icon}
                 </span>
-                <span className="text-muted-foreground group-hover:text-foreground/80 transition-colors truncate">
+                <span className="text-muted-foreground group-hover:text-foreground transition-colors truncate">
                   {s.text}
                 </span>
               </button>

@@ -254,7 +254,7 @@ export function deriveTokens(mode: Mode): Record<string, string> {
       secondary: triplet(surface(0.933, 0.22)),
       'secondary-foreground': triplet(surface(0.3, 0.18)),
       muted: triplet(surface(0.951, 0.16)),
-      'muted-foreground': triplet(surface(0.56, 0.3)),
+      'muted-foreground': '102 105 132',
       accent: ACCENT.light,
       'accent-foreground': ACCENT_FG.light,
       ring: primary,

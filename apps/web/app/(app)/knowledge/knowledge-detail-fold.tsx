@@ -40,12 +40,12 @@ import {
 } from 'lucide-react'
 
 const TOPIC_COLORS: Record<string, string> = {
-  personal: 'bg-info/15 text-info dark:bg-info/15 text-info',
+  personal: 'bg-info/15 text-info-text dark:bg-info/15 text-info-text',
   preferences: 'bg-accent/15 text-accent',
-  technical: 'bg-success/15 text-success dark:bg-success/15 text-success',
+  technical: 'bg-success/15 text-success-text dark:bg-success/15 text-success-text',
   planning: 'bg-accent/15 text-accent',
   interests: 'bg-primary/15 text-primary dark:bg-primary/10 dark:text-primary',
-  food: 'bg-warning/15 text-warning dark:bg-warning/15 text-warning',
+  food: 'bg-warning/15 text-warning-text dark:bg-warning/15 text-warning-text',
   general: 'bg-muted/50 text-muted-foreground dark:bg-muted/10 dark:text-muted-foreground',
 }
 
@@ -297,7 +297,7 @@ export function KnowledgeDetailFold({ id }: { id: string }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 text-[11px] text-destructive border-destructive/30"
+                  className="h-7 text-[11px] text-destructive-text border-destructive/30"
                   onClick={handleDelete}
                 >
                   <Trash2 className="h-3 w-3 mr-1" /> Delete

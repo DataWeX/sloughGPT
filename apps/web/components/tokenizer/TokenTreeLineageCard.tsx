@@ -74,7 +74,7 @@ export function TokenTreeLineageCard() {
               <span className="font-mono text-primary">
                 {'"' + displayToken(result.token) + '"'}
               </span>
-              <span className="text-muted-foreground/70">
+              <span className="text-muted-foreground">
                 {' '}
                 — {result.leaves.length} character leaves
               </span>

@@ -267,7 +267,7 @@ export const LossChart = memo(function LossChart({
         <button
           type="button"
           onClick={() => onExportData ?? exportLossCSV(data, rewardData)}
-          className="absolute top-1 right-1 z-10 h-4 w-4 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity text-muted-foreground/60 hover:text-foreground hover:bg-muted/60"
+          className="absolute top-1 right-1 z-10 h-4 w-4 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity text-muted-foreground hover:text-foreground hover:bg-muted/60"
           aria-label="Export chart data as CSV"
         >
           <IconDownload className="h-2.5 w-2.5" />

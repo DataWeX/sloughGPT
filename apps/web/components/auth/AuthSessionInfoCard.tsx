@@ -62,10 +62,10 @@ export function AuthSessionInfoCard({ token, user, onLogout }: AuthSessionInfoCa
                 className={cn(
                   'text-xs font-mono',
                   exp * 1000 < Date.now()
-                    ? 'text-destructive'
+                    ? 'text-destructive-text'
                     : exp * 1000 - Date.now() < 3600000
-                      ? 'text-warning'
-                      : 'text-success',
+                      ? 'text-warning-text'
+                      : 'text-success-text',
                 )}
               >
                 {formatExpiry(exp)}
@@ -80,7 +80,7 @@ export function AuthSessionInfoCard({ token, user, onLogout }: AuthSessionInfoCa
           <button
             type="button"
             onClick={onLogout}
-            className="text-xs text-destructive hover:underline"
+            className="text-xs text-destructive-text hover:underline"
           >
             Sign out
           </button>

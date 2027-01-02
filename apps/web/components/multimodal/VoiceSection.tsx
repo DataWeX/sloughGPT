@@ -135,7 +135,7 @@ export function VoiceSection() {
               <StatCard
                 label="Service"
                 value={
-                  <span className={status.server_tts ? 'text-success' : 'text-muted-foreground'}>
+                  <span className={status.server_tts ? 'text-success-text' : 'text-muted-foreground'}>
                     {status.server_tts ? 'Online' : 'Offline'}
                   </span>
                 }
@@ -145,7 +145,7 @@ export function VoiceSection() {
               <StatCard
                 label="Status"
                 value={
-                  <span className={status.error ? 'text-destructive' : 'text-success'}>
+                  <span className={status.error ? 'text-destructive-text' : 'text-success-text'}>
                     {status.error ? 'Error' : 'Ready'}
                   </span>
                 }

@@ -12,9 +12,9 @@ export function statusDotColor(status: RunStatus): string {
 }
 
 export function statusTextColor(status: RunStatus): string {
-  if (status === 'completed') return 'text-success'
-  if (status === 'failed') return 'text-destructive'
-  return 'text-warning'
+  if (status === 'completed') return 'text-success-text'
+  if (status === 'failed') return 'text-destructive-text'
+  return 'text-warning-text'
 }
 
 export function taskDotColor(status: RunStatus): string {
@@ -24,8 +24,8 @@ export function taskDotColor(status: RunStatus): string {
 }
 
 export function taskBadgeStyle(status: RunStatus): string {
-  if (status === 'completed') return 'bg-success/15 text-success'
-  if (status === 'failed') return 'bg-destructive/15 text-destructive'
+  if (status === 'completed') return 'bg-success/15 text-success-text'
+  if (status === 'failed') return 'bg-destructive/15 text-destructive-text'
   return 'bg-muted text-muted-foreground'
 }
 

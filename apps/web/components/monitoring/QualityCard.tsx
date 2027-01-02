@@ -64,7 +64,7 @@ export const QualityCard = memo(function QualityCard({ quality, stats }: Quality
             numeric
           />
         </KpiGrid>
-        <div className="flex gap-2 mt-1 text-xs text-muted-foreground/60 font-mono tabular-nums">
+        <div className="flex gap-2 mt-1 text-xs text-muted-foreground font-mono tabular-nums">
           <span>Avg: {quality.avg_length.toFixed(1)}w</span>
           <span>Empty: {(quality.empty_rate * 100).toFixed(1)}%</span>
           {stats && <span>Tokens: {stats.avg_tokens.toFixed(0)}</span>}

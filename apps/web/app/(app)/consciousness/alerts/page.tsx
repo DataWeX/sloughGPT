@@ -133,9 +133,9 @@ function formatTimeAgo(ts: number): string {
 }
 
 function severityColor(sev: AlertSeverity): string {
-  if (sev === 'critical') return 'bg-destructive/10 text-destructive'
-  if (sev === 'warning') return 'bg-warning/10 text-warning'
-  return 'bg-info/10 text-info'
+  if (sev === 'critical') return 'bg-destructive/10 text-destructive-text'
+  if (sev === 'warning') return 'bg-warning/10 text-warning-text'
+  return 'bg-info/10 text-info-text'
 }
 
 function severityBadgeColor(sev: AlertSeverity): string {

@@ -149,7 +149,7 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
   if (variant === 'success') {
     return (
       <svg
-        className="mt-0.5 h-4 w-4 shrink-0 text-success"
+        className="mt-0.5 h-4 w-4 shrink-0 text-success-text"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -167,7 +167,7 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
   if (variant === 'error') {
     return (
       <svg
-        className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+        className="mt-0.5 h-4 w-4 shrink-0 text-destructive-text"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -185,7 +185,7 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
   if (variant === 'warning') {
     return (
       <svg
-        className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+        className="mt-0.5 h-4 w-4 shrink-0 text-warning-text"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"

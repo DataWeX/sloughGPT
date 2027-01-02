@@ -27,7 +27,7 @@ export function TrainTreeCard({
       <CardContent className="space-y-2 px-2.5 pb-2.5">
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
-            <Label className="text-xs text-muted-foreground/60 uppercase tracking-wider">
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">
               Vocab Size
             </Label>
             <Input
@@ -41,7 +41,7 @@ export function TrainTreeCard({
           <div className="space-y-0.5">
             <Label
               htmlFor="train-texts"
-              className="text-xs text-muted-foreground/60 uppercase tracking-wider"
+              className="text-xs text-muted-foreground uppercase tracking-wider"
             >
               Training Texts (one per line, optional)
             </Label>

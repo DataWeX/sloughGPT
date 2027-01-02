@@ -56,7 +56,7 @@ export function TokenMeter({ className, total = 0, contextLimit, ...props }: Tok
         {pct !== null ? `${pct}% of context limit used` : 'No context limit set'}
       </span>
       {contextLimit ? (
-        <span className="font-mono tabular-nums text-muted-foreground/80">/ {formatTok(contextLimit)}</span>
+        <span className="font-mono tabular-nums text-muted-foreground">/ {formatTok(contextLimit)}</span>
       ) : null}
     </div>
   )

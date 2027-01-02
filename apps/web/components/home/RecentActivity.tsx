@@ -81,7 +81,7 @@ export function RecentActivity({
                 <span className="w-1.5 h-1.5 rounded-full bg-primary/50 shrink-0 group-hover:bg-primary transition-colors" />
                 <span className="text-xs truncate flex-1 font-normal">{s.name}</span>
                 {s.starred && (
-                  <IconStar filled className="h-3 w-3 shrink-0 text-warning" aria-hidden="true" />
+                  <IconStar filled className="h-3 w-3 shrink-0 text-warning-text" aria-hidden="true" />
                 )}
                 {s.pinned && (
                   <IconPin className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
@@ -111,11 +111,11 @@ export function RecentActivity({
                   className={cn(
                     'text-xs px-1.5 py-0.5 rounded-full font-medium',
                     j.status === 'running'
-                      ? 'bg-warning/15 text-warning'
+                      ? 'bg-warning/15 text-warning-text'
                       : j.status === 'completed'
-                        ? 'bg-success/15 text-success'
+                        ? 'bg-success/15 text-success-text'
                         : j.status === 'failed'
-                          ? 'bg-destructive/15 text-destructive'
+                          ? 'bg-destructive/15 text-destructive-text'
                           : 'bg-muted text-muted-foreground',
                   )}
                 >
@@ -137,7 +137,7 @@ export function RecentActivity({
               <Link
                 href="/datasets"
                 prefetch={false}
-                className="text-xs text-primary hover:text-primary/80 ml-auto"
+                className="text-xs text-primary hover:text-primary ml-auto"
               >
                 View all →
               </Link>
@@ -157,7 +157,7 @@ export function RecentActivity({
                       {ds.samples.toLocaleString()} samples
                     </span>
                   )}
-                  <span className="text-xs text-primary/60 shrink-0 group-hover:text-primary transition-colors">
+                  <span className="text-xs text-primary shrink-0 group-hover:text-primary transition-colors">
                     Train →
                   </span>
                 </button>

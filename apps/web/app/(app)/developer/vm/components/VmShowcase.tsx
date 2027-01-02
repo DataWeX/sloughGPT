@@ -40,8 +40,8 @@ export function VmShowcase({ onLoad }: VmShowcaseProps) {
                 <span
                   className={
                     entry.kind === 'captured'
-                      ? 'text-xs px-1.5 py-0.5 rounded bg-success/10 text-success'
-                      : 'text-xs px-1.5 py-0.5 rounded bg-warning/10 text-warning'
+                      ? 'text-xs px-1.5 py-0.5 rounded bg-success/10 text-success-text'
+                      : 'text-xs px-1.5 py-0.5 rounded bg-warning/10 text-warning-text'
                   }
                 >
                   {entry.kind}

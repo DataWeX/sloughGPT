@@ -651,7 +651,7 @@ export default function SystemHealthPage() {
               onInspect={() => void handleSessionInspect()}
               onRegenerate={() => void handleSessionRegenerate()}
             />
-            {sessionError && <span className="block text-xs text-destructive">{sessionError}</span>}
+            {sessionError && <span className="block text-xs text-destructive-text">{sessionError}</span>}
             {sessionInspector && (
               <SessionInspectorGrid
                 stats={{

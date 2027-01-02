@@ -213,7 +213,7 @@ export function DevApiPlaygroundCard() {
             <button
               type="button"
               onClick={clearHistory}
-              className="text-xs text-term-close/60 hover:text-term-close transition-colors"
+              className="text-xs text-term-close hover:text-term-close transition-colors"
             >
               Clear
             </button>

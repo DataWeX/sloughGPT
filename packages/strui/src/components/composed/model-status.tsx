@@ -26,9 +26,9 @@ const STATUS_CONFIG: Record<ModelStatus, { label: string }> = {
 
 const STATUS_STYLES: Record<ModelStatus, string> = {
   loading: 'text-primary',
-  loaded: 'text-success',
-  offline: 'text-destructive',
-  'no-model': 'text-warning',
+  loaded: 'text-success-text',
+  offline: 'text-destructive-text',
+  'no-model': 'text-warning-text',
 }
 
 const DOT_STYLES: Record<ModelStatus, string> = {

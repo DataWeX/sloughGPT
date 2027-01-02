@@ -206,7 +206,7 @@ export const TemplateDialog = memo(function TemplateDialog({
                       <button
                         type="button"
                         onClick={() => handleDelete(template.id)}
-                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset p-1 rounded hover:bg-destructive/10 text-destructive"
+                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset p-1 rounded hover:bg-destructive/10 text-destructive-text"
                         title="Delete template"
                       >
                         <IconTrash className="h-3.5 w-3.5" />

@@ -106,7 +106,7 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
             Could not load saved trees.{' '}
             <button
               type="button"
-              className="rounded-sm text-primary underline hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="rounded-sm text-primary underline hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               onClick={load}
             >
               Retry
@@ -162,7 +162,7 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
               </Button>
             </div>
             {a && b && a === b && (
-              <p className="text-xs text-destructive">Choose two different trees to compare.</p>
+              <p className="text-xs text-destructive-text">Choose two different trees to compare.</p>
             )}
             {!hasTwo && (
               <p className="text-xs text-muted-foreground">
@@ -215,7 +215,7 @@ export function TokenTreeCompareCard({ refreshKey = 0 }: TokenTreeCompareCardPro
                 <ExampleList
                   title={`Only in ${result.b.name} (${result.only_b_examples.length})`}
                   examples={result.only_b_examples}
-                  accent="bg-success/10 text-success"
+                  accent="bg-success/10 text-success-text"
                 />
               </div>
             ) : comparing ? (

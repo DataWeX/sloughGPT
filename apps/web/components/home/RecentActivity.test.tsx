@@ -127,7 +127,7 @@ describe('RecentActivity', () => {
   it('shows starred icon for starred sessions', () => {
     const { container } = render(<RecentActivity {...baseProps} />)
     // Star is now an IconStar SVG (emoji removed in a6) — assert the icon node.
-    expect(container.querySelector('svg.text-warning')).toBeTruthy()
+    expect(container.querySelector('svg.text-warning-text')).toBeTruthy()
   })
 
   it('navigates to chat on session click', () => {

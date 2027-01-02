@@ -199,7 +199,7 @@ export function ConsciousnessOnboarding({ onComplete, onDismiss }: Consciousness
               </p>
               <div className="rounded-lg border border-border/40 p-3 text-center">
                 {seedDone ? (
-                  <p className="text-xs text-success font-normal">
+                  <p className="text-xs text-success-text font-normal">
                     {t('consciousness_onboarding.step4_done')}
                   </p>
                 ) : (
@@ -232,7 +232,7 @@ export function ConsciousnessOnboarding({ onComplete, onDismiss }: Consciousness
               <p className="text-xs text-muted-foreground">
                 {t('consciousness_onboarding.step5_desc')}
               </p>
-              <div className="space-y-1 text-xs text-muted-foreground/80">
+              <div className="space-y-1 text-xs text-muted-foreground">
                 <p>
                   {t('consciousness_onboarding.step5_level')}: {LEVEL_OPTIONS[selectedLevel].label}
                 </p>

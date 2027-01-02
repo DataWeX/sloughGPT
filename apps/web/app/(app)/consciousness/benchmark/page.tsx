@@ -392,8 +392,8 @@ export default function ConsciousnessBenchmarkPage() {
                     <Badge
                       className={
                         improvement >= 0
-                          ? 'bg-success/15 text-success border-success/30'
-                          : 'bg-destructive/15 text-destructive border-destructive/30'
+                          ? 'bg-success/15 text-success-text border-success/30'
+                          : 'bg-destructive/15 text-destructive-text border-destructive/30'
                       }
                     >
                       {improvement >= 0 ? `+${improvement}%` : `${improvement}%`}

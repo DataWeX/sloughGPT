@@ -16,10 +16,10 @@ interface BenchmarkInsightsCardProps {
 }
 
 function scoreLabel(score: number): { label: string; color: string } {
-  if (score >= 0.8) return { label: 'Excellent', color: 'text-success' }
+  if (score >= 0.8) return { label: 'Excellent', color: 'text-success-text' }
   if (score >= 0.6) return { label: 'Good', color: 'text-primary' }
-  if (score >= 0.4) return { label: 'Fair', color: 'text-warning' }
-  return { label: 'Poor', color: 'text-destructive' }
+  if (score >= 0.4) return { label: 'Fair', color: 'text-warning-text' }
+  return { label: 'Poor', color: 'text-destructive-text' }
 }
 
 function extractMetric(metrics: BenchmarkResult, key: string): number | null {

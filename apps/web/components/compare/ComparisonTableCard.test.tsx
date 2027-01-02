@@ -38,7 +38,7 @@ describe('ComparisonTableCard', () => {
   it('shows best metric with dot indicator', () => {
     const results: [string, any][] = [['gpt2', result(10, 200)]]
     render(<ComparisonTableCard completedResults={results} models={models} bestMetrics={{ throughput: 10, latency: 200 }} />)
-    const greenDots = document.querySelectorAll('.text-success')
+    const greenDots = document.querySelectorAll('.text-success-text')
     expect(greenDots.length).toBeGreaterThanOrEqual(2)
   })
 

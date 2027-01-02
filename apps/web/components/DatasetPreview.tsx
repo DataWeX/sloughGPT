@@ -74,7 +74,7 @@ export function DatasetPreview({ datasetId, onUseForTraining }: DatasetPreviewPr
     return (
       <Card>
         <CardContent
-          className="py-8 text-center text-destructive"
+          className="py-8 text-center text-destructive-text"
           role="alert"
           aria-live="assertive"
         >
@@ -108,30 +108,30 @@ export function DatasetPreview({ datasetId, onUseForTraining }: DatasetPreviewPr
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-lg bg-muted/20 px-2 py-1.5">
             <div className="text-[11px] font-mono tabular-nums">{preview.total_samples}</div>
-            <div className="text-[11px] text-muted-foreground/60">Samples</div>
+            <div className="text-[11px] text-muted-foreground">Samples</div>
           </div>
           <div className="rounded-lg bg-muted/20 px-2 py-1.5">
             <div className="text-[11px] font-mono tabular-nums">
               {(preview.total_chars / 1024).toFixed(1)}K
             </div>
-            <div className="text-[11px] text-muted-foreground/60">Characters</div>
+            <div className="text-[11px] text-muted-foreground">Characters</div>
           </div>
           <div className="rounded-lg bg-muted/20 px-2 py-1.5">
             <div className="text-[11px] font-mono tabular-nums">{languageEntries.length}</div>
-            <div className="text-[11px] text-muted-foreground/60">Languages</div>
+            <div className="text-[11px] text-muted-foreground">Languages</div>
           </div>
           <div className="rounded-lg bg-muted/20 px-2 py-1.5">
             <div className="text-[11px] font-mono tabular-nums truncate">
               {languageEntries[0]?.[0] || '—'}
             </div>
-            <div className="text-[11px] text-muted-foreground/60">Top Language</div>
+            <div className="text-[11px] text-muted-foreground">Top Language</div>
           </div>
         </div>
 
         {validation && validation.warnings.length > 0 && (
           <div className="rounded-md bg-warning/10 p-2">
-            <div className="text-[11px] font-medium text-warning">Warnings</div>
-            <ul className="mt-0.5 space-y-px text-xs text-warning/80">
+            <div className="text-[11px] font-medium text-warning-text">Warnings</div>
+            <ul className="mt-0.5 space-y-px text-xs text-warning-text">
               {validation.warnings.map((warning, i) => (
                 <li key={i}>• {warning}</li>
               ))}
@@ -141,7 +141,7 @@ export function DatasetPreview({ datasetId, onUseForTraining }: DatasetPreviewPr
 
         {languageEntries.length > 1 && (
           <figure className="space-y-1">
-            <figcaption className="text-xs font-medium text-muted-foreground/60">
+            <figcaption className="text-xs font-medium text-muted-foreground">
               Language Distribution
             </figcaption>
             <div
@@ -186,7 +186,7 @@ export function DatasetPreview({ datasetId, onUseForTraining }: DatasetPreviewPr
               {preview.samples.map((sample, i) => (
                 <li key={i} className="rounded-md border border-border/40 bg-muted/20 p-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-muted-foreground/60">
+                    <span className="font-mono text-[11px] text-muted-foreground">
                       {sample.path || `sample_${i}`}
                     </span>
                     <Badge variant="outline" className="text-[11px]">

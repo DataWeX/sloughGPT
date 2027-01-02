@@ -160,7 +160,7 @@ export default function DatasetsPage() {
       ) : fetchError && filtered.length === 0 ? (
         <Card>
           <CardContent className="text-center py-6">
-            <p className="text-sm text-destructive mb-3">Could not load files</p>
+            <p className="text-sm text-destructive-text mb-3">Could not load files</p>
             <Button size="sm" variant="outline" onClick={fetchDatasets}>
               <IconRefresh className="h-3.5 w-3.5 mr-1" />
               Retry
@@ -200,7 +200,7 @@ export default function DatasetsPage() {
                     <p className="text-sm font-semibold truncate">{ds.name}</p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                       {ds.has_corpus === false ? (
-                        <span className="text-warning">no corpus</span>
+                        <span className="text-warning-text">no corpus</span>
                       ) : (
                         <span>{formatBytes(ds.size)}</span>
                       )}
@@ -254,7 +254,7 @@ export default function DatasetsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive-text"
                       onClick={() => setPendingDelete(ds)}
                       aria-label={`Delete ${ds.name}`}
                     >

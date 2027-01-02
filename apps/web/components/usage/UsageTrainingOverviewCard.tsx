@@ -19,10 +19,10 @@ export function UsageTrainingOverviewCard({
   totalMinutes,
 }: UsageTrainingOverviewCardProps) {
   const stats = [
-    { label: 'Completed', value: status.completed, color: 'text-success' },
-    { label: 'Running', value: status.running, color: 'text-info' },
-    { label: 'Queued', value: status.queued, color: 'text-warning' },
-    { label: 'Failed', value: status.failed, color: 'text-destructive' },
+    { label: 'Completed', value: status.completed, color: 'text-success-text' },
+    { label: 'Running', value: status.running, color: 'text-info-text' },
+    { label: 'Queued', value: status.queued, color: 'text-warning-text' },
+    { label: 'Failed', value: status.failed, color: 'text-destructive-text' },
   ]
 
   return (

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from '@sloughgpt/strui'
 
 const ROLE_COLORS: Record<string, string> = {
-  owner: 'bg-warning/15 text-warning dark:bg-warning/10 dark:text-warning',
-  admin: 'bg-info/15 text-info dark:bg-info/10 dark:text-info',
-  user: 'bg-success/15 text-success dark:bg-success/10 dark:text-success',
+  owner: 'bg-warning/15 text-warning-text dark:bg-warning/10 dark:text-warning-text',
+  admin: 'bg-info/15 text-info-text dark:bg-info/10 dark:text-info-text',
+  user: 'bg-success/15 text-success-text dark:bg-success/10 dark:text-success-text',
   viewer: 'bg-muted text-muted-foreground',
 }
 

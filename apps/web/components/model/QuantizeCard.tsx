@@ -138,14 +138,14 @@ export function QuantizeCard({ isLoaded, modelId, health, onQuantized }: Quantiz
       </CardHeader>
       <CardContent>
         {!display ? (
-          <p className="text-xs text-muted-foreground/60 text-center py-1.5">
+          <p className="text-xs text-muted-foreground text-center py-1.5">
             Quantize to reduce memory at the cost of slight quality loss.
           </p>
         ) : (
           <div className="space-y-1 text-xs">
             {display.bits != null && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground/60">Precision</span>
+                <span className="text-muted-foreground">Precision</span>
                 <span className="font-mono tabular-nums">
                   {display.bits}-bit {display.mode || 'symmetric'}
                 </span>
@@ -153,19 +153,19 @@ export function QuantizeCard({ isLoaded, modelId, health, onQuantized }: Quantiz
             )}
             {display.tensors != null && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground/60">Tensors</span>
+                <span className="text-muted-foreground">Tensors</span>
                 <span className="font-mono tabular-nums">{display.tensors}</span>
               </div>
             )}
             {display.avg_cosine_sim != null && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground/60">Avg quality</span>
+                <span className="text-muted-foreground">Avg quality</span>
                 <span className="font-mono tabular-nums">{display.avg_cosine_sim.toFixed(3)}</span>
               </div>
             )}
             {display.min_cosine_sim != null && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground/60">Min quality</span>
+                <span className="text-muted-foreground">Min quality</span>
                 <span className="font-mono tabular-nums">{display.min_cosine_sim.toFixed(3)}</span>
               </div>
             )}

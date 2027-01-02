@@ -82,9 +82,9 @@ export function Tray({
             'inline-flex items-center gap-1 text-xs font-mono px-1.5 py-0.5 rounded',
             'transition-colors duration-200',
             showOverWip
-              ? 'bg-[rgb(var(--destructive)/0.15)] text-destructive border border-[rgb(var(--destructive)/0.3)]'
+              ? 'bg-[rgb(var(--destructive)/0.15)] text-destructive-text border border-[rgb(var(--destructive)/0.3)]'
               : wipFull
-                ? 'bg-[rgb(var(--warning)/0.15)] text-warning border border-[rgb(var(--warning)/0.3)]'
+                ? 'bg-[rgb(var(--warning)/0.15)] text-warning-text border border-[rgb(var(--warning)/0.3)]'
                 : 'bg-card text-muted-foreground border border-border',
           )}
         >
@@ -114,7 +114,7 @@ export function Tray({
             <p
               className={cn(
                 'text-xs font-mono',
-                dropAllowed ? 'text-muted-foreground' : 'text-destructive',
+                dropAllowed ? 'text-muted-foreground' : 'text-destructive-text',
               )}
             >
               {dropAllowed ? 'drop here' : 'WIP full'}

@@ -62,18 +62,18 @@ const ToolCallCard = memo(function ToolCallCard({ event }: { event: ToolCallEven
           </span>
         )}
         {event.status === 'success' && event.duration_ms != null && (
-          <span className="text-[11px] text-success/70">
+          <span className="text-[11px] text-success-text">
             {(event.duration_ms / 1000).toFixed(1)}s
           </span>
         )}
-        {event.status === 'error' && <span className="text-[11px] text-destructive">failed</span>}
+        {event.status === 'error' && <span className="text-[11px] text-destructive-text">failed</span>}
         {hasOutput && (
-          <span className="ml-auto text-muted-foreground/50">{expanded ? '\u25B2' : '\u25BC'}</span>
+          <span className="ml-auto text-muted-foreground">{expanded ? '\u25B2' : '\u25BC'}</span>
         )}
       </div>
       {expanded && (event.output || event.error) && (
         <pre className="mt-1.5 overflow-x-auto rounded bg-muted/50 p-2 text-xs leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto">
-          {event.error ? <span className="text-destructive">{event.error}</span> : event.output}
+          {event.error ? <span className="text-destructive-text">{event.error}</span> : event.output}
         </pre>
       )}
     </div>

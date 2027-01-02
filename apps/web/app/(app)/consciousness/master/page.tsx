@@ -347,7 +347,7 @@ export default function ConsciousnessMasterDashboardPage() {
               avgRating > 0 ? (
                 <>
                   {avgRating.toFixed(1)}{' '}
-                  <span className="text-warning text-sm">
+                  <span className="text-warning-text text-sm">
                     {'★'.repeat(Math.round(avgRating))}
                   </span>
                 </>
@@ -671,7 +671,7 @@ export default function ConsciousnessMasterDashboardPage() {
                       <div className="flex flex-col items-center gap-1 text-xs sm:text-xs text-muted-foreground min-w-[48px]">
                         <span>{formatTimeAgo(ep.timestamp)}</span>
                         <span
-                          className={`font-mono ${(ep.growth_delta ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}
+                          className={`font-mono ${(ep.growth_delta ?? 0) >= 0 ? 'text-success-text' : 'text-destructive-text'}`}
                         >
                           {(ep.growth_delta ?? 0) >= 0 ? '+' : ''}
                           {((ep.growth_delta ?? 0) * 100).toFixed(1)}%

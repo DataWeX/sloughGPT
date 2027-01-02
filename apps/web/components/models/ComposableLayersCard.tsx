@@ -40,13 +40,13 @@ export default memo(function ComposableLayersCard({
     {
       title: 'Adapters',
       desc: 'LoRA/DoRA fine-tuned adapters that stack on any base',
-      icon: <IconBrain className="h-4 w-4 text-success" />,
+      icon: <IconBrain className="h-4 w-4 text-success-text" />,
       count: checkpoints.filter((c: Checkpoint) => c.soul).length,
     },
     {
       title: 'Checkpoints',
       desc: 'Trained checkpoints that persist a model+personality snapshot',
-      icon: <IconTraining className="h-4 w-4 text-warning" />,
+      icon: <IconTraining className="h-4 w-4 text-warning-text" />,
       count: checkpoints.length,
     },
   ]
@@ -67,8 +67,8 @@ export default memo(function ComposableLayersCard({
                 {layer.icon}
                 <span className="text-xs font-semibold">{layer.title}</span>
               </div>
-              <p className="text-xs text-muted-foreground/60 mb-1">{layer.desc}</p>
-              <span className="text-[11px] text-muted-foreground/40">{layer.count} available</span>
+              <p className="text-xs text-muted-foreground mb-1">{layer.desc}</p>
+              <span className="text-[11px] text-muted-foreground">{layer.count} available</span>
             </div>
           ))}
         </div>

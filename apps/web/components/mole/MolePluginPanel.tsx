@@ -69,7 +69,7 @@ export function MolePluginPanel({ plugin }: MolePluginPanelProps) {
 
   if (error) {
     return (
-      <div role="alert" className="text-sm text-destructive">
+      <div role="alert" className="text-sm text-destructive-text">
         {error}
         <Button variant="outline" size="sm" className="ml-2" onClick={() => void load()}>
           Retry

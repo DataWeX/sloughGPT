@@ -57,9 +57,9 @@ function statusDotColor(status: string): string {
 }
 
 function statusTextColor(status: string): string {
-  if (status === 'completed') return 'text-success'
-  if (status === 'failed') return 'text-destructive'
-  return 'text-warning'
+  if (status === 'completed') return 'text-success-text'
+  if (status === 'failed') return 'text-destructive-text'
+  return 'text-warning-text'
 }
 
 function taskDotColor(status: string): string {
@@ -69,8 +69,8 @@ function taskDotColor(status: string): string {
 }
 
 function taskBadgeStyle(status: string): string {
-  if (status === 'completed') return 'bg-success/15 text-success'
-  if (status === 'failed') return 'bg-destructive/15 text-destructive'
+  if (status === 'completed') return 'bg-success/15 text-success-text'
+  if (status === 'failed') return 'bg-destructive/15 text-destructive-text'
   return 'bg-muted text-muted-foreground'
 }
 
@@ -205,7 +205,7 @@ export function AgentRunsHistory({
                     ))}
                   </div>
                   <div className="flex-1" />
-                  <div className="flex gap-1.5 text-xs text-muted-foreground/60">
+                  <div className="flex gap-1.5 text-xs text-muted-foreground">
                     <span>{runs.filter((r) => r.status === 'completed').length} completed</span>
                     <span>{runs.filter((r) => r.status === 'failed').length} failed</span>
                   </div>
