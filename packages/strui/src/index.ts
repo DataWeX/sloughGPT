@@ -284,6 +284,9 @@ export { useErrorStore, type AppError, type ErrorSeverity } from './lib/error-st
 
 // === Composed components (non-overlapping with our UI) ===
 export { PageHeader, type PageHeaderProps } from './components/composed/page-header'
+export { PageSection, type PageSectionProps } from './components/composed/page-section'
+export { PageKicker, type PageKickerProps, type PageKickerSize, type PageKickerTone } from './components/composed/page-kicker'
+export { PageActions, type PageActionsProps, type PageActionsSlotProps, PageActionsPrimary, PageActionsSecondary, PageActionsTrailing } from './components/composed/page-actions'
 export { AppShell, type AppShellProps } from './components/composed/app-shell'
 export {
   NavRail,
@@ -308,6 +311,8 @@ export {
 export { ProgressBar, type ProgressBarProps } from './components/composed/progress-bar'
 export { StepIndicator, type StepIndicatorProps } from './components/composed/step-indicator'
 export { SectionHeader, type SectionHeaderProps } from './components/composed/section-header'
+export { SectionLabel, type SectionLabelProps } from './components/composed/section-label'
+export { PageContainer, type PageContainerProps, type PageContainerMaxWidth } from './components/composed/page-container'
 export { ScrollPanel, type ScrollPanelProps } from './components/composed/scroll-panel'
 export {
   StatusDot,
@@ -315,6 +320,7 @@ export {
   type StatusDotProps,
   type StatusDotTone,
 } from './components/composed/status-dot'
+export { StatusBanner, type StatusBannerProps, type StatusBannerVariant } from './components/composed/status-banner'
 export { StatusBadge, type StatusBadgeProps } from './components/composed/status-badge'
 export {
   ModelStatusPill,
