@@ -74,6 +74,24 @@ def s_click(text: str, optional: bool = False, timeout: float = 10):
     return _step(f"click '{text}'", action, optional=optional)
 
 
+def s_click_button(name: str, timeout: float = 15):
+    """Click the button whose accessible name is exactly ``name``.
+
+    For tab bars and toolbars where the label also appears in surrounding
+    headings — plain text search can resolve to the first, possibly
+    non-clickable, match (e.g. the plugins page title contains "Plugins"
+    before the Plugins tab does).
+    """
+
+    async def action(ctx):
+        page = ctx["backend"].page
+        btn = page.get_by_role("button", name=name, exact=True).first
+        await btn.wait_for(timeout=int(timeout * 1000))
+        await btn.click()
+
+    return _step(f"click button '{name}'", action)
+
+
 def s_wait(text: str, timeout: float = 20):
     async def action(ctx):
         ok = await ctx["arken"].wait_for_text(text, timeout=timeout)

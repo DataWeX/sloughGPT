@@ -22,6 +22,7 @@ from typing import Callable
 from journeys.steps import (
     s_any_text,
     s_click,
+    s_click_button,
     s_exists,
     s_fill,
     s_goto,
@@ -231,6 +232,45 @@ def flow_workspace() -> Flow:
     )
 
 
+def flow_plugins() -> Flow:
+    def build():
+        # The page opens on its Cloud Training tab; the spec's Plugins list
+        # (and the Mole site-checks panel, when the plugin is loaded) lives
+        # behind the Plugins tab. Two honest ends after the tab opens: the
+        # Mole card when the plugin ships loaded (plugins/mole.py), or the
+        # empty-state copy when no plugin is installed. The tab is clicked
+        # by role, not text — "Plugins" also appears in the page title,
+        # which a text search would resolve to first.
+        return [
+            s_goto("/plugins-cloud", verify="Plugins & Cloud Training"),
+            s_click_button("Plugins"),
+            s_wait("Installed Plugins"),
+            s_click("Reload Plugins", optional=True),
+            s_any_text(("Mole — Site Checks", "No plugins installed"), timeout=30),
+        ]
+
+    return Flow(
+        "17-plugins",
+        "Add an Ability (Plugins)",
+        "/plugins-cloud",
+        "### 14. Add an Ability (Plugins)",
+        build,
+        features=("### 14. Add an Ability (Plugins)",),
+        impl=(
+            "apps/web/app/(app)/plugins-cloud/page.tsx",
+            "apps/web/components/mole/MolePluginPanel.tsx",
+            "apps/api/server/routers/plugins.py",
+            "plugins/mole.py",
+        ),
+        tests=(
+            "apps/web/app/(app)/plugins-cloud/page.test.tsx",
+            "apps/web/components/plugins-cloud/PluginsList.test.tsx",
+            "apps/api/server/tests/test_plugins_router.py",
+        ),
+        owner="web lane",
+    )
+
+
 FLOWS: list[Flow] = [
     flow_home(),
     flow_chat(),
@@ -240,6 +280,7 @@ FLOWS: list[Flow] = [
     flow_embeddings(),
     flow_kanban(),
     flow_workspace(),
+    flow_plugins(),
 ]
 
 _BY_ID = {f.id: f for f in FLOWS}

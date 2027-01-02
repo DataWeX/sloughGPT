@@ -114,7 +114,10 @@ Measured live results (this sandbox, Python 3.11.2):
 - Root suite: **51,436 tests collect** (2 collection errors pre-fix, rows
   10–11; 0 after). A full root run was not executed in the authoring
   sandbox (2 cores); the suites above plus CI's sharded jobs cover it.
-- Journeys registry: `-m journeys --list` enumerates all 8 web flows;
+- Journeys registry: `-m journeys --list` enumerates all 9 web flows
+  (`17-plugins` built in the follow-up pass: Plugins tab → Installed
+  Plugins → Mole site-checks card or empty state, with a new role-based
+  `s_click_button` step helper in `journeys/steps.py`);
   browser execution needs a driver/browser not present in the sandbox.
 - Web (Node 22, `npm ci --ignore-scripts` from the workspace root):
   `npx tsc --noEmit` in `apps/web` clean; `npm run test:lib` **1,898 passed
