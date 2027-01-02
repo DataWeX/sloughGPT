@@ -291,8 +291,9 @@ class TestJourneyProbe:
         assert os.environ["SLO_API_URL"] == "http://localhost:8000"
 
     def test_sweep_uses_stub_runner(self, monkeypatch, tmp_path):
-        # Import the real avion.journeys first so load_flows binds the REAL
-        # metadata; then swap only sys.modules so the probe picks up the stub.
+        # Import the real load_flows first so the stub app binds the REAL
+        # metadata; then swap only sys.modules so the probe picks up the stub
+        # AvionApp (the probe composes avion through its app interface).
         from avion.journeys import load_flows
 
         flows_toml = (
@@ -303,26 +304,31 @@ class TestJourneyProbe:
         # The probe resolves the report path from SLO_JOURNEY_REPORT (set by
         # the mole_env fixture); the fake sweep writes there.
         report_path = Path(os.environ["SLO_JOURNEY_REPORT"])
-        stub = types.ModuleType("avion.journeys")
         calls: dict = {}
 
-        async def fake_run_flows(flows, headed=False, strict_errors=False, **kwargs):
-            calls["flows"] = len(flows)
-            calls["headed"] = headed
-            calls["strict_errors"] = strict_errors
-            _journey_report(report_path, total=len(flows))
-            return 0
+        class StubApp:
+            def __init__(self, flows_path=None, **kwargs):
+                self._web_count = len(
+                    [f for f in load_flows(flows_path) if f.surface == "web"]
+                )
 
-        stub.run_flows = fake_run_flows
-        stub.load_flows = lambda path: real_web
-        monkeypatch.setitem(sys.modules, "avion.journeys", stub)
+            async def run_flows(self, flows=None, headed=False, strict_errors=False, **kw):
+                calls["flows"] = len(flows) if flows is not None else self._web_count
+                calls["headed"] = headed
+                calls["strict_errors"] = strict_errors
+                _journey_report(report_path, total=calls["flows"])
+                return 0
+
+        stub = types.ModuleType("avion.app")
+        stub.AvionApp = StubApp
+        monkeypatch.setitem(sys.modules, "avion.app", stub)
 
         result = journey_probe.run_probe(True)
 
         assert report_path.exists()
-        # The probe sweeps the web flows from flows.toml (journey._sweep feeds
-        # the runner the loaded web flows); assert against that source rather
-        # than a hardcoded count so the test tracks the registry as it evolves.
+        # The probe sweeps the web flows from flows.toml (AvionApp.run_flows
+        # defaults to the registry's web flows); assert against that source
+        # rather than a hardcoded count so the test tracks the registry.
         assert calls == {"flows": len(real_web), "headed": False, "strict_errors": False}
         assert result.ok is True
         assert _finding(result, "journey.flows").severity == Severity.OK

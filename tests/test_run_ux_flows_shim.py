@@ -1,10 +1,11 @@
-"""Parity gate: scripts/run_ux_flows.py is a thin shim over avion.journeys.
+"""Parity gate: scripts/run_ux_flows.py is a thin shim over AvionApp.
 
 The script once carried its own copy of the journey runner. That copy drifted
-from the canonical ``packages/avion/src/avion/journeys.py`` and kept a browser double-start bug
+from the canonical avion engine and kept a browser double-start bug
 (an eager default-chromium launch before the intended backend), which blocked a
-journey run. The fix makes the script delegate to the one canonical runner; this
-test pins that contract so the copy can never silently return.
+journey run. The fix makes the script delegate to avion's composed app
+interface (``AvionApp`` in ``avion.app``); this test pins that contract so
+the copy can never silently return.
 
 Runs without a live stack — it checks the CLI/env contract and the delegation,
 never launching a browser.
@@ -26,27 +27,27 @@ def _script_source() -> str:
 
 
 def test_script_delegates_to_canonical_runner():
-    """The script imports journeys_main from avion.journeys — no private copy."""
+    """The script imports AvionApp from avion — no private copy of the runner."""
     tree = ast.parse(_script_source())
 
-    # It imports journeys_main from the canonical runner (avion.journeys).
-    imported_from_runner = False
+    # It imports AvionApp from the avion package root (the app interface).
+    imported_app = False
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "avion.journeys":
-            if any(alias.name == "journeys_main" for alias in node.names):
-                imported_from_runner = True
-    assert imported_from_runner, (
-        "run_ux_flows.py must import journeys_main from avion.journeys (one runner)"
+        if isinstance(node, ast.ImportFrom) and node.module == "avion":
+            if any(alias.name == "AvionApp" for alias in node.names):
+                imported_app = True
+    assert imported_app, (
+        "run_ux_flows.py must import AvionApp from avion (the composed app interface)"
     )
 
     # It must NOT re-define the runner's own machinery — those are the markers
     # of the duplicated copy this card retires.
     src = _script_source()
     assert "async def run(" not in src, (
-        "run_ux_flows.py still defines its own async run() — it must delegate to avion.journeys"
+        "run_ux_flows.py still defines its own async run() — it must delegate to AvionApp"
     )
     assert "class Flow" not in src, (
-        "run_ux_flows.py still defines its own Flow — it must use avion.journeys.Flow"
+        "run_ux_flows.py still defines its own Flow — it must use avion.Flow"
     )
     assert "async with Avion(" not in src, (
         "run_ux_flows.py still constructs Avion directly (the double-start bug) — delegate instead"

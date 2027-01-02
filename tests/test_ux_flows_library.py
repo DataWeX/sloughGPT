@@ -17,22 +17,25 @@ from pathlib import Path
 
 import pytest
 
-from avion.journeys import get_flow as _avion_get_flow
-from avion.journeys import load_flows
+from avion import AvionApp
 
 _REPO = Path(__file__).resolve().parent.parent
 _UX_FLOWS_MD = _REPO / "docs" / "UX_FLOWS.md"
 _FLOWS_TOML = _REPO / "packages" / "journeys" / "flows.toml"
 
-# Journeys are metadata (flows.toml); avion interprets. Load once here.
-_ALL = load_flows(_FLOWS_TOML)
-FLOWS = [f for f in _ALL if f.surface == "web"]
-MOBILE_FLOWS = [f for f in _ALL if f.surface == "mobile"]
-ALL_FLOWS = list(_ALL)
+# Journeys are metadata (flows.toml); AvionApp interprets. Load once here.
+_APP = AvionApp(flows_path=_FLOWS_TOML)
+FLOWS = _APP.list_flows("web")
+MOBILE_FLOWS = _APP.list_flows("mobile")
+ALL_FLOWS = _APP.list_flows()
 
 
 def get_flow(flow_id: str):
-    return _avion_get_flow(FLOWS, flow_id)
+    # Web-only lookup (the registry-integrity semantics this module gates on).
+    for flow in FLOWS:
+        if flow.id == flow_id:
+            return flow
+    raise KeyError(flow_id)
 
 
 def list_flows():
@@ -236,7 +239,8 @@ def test_live_home_flow_smoke():
 
     import asyncio
 
-    from avion.journeys import run_flows
-
-    rc = asyncio.run(run_flows([get_flow("0-home")], headed=False, strict_errors=False))
+    # Fresh app at call time so the SLO_* env contract resolves now, not at
+    # module import (module-level _APP above is only for registry gating).
+    app = AvionApp(flows_path=_FLOWS_TOML)
+    rc = asyncio.run(app.run_flows([get_flow("0-home")], headed=False, strict_errors=False))
     assert rc == 0, "home journey failed"

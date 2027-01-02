@@ -13,8 +13,10 @@ APIs:
     ``TaskStep`` objects.
   - :class:`Flow` + :func:`load_flows` — parse a flows.toml registry into
     journey models with traceability fields (spec/impl/tests/owner).
-  - :func:`run_flows` / :func:`journeys_main` — the live sweep runner
-    (``python -m avion journeys --flows flows.toml``).
+  - :func:`run_flows` — the live sweep engine.
+  - :class:`avion.app.AvionApp` — the composed app interface (registry +
+    runner config + sweep + CLI) most callers should use; this module is
+    the engine beneath it (``python -m avion journeys --flows flows.toml``).
 
 Engine note: the Playwright backend on Firefox — chromium never commits
 navigations on some hardware, which is a backend concern, not a step concern.
@@ -22,7 +24,6 @@ navigations on some hardware, which is a backend concern, not a step concern.
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
 import os
@@ -530,61 +531,12 @@ def journeys_main(
 ) -> int:
     """CLI for metadata-defined journeys: ``avion journeys --flows flows.toml``.
 
+    Thin compatibility entry: the CLI itself lives on the composed app
+    interface (:class:`avion.app.AvionApp`), which this delegates to.
     Programmatic callers may pass pre-loaded ``flows``; otherwise the TOML
     registry is loaded from ``--flows`` (or ``flows_path``). Only web flows
     run live; ``--list`` prints them.
     """
-    ap = argparse.ArgumentParser(
-        prog="avion journeys",
-        description="Run metadata-defined user journeys against a live stack.",
-    )
-    ap.add_argument("--flows", help="path to a flows.toml registry file")
-    ap.add_argument("--flow", action="append", help="run only these flow ids (repeatable)")
-    ap.add_argument("--list", action="store_true", help="list flow ids and exit")
-    ap.add_argument("--headed", action="store_true", help="show the browser window")
-    ap.add_argument("--strict-errors", action="store_true", help="fail on console/network errors")
-    ap.add_argument(
-        "--record",
-        action="store_true",
-        help="record steps+screenshots into a run dir and diff vs the previous run",
-    )
-    args = ap.parse_args(argv)
+    from avion.app import AvionApp
 
-    if flows is None:
-        path = args.flows or flows_path
-        if not path:
-            print("journeys: pass --flows PATH (a flows.toml registry file)")
-            return 2
-        flows = load_flows(path)
-    web_flows = [f for f in flows if f.surface == "web"]
-
-    if args.list:
-        for f in web_flows:
-            print(f"{f.id:14s} {f.label:32s} {f.spec}")
-        return 0
-
-    selected = web_flows
-    if args.flow:
-        wanted = set(args.flow)
-        selected = [f for f in web_flows if f.id in wanted or f.id.split("-", 1)[-1] in wanted]
-        if not selected:
-            print(f"no flows match {sorted(wanted)}")
-            return 2
-
-    config = RunnerConfig.from_env()
-    if not _http_ok(f"{config.api_url}/health"):
-        print(f"API not reachable at {config.api_url}/health — start the API first")
-        return 2
-    if not _http_ok(f"{config.web_url}/"):
-        print(f"web not reachable at {config.web_url}/ — start the web server first")
-        return 2
-
-    return asyncio.run(
-        run_flows(
-            selected,
-            headed=args.headed,
-            strict_errors=args.strict_errors,
-            record=args.record,
-            config=config,
-        )
-    )
+    return AvionApp(flows_path=flows_path, flows=flows).main(argv)

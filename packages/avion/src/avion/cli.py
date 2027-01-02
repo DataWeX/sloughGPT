@@ -1588,23 +1588,23 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     # ``journeys`` passes its remaining args through untouched (its own
-    # --flows/--flow/... parser lives in avion.journeys). Intercept before
-    # the main parse: argparse treats options after a positional REMAINDER
-    # as unrecognized once any known flag precedes the subcommand.
+    # --flows/--flow/... parser lives on avion.app.AvionApp.main). Intercept
+    # before the main parse: argparse treats options after a positional
+    # REMAINDER as unrecognized once any known flag precedes the subcommand.
     if argv is None:
         argv = sys.argv[1:]
     if argv and argv[0] == "journeys":
-        from avion.journeys import journeys_main
+        from avion.app import AvionApp
 
-        return journeys_main(argv[1:])
+        return AvionApp().main(argv[1:])
     args = build_parser().parse_args(argv)
     if not args.cmd:
         build_parser().print_help()
         return 0
     if args.cmd == "journeys":
-        from avion.journeys import journeys_main
+        from avion.app import AvionApp
 
-        return journeys_main(args.rest)
+        return AvionApp().main(args.rest)
     if args.cmd == "repl":
         return asyncio.run(
             _cmd_repl(args.cdp, record_path=args.record, widget_enabled=_widget_enabled(args))

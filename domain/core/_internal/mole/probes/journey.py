@@ -1,10 +1,10 @@
 """Journey probe — reads the UX sweep report written by avion's runner.
 
-The sweep runner (``avion.journeys``) resolves ``SLO_WEB_URL`` /
-``SLO_API_URL`` from the environment at sweep time via
+Avion's app interface (``AvionApp`` in ``avion.app``) resolves
+``SLO_WEB_URL`` / ``SLO_API_URL`` from the environment at construction via
 ``RunnerConfig.from_env()``, and its web default is stale (``:5175``; the
 live vite dev server is ``:5173``). This probe therefore calls
-``os.environ.setdefault`` for the live truth BEFORE invoking the sweep —
+``os.environ.setdefault`` for the live truth BEFORE constructing the app —
 the fix lives mole-side; journey metadata is never edited for it.
 
 Findings (component ``journeys``):
@@ -33,13 +33,13 @@ _FAIL_CRITICAL_COUNT = 3
 
 
 def _set_env_defaults() -> None:
-    """Seed live-stack env BEFORE ``avion.journeys`` resolves its config."""
+    """Seed live-stack env BEFORE ``AvionApp`` resolves its config."""
     os.environ.setdefault("SLO_WEB_URL", "http://localhost:5173")
     os.environ.setdefault("SLO_API_URL", "http://localhost:8000")
 
 
 def _report_path() -> str:
-    """Mirror runner.REPORT resolution without importing the runner."""
+    """Mirror AvionApp's report-path resolution without importing avion."""
     cache = os.environ.get("SLO_JOURNEY_CACHE", os.path.expanduser("~/.cache/slog-journeys"))
     return os.environ.get("SLO_JOURNEY_REPORT", os.path.join(cache, "ux-flows-report.json"))
 
@@ -69,12 +69,12 @@ def _sweep() -> tuple[str, str]:
     from domain.shared import find_repo_root
 
     # importlib returns whatever sys.modules holds (stub-friendly).
-    # Journeys are metadata (packages/journeys/flows.toml); avion interprets.
-    runner = importlib.import_module("avion.journeys")
+    # Journeys are metadata (packages/journeys/flows.toml); AvionApp runs them.
+    app_module = importlib.import_module("avion.app")
     flows_path = find_repo_root() / "packages" / "journeys" / "flows.toml"
-    flows = [f for f in runner.load_flows(flows_path) if f.surface == "web"]
+    app = app_module.AvionApp(flows_path=flows_path)
     try:
-        asyncio.run(runner.run_flows(flows, headed=False, strict_errors=False))
+        asyncio.run(app.run_flows(headed=False, strict_errors=False))
     except Exception as exc:  # a crashed sweep must still yield a probe result
         return _report_path(), f"sweep crashed: {exc}"
     return _report_path(), ""
