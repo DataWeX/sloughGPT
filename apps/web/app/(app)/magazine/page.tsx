@@ -61,7 +61,7 @@ export default function MagazinePage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="secondary">Locked</Badge>
-          <span className="font-mono text-[10px] text-muted-foreground">v1.0</span>
+          <span className="font-mono text-xs text-muted-foreground">v1.0</span>
         </div>
       </div>
     </PageContainer>

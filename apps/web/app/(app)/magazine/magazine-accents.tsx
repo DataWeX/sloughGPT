@@ -17,12 +17,12 @@ export function MagazineAccentThemes() {
           <CardContent className="pt-2.5 px-2.5 pb-2.5">
             <p className="mb-4 text-xs text-muted-foreground">
               Seven accent auras override{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">--primary</code>,{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">--secondary</code>,{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">--muted</code>, and{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">--border</code> via CSS
+              <code className="font-mono text-xs bg-muted px-1 rounded">--primary</code>,{' '}
+              <code className="font-mono text-xs bg-muted px-1 rounded">--secondary</code>,{' '}
+              <code className="font-mono text-xs bg-muted px-1 rounded">--muted</code>, and{' '}
+              <code className="font-mono text-xs bg-muted px-1 rounded">--border</code> via CSS
               class on{' '}
-              <code className="font-mono text-[10px] bg-muted px-1 rounded">&lt;html&gt;</code>.
+              <code className="font-mono text-xs bg-muted px-1 rounded">&lt;html&gt;</code>.
             </p>
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
               {accentThemes.map((t) => (
@@ -50,7 +50,7 @@ export function MagazineAccentThemes() {
                   />
                   <div className="min-w-0">
                     <div className="text-xs font-normal">{t.label}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground">{t.desc}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{t.desc}</div>
                   </div>
                   <Button
                     size="sm"

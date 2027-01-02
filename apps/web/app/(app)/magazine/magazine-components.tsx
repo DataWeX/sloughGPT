@@ -62,8 +62,8 @@ export function MagazineComponentGallery() {
               </div>
               <p className="text-xs text-muted-foreground">
                 All buttons use{' '}
-                <code className="font-mono text-[10px] bg-muted px-1 rounded">h-9</code> default,{' '}
-                <code className="font-mono text-[10px] bg-muted px-1 rounded">h-11</code> for
+                <code className="font-mono text-xs bg-muted px-1 rounded">h-9</code> default,{' '}
+                <code className="font-mono text-xs bg-muted px-1 rounded">h-11</code> for
                 primary CTAs. Touch target minimum: 24x24px.
               </p>
             </div>

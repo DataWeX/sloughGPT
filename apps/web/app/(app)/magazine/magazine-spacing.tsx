@@ -20,7 +20,7 @@ export function MagazineSpacingRadius() {
             <div className="space-y-3">
               {spacingScale.map((s) => (
                 <div key={s.token} className="flex items-center gap-3">
-                  <span className="w-16 shrink-0 font-mono text-[10px] text-muted-foreground">
+                  <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
                     {s.token}
                   </span>
                   <div className={cn('flex', s.class)}>
@@ -29,7 +29,7 @@ export function MagazineSpacingRadius() {
                       style={{ backgroundColor: 'rgb(var(--primary))', width: s.px, opacity: 0.7 }}
                     />
                   </div>
-                  <span className="font-mono text-[10px] text-muted-foreground">{s.px}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{s.px}</span>
                 </div>
               ))}
             </div>
@@ -53,8 +53,8 @@ export function MagazineSpacingRadius() {
                     }}
                   />
                   <div className="text-center">
-                    <div className="font-mono text-[10px] text-muted-foreground">{r.token}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground">{r.px}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{r.token}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{r.px}</div>
                   </div>
                 </div>
               ))}
@@ -80,8 +80,8 @@ export function MagazineSpacingRadius() {
                     style={{ backgroundColor: 'rgb(var(--card))' }}
                   />
                   <div className="text-center">
-                    <div className="text-[10px] font-medium">{s.label}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground">{s.token}</div>
+                    <div className="text-xs font-medium">{s.label}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{s.token}</div>
                   </div>
                 </div>
               ))}

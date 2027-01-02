@@ -258,7 +258,7 @@ export function StatusBar() {
                 <div className="space-y-1.5">
                   <p className="font-medium text-destructive">Connection Failures</p>
                   {recentFailures.slice(0, 3).map((f, i) => (
-                    <div key={i} className="text-[10px] text-muted-foreground">
+                    <div key={i} className="text-xs text-muted-foreground">
                       <span className="font-mono">
                         {new Date(f.timestamp).toLocaleTimeString([], {
                           hour: '2-digit',
@@ -277,7 +277,7 @@ export function StatusBar() {
                     </div>
                   ))}
                   {recentFailures.length > 3 && (
-                    <p className="text-[9px] text-muted-foreground/70">
+                    <p className="text-xs text-muted-foreground/70">
                       +{recentFailures.length - 3} more
                     </p>
                   )}
@@ -372,7 +372,7 @@ export function StatusBar() {
               <path d="M8 5v3l2 1" />
             </svg>
             {unseenCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-3.5 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-medium leading-none">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-3.5 px-1 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-medium leading-none">
                 {unseenCount > 9 ? '9+' : unseenCount}
               </span>
             )}

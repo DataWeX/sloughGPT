@@ -809,7 +809,7 @@ html {
 }
 
 .sl-toast__verbose {
-  @apply ml-0.5 inline text-[10px] underline opacity-55 hover:opacity-100 transition-opacity;
+  @apply ml-0.5 inline text-xs underline opacity-55 hover:opacity-100 transition-opacity;
   text-underline-offset: 2px;
 }
 
@@ -818,11 +818,11 @@ html {
 }
 
 .sl-toast__undo {
-  @apply ml-1 shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors;
+  @apply ml-1 shrink-0 text-xs font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors;
 }
 
 .sl-toast__verbose-block {
-  @apply border-t px-3 pb-2 pt-1.5 text-[10px] leading-tight overflow-x-auto max-h-20;
+  @apply border-t px-3 pb-2 pt-1.5 text-xs leading-tight overflow-x-auto max-h-20;
   border-color: color-mix(in srgb, rgb(var(--border)) 42%, transparent);
 }
 
