@@ -64,8 +64,7 @@ class AvionApp:
         if self._flows is None:
             if not self.flows_path:
                 raise ValueError(
-                    "AvionApp has no flows: pass flows= or flows_path= "
-                    "(or --flows to main())"
+                    "AvionApp has no flows: pass flows= or flows_path= (or --flows to main())"
                 )
             self._flows = _engine.load_flows(self.flows_path)
         return list(self._flows)
@@ -163,7 +162,9 @@ class AvionApp:
         ap.add_argument("--flow", action="append", help="run only these flow ids (repeatable)")
         ap.add_argument("--list", action="store_true", help="list flow ids and exit")
         ap.add_argument("--headed", action="store_true", help="show the browser window")
-        ap.add_argument("--strict-errors", action="store_true", help="fail on console/network errors")
+        ap.add_argument(
+            "--strict-errors", action="store_true", help="fail on console/network errors"
+        )
         ap.add_argument(
             "--record",
             action="store_true",

@@ -214,9 +214,7 @@ _OPS = {
     "fill": lambda s: s_fill(s["selector"], s["text"], description=s.get("description")),
     "send": lambda s: s_send(s["prompt"], reply_timeout=s.get("reply_timeout", 90)),
     "any_text": lambda s: s_any_text(tuple(s["texts"]), timeout=s.get("timeout", 20)),
-    "exists": lambda s: s_exists(
-        s["selector"], s["description"], timeout=s.get("timeout", 15)
-    ),
+    "exists": lambda s: s_exists(s["selector"], s["description"], timeout=s.get("timeout", 15)),
     "upload": lambda s: s_upload(s["path"]),
 }
 
@@ -232,9 +230,7 @@ def build_steps(step_data: Sequence[Mapping[str, Any]]) -> list:
         op = entry.get("op")
         factory = _OPS.get(op)
         if factory is None:
-            raise ValueError(
-                f"unknown journey step op: {op!r} (known: {', '.join(sorted(_OPS))})"
-            )
+            raise ValueError(f"unknown journey step op: {op!r} (known: {', '.join(sorted(_OPS))})")
         steps.append(factory(entry))
     return steps
 

@@ -14,18 +14,17 @@ import json
 from pathlib import Path
 
 import pytest
-
 from avion.app import AvionApp
 from avion.journeys import RunnerConfig, load_flows
 
 _REGISTRY = (
-    '[[flows]]\n'
+    "[[flows]]\n"
     'id = "1-chat"\nlabel = "Chat"\nurl = "/chat"\n'
     'spec = "### 1. Chat That Remembers Me"\nowner = "web lane"\n\n'
-    '[[flows]]\n'
+    "[[flows]]\n"
     'id = "0-home"\nlabel = "Home"\nurl = "/"\n'
     'spec = "## Navigation & Layout (Plain English)"\n\n'
-    '[[flows]]\n'
+    "[[flows]]\n"
     'id = "m1-organize"\nlabel = "Organize"\nurl = ""\n'
     'spec = "### Mobile: Organize"\nsurface = "mobile"\n'
 )

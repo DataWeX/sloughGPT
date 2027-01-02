@@ -33,6 +33,10 @@ from avion.core.session import Arken, ArkenConfig
 # Canonical names (arken shim re-exports these).
 Avion = Arken
 AvionConfig = ArkenConfig
+# Composed app interface for journey/usability testing: AvionApp bundles a
+# flows.toml registry + runner config + the live sweep behind one object.
+# The journeys engine functions are re-exported for programmatic callers.
+from avion.app import AvionApp
 from avion.challenge import Challenge, detect_challenge
 from avion.interact.primitives import (
     BoundingBox,
@@ -43,13 +47,8 @@ from avion.interact.primitives import (
     Mouse,
     MouseButton,
 )
-from avion.sync import SyncRunner, get_default_runner
-
-# Composed app interface for journey/usability testing: AvionApp bundles a
-# flows.toml registry + runner config + the live sweep behind one object.
-# The journeys engine functions are re-exported for programmatic callers.
-from avion.app import AvionApp
 from avion.journeys import Flow, RunnerConfig, build_steps, get_flow, load_flows, run_flows
+from avion.sync import SyncRunner, get_default_runner
 
 __all__ = [
     "Action",
