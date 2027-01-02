@@ -322,53 +322,27 @@ export default function ConsciousnessAnalyticsPage() {
     <PageContainer title={t('consciousness_analytics.page_title')}>
       <div className="space-y-4">
         {stats && (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_analytics.total_episodes')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalEpisodes}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_analytics.avg_growth')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div
-                  className={`text-2xl font-bold ${stats.avgGrowth >= 0 ? 'text-success' : 'text-destructive'}`}
-                >
-                  {stats.avgGrowth >= 0 ? '+' : ''}
-                  {(stats.avgGrowth * 100).toFixed(1)}%
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_analytics.avg_rating')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.avgRating.toFixed(1)} / 5</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_analytics.positive_ratio')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{(stats.positiveRatio * 100).toFixed(0)}%</div>
-              </CardContent>
-            </Card>
-          </div>
+          <KpiGrid columns={4}>
+            <StatCard
+              label={t('consciousness_analytics.total_episodes')}
+              value={stats.totalEpisodes}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_analytics.avg_growth')}
+              value={`${stats.avgGrowth >= 0 ? '+' : ''}${(stats.avgGrowth * 100).toFixed(1)}%`}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_analytics.avg_rating')}
+              value={`${stats.avgRating.toFixed(1)} / 5`}
+            />
+            <StatCard
+              label={t('consciousness_analytics.positive_ratio')}
+              value={`${(stats.positiveRatio * 100).toFixed(0)}%`}
+              numeric
+            />
+          </KpiGrid>
         )}
 
         {stats && (

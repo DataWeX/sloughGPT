@@ -290,14 +290,7 @@ export default function ConsciousnessTrainingPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              {t('consciousness_training.eval_title')}
-              {evalReport && (
-                <span className={`text-2xl font-bold ${getScoreColor(evalReport.overall_score)}`}>
-                  {evalReport.overall_score.toFixed(0)}
-                </span>
-              )}
-            </CardTitle>
+            <CardTitle>{t('consciousness_training.eval_title')}</CardTitle>
             <CardDescription>{t('consciousness_training.eval_desc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -309,7 +302,7 @@ export default function ConsciousnessTrainingPage() {
                       {t('consciousness_training.overall_score')}
                     </span>
                     <span
-                      className={`font-mono font-bold ${getScoreColor(evalReport.overall_score)}`}
+                      className={`font-mono text-xl font-bold ${getScoreColor(evalReport.overall_score)}`}
                     >
                       {evalReport.overall_score.toFixed(0)}/100
                     </span>

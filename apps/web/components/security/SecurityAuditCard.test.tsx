@@ -9,6 +9,13 @@ vi.mock('@sloughgpt/strui', () => ({
   CardHeader: ({ children }: any) => <div>{children}</div>,
   CardTitle: ({ children, ...props }: any) => <div {...props}>{children}</div>,
   CardContent: ({ children }: any) => <div>{children}</div>,
+  StatCard: ({ label, value, description }: any) => (
+    <div>
+      <span>{label}</span>
+      <span>{value}</span>
+      {description && <span>{description}</span>}
+    </div>
+  ),
 
 Spinner: ({ className }: any) => <div className={className} data-testid="spinner" />,
     Skeleton: ({ className }: any) => <div className={className} data-testid="skeleton" />,

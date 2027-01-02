@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { cn, Card, CardHeader, CardTitle, CardContent } from '@sloughgpt/strui'
+import { cn, Card, CardHeader, CardTitle, CardContent, StatCard } from '@sloughgpt/strui'
 
 interface AuditLog {
   event_type: string
@@ -171,8 +171,6 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
   const findings = useMemo(() => generateFindings(logs, keys), [logs, keys])
   const score = useMemo(() => calculateScore(findings), [findings])
 
-  const scoreColor =
-    score >= 80 ? 'text-success' : score >= 50 ? 'text-warning' : 'text-destructive'
   const scoreLabel = score >= 80 ? 'Good' : score >= 50 ? 'Fair' : 'Poor'
 
   const criticals = findings.filter((f) => f.severity === 'critical').length
@@ -198,23 +196,15 @@ export function SecurityAuditCard({ logs, keys }: SecurityAuditCardProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
-          <div className={cn('text-2xl font-bold font-mono', scoreColor)}>{score}</div>
-          <div>
-            <p className={cn('text-sm font-semibold', scoreColor)}>{scoreLabel}</p>
-            <p className="text-[11px] text-muted-foreground">Security score</p>
-          </div>
-          <div className="flex-1">
-            <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all duration-500',
-                  score >= 80 ? 'bg-success' : score >= 50 ? 'bg-warning' : 'bg-destructive',
-                )}
-                style={{ width: `${score}%` }}
-              />
-            </div>
-          </div>
+        <StatCard label="Security score" value={score} description={scoreLabel} numeric />
+        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className={cn(
+              'h-full rounded-full transition-all duration-500',
+              score >= 80 ? 'bg-success' : score >= 50 ? 'bg-warning' : 'bg-destructive',
+            )}
+            style={{ width: `${score}%` }}
+          />
         </div>
 
         <div className="space-y-1.5 max-h-64 overflow-y-auto">

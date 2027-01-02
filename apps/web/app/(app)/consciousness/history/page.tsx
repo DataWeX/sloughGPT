@@ -12,6 +12,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  KpiGrid,
+  StatCard,
   Skeleton,
   Input,
   Select,
@@ -272,53 +274,27 @@ export default function ConsciousnessHistoryPage() {
     <PageContainer title={t('consciousness_history.page_title')}>
       <div className="space-y-4">
         {stats && (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_history.total_episodes')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.total}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_history.filtered_count')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.filtered}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_history.avg_rating')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.avgRating.toFixed(1)} / 5</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t('consciousness_history.avg_growth')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div
-                  className={`text-2xl font-bold ${stats.avgGrowth >= 0 ? 'text-success' : 'text-destructive'}`}
-                >
-                  {stats.avgGrowth >= 0 ? '+' : ''}
-                  {(stats.avgGrowth * 100).toFixed(1)}%
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <KpiGrid columns={4}>
+            <StatCard
+              label={t('consciousness_history.total_episodes')}
+              value={stats.total}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_history.filtered_count')}
+              value={stats.filtered}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_history.avg_rating')}
+              value={`${stats.avgRating.toFixed(1)} / 5`}
+            />
+            <StatCard
+              label={t('consciousness_history.avg_growth')}
+              value={`${stats.avgGrowth >= 0 ? '+' : ''}${(stats.avgGrowth * 100).toFixed(1)}%`}
+              numeric
+            />
+          </KpiGrid>
         )}
 
         {stats && (
