@@ -10,12 +10,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Skeleton,
   KpiGrid,
   StatCard,
-  SectionHeader,
-  FoldSection,
-  Button,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
 import { useLocale } from '@/hooks/useLocale'
@@ -600,85 +596,41 @@ export default function ConsciousnessStatisticsPage() {
         </Card>
 
         {performanceMetrics && (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.episodes_per_day')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {performanceMetrics.episodesPerDay.toFixed(1)}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.avg_growth_ep')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div
-                  className={`text-2xl font-bold ${performanceMetrics.avgGrowth >= 0 ? 'text-success' : 'text-destructive'}`}
-                >
-                  {performanceMetrics.avgGrowth >= 0 ? '+' : ''}
-                  {(performanceMetrics.avgGrowth * 100).toFixed(1)}%
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.avg_rating')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {performanceMetrics.avgRating.toFixed(1)} / 5
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.qualia_diversity')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {performanceMetrics.qualiaDiversity}/{performanceMetrics.totalDimensions}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.positive_ratio')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {(performanceMetrics.positiveRatio * 100).toFixed(0)}%
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs text-muted-foreground">
-                  {t('consciousness_statistics.belief_stability')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {evalData?.belief_consistency != null
-                    ? `${(evalData.belief_consistency * 100).toFixed(0)}%`
-                    : '—'}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <KpiGrid columns={3}>
+            <StatCard
+              label={t('consciousness_statistics.episodes_per_day')}
+              value={performanceMetrics.episodesPerDay.toFixed(1)}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_statistics.avg_growth_ep')}
+              value={`${performanceMetrics.avgGrowth >= 0 ? '+' : ''}${(performanceMetrics.avgGrowth * 100).toFixed(1)}%`}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_statistics.avg_rating')}
+              value={`${performanceMetrics.avgRating.toFixed(1)} / 5`}
+            />
+            <StatCard
+              label={t('consciousness_statistics.qualia_diversity')}
+              value={`${performanceMetrics.qualiaDiversity}/${performanceMetrics.totalDimensions}`}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_statistics.positive_ratio')}
+              value={`${(performanceMetrics.positiveRatio * 100).toFixed(0)}%`}
+              numeric
+            />
+            <StatCard
+              label={t('consciousness_statistics.belief_stability')}
+              value={
+                evalData?.belief_consistency != null
+                  ? `${(evalData.belief_consistency * 100).toFixed(0)}%`
+                  : '—'
+              }
+              numeric
+            />
+          </KpiGrid>
         )}
 
         <Card>

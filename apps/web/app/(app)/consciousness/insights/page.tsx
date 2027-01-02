@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  StatCard,
   Skeleton,
 } from '@sloughgpt/strui'
 import { extractErrorMessage } from '@/lib/error-utils'
@@ -338,36 +339,22 @@ export default function ConsciousnessInsightsPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Card className="px-4 py-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {t('consciousness_insights.overall_score')}
-                </span>
-                <span
-                  className={`text-2xl font-bold ${
-                    overallScore > 70
-                      ? 'text-success'
-                      : overallScore > 40
-                        ? 'text-warning'
-                        : 'text-destructive'
-                  }`}
-                >
+            <StatCard
+              label={t('consciousness_insights.overall_score')}
+              value={
+                <>
                   {overallScore}
-                </span>
-                <span className="text-xs text-muted-foreground">/100</span>
-                <span
-                  className={`text-xs ${
-                    scoreTrend === 'up'
-                      ? 'text-success'
-                      : scoreTrend === 'down'
-                        ? 'text-destructive'
-                        : 'text-muted-foreground'
-                  }`}
-                >
-                  {scoreTrend === 'up' ? '↑' : scoreTrend === 'down' ? '↓' : '→'}
-                </span>
-              </div>
-            </Card>
+                  <span className="text-xs font-normal text-muted-foreground">/100</span>
+                </>
+              }
+              description={
+                scoreTrend === 'up'
+                  ? '↑ Improving'
+                  : scoreTrend === 'down'
+                    ? '↓ Declining'
+                    : '→ Stable'
+              }
+            />
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>

@@ -12,6 +12,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  KpiGrid,
+  StatCard,
   Skeleton,
   Switch,
 } from '@sloughgpt/strui'
@@ -291,7 +293,7 @@ export default function ConsciousnessMasterDashboardPage() {
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <KpiGrid columns={4}>
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-xs sm:text-sm text-muted-foreground">
@@ -299,7 +301,7 @@ export default function ConsciousnessMasterDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col items-center gap-2">
                 <div className="relative h-16 w-16">
                   <svg className="h-16 w-16 -rotate-90" viewBox="0 0 36 36">
                     <circle
@@ -325,66 +327,36 @@ export default function ConsciousnessMasterDashboardPage() {
                     {Math.round(healthScore)}
                   </div>
                 </div>
-                <div>
-                  <div className="text-xl sm:text-2xl font-bold">
-                    {Math.round(healthScore)}
-                    <span className="text-xs text-muted-foreground">/100</span>
-                  </div>
-                </div>
+                <div className="text-xs text-muted-foreground">/100</div>
               </div>
             </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs sm:text-sm text-muted-foreground">
-                {t('consciousness_master.total_episodes')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl sm:text-2xl font-bold">{totalEpisodes}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs sm:text-sm text-muted-foreground">
-                {t('consciousness_master.avg_growth')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-xl sm:text-2xl font-bold ${avgGrowth >= 0 ? 'text-success' : 'text-destructive'}`}
-                >
-                  {avgGrowth >= 0 ? '↑' : '↓'} {(avgGrowth * 100).toFixed(1)}%
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs sm:text-sm text-muted-foreground">
-                {t('consciousness_master.avg_rating')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-xl sm:text-2xl font-bold">
-                {avgRating > 0 ? (
-                  <span className="flex items-center gap-1">
-                    {avgRating.toFixed(1)}
-                    <span className="text-warning text-sm">
-                      {'★'.repeat(Math.round(avgRating))}
-                    </span>
+          <StatCard
+            label={t('consciousness_master.total_episodes')}
+            value={totalEpisodes}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_master.avg_growth')}
+            value={`${avgGrowth >= 0 ? '↑ ' : '↓ '}${(avgGrowth * 100).toFixed(1)}%`}
+            numeric
+          />
+          <StatCard
+            label={t('consciousness_master.avg_rating')}
+            value={
+              avgRating > 0 ? (
+                <>
+                  {avgRating.toFixed(1)}{' '}
+                  <span className="text-warning text-sm">
+                    {'★'.repeat(Math.round(avgRating))}
                   </span>
-                ) : (
-                  '—'
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                </>
+              ) : (
+                '—'
+              )
+            }
+          />
+        </KpiGrid>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Card>
