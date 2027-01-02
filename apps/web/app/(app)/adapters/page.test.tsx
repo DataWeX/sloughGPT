@@ -92,6 +92,10 @@ vi.mock('@sloughgpt/strui', () => {
     CommandEmpty: ({ children }: any) => <div>{children}</div>,
     CommandGroup: ({ children }: any) => <div>{children}</div>,
     CommandItem: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+    PageActions: passthrough,
+    PageActionsPrimary: passthrough,
+    PageActionsSecondary: passthrough,
+    PageActionsTrailing: passthrough,
   }
 })
 
