@@ -548,7 +548,7 @@ export default function ConsciousnessMasterDashboardPage() {
                       />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-lg font-bold">{Math.round(healthScore)}</span>
+                      <span className="text-xl font-bold">{Math.round(healthScore)}</span>
                       <span className="text-[11px] text-muted-foreground">/100</span>
                     </div>
                   </div>
