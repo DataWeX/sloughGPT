@@ -34,4 +34,5 @@ export { Breadcrumbs, type BreadcrumbsProps, type BreadcrumbItem } from './bread
 export { Kbd, type KbdProps } from './kbd'
 export { VersionInspector, type VersionInspectorProps, type FeatureVersionEntry } from './version-inspector'
 export { SectionLabel, type SectionLabelProps } from './section-label'
+export { PageContainer, type PageContainerProps, type PageContainerMaxWidth } from './page-container'
 export { StatusBanner, type StatusBannerProps, type StatusBannerVariant } from './status-banner'

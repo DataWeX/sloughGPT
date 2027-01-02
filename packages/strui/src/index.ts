@@ -309,6 +309,7 @@ export { ProgressBar, type ProgressBarProps } from './components/composed/progre
 export { StepIndicator, type StepIndicatorProps } from './components/composed/step-indicator'
 export { SectionHeader, type SectionHeaderProps } from './components/composed/section-header'
 export { SectionLabel, type SectionLabelProps } from './components/composed/section-label'
+export { PageContainer, type PageContainerProps, type PageContainerMaxWidth } from './components/composed/page-container'
 export { ScrollPanel, type ScrollPanelProps } from './components/composed/scroll-panel'
 export {
   StatusDot,
